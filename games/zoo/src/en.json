@@ -1307,5 +1307,7 @@
   "walk.wish": "I am making a wish!",
   "walk.poop": "Poop",
   "walk.litter": "Rubbish",
+  "walk.wash": "Wash me!",
+  "walk.washed": "All clean!",
   "walk.empty": "Nobody lives here"
 }

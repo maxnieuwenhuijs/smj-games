@@ -70,6 +70,11 @@ export class WalkHand {
   held: Held | null = null;
   hat: string | null = null;
   paint: FacePaint | null = null;
+  /**
+   * Heb je gereedschap in je handen (de bezem, de slang: walktool.ts)? Dan zakt wat je van een kraam vasthoudt zo ver
+   * uit beeld (0 tot 1), en neem je zolang geen hapje.
+   */
+  away = 0;
   /** Hangt aan de loopcamera: alles hierin staat vast in beeld. */
   private root = new THREE.Group();
   private model: THREE.Group | null = null;
@@ -197,6 +202,8 @@ export class WalkHand {
       return true;
     }
     const h = this.held;
+    // met gereedschap in je handen eet je niet
+    if (this.away > 0.5) return false;
     // nog bezig: een laatste hapje of de hoed opzetten maak je eerst af
     if (!h || !this.model || (this.act && (this.act.gone || this.act.use === 'wear' || this.act.t < useSeconds(this.act.use) * 0.7))) return false;
     const { use, left, gone } = useHeld(h);
@@ -274,7 +281,8 @@ export class WalkHand {
     const swing = Math.sin(phase) * 0.006 * moving, bob = Math.abs(Math.cos(phase)) * 0.008 * moving + Math.sin(this.clock * 1.6) * 0.002;
     let [x, y, z] = rest.at;
     x += swing;
-    y += bob;
+    // (met gereedschap in je handen zakt het uit beeld)
+    y += bob - 0.4 * this.away;
     let size = rest.size, sx = 1, sy = 1, tilt = rest.tilt, roll = h.kind === 'balloon' ? Math.sin(this.clock * 1.3) * 0.06 : 0;
     const a = this.act, there = Math.sin(Math.PI * k);
     if (a?.use === 'bite' || a?.use === 'lick' || a?.use === 'sip') {
@@ -383,6 +391,7 @@ export class WalkHand {
     for (const c of this.crumbs) this.root.remove(c.mesh);
     this.crumbs = [];
     this.chew = 0;
+    this.away = 0;
     this.host.view.eyeNod = 0;
     this.root.visible = false;
     this.useBtn.hidden = this.brim.hidden = true;

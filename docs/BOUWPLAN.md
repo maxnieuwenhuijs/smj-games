@@ -1189,6 +1189,21 @@ In de loopstand kun je met elk dier een spelletje spelen, in het echte verblijf 
 - **Wat het dier daarvoor kan** (`animal.ts`): `playGo` (ergens naartoe lopen of rennen), `playMove` (een kunstje, touwtrekken, dansen), `playFace`, `playDone`, en `playing`: zolang dat aan staat, gaat het dier niet uit zichzelf iets anders doen.
 - **Wat nieuw gemodelleerd is** (de bal, de stok, het touw en alle nieuwe bewegingen) staat met wat er nog mooier kan in `docs/NIEUW-GEMODELLEERD.md`.
 
+### Gereedschap in je handen in de loopstand (29 november)
+
+Opruimen, voeren en wassen in de loopstand deed je met een tik en dan was het klaar, zonder dat je iets zag. Nu zie je het gereedschap in je handen en doet het echt het werk (`walktool.ts`; de regels en de bewegingen als getallen staan in `tooluse.ts`, met tests).
+
+- **Eerst erheen:** tik je iets aan dat verderop ligt, dan loop je er vanzelf naartoe in een drafje, tot op een armlengte (`TOOL[kind].reach`), en kijk je ernaar (`approach` in `walkmode.ts`, de sommen in `approachStep` en `lookPitch` in `walk.ts`). Sta je er bovenop, dan doe je een stapje terug. Houdt een hek je tegen, dan blijf je ervoor staan en reik je eroverheen. Zelf lopen of draaien breekt het af. Na het werk kijk je weer zoals je keek; wie zelf rondkijkt (slepen), houdt zijn eigen blik. Van een bankje sta je eerst op; in een attractie blijf je zitten en gebeurt er niets.
+- **De bezem** (een poepje, of de vlek van een gevallen ijsje): twee halen van rechts naar links. Bij de eerste stuift er stof op en schuift het een stukje mee, bij de tweede is het weg en krijg je je munt (`walkTidy` in `game.ts`). De borstel staat altijd recht op de grond, hoe je ook kijkt.
+- **De prikker** (ander afval): hij hangt er even boven, prikt, tilt het afval op tot voor je neus en stopt het in je zak. Het afval hangt echt aan de punt.
+- **De voeremmer** (een voerbak, of de emmer aan het glas van een aquarium): een blauwe emmer met het voer van de dieren uit dat verblijf erin. Je houdt hem voor je, kantelt hem opzij en het voer valt eruit, in de bak (`walkFeed`). Het bergje in de emmer zakt terwijl je giet.
+- **De tuinslang** (een vies dier, vanaf het level waarop de slang er is): staat er 'Was mij!' in het wolkje, dan pak je met een tik de slang. Je gaat een eindje van het dier af staan, het water maakt een boog uit de spuitkop in je hand, het dier staat stil en schudt zich daarna droog (`walkWash`, met dezelfde `soak` als van boven). Daarna doet een tik weer gewoon een kunstje.
+- **Vasthouden:** na het werk houd je het gereedschap nog een paar tellen vast (`TOOL[kind].keep`), zodat je bij het volgende poepje niet opnieuw hoeft te pakken. Wat je van een kraam in je hand had, zakt zolang uit beeld en komt daarna terug (`WalkHand.away`); je neemt in die tijd geen hapje.
+- **Altijd vooraan:** het gereedschap wordt als allerlaatste getekend en wist eerst de diepte van het beeld (`clearer` in `walktool.ts`). Zo steek je nooit met je bezem in een hek of een dier, en zitten de delen van het gereedschap zelf wel goed voor en achter elkaar.
+- **Het wolkje ververst nu:** wat er in het wolkje boven een dier staat, wordt een paar keer per tel opnieuw bekeken. Eerder bleef 'Speel met mij!' soms uit tot je even wegkeek.
+- **Tijdens een spelletje met een dier** doet het gereedschap niets, en uit de loopstand gaan ruimt alles meteen op.
+- **Nog niet:** een vieze kraam of een bak met troebel water schoonmaken, en een kapot hek maken, kan in de loopstand nog niet. Je handen zijn blokjes zonder armen. Staat er een dier tussen jou en het poepje, dan zie je de bezem voor het dier langs.
+
 ## Het treintje en de kabelbaan mooier (29 november 2026)
 
 De modellen van het treintje, de treinhalte en de kabelbaan zijn opnieuw gemaakt, met ronde hoeken en zachte randen in plaats van kale blokken. De maten die het spel gebruikt zijn gelijk gebleven: de assen en de wielen (`LOCO_AXLES`, `WAGON_AXLES`, `LOCO_WHEEL`), de plek van de schoorsteen (`CHIMNEY`), de bankjes in de wagons (om de 0,26 en op 0,22 hoog), de zitting van een stoeltje (`CABLE.hang`), het perron (0,12 hoog) en de plek van de palen. De nummers van de onderdelen die het spel aanwijst zijn ook gelijk (het bord van de halte op 8 en 9, het bord van het huisje op 8 tot 10, de hoekpalen vanaf 11).

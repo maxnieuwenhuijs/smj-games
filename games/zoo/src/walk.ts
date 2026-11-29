@@ -179,3 +179,50 @@ export function bobHeight(phase: number, moving: number): number {
 
 /** Kijk je niet te ver omhoog of omlaag? */
 export const clampPitch = (pitch: number): number => clamp(pitch, -WALK.pitchDown, WALK.pitchUp);
+
+/** Vanzelf ergens naartoe lopen (zie approachStep): zo hard en zo snel draaien, vergeleken met gewoon lopen. */
+export const APPROACH = {
+  /** Zoveel keer zo hard als gewoon lopen (een drafje), en zoveel keer zo snel draaien. */
+  speed: 1.5,
+  turn: 2.6,
+  /** Kom je zo lang (tellen) niet meer vooruit (een hek in de weg), dan doe je het van waar je staat. */
+  stuck: 0.3,
+  /** En het duurt nooit langer dan dit (tellen). */
+  most: 4,
+  /** Zo precies kijk je naar het ding voor je begint (radialen). */
+  facing: 0.12,
+};
+
+/**
+ * Eén stukje vanzelf lopen naar (tx, ty): je draait ernaartoe en loopt erheen tot je er hooguit `reach` tegels
+ * vandaan bent, om hekken en muren heen glijdend zoals altijd. Sta je er dichter op dan `near` (boven op het ding),
+ * dan doe je een stapje terug. Geeft de nieuwe plek en richting, hoe ver je kwam (`moved`), of je op de goede
+ * afstand staat (`there`) en of je ernaar kijkt (`facing`).
+ */
+export function approachStep(
+  x: number, y: number, yaw: number, tx: number, ty: number, reach: number, dt: number, g: WalkGround, near = 0,
+): { x: number; y: number; yaw: number; moved: number; there: boolean; facing: boolean } {
+  const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy);
+  const want = d > 1e-6 ? Math.atan2(dx, dy) : yaw;
+  const turn = WALK.turn * APPROACH.turn * dt;
+  const nyaw = yaw + clamp(angleDiff(want, yaw), -turn, turn);
+  const speed = WALK.speed * APPROACH.speed * dt;
+  let nx = x, ny = y;
+  if (d > reach) {
+    const step = Math.min(speed, d - reach);
+    [nx, ny] = stepWalker(x, y, (dx / d) * step, (dy / d) * step, g);
+  } else if (d < near) {
+    // te dichtbij: achteruit, weg van het ding (sta je er precies op, dan achteruit van waar je naar kijkt)
+    const [ax, ay] = d > 1e-6 ? [dx / d, dy / d] : ahead(nyaw);
+    const step = Math.min(speed * 0.6, near - d);
+    [nx, ny] = stepWalker(x, y, -ax * step, -ay * step, g);
+  }
+  const nd = Math.hypot(tx - nx, ty - ny);
+  return { x: nx, y: ny, yaw: nyaw, moved: Math.hypot(nx - x, ny - y), there: nd <= reach + 1e-6 && nd >= near - 1e-6, facing: Math.abs(angleDiff(want, nyaw)) < APPROACH.facing };
+}
+
+/**
+ * Hoe ver je omlaag (min) of omhoog kijkt als je naar een ding op hoogte `h` kijkt dat `d` tegels verderop staat:
+ * een klein beetje erboven gemikt, zodat het ding net onder het midden van het beeld staat en je handen erbij passen.
+ */
+export const lookPitch = (h: number, d: number, eye = WALK.eye): number => clampPitch(Math.atan2(h - eye, Math.max(0.3, d)) + 0.06);
