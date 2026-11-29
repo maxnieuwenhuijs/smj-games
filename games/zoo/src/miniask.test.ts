@@ -410,8 +410,10 @@ describe('de nieuwe spelletjes: kassa, ijsjes, kaartjes, afval, warm of koud en 
 
 describe('de opmaak van de puzzeltjes', () => {
   it('elke naam in minigame.css krijgt maar op één plek zijn gewone opmaak (anders verstoort het ene puzzeltje het andere)', async () => {
-    const { readFileSync } = await import('node:fs');
-    const css = readFileSync(new URL('./minigame.css', import.meta.url), 'utf8');
+    // het spel zelf heeft geen Node-typen (tsc kent node:fs dan niet), de test draait wel in Node
+    // @ts-ignore
+    const fs = (await import('node:fs')) as { readFileSync: (url: URL, enc: string) => string };
+    const css = fs.readFileSync(new URL('./minigame.css', import.meta.url), 'utf8');
     const names: string[] = [];
     let inMedia = false;
     for (const line of css.split('\n')) {
