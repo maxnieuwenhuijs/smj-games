@@ -1130,6 +1130,7 @@ Bij de kaartjes van de evenementen zijn zes spelletjes gekomen (`minigame.ts`; d
 - **Aquarium poetsen** (`tank`, bij de verzorger): een bak met vissen die rondzwemmen, waterplanten en zand. Veeg de groene plekken alg van het glas (het doekje gaat met je vinger mee; drie tikjes op een plek kan ook) en tik op het afval in het water, dan vist het netje het eruit. Fout gaan kan niet. Alleen als er een aquarium met dieren is.
 - Een zevende spelletje, een jong bij zijn moeder brengen, is weer weggehaald: het jong is hetzelfde model als de moeder, alleen kleiner, en dan is het te makkelijk.
 - Welke puzzeltjes nu kunnen, staat in `miniFits` in `game.ts` (zonder geluid geen geluidspuzzel, warm of koud vanaf de warmtelamp, het aquarium alleen met een aquarium).
+- **Let op bij de opmaak:** de teller in het bakje van de kassa heette eerst `.mg-sum`, net als de som zelf. Daardoor was de som een tijdje een klein rondje en zag je bij 'Hoeveel is het samen?' alleen de antwoorden. De teller heet nu `.mg-total`, en een test in `miniask.test.ts` kijkt of elke naam in `minigame.css` maar één keer zijn opmaak krijgt.
 
 ### Minder jongen
 

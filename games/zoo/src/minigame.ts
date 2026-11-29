@@ -743,13 +743,13 @@ function payRound(s: Session): void {
   show(
     t(twos ? 'mini.pay.two' : 'mini.pay'),
     `<div class="mg-shop"><span class="mg-goods">${icon(goods)}</span><span class="mg-tag"><b>${price}</b>${pile(coin, price, 's')}</span></div>` +
-      `<div class="mg-dish"><span class="mg-paid"></span><b class="mg-sum">0</b></div>` +
+      `<div class="mg-dish"><span class="mg-paid"></span><b class="mg-total">0</b></div>` +
       `<div class="mg-row"><button class="mg-btn mg-coin" type="button" data-v="1">${coin}</button>` +
       (twos ? `<button class="mg-btn mg-coin two" type="button" data-v="2">${coin}<b>2</b></button>` : '') +
       '</div>',
   );
   let paid = 0;
-  const dish = part('mg-paid'), sum = part('mg-sum'), tray = part('mg-dish');
+  const dish = part('mg-paid'), sum = part('mg-total'), tray = part('mg-dish');
   const count = (): void => {
     sum.textContent = String(paid);
     sum.classList.toggle('ok', paid === price);

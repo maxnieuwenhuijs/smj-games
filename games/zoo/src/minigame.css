@@ -214,6 +214,7 @@ button.mg-thing:active { transform: translate(-50%, -50%) scale(0.92); }
 @keyframes mg-star { from { transform: scale(0.2) rotate(-40deg); opacity: 0; } 70% { transform: scale(1.2) rotate(8deg); opacity: 1; } to { transform: none; opacity: 1; } }
 
 /* ---------- de kassa ---------- */
+/* let op: .mg-sum is de som zelf; de teller van het bakje heet .mg-total */
 .mg-shop { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .mg-goods { font-size: clamp(64px, 18vw, 86px); display: flex; }
 .mg-tag {
@@ -233,11 +234,11 @@ button.mg-thing:active { transform: translate(-50%, -50%) scale(0.92); }
   position: absolute; inset: 0; display: grid; place-items: center; font: 800 0.42em/1 system-ui, sans-serif; color: #7a4a00;
 }
 @keyframes mg-coin { from { transform: translateY(-60px) scale(0.8); opacity: 0; } 70% { transform: translateY(4px); opacity: 1; } }
-.mg-sum {
+.mg-total {
   position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%;
   display: grid; place-items: center; background: #fff; font: 800 24px/1 system-ui, sans-serif; box-shadow: inset 0 0 0 3px #cdd6de;
 }
-.mg-sum.ok { background: var(--mg-ok); color: #fff; box-shadow: none; animation: mg-pop 0.25s ease-out; }
+.mg-total.ok { background: var(--mg-ok); color: #fff; box-shadow: none; animation: mg-pop 0.25s ease-out; }
 .mg-coin { font-size: clamp(48px, 13vw, 60px); }
 .mg-coin.two { font-size: clamp(60px, 16vw, 74px); --size: clamp(76px, 19vw, 96px); }
 

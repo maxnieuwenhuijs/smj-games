@@ -407,3 +407,23 @@ describe('de nieuwe spelletjes: kassa, ijsjes, kaartjes, afval, warm of koud en 
     expect(scrub(1, 0.05)).toBeGreaterThan(0.8);
   });
 });
+
+describe('de opmaak van de puzzeltjes', () => {
+  it('elke naam in minigame.css krijgt maar op één plek zijn gewone opmaak (anders verstoort het ene puzzeltje het andere)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync(new URL('./minigame.css', import.meta.url), 'utf8');
+    const names: string[] = [];
+    let inMedia = false;
+    for (const line of css.split('\n')) {
+      if (line.startsWith('@media')) inMedia = true;
+      else if (inMedia && line.startsWith('}')) inMedia = false;
+      else if (!inMedia) {
+        const m = /^(\.mg-[a-z0-9-]+) \{/.exec(line);
+        if (m) names.push(m[1]);
+      }
+    }
+    const twice = names.filter((n, i) => names.indexOf(n) !== i);
+    expect(twice).toEqual([]);
+    expect(names).toContain('.mg-sum');
+  });
+});
