@@ -27,6 +27,7 @@ const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const LABELS: Record<MiniKind, string> = {
   sum: 'Som', count: 'Tellen', more: 'De meeste', spell: 'Woord', order: 'Volgorde', memory: 'Memory', odd: 'Hoort er niet bij', pattern: 'Rijtje',
   shadow: 'Schaduw', eat: 'Wat eet het', bed: 'Wie slaapt hier', sound: 'Geluid', guess: 'Raden',
+  pay: 'Kassa', scoops: 'IJsjes', tickets: 'Kaartjes', sort: 'Afval', climate: 'Warm of koud', tank: 'Aquarium',
 };
 /** De plaatjes van een evenement, om te zien hoe een puzzel er dan uitziet ('' is: de gewone dingen). */
 const THEMES: Record<string, IconId[]> = {

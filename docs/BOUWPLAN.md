@@ -154,7 +154,7 @@ Een kind mag zich niet opgejaagd voelen. Daarom:
 - Dezelfde melding komt pas na drie minuten terug; "de gasten vervelen zich" en "iemand vraagt om iets wat je niet verkoopt" na vijf.
 - "Er is een jong geboren" en "verhuist naar een andere dierentuin" hoor je hooguit eens in de twee minuten; het hartje en de naam boven het dier zie je elke keer.
 - Een dier wordt pas na zes minuten zonder zorg opgehaald (was tweeënhalve minuut); het wolkje kleurt na tweeënhalve minuut oranje.
-- Buiten de levels die erom vragen wordt een dier eens in de drie tot vijf minuten ziek en ontsnapt er eens in de vijf tot zeven minuten een.
+- Buiten de levels die erom vragen wordt een dier eens in de drie tot vijf minuten ziek en ontsnapt er eens in de vijf tot zeven minuten een. Dat ontsnappen gaat sneller als er iets mis is: is er een dier niet blij (bijvoorbeeld in een te klein verblijf), dan eens in de drie tot vier minuten; staat er een dier achter het verkeerde hek, dan eens in de anderhalve tot twee minuten; en is er een hek helemaal kapot, dan al binnen een minuut of anderhalf (`ESCAPE_SAD`, `ESCAPE_WRONG` en `ESCAPE_BROKEN` in game.ts). Een dier in een verblijf met een kapot hek is dan altijd aan de beurt (ook als het verder blij is) en loopt door het gat naar buiten. Een kapot hek dus snel maken, of een klusser aannemen.
 - Het praatvenster schudt niet meer bij een dringende melding en het rode wolkje pulseert langzaam.
 
 Ook wachten hoort bij rust: vraagt een level om iets te verkopen (bijvoorbeeld vier knuffels), dan krijgen gasten daar drie keer zo snel zin in. Het level met de knuffels duurde bij de proefspeler eerst tot bijna tien minuten, nu drie. En vraagt een level om een ziek of ontsnapt dier, dan hoef je daar hooguit een minuut op te wachten.
@@ -262,7 +262,7 @@ Als vuistregel heb je per 10 gasten een eetkraam en een drinkkraam nodig, per 8 
 - Een voerbak of slaapplek kost 1; een bankje, bloembak of afvalbak 2. Een eetkraam of drinkkraam kost 4, een wc 5, een speeltuin 6, een ijskraam 8, een ballonnenkraam 12, een hoedjeskraam 14, een knuffelkraam 16, een fontein 30, een draaimolen 60. Speelgoed of een plant in een verblijf kost 2. Een voerder of schoonmaker kost 1 munt loon per uur (twee minuten). Hekken en ondergrond zijn gratis.
 - Dieren worden per wereld duurder, zodat je moet sparen: boerderij 2 tot 6, savanne 8 tot 28, jungle 14 tot 40, ijs en bergen 15 tot 45, verre landen 16 tot 50. Laat in het spel komen er tientallen munten per minuut binnen; voor twee dure dieren spaar je dan een minuut of twee.
 - Weghalen geeft de helft terug (naar beneden afgerond): een kraam met de gum, een dier dat je laat verhuizen. Een jong dat in het park geboren is, levert 1 munt op.
-- Een blij paar krijgt om de anderhalve minuut een jong. Zijn er al twee jongen, dan verhuist de oudste naar een andere dierentuin en krijg je 2 munten.
+- Een blij paar krijgt eens in de vijf minuten een jong (`BIRTH_SECONDS` en `BIRTH_REST` in game.ts). Vraagt het level om jongen (een aantal jongen, of een jong van een bepaalde soort), dan gaat het sneller: eens in de anderhalve minuut (`BIRTH_FOR_GOAL`), zodat dat doel niet lang duurt. Zijn er al twee jongen, dan verhuist de oudste naar een andere dierentuin en krijg je 2 munten.
 - Terugverdienen: heeft het park net veel uitgegeven, dan krijgen gasten wat sneller trek. Zo is een aankoop binnen een paar minuten terugverdiend, zolang de gasten tevreden zijn.
 
 ## De knoppenbalk in groepjes
@@ -939,7 +939,7 @@ De wc en de schuilhut zijn niet veranderd (2 bij 2). Leeg bewegen de toestellen 
 
 ### Puzzeltjes met plaatjes
 
-De puzzeltjes bij de evenementen waren vooral cijfers. Nu zijn er dertien soorten, bijna allemaal met plaatjes (`minigame.ts`, `miniask.ts`):
+De puzzeltjes bij de evenementen waren vooral cijfers. Nu zijn er dertien soorten (sinds 29 november negentien, zie verderop), bijna allemaal met plaatjes (`minigame.ts`, `miniask.ts`):
 
 - **Nieuw:** tellen (tik de dingen aan om mee te tellen), waar zijn de meeste, memory, wat hoort er niet bij, wat komt er daarna, van welk dier is deze schaduw, wat eet dit dier, wie slaapt hier, en welk dier maakt dit geluid.
 - **Vernieuwd:** een som staat er nu met stapeltjes dingen die je kunt tellen (appels, munten, kisten, dieren uit het park), en op volgorde zetten gaat met groepjes plaatjes.
@@ -1115,6 +1115,29 @@ Alles onder de knop Park heeft een ronde gekregen: meer detail en vollere vormen
 - **Tweede ronde voor groen en bloemen:** blad heeft nu drie tinten: naast `LEAF_MAT` en `LEAF2` een lichte `LEAF3` voor de plekken waar de zon op valt (kleurt ook mee met de seizoenen). De loofboom heeft twee onderdelen erbij: lichte plekken en plukjes blad (`TREE_LIGHTS`) en appels (`TREE_APPLES`); de helft van de bomen draagt appels (`varyTree`). De den heeft een tweede onderdeel met de lichtere bovenkant van elke laag (`PINE_TIERS`, `PINE_TIPS`). De kersenboom heeft bijna witte bloesems over de hele kruin (`CHERRY_BLOBS`, `CHERRY_C`). Heg en buxus hebben lichte plekken, de bloemenboog is voller met meer bloemen en donker blad erachter. Rozen: lichte blaadjes, knopjes en witte bloemetjes langs de rand. Tulpen: een derde rij (roze en wit), blauwe druifjes en groen ertussen. Zonnebloemen: goudsbloemen aan de voet. Paddenstoelen: madeliefjes. De nummers in `TREE_LOOK` zijn daarop aangepast. De boom en de den in de verblijven (natuur) delen deze modellen.
 - **Derde ronde, minder hoekig en bollerig:** de tweede ronde (drie tinten bollen, `LEAF3`, `TREE_LIGHTS`, `PINE_TIPS`) is hierdoor vervangen. Kruinen, struiken, de heg en de bloemenboog zijn geen losse bollen of blokken meer, maar één zachte vorm met bobbels van blad. Het licht en donker zit in de vorm zelf: de kleur per hoekpunt (`leafShade`), maal de kleur van een materiaal van `leafMat` (`CROWN_MAT`, `BUSH_MAT`, `PINE_MAT`, `CHERRY_MAT`), dat net als het andere blad meekleurt met de seizoenen. De bouwstenen: `canopyShape` en `canopy` (bollen die in elkaar overlopen, van buiten naar binnen afgetast), `lathe` (een omwentelingsvorm met bobbels), `leafVine` (een slinger van blad langs een rij punten) en `hedgeGeo`. De loofboom is nu stam, kruin en appels (`TREE_LOOK` aangepast; de helft van de bomen draagt appels); de den bestaat uit rokken met een golvende rand; de kersenboom heeft één roze kruin met bloesem erop; de buxus is een geknipte kegel met een spiraal; de heg is een lange rug die aansluit op de heg ernaast; de bloemenboog heeft een slinger met bloemen erop (`ARCH_VINE`). De perkjes zijn een ovaal bergje aarde met een rand van laag groen (`flowerBed`, `bedRim`) in plaats van planken, en de bloemen zijn rond: `flower`, `rose`, `tulip`, `petal`, `longLeaf`. Nog wel van bollen of hoekig: palm, bamboe, cactus, paddenstoelen, pompoenen, de bloembak en de struikjes bij de wc.
 - **Niet aangepast:** vijver, waterput, vogelbadje, pomp, vlag (alleen ringen), bloemenboog, tuinlampje, fakkel, lichtjespaal, gastenboek, picknicktafel, paraplubak en de rest van het kleine spul.
+
+## Zes nieuwe spelletjes, minder jongen en eerder ontsnappen (29 november 2026)
+
+### Zes nieuwe puzzeltjes
+
+Bij de kaartjes van de evenementen zijn zes spelletjes gekomen (`minigame.ts`; de regels en getallen staan in `miniask.ts`, met tests). Ze werken zoals de andere puzzeltjes: drie vragen, een ster per vraag die in één keer goed is, wegklikken mag altijd. Wie om hulp vroeg leest de uitleg voor, en elk spelletje heeft een eigen vraag, een eigen goed en fout (`EVENT_SAYS`) en een eigen naam op het kaartje (`label` bij het puzzeltje in `game.ts`). Los uitproberen kan op `minispel.html`.
+
+- **Betalen** (`pay`, bij de kassier): bovenaan wat een gast koopt met een prijskaartje (het getal en zoveel muntjes). Tik op de munt: hij valt in het bakje, dat meetelt. Te veel past niet (de munt stuitert terug), een munt in het bakje aantikken haalt hem eruit. Eerst 2 tot 4 munten, dan 3 tot 6, en bij de laatste vraag 5 tot 8 met een grote munt die twee telt (`PAY`).
+- **Kaartjes knippen** (`tickets`, bij de kassier en bij een klas die in de rij staat): bovenaan de attractie met haar kaartje, daaronder een rij gasten met kaartjes. Knip alleen die van dezelfde kleur. Elke kleur heeft ook een eigen vorm (hartje, ster, rondje, driehoek), zodat het ook zonder kleuren zien lukt (`TICKETS`).
+- **IJsje maken** (`scoops`, bij een feestje): links het ijsje dat de jarige wil, rechts een lege horen. Tik de bakken in de goede volgorde aan, van onder naar boven; bij een verkeerde bak knippert het bolletje dat je zoekt. Twee, drie en dan vier bolletjes (`SCOOPS`).
+- **Afval sorteren** (`sort`, bij de burgemeester en bij een klas): steeds één ding (krant, doos, papieren zak, fles, zak chips, bekertje, klokhuis, bananenschil, wortel) en drie bakken met een plaatje erop: papier, plastic en groente en fruit. Het ding vliegt in de bak en de klep gaat open (`WASTE`).
+- **Warm of koud** (`climate`, bij de verzorger, de beroemde gast, de burgemeester en de klas): steeds één dier, en de warmtelamp of het ijsblok. Dezelfde dieren als in het spel (`CLIMATE`), en er zit altijd minstens een van elk bij. Pas als je de warmtelamp en het ijsblok kent (`FEATURE.climate`).
+- **Aquarium poetsen** (`tank`, bij de verzorger): een bak met vissen die rondzwemmen, waterplanten en zand. Veeg de groene plekken alg van het glas (het doekje gaat met je vinger mee; drie tikjes op een plek kan ook) en tik op het afval in het water, dan vist het netje het eruit. Fout gaan kan niet. Alleen als er een aquarium met dieren is.
+- Een zevende spelletje, een jong bij zijn moeder brengen, is weer weggehaald: het jong is hetzelfde model als de moeder, alleen kleiner, en dan is het te makkelijk.
+- Welke puzzeltjes nu kunnen, staat in `miniFits` in `game.ts` (zonder geluid geen geluidspuzzel, warm of koud vanaf de warmtelamp, het aquarium alleen met een aquarium).
+
+### Minder jongen
+
+Een blij paar krijgt eens in de vijf minuten een jong in plaats van om de anderhalve minuut (`BIRTH_SECONDS` en `BIRTH_REST`). Vraagt het level om jongen, dan gaat het zoals vroeger (`BIRTH_FOR_GOAL`, `birthPace`).
+
+### Eerder ontsnappen bij een kapot hek
+
+Is een hek helemaal kapot, dan ontsnapt er binnen ongeveer een minuut een dier uit dat verblijf (`ESCAPE_BROKEN`), ook als het verder blij is, en het loopt door het gat naar buiten. Een dier dat niet blij is (bijvoorbeeld in een te klein verblijf) laat de volgende ontsnapping ook wat eerder komen: eens in de drie tot vier minuten in plaats van vijf tot zeven (`ESCAPE_SAD`). Zie ook de regel bij 'Rust' bovenaan.
 
 ## Bekende zwakke punten van de modellen
 

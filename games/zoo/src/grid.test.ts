@@ -859,6 +859,8 @@ describe('ontsnappen', () => {
       expect(escapeChance(sp, false, false)).toBeLessThan(1);
       expect(escapeChance(sp, false, true)).toBeLessThan(0.05);
       expect(escapeChance(sp, false, true)).toBeGreaterThan(0);
+      // een kapot hek: een gat in het verblijf, daar loopt ook een blij dier door
+      expect(escapeChance(sp, false, true, true)).toBe(1);
     }
   });
 

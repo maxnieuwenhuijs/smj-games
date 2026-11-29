@@ -1,24 +1,29 @@
-// Puzzeltjes die over het park heen komen als een schoolklas of een gast om hulp vraagt. Er zijn dertien soorten:
+// Puzzeltjes die over het park heen komen als een schoolklas of een gast om hulp vraagt. Er zijn negentien soorten:
 // een som onder de tien, tellen, waar zijn de meeste, een woord van drie letters leggen, dingen op volgorde zetten,
 // memory, wat hoort er niet bij, wat komt er daarna, van welk dier is deze schaduw, wat eet dit dier, wie slaapt hier,
-// welk dier maakt dit geluid, en het lievelingsdier van een gast raden aan de hand van een paar hints.
+// welk dier maakt dit geluid, het lievelingsdier van een gast raden aan de hand van een paar hints, betalen met
+// munten, een ijsje stapelen, kaartjes knippen, afval sorteren, warm of koud en het aquarium poetsen.
 // Bijna alles gaat met plaatjes: de dingen van het evenement (kisten, munten, ballonnen) of de dieren uit het park.
 // Het spel roept playMini aan en hoort via onDone hoe het ging. Wegklikken met het kruisje mag altijd.
 // Welke som, welk rijtje en welke dieren er komen, staat in miniask.ts (zonder scherm, met tests).
 import './minigame.css';
 import { t } from '@smj/shared';
 import { sfx } from './audio';
-import { SPECIES, type SpeciesId } from './data';
+import { AQUATIC, CLIMATE, SPECIES, type SpeciesId } from './data';
 import { ICON_IDS, icon, type IconId } from './icons';
 import {
-  COUNT_MAX, EAT_CLEAR, MORE_GRID, SHADOW_CLEAR, SOUND_CLEAR, answersNear, askPool, bedChoices, dealPairs, eatChoices, freshOf, makeCount, makeMore, makeOdd, makePattern, makeSum,
-  memoryClean, memoryPairs, scatter, shadowChoices, soundChoices, sumKey, unseen,
+  BINS, CLIMATE_CLEAR, COUNT_MAX, EAT_CLEAR, FLAVORS, MORE_GRID, SHADOW_CLEAR, SOUND_CLEAR, TANK, TICKETS, WASTE, answersNear, askPool, bedChoices, coinFits, dealPairs, eatChoices,
+  freshOf, makeClimate, makeCount, makeMore, makeOdd, makePattern, makePrice, makeScoops, makeSum, makeTank, makeTickets, makeWaste, memoryClean, memoryPairs, scatter,
+  scrub, shadowChoices, soundChoices, sumKey, unseen, type Bin, type Spot,
 } from './miniask';
 import { speciesIcon } from './models';
 
-export type MiniKind = 'sum' | 'count' | 'more' | 'spell' | 'order' | 'memory' | 'odd' | 'pattern' | 'shadow' | 'eat' | 'bed' | 'sound' | 'guess';
+export type MiniKind = 'sum' | 'count' | 'more' | 'spell' | 'order' | 'memory' | 'odd' | 'pattern' | 'shadow' | 'eat' | 'bed' | 'sound' | 'guess'
+  | 'pay' | 'scoops' | 'tickets' | 'sort' | 'climate' | 'tank';
 /** Alle soorten puzzeltjes op een rij (voor de proefpagina). */
-export const MINI_KINDS: MiniKind[] = ['sum', 'count', 'more', 'spell', 'order', 'memory', 'odd', 'pattern', 'shadow', 'eat', 'bed', 'sound', 'guess'];
+export const MINI_KINDS: MiniKind[] = [
+  'sum', 'count', 'more', 'spell', 'order', 'memory', 'odd', 'pattern', 'shadow', 'eat', 'bed', 'sound', 'guess', 'pay', 'scoops', 'tickets', 'sort', 'climate', 'tank',
+];
 export interface MiniResult { won: boolean; right: number; rounds: number; skipped: boolean }
 export interface MiniOptions {
   kind: MiniKind;
@@ -177,6 +182,8 @@ const ARROW = '<path d="M46 22 H80 M70 12 L82 22 L70 32" fill="none" stroke="#3a
 /** Van klein naar groot: een klein rondje, een pijl, een groot rondje. */
 const HINT_SIZE = `<svg viewBox="0 0 132 44" aria-hidden="true"><circle cx="22" cy="22" r="7" fill="#4a90e2"/>${ARROW}<circle cx="110" cy="22" r="19" fill="#4a90e2"/></svg>`;
 /** Van weinig naar veel: één stip, een pijl, vijf stippen. */
+/** Een pijl naar rechts: van het plaatje naar wat je zelf maakt. */
+const ARROW_SVG = `<svg class="mg-arrow" viewBox="40 6 46 32" aria-hidden="true">${ARROW}</svg>`;
 const HINT_COUNT =
   `<svg viewBox="0 0 132 44" aria-hidden="true"><circle cx="22" cy="22" r="6" fill="#f08a2c"/>${ARROW}` +
   '<g fill="#f08a2c"><circle cx="98" cy="10" r="6"/><circle cx="122" cy="10" r="6"/><circle cx="110" cy="22" r="6"/><circle cx="98" cy="34" r="6"/><circle cx="122" cy="34" r="6"/></g></svg>';
@@ -718,10 +725,338 @@ function guessRound(s: Session): void {
     });
 }
 
+// ------------------------------------------------------------ de kassa
+/** Wat een gast koopt: iets uit het park dat je meteen herkent. */
+const PAY_THINGS: IconId[] = ['icecream', 'lolly', 'balloon_red', 'juice', 'fries', 'hotdog', 'hat_party', 'cake'];
+
+/**
+ * Betalen: bovenaan wat de gast koopt met het prijskaartje (het getal en zoveel muntjes). Tik op de munt: hij valt in het
+ * bakje en het bakje telt mee. Te veel past niet (de munt stuitert terug); een munt in het bakje aantikken haalt hem
+ * eruit. Precies genoeg: klaar. Bij de laatste vraag is er ook een grote munt die twee telt.
+ */
+function payRound(s: Session): void {
+  const { price, twos } = unseen(() => makePrice(s.round), q => `p${q.price}${q.twos}`, s.seen);
+  const fresh = PAY_THINGS.filter(k => !s.seen.has(k));
+  const goods = pick(fresh.length ? fresh : PAY_THINGS);
+  s.seen.add(goods);
+  const coin = icon('coin');
+  show(
+    t(twos ? 'mini.pay.two' : 'mini.pay'),
+    `<div class="mg-shop"><span class="mg-goods">${icon(goods)}</span><span class="mg-tag"><b>${price}</b>${pile(coin, price, 's')}</span></div>` +
+      `<div class="mg-dish"><span class="mg-paid"></span><b class="mg-sum">0</b></div>` +
+      `<div class="mg-row"><button class="mg-btn mg-coin" type="button" data-v="1">${coin}</button>` +
+      (twos ? `<button class="mg-btn mg-coin two" type="button" data-v="2">${coin}<b>2</b></button>` : '') +
+      '</div>',
+  );
+  let paid = 0;
+  const dish = part('mg-paid'), sum = part('mg-sum'), tray = part('mg-dish');
+  const count = (): void => {
+    sum.textContent = String(paid);
+    sum.classList.toggle('ok', paid === price);
+  };
+  for (const b of buttons())
+    b.addEventListener('click', () => {
+      if (s.busy) return;
+      const v = Number(b.dataset.v);
+      if (!coinFits(paid, v, price)) {
+        miss(s, b, 'oops');
+        tray.classList.remove('full');
+        void tray.offsetWidth;
+        tray.classList.add('full');
+        return;
+      }
+      paid += v;
+      const c = document.createElement('i');
+      c.className = `mg-paidcoin${v === 2 ? ' two' : ''}`;
+      c.dataset.v = String(v);
+      c.innerHTML = v === 2 ? `${coin}<b>2</b>` : coin;
+      dish.append(c);
+      count();
+      sfx('coin', { volume: 0.5, rate: 1 + paid * 0.05, every: 0.03 });
+      if (paid === price) roundDone(s);
+    });
+  // een munt uit het bakje terugpakken
+  dish.addEventListener('click', e => {
+    const c = (e.target as Element).closest<HTMLElement>('.mg-paidcoin');
+    if (!c || s.busy) return;
+    paid -= Number(c.dataset.v);
+    c.remove();
+    count();
+    sfx('place', { volume: 0.4, rate: 0.8 });
+  });
+}
+
+// ------------------------------------------------------------ ijsjes stapelen
+/** Een ijsje: de horen met de bolletjes erop (van onder naar boven). `slots`: zoveel plekjes, de lege als stippellijn. */
+function coneHtml(scoops: number[], slots: number, cls = ''): string {
+  let balls = '';
+  for (let i = 0; i < slots; i++) {
+    const f = FLAVORS[scoops[i]];
+    balls += f ? `<i style="--c:${f.color};--d:${f.shade}"></i>` : '<i class="empty"></i>';
+  }
+  return `<span class="mg-cone ${cls}"><span class="mg-balls">${balls}</span><span class="mg-wafer"></span></span>`;
+}
+
+/**
+ * IJsjes: links het plaatje van het ijsje dat het kind wil, rechts een lege horen. Tik de bakken in de goede volgorde
+ * aan (van onder naar boven): het bolletje springt op de horen. De verkeerde bak schudt, en het bolletje dat je zoekt
+ * op het plaatje knippert even.
+ */
+function scoopsRound(s: Session): void {
+  const { order, tubs } = unseen(() => makeScoops(s.round), q => `i${q.order.join('')}`, s.seen);
+  show(
+    t('mini.scoops'),
+    `<div class="mg-ices"><span class="mg-order">${coneHtml(order, order.length, 'small')}</span>${ARROW_SVG}<span class="mg-build">${coneHtml([], order.length)}</span></div>` +
+      `<div class="mg-row">${tubs.map(k => `<button class="mg-btn mg-tub" type="button" data-v="${k}" style="--c:${FLAVORS[k].color};--d:${FLAVORS[k].shade}"><i></i><span></span></button>`).join('')}</div>`,
+  );
+  let pos = 0;
+  const want = (): HTMLElement => root!.querySelectorAll<HTMLElement>('.mg-order .mg-balls i')[pos];
+  for (const b of buttons())
+    b.addEventListener('click', () => {
+      if (s.busy) return;
+      if (Number(b.dataset.v) !== order[pos]) {
+        miss(s, b, 'oops');
+        const w = want();
+        w.classList.remove('look');
+        void w.offsetWidth;
+        w.classList.add('look');
+        return;
+      }
+      const slot = root!.querySelectorAll<HTMLElement>('.mg-build .mg-balls i')[pos];
+      slot.className = 'drop';
+      slot.style.setProperty('--c', FLAVORS[order[pos]].color);
+      slot.style.setProperty('--d', FLAVORS[order[pos]].shade);
+      pos++;
+      sfx('place', { volume: 0.6, rate: 1 + pos * 0.1 });
+      if (pos === order.length) roundDone(s);
+    });
+}
+
+// ------------------------------------------------------------ kaartjes knippen
+const SHAPES: Record<string, string> = {
+  heart: '<path d="M31 33 C20 26 16 20 20 15.5 C23 12 28 13 31 17 C34 13 39 12 42 15.5 C46 20 42 26 31 33Z" fill="#fff"/>',
+  star: '<path d="M31 11 L34.5 19.5 L43.5 20 L36.5 25.8 L39 34.5 L31 29.6 L23 34.5 L25.5 25.8 L18.5 20 L27.5 19.5Z" fill="#fff"/>',
+  circle: '<circle cx="31" cy="23" r="10" fill="#fff"/>',
+  triangle: '<path d="M31 12 L42 33 L20 33Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>',
+};
+/** Een kaartje: de kleur met een eigen vorm erop, en rechts het stukje dat eraf geknipt wordt. */
+function ticketSvg(k: number): string {
+  const c = TICKETS[k];
+  return (
+    '<svg class="mg-ticket" viewBox="0 0 80 46" aria-hidden="true">' +
+    `<path d="M5 3 H75 a2 2 0 0 1 2 2 V17 a6 6 0 0 0 0 12 V41 a2 2 0 0 1 -2 2 H5 a2 2 0 0 1 -2 -2 V29 a6 6 0 0 0 0 -12 V5 a2 2 0 0 1 2 -2Z" fill="${c.color}" stroke="${c.shade}" stroke-width="3"/>` +
+    `<path d="M58 6 V40" stroke="#fff" stroke-width="2.5" stroke-dasharray="3 3" opacity=".8"/>${SHAPES[c.shape]}<circle cx="68" cy="23" r="3.5" fill="#fff" opacity=".7"/></svg>`
+  );
+}
+
+/**
+ * Kaartjes knippen: bovenaan de attractie met het kaartje dat erbij hoort. Daaronder een rij gasten met hun kaartje.
+ * Tik op een goed kaartje: knip, er gaat een stukje af en de gast mag erin. Een kaartje van een andere kleur schudt.
+ */
+function ticketsRound(s: Session): void {
+  const { want, row } = unseen(() => makeTickets(s.round), q => `t${q.want}${q.row.join('')}`, s.seen);
+  const ride = pick<IconId>(['carousel', 'ferris', 'coaster', 'swinger', 'flume', 'train']);
+  show(
+    t('mini.tickets'),
+    `<div class="mg-gate"><span class="mg-ride">${icon(ride)}</span><span class="mg-want">${ticketSvg(want)}</span></div>` +
+      `<div class="mg-row mg-queue">${row.map((k, i) => `<button class="mg-btn mg-pass" type="button" data-i="${i}">${icon('guest')}${ticketSvg(k)}</button>`).join('')}</div>`,
+  );
+  let left = row.filter(k => k === want).length;
+  for (const b of buttons())
+    b.addEventListener('click', () => {
+      if (s.busy || b.classList.contains('cut')) return;
+      if (row[Number(b.dataset.i)] !== want) {
+        b.disabled = true;
+        return miss(s, b, 'no');
+      }
+      b.classList.add('cut');
+      b.disabled = true;
+      left--;
+      sfx('place', { volume: 0.6, rate: 1.4 });
+      if (!left) roundDone(s);
+    });
+}
+
+// ------------------------------------------------------------ afval sorteren
+/** Het afval, getekend. */
+const WASTE_SVG: Record<string, string> = {
+  newspaper:
+    '<rect x="8" y="10" width="32" height="28" rx="2" fill="#f2f2ee" stroke="#9aa0a6" stroke-width="2"/><rect x="12" y="14" width="11" height="9" fill="#9fb8d8"/>' +
+    '<path d="M26 15 H36 M26 19 H36 M26 23 H36 M12 27 H36 M12 31 H36 M12 35 H30" stroke="#9aa0a6" stroke-width="2"/>',
+  box: '<path d="M8 18 L24 12 L40 18 V36 L24 42 L8 36Z" fill="#d5a46a" stroke="#a87a43" stroke-width="2" stroke-linejoin="round"/><path d="M8 18 L24 24 L40 18 M24 24 V42" fill="none" stroke="#a87a43" stroke-width="2"/><path d="M8 18 L3 12 L19 7 L24 12" fill="#e2b77e" stroke="#a87a43" stroke-width="2" stroke-linejoin="round"/>',
+  paperbag: '<path d="M12 14 H36 L38 42 H10Z" fill="#d9b382" stroke="#a8814f" stroke-width="2" stroke-linejoin="round"/><path d="M12 14 L15 8 H33 L36 14" fill="#c9a06a" stroke="#a8814f" stroke-width="2" stroke-linejoin="round"/><path d="M19 20 a5 5 0 0 0 10 0" fill="none" stroke="#a8814f" stroke-width="2"/>',
+  bottle: '<rect x="20" y="4" width="8" height="6" rx="1.5" fill="#3d8be0"/><path d="M20 10 H28 V14 C34 16 34 20 34 24 V40 a3 3 0 0 1 -3 3 H17 a3 3 0 0 1 -3 -3 V24 C14 20 14 16 20 14Z" fill="#cfe8fb" stroke="#79b4e6" stroke-width="2"/><rect x="14" y="24" width="20" height="9" fill="#7ec8f0"/>',
+  crisps: '<path d="M11 8 L37 8 L35 13 C38 22 38 30 35 37 L37 42 L11 42 L13 37 C10 30 10 22 13 13Z" fill="#e8574c" stroke="#b33c33" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="25" r="7" fill="#ffd23f"/><path d="M11 8 H37 M11 42 H37" stroke="#b33c33" stroke-width="3" stroke-dasharray="2 2"/>',
+  cup: '<path d="M13 14 H35 L32 43 H16Z" fill="#fff" stroke="#9aa0a6" stroke-width="2" stroke-linejoin="round"/><path d="M14.5 24 H33.5 M15.3 32 H32.7" stroke="#f08a2c" stroke-width="4"/><rect x="11" y="10" width="26" height="5" rx="2" fill="#dfe4e8" stroke="#9aa0a6" stroke-width="2"/><path d="M26 10 L30 2" stroke="#e0584f" stroke-width="3" stroke-linecap="round"/>',
+  apple: '<path d="M16 8 C16 4 32 4 32 8 C32 13 27 15 26 20 V28 C27 33 33 35 33 40 C33 45 15 45 15 40 C15 35 21 33 22 28 V20 C21 15 16 13 16 8Z" fill="#fbf1d0" stroke="#d9c38c" stroke-width="2"/><path d="M16 8 C16 4 32 4 32 8 C29 10 19 10 16 8Z M15 40 C15 45 33 45 33 40 C29 38 19 38 15 40Z" fill="#e0584f"/><path d="M24 5 L25 0" stroke="#7a5230" stroke-width="2.5" stroke-linecap="round"/>',
+  banana: '<path d="M24 22 C20 30 13 36 7 38 C14 33 18 27 20 20Z" fill="#ffd23f" stroke="#c9a020" stroke-width="2" stroke-linejoin="round"/><path d="M24 22 C28 30 35 36 41 38 C34 33 30 27 28 20Z" fill="#ffd23f" stroke="#c9a020" stroke-width="2" stroke-linejoin="round"/><path d="M22 20 C22 30 24 38 24 44 C26 38 26 30 26 20Z" fill="#fbe27a" stroke="#c9a020" stroke-width="2" stroke-linejoin="round"/><rect x="21" y="8" width="6" height="13" rx="2.5" fill="#ffd23f" stroke="#c9a020" stroke-width="2"/><rect x="22.5" y="4" width="3" height="5" fill="#6b4a2a"/>',
+  carrot: '<path d="M18 16 C24 14 30 16 30 20 L22 44 C20 46 19 45 19 43Z" fill="#f08a2c" stroke="#c8681b" stroke-width="2" stroke-linejoin="round"/><path d="M21 24 L25 25 M20 31 L23 32" stroke="#c8681b" stroke-width="2" stroke-linecap="round"/><path d="M24 16 C22 10 18 6 15 5 M25 16 C26 9 26 5 25 2 M26 16 C30 10 34 8 37 8" stroke="#5aa83a" stroke-width="3.5" fill="none" stroke-linecap="round"/>',
+};
+const wasteSvg = (k: string): string => `<svg class="mg-waste" viewBox="0 0 48 48" aria-hidden="true">${WASTE_SVG[k]}</svg>`;
+/** Elke bak met zijn kleur en een plaatje van wat erin hoort. */
+const BIN_LOOK: Record<Bin, { color: string; shade: string; show: string }> = {
+  paper: { color: '#4a90e2', shade: '#2f6fb8', show: 'newspaper' },
+  plastic: { color: '#f08a2c', shade: '#c8681b', show: 'bottle' },
+  green: { color: '#6cc04a', shade: '#4f9a35', show: 'apple' },
+};
+function binSvg(bin: Bin): string {
+  const b = BIN_LOOK[bin];
+  return (
+    '<svg class="mg-bin" viewBox="0 0 64 72" aria-hidden="true">' +
+    `<path d="M10 20 H54 L50 68 a3 3 0 0 1 -3 3 H17 a3 3 0 0 1 -3 -3Z" fill="${b.color}" stroke="${b.shade}" stroke-width="3" stroke-linejoin="round"/>` +
+    `<g class="mg-lid"><rect x="6" y="11" width="52" height="10" rx="4" fill="${b.shade}"/><rect x="25" y="5" width="14" height="8" rx="3" fill="none" stroke="${b.shade}" stroke-width="3"/></g>` +
+    `<circle cx="32" cy="45" r="16" fill="#fff" opacity=".92"/><svg x="18" y="31" width="28" height="28" viewBox="0 0 48 48">${WASTE_SVG[b.show]}</svg></svg>`
+  );
+}
+
+/**
+ * Een paar dingen na elkaar, met een paar knoppen om uit te kiezen (afval sorteren, warm of koud). Bovenaan steeds één
+ * ding groot; tik op de goede knop en het vliegt die kant op. Een verkeerde knop schudt. Alles weg: de vraag is klaar.
+ */
+function oneByOne(s: Session, title: string, items: { html: string; answer: number }[], options: { html: string; cls?: string }[], rowCls: string): void {
+  show(
+    title,
+    `<div class="mg-up"><span class="mg-item"></span><span class="mg-left"></span></div>` +
+      `<div class="mg-row ${rowCls}">${options.map((o, i) => `<button class="mg-btn ${o.cls ?? ''}" type="button" data-i="${i}">${o.html}<span class="mg-got"></span></button>`).join('')}</div>`,
+  );
+  let pos = 0;
+  const item = part('mg-item'), left = part('mg-left');
+  const next = (): void => {
+    // een knop die net fout was, is bij het volgende ding weer gewoon
+    for (const b of buttons()) b.classList.remove('no');
+    item.className = 'mg-item';
+    item.innerHTML = items[pos].html;
+    left.innerHTML = items.slice(pos + 1).map(it => `<i>${it.html}</i>`).join('');
+  };
+  next();
+  for (const b of buttons())
+    b.addEventListener('click', () => {
+      if (s.busy || item.classList.contains('fly')) return;
+      const i = Number(b.dataset.i);
+      if (i !== items[pos].answer) return miss(s, b, 'no');
+      // het ding vliegt naar de knop, en komt er klein onder te liggen
+      const from = item.getBoundingClientRect(), to = b.getBoundingClientRect();
+      item.style.setProperty('--dx', `${to.left + to.width / 2 - (from.left + from.width / 2)}px`);
+      item.style.setProperty('--dy', `${to.top + to.height / 2 - (from.top + from.height / 2)}px`);
+      item.classList.add('fly');
+      b.classList.remove('gulp');
+      void b.offsetWidth;
+      b.classList.add('gulp');
+      b.querySelector('.mg-got')!.insertAdjacentHTML('beforeend', `<i>${items[pos].html}</i>`);
+      sfx('place', { volume: 0.6, rate: 1 + pos * 0.08 });
+      pos++;
+      if (pos === items.length) return roundDone(s);
+      later(s, 380, next);
+    });
+}
+
+/** Afval sorteren: steeds één ding, en drie bakken met een plaatje erop. Tik op de bak waar het in hoort. */
+function sortRound(s: Session): void {
+  const items = makeWaste(s.round);
+  oneByOne(s, t('mini.sort'), items.map(k => ({ html: wasteSvg(k), answer: BINS.indexOf(WASTE[k]) })), BINS.map(bin => ({ html: binSvg(bin), cls: 'mg-binbtn' })), 'mg-bins');
+}
+
+// ------------------------------------------------------------ warm of koud
+/** Warm of koud: steeds één dier, en twee knoppen: de warmtelamp en het ijsblok. Tik op wat dit dier wil. */
+function climateRound(s: Session): void {
+  const pool = CLIMATE_CLEAR.filter(hasPicture);
+  const list = makeClimate(s.round, pool, s.seen);
+  if (!list.length) return eatRound(s);
+  oneByOne(
+    s, t('mini.climate'), list.map(sp => ({ html: speciesIcon(sp), answer: CLIMATE[sp] === 'lamp' ? 0 : 1 })),
+    [{ html: icon('lamp'), cls: 'mg-warm' }, { html: icon('icebox'), cls: 'mg-cold' }], 'mg-temps',
+  );
+}
+
+// ------------------------------------------------------------ aquarium poetsen
+/**
+ * Het aquarium poetsen: een bak met water, zand, koraal en vissen die rondzwemmen. Op het glas zitten groene plekken
+ * alg: veeg ze weg met je vinger (het doekje gaat mee). In het water drijft afval: tik erop en het netje vist het eruit.
+ * Alles schoon: de vissen springen blij op. Fout gaan kan niet.
+ */
+/** Waterplanten en een roze koraaltakje op de bodem van het aquarium. */
+const WEED_SVG =
+  '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M14 60 C8 48 20 40 14 28 C10 20 16 12 14 4" stroke="#4f9a35" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+  '<path d="M26 60 C30 50 22 42 28 32 C32 24 26 18 30 10" stroke="#6cc04a" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+  '<path d="M46 60 V40 M46 48 L38 38 M46 44 L54 34 M38 38 L36 30 M54 34 L56 26" stroke="#f5879a" stroke-width="5" fill="none" stroke-linecap="round"/></svg>';
+
+function tankRound(s: Session): void {
+  const { algae, litter } = makeTank(s.round);
+  const sea = shuffle(s.park.filter(sp => (AQUATIC as string[]).includes(sp)));
+  const fish = [...sea.slice(0, 2).map(sp => speciesIcon(sp)), icon('fish'), icon('fish')].slice(0, 3);
+  const junk = shuffle(['bottle', 'crisps', 'cup']);
+  const pc = (v: number): string => `${(v * 100).toFixed(1)}%`;
+  show(
+    t('mini.tank'),
+    '<div class="mg-tank"><div class="mg-water">' +
+      fish.map((f, i) => `<span class="mg-fish f${i}">${f}</span>`).join('') +
+      `<span class="mg-sand"></span><span class="mg-coral">${WEED_SVG}</span>` +
+      litter.map((p, i) => `<button class="mg-junk" type="button" style="left:${pc(p.x)};top:${pc(p.y)}">${wasteSvg(junk[i % junk.length])}</button>`).join('') +
+      algae.map(p => `<span class="mg-algae" style="left:${pc(p.x)};top:${pc(p.y)};--dirt:1"></span>`).join('') +
+      `<span class="mg-cloth">${icon('cloth')}</span></div></div>`,
+  );
+  const water = part('mg-water'), cloth = part('mg-cloth');
+  const blobs = [...root!.querySelectorAll<HTMLElement>('.mg-algae')];
+  const dirt = algae.map(() => 1);
+  let junkLeft = litter.length, algaeLeft = algae.length, last: Spot | null = null;
+  const check = (): void => {
+    if (junkLeft || algaeLeft || s.busy) return;
+    water.classList.add('shiny');
+    roundDone(s);
+  };
+  const at = (e: PointerEvent): Spot => {
+    const r = water.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+  };
+  const rub = (p: Spot, len: number): void => {
+    cloth.style.left = pc(p.x);
+    cloth.style.top = pc(p.y);
+    cloth.classList.add('on');
+    algae.forEach((a, i) => {
+      if (dirt[i] <= 0 || Math.hypot(p.x - a.x, (p.y - a.y) * 0.75) > TANK.reach) return;
+      dirt[i] = scrub(dirt[i], len);
+      blobs[i].style.setProperty('--dirt', dirt[i].toFixed(2));
+      if (dirt[i] > 0) return;
+      blobs[i].classList.add('clean');
+      algaeLeft--;
+      sfx('place', { volume: 0.5, rate: 1.3 });
+      check();
+    });
+  };
+  water.addEventListener('pointerdown', e => {
+    if (s.busy) return;
+    last = at(e);
+    // een los tikje veegt ook een stukje: drie tikjes op een plek maken hem schoon
+    rub(last, TANK.rub * 0.34);
+  });
+  water.addEventListener('pointermove', e => {
+    if (!last || s.busy) return;
+    const p = at(e);
+    rub(p, Math.hypot(p.x - last.x, p.y - last.y));
+    last = p;
+    sfx('paint', { volume: 0.3, every: 0.3 });
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave'] as const)
+    water.addEventListener(ev, () => {
+      last = null;
+      cloth.classList.remove('on');
+    });
+  for (const j of root!.querySelectorAll<HTMLButtonElement>('.mg-junk'))
+    j.addEventListener('click', () => {
+      if (s.busy || j.classList.contains('caught')) return;
+      j.classList.add('caught');
+      j.insertAdjacentHTML('beforeend', `<span class="mg-net">${icon('net')}</span>`);
+      junkLeft--;
+      sfx('place', { volume: 0.6, rate: 0.9 });
+      check();
+    });
+}
+
 /** Bij elke soort puzzel: wat één vraag op het scherm zet. */
 const ROUNDS: Record<MiniKind, (s: Session) => void> = {
   sum: sumRound, count: countRound, more: moreRound, spell: spellRound, order: orderRound, memory: memoryRound, odd: oddRound, pattern: patternRound,
   shadow: shadowRound, eat: eatRound, bed: bedRound, sound: soundRound, guess: guessRound,
+  pay: payRound, scoops: scoopsRound, tickets: ticketsRound, sort: sortRound, climate: climateRound, tank: tankRound,
 };
 
 // ------------------------------------------------------------ voor het spel

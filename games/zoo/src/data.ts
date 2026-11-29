@@ -1147,13 +1147,13 @@ export function escapeWay(sp: SpeciesId, wrongFence: boolean): EscapeWay | null 
 }
 
 /**
- * Hoe graag een dier ontsnapt, van 0 tot 1: met het verkeerde hek altijd, een dier dat niet blij is vaak en een
- * blij dier achter het goede hek bijna nooit. Een zeedier nooit.
+ * Hoe graag een dier ontsnapt, van 0 tot 1: met het verkeerde hek of een kapot hek (een gat in het verblijf) altijd,
+ * een dier dat niet blij is vaak en een blij dier achter het goede hek bijna nooit. Een zeedier nooit.
  */
-export const ESCAPE_CHANCE = { wrong: 1, sad: 0.6, happy: 0.04 };
-export function escapeChance(sp: SpeciesId, wrongFence: boolean, happy: boolean): number {
+export const ESCAPE_CHANCE = { wrong: 1, broken: 1, sad: 0.6, happy: 0.04 };
+export function escapeChance(sp: SpeciesId, wrongFence: boolean, happy: boolean, broken = false): number {
   if (!ESCAPE_WAY[sp]) return 0;
-  return wrongFence ? ESCAPE_CHANCE.wrong : happy ? ESCAPE_CHANCE.happy : ESCAPE_CHANCE.sad;
+  return wrongFence ? ESCAPE_CHANCE.wrong : broken ? ESCAPE_CHANCE.broken : happy ? ESCAPE_CHANCE.happy : ESCAPE_CHANCE.sad;
 }
 
 /**

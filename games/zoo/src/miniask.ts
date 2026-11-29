@@ -1,6 +1,6 @@
 // De vragen van de puzzeltjes (minigame.ts), zonder scherm: welke som, hoeveel dingen, welk rijtje, welke dieren.
 // Hier staan de getallen en de rekenregels. Alles krijgt zijn toeval van buiten (`rnd`), zodat het te testen is.
-import { SPECIES, type BedKind, type FoodId, type SpeciesId } from './data';
+import { CLIMATE, SPECIES, type BedKind, type FoodId, type SpeciesId } from './data';
 
 export type Rnd = () => number;
 
@@ -236,3 +236,135 @@ function unlikeChoices(answer: SpeciesId, park: readonly string[], group: Partia
 export const soundChoices = (answer: SpeciesId, park: readonly string[], rnd: Rnd = Math.random): SpeciesId[] => unlikeChoices(answer, park, SOUND_GROUP, rnd);
 /** Van welk dier is deze schaduw: het goede dier en twee met een heel andere vorm. */
 export const shadowChoices = (answer: SpeciesId, park: readonly string[], rnd: Rnd = Math.random): SpeciesId[] => unlikeChoices(answer, park, SHADOW_GROUP, rnd);
+
+// ------------------------------------------------------------ de kassa: betalen met munten
+/**
+ * Wat iets kost, per vraag: eerst 2 tot 4 munten, dan 3 tot 6, en bij de laatste vraag 5 tot 8, met ook een grote munt
+ * die twee telt (`twos`).
+ */
+export const PAY = { prices: [[2, 4], [3, 6], [5, 8]] as [number, number][], twosFrom: 2 };
+export function makePrice(round: number, rnd: Rnd = Math.random): { price: number; twos: boolean } {
+  const [lo, hi] = PAY.prices[Math.max(0, Math.min(round, PAY.prices.length - 1))];
+  return { price: lo + int(hi - lo + 1, rnd), twos: round >= PAY.twosFrom };
+}
+/** Past er nog een munt van `coin` bij in het bakje, of wordt het dan te veel? */
+export const coinFits = (paid: number, coin: number, price: number): boolean => paid + coin <= price;
+
+// ------------------------------------------------------------ ijsjes stapelen
+/** De smaken: aardbei, vanille, chocola, munt en bosbes (kleur van het bolletje en van de bak). */
+export const FLAVORS = [
+  { id: 'strawberry', color: '#f5879a', shade: '#d9607a' },
+  { id: 'vanilla', color: '#fbe6a6', shade: '#e2c574' },
+  { id: 'chocolate', color: '#9a6240', shade: '#714328' },
+  { id: 'mint', color: '#9be0c0', shade: '#5fbf96' },
+  { id: 'blueberry', color: '#8fa8f0', shade: '#5f7fd6' },
+] as const;
+/** Hoeveel bolletjes het ijsje heeft (2, 3, 4) en uit hoeveel bakken je kiest (3, 4, 5). */
+export const SCOOPS = { scoops: [2, 3, 4], tubs: [3, 4, 5] };
+/**
+ * Een ijsje om na te maken: de smaken van onder naar boven (nummers in FLAVORS) en de bakken waaruit je kiest. Twee
+ * keer dezelfde smaak boven op elkaar mag (zo blijf je kijken), maar het hele ijsje is nooit één smaak.
+ */
+export function makeScoops(round: number, rnd: Rnd = Math.random): { order: number[]; tubs: number[] } {
+  const r = Math.max(0, Math.min(round, SCOOPS.scoops.length - 1));
+  const tubs = shuffled(FLAVORS.map((_, i) => i), rnd).slice(0, SCOOPS.tubs[r]);
+  let order: number[] = [];
+  for (let i = 0; i < 20 && new Set(order).size < 2; i++) order = Array.from({ length: SCOOPS.scoops[r] }, () => pickOf(tubs, rnd));
+  if (new Set(order).size < 2) order[0] = tubs.find(k => k !== order[1]) ?? order[0];
+  return { order, tubs };
+}
+
+// ------------------------------------------------------------ kaartjes knippen
+/** De kaartjes: elke kleur met een eigen vorm erop, zodat je ze ook zonder kleur uit elkaar houdt. */
+export const TICKETS = [
+  { id: 'red', color: '#e0584f', shade: '#b8423b', shape: 'heart' },
+  { id: 'blue', color: '#4a90e2', shade: '#2f6fb8', shape: 'star' },
+  { id: 'yellow', color: '#ffd23f', shade: '#d9a520', shape: 'circle' },
+  { id: 'green', color: '#6cc04a', shade: '#4f9a35', shape: 'triangle' },
+] as const;
+/** Hoeveel kaartjes er in de rij staan (5, 6, 7), hoeveel daarvan goed zijn (2, 3, 3) en hoeveel kleuren er zijn. */
+export const TICKET_ROW = { row: [5, 6, 7], right: [2, 3, 3], colors: [2, 3, 4] };
+/** De kleur van de attractie (`want`) en de kaartjes in de rij (nummers in TICKETS). */
+export function makeTickets(round: number, rnd: Rnd = Math.random): { want: number; row: number[] } {
+  const r = Math.max(0, Math.min(round, TICKET_ROW.row.length - 1));
+  const colors = shuffled(TICKETS.map((_, i) => i), rnd).slice(0, TICKET_ROW.colors[r]);
+  const want = colors[0], others = colors.slice(1);
+  const row = [...Array<number>(TICKET_ROW.right[r]).fill(want), ...Array.from({ length: TICKET_ROW.row[r] - TICKET_ROW.right[r] }, () => pickOf(others, rnd))];
+  return { want, row: shuffled(row, rnd) };
+}
+
+// ------------------------------------------------------------ afval sorteren
+/** De drie bakken: papier (blauw), plastic (oranje) en groente en fruit (groen), elk met een plaatje erop. */
+export type Bin = 'paper' | 'plastic' | 'green';
+export const BINS: Bin[] = ['paper', 'plastic', 'green'];
+/** Wat er weggegooid wordt, en in welke bak het hoort. */
+export const WASTE: Record<string, Bin> = {
+  newspaper: 'paper', box: 'paper', paperbag: 'paper',
+  bottle: 'plastic', crisps: 'plastic', cup: 'plastic',
+  apple: 'green', banana: 'green', carrot: 'green',
+};
+/** Hoeveel dingen er per vraag weg moeten: 3, 4, 5. */
+export const SORT_COUNT = [3, 4, 5];
+/** De dingen voor één vraag: nooit twee keer hetzelfde, en elke bak komt minstens een keer aan de beurt. */
+export function makeWaste(round: number, rnd: Rnd = Math.random): string[] {
+  const n = SORT_COUNT[Math.max(0, Math.min(round, SORT_COUNT.length - 1))];
+  const all = Object.keys(WASTE);
+  const first = BINS.map(bin => pickOf(all.filter(k => WASTE[k] === bin), rnd));
+  const rest = shuffled(all.filter(k => !first.includes(k)), rnd).slice(0, Math.max(0, n - first.length));
+  return shuffled([...first, ...rest], rnd).slice(0, n);
+}
+
+// ------------------------------------------------------------ warm of koud
+/** De dieren die het warm willen (een warmtelamp) of koud (een ijsblok): dezelfde als in het spel (CLIMATE). */
+export const CLIMATE_CLEAR = Object.keys(CLIMATE) as SpeciesId[];
+/** Hoeveel dieren per vraag: 2, 3, 3. */
+export const CLIMATE_COUNT = [2, 3, 3];
+/**
+ * De dieren voor één vraag (uit `pool`, dieren met een plaatje): liefst die nog niet geweest zijn, en altijd minstens
+ * één die het warm en één die het koud wil, zodat je echt moet kiezen. Leeg als dat niet kan.
+ */
+export function makeClimate(round: number, pool: readonly SpeciesId[], seen: Set<string>, rnd: Rnd = Math.random): SpeciesId[] {
+  const n = CLIMATE_COUNT[Math.max(0, Math.min(round, CLIMATE_COUNT.length - 1))];
+  const fresh = (list: SpeciesId[]): SpeciesId[] => [...shuffled(list.filter(sp => !seen.has(sp)), rnd), ...shuffled(list.filter(sp => seen.has(sp)), rnd)];
+  const warm = fresh(pool.filter(sp => CLIMATE[sp] === 'lamp')), cold = fresh(pool.filter(sp => CLIMATE[sp] === 'icebox'));
+  if (!warm.length || !cold.length) return [];
+  const rest = fresh(pool.filter(sp => sp !== warm[0] && sp !== cold[0] && CLIMATE[sp]));
+  const out = shuffled([warm[0], cold[0], ...rest.slice(0, n - 2)], rnd);
+  for (const sp of out) seen.add(sp);
+  return out;
+}
+
+// ------------------------------------------------------------ aquarium poetsen
+/**
+ * Per vraag: zoveel plekken alg op het glas (3, 4, 5) en zoveel stukjes afval in het water (1, 2, 2). `reach`: zo dicht
+ * (van 0 tot 1) moet je vinger bij een plek alg zijn om hem weg te vegen; `rub`: zo lang moet je erover vegen.
+ */
+export const TANK = { algae: [3, 4, 5], litter: [1, 2, 2], reach: 0.13, rub: 0.5 };
+export interface Spot { x: number; y: number }
+/**
+ * Waar de algen en het afval zitten, als punten van 0 tot 1 in het glas. Ze liggen niet op elkaar, en niet helemaal
+ * aan de rand of op de bodem (daar ligt het zand).
+ */
+export function makeTank(round: number, rnd: Rnd = Math.random): { algae: Spot[]; litter: Spot[] } {
+  const r = Math.max(0, Math.min(round, TANK.algae.length - 1));
+  const spots: Spot[] = [];
+  const place = (): Spot => {
+    let best: Spot = { x: 0.5, y: 0.4 }, far = -1;
+    // een paar keer gooien en de plek nemen die het verst van de rest ligt
+    for (let i = 0; i < 16; i++) {
+      const p = { x: 0.12 + rnd() * 0.76, y: 0.14 + rnd() * 0.58 };
+      const d = Math.min(9, ...spots.map(q => Math.hypot(p.x - q.x, p.y - q.y)));
+      if (d > far) {
+        far = d;
+        best = p;
+      }
+    }
+    spots.push(best);
+    return best;
+  };
+  const algae = Array.from({ length: TANK.algae[r] }, place);
+  const litter = Array.from({ length: TANK.litter[r] }, place);
+  return { algae, litter };
+}
+/** Hoeveel alg er na een veeg van lengte `len` over is (van 1 naar 0): een paar keer flink heen en weer is genoeg. */
+export const scrub = (dirt: number, len: number, rub = TANK.rub): number => Math.max(0, dirt - len / rub);

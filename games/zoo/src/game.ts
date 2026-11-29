@@ -135,8 +135,13 @@ const ALERT_GAP = 60;
 const ALERT_AFTER = 30;
 const REPEAT_AFTER = 180;
 const PEN_CLOSED_SECONDS = 45;
-/** Zo lang moeten een jongen en een meisje samen blij zijn voor er een jong komt. */
-const BIRTH_SECONDS = 50;
+/**
+ * Zo lang moeten een jongen en een meisje samen blij zijn voor er een jong komt, en zo lang blijft het daarna rustig:
+ * samen eens in de vijf minuten. Vraagt het level om jongen, dan gaat het zoals vroeger, eens in de anderhalve minuut.
+ */
+const BIRTH_SECONDS = 200;
+const BIRTH_REST = 100;
+const BIRTH_FOR_GOAL: [number, number] = [50, 40];
 /** Om de zoveel seconden wordt er een dier ziek of ontsnapt er een; vaker als het level erom vraagt. */
 const SICK_EVERY: [number, number] = [200, 320];
 const SICK_FOR_GOAL: [number, number] = [35, 55];
@@ -144,6 +149,10 @@ const ESCAPE_EVERY: [number, number] = [280, 420];
 const ESCAPE_FOR_GOAL: [number, number] = [45, 70];
 /** Staat er een dier achter het verkeerde hek, dan ontsnapt er veel vaker een. */
 const ESCAPE_WRONG: [number, number] = [80, 130];
+/** Is een hek kapot (een gat in het verblijf), dan loopt er nog sneller een dier door het gat naar buiten. */
+const ESCAPE_BROKEN: [number, number] = [45, 80];
+/** Is er een dier niet blij (bijvoorbeeld in een te klein verblijf), dan ontsnapt er ook wat eerder een. */
+const ESCAPE_SAD: [number, number] = [170, 250];
 /** Zo lang (in tellen) laat een schoonmaker een vies dier aan de speler over voor hij het zelf gaat wassen. */
 const WASH_AFTER = 90;
 /** Zo dicht bij een los ding (een lamp, een bankje, een bak) moet je tikken om het met de gum weg te halen (tegels). */
@@ -168,8 +177,9 @@ const EVENT_KINDS: EventKind[] = ['schoolclass', 'party', 'celeb', 'lost', 'deli
 /**
  * Een puzzeltje dat bij een kaartje kan horen, en hoe het eruitziet (zie MiniOptions). `says`: dit puzzeltje heeft een
  * eigen vraag (een sleutel van EVENT_SAYS in lines.ts); zonder past het bij de gewone vraag van het evenement.
+ * `label`: een eigen naam op het kaartje (anders die van het evenement).
  */
-type MiniSetup = Pick<MiniOptions, 'kind' | 'animals' | 'first' | 'things' | 'guess'> & { says?: string };
+type MiniSetup = Pick<MiniOptions, 'kind' | 'animals' | 'first' | 'things' | 'guess'> & { says?: string; label?: string };
 /** De plaatjes waarmee geteld, gerekend en gelegd wordt: voer voor de dieren, spullen van een feestje en van de bouwer. */
 const FEED_THINGS: IconId[] = ['crate', 'hay', 'fruit', 'veg', 'fish'];
 const PARTY_THINGS: IconId[] = ['balloon_red', 'cake', 'hat_party', 'balloon_blue', 'gift', 'balloon_yellow'];
@@ -186,10 +196,16 @@ const EVENTS: Record<CardEvent, { from: keyof typeof FEATURE; icon: IconId; soun
   // de jarige: cadeautjes op volgorde of tellen, of een spelletje op het feest
   party: {
     from: 'party', icon: 'cake', sound: 'party', coins: 3,
-    minis: [{ kind: 'order', things: PARTY_THINGS }, { kind: 'count', things: PARTY_THINGS, says: 'party.count' }, { kind: 'memory', things: PARTY_THINGS, says: 'party.game' }, { kind: 'pattern', things: PARTY_THINGS, says: 'party.game' }],
+    minis: [
+      { kind: 'order', things: PARTY_THINGS }, { kind: 'count', things: PARTY_THINGS, says: 'party.count' }, { kind: 'memory', things: PARTY_THINGS, says: 'party.game' },
+      { kind: 'pattern', things: PARTY_THINGS, says: 'party.game' }, { kind: 'scoops', says: 'party.scoops', label: 'event.scoops' },
+    ],
   },
   // de beroemde gast: een woord, of hij wil iets weten over de dieren
-  celeb: { from: 'celeb', icon: 'star', sound: 'fanfare', coins: 2, minis: [{ kind: 'spell' }, { kind: 'shadow', says: 'celeb.quiz' }, { kind: 'eat', says: 'celeb.quiz' }, { kind: 'sound', says: 'celeb.quiz' }] },
+  celeb: {
+    from: 'celeb', icon: 'star', sound: 'fanfare', coins: 2,
+    minis: [{ kind: 'spell' }, { kind: 'shadow', says: 'celeb.quiz' }, { kind: 'eat', says: 'celeb.quiz' }, { kind: 'sound', says: 'celeb.quiz' }, { kind: 'climate', says: 'celeb.quiz', label: 'event.climate' }],
+  },
   // de vrachtwagen met voer: de kisten tellen, optellen, vergelijken of op volgorde zetten
   delivery: {
     from: 'schoolclass', icon: 'truck', sound: 'train.toot', coins: 6,
@@ -203,18 +219,27 @@ const EVENTS: Record<CardEvent, { from: keyof typeof FEATURE; icon: IconId; soun
     minis: [{ kind: 'order', first: 'size', things: BUILD_THINGS }, { kind: 'count', things: BUILD_THINGS, says: 'build.count' }, { kind: 'pattern', things: BUILD_THINGS, says: 'build.pattern' }],
   },
   // de verzorger telt de dieren als het donker wordt, of vraagt wie waar slaapt
-  bedtime: { from: 'night', icon: 'moon', sound: 'animal.owl', coins: 3, minis: [{ kind: 'count', animals: true }, { kind: 'sum', animals: true }, { kind: 'bed', says: 'bedtime.bed' }] },
+  bedtime: {
+    from: 'night', icon: 'moon', sound: 'animal.owl', coins: 3,
+    minis: [{ kind: 'count', animals: true }, { kind: 'sum', animals: true }, { kind: 'bed', says: 'bedtime.bed' }, { kind: 'tank', says: 'crates.tank', label: 'event.tank' }],
+  },
   // de verzorger heeft nieuwe kisten met voer: op volgorde zetten, of welk dier eet wat
   crates: {
     from: 'cart', icon: 'crate', sound: 'place', coins: 4,
-    minis: [{ kind: 'order', first: 'count', things: ['crate', 'hay', 'fruit'] }, { kind: 'order', first: 'size', things: FEED_THINGS }, { kind: 'eat', says: 'crates.eat' }],
+    minis: [
+      { kind: 'order', first: 'count', things: ['crate', 'hay', 'fruit'] }, { kind: 'order', first: 'size', things: FEED_THINGS }, { kind: 'eat', says: 'crates.eat' },
+      { kind: 'climate', says: 'crates.climate', label: 'event.climate' }, { kind: 'tank', says: 'crates.tank', label: 'event.tank' },
+    ],
   },
   // de kassier telt de munten in de kassa
-  till: { from: 'upkeep', icon: 'coin', sound: 'coin', coins: 5, minis: [{ kind: 'sum', things: ['coin'] }, { kind: 'count', things: ['coin'] }, { kind: 'more', things: ['coin'] }] },
+  till: {
+    from: 'upkeep', icon: 'coin', sound: 'coin', coins: 5,
+    minis: [{ kind: 'sum', things: ['coin'] }, { kind: 'count', things: ['coin'] }, { kind: 'more', things: ['coin'] }, { kind: 'pay', says: 'till.pay', label: 'event.pay' }, { kind: 'tickets', says: 'till.tickets', label: 'event.tickets' }],
+  },
   // de burgemeester wil weten hoe een dier heet, of alles over de dieren; daarna vertelt hij iedereen over het park
   mayor: {
     from: 'tower', icon: 'mayor', sound: 'fanfare', coins: 0, boost: 120,
-    minis: [{ kind: 'spell', animals: true }, { kind: 'eat', says: 'mayor.quiz' }, { kind: 'bed', says: 'mayor.quiz' }, { kind: 'sound', says: 'mayor.quiz' }],
+    minis: [{ kind: 'spell', animals: true }, { kind: 'eat', says: 'mayor.quiz' }, { kind: 'bed', says: 'mayor.quiz' }, { kind: 'sound', says: 'mayor.quiz' }, { kind: 'sort', says: 'mayor.sort', label: 'event.sort' }, { kind: 'climate', says: 'mayor.quiz', label: 'event.climate' }],
   },
   // een gast laat je raden wat zijn lievelingsdier is (de hints komen uit guessMini); goed: hij loopt er meteen heen
   guess: { from: 'guess', icon: 'guess', sound: 'guest.kid', minis: [{ kind: 'guess' }], coins: 1 },
@@ -229,11 +254,14 @@ const CLASS_TASKS: Record<Exclude<ClassTask, 'guide'>, { label: string; minis: M
   // de naam van het dier bij de tekening, of van welk dier de getekende schaduw is
   draw: { label: 'event.class.draw', minis: [{ kind: 'spell', animals: true }, { kind: 'shadow', says: 'class.shadow' }] },
   // de kinderen in de rij, van klein naar groot, of een rijtje petjes dat verdergaat
-  line: { label: 'event.class.line', minis: [{ kind: 'order', first: 'size', things: ['guest', 'cap_red', 'cap_blue'] }, { kind: 'pattern', things: ['cap_red', 'cap_blue', 'guest'], says: 'class.row' }] },
+  line: {
+    label: 'event.class.line',
+    minis: [{ kind: 'order', first: 'size', things: ['guest', 'cap_red', 'cap_blue'] }, { kind: 'pattern', things: ['cap_red', 'cap_blue', 'guest'], says: 'class.row' }, { kind: 'tickets', says: 'class.tickets' }],
+  },
   // de klas leert over de dieren: wat eet het, wie slaapt waar, van wie is de schaduw, wie maakt dit geluid
-  quiz: { label: 'event.class.quiz', minis: [{ kind: 'eat' }, { kind: 'bed' }, { kind: 'shadow' }, { kind: 'sound' }] },
+  quiz: { label: 'event.class.quiz', minis: [{ kind: 'eat' }, { kind: 'bed' }, { kind: 'shadow' }, { kind: 'sound' }, { kind: 'climate' }] },
   // een spelletje met de klas
-  game: { label: 'event.class.game', minis: [{ kind: 'memory', animals: true }, { kind: 'pattern' }, { kind: 'odd' }, { kind: 'more' }] },
+  game: { label: 'event.class.game', minis: [{ kind: 'memory', animals: true }, { kind: 'pattern' }, { kind: 'odd' }, { kind: 'more' }, { kind: 'sort', says: 'class.sort' }] },
 };
 /** De juf heeft een oranje vest aan, de meester een groene trui: zo lopen ze ook door het park. */
 const TEACHER_SHIRT: Record<TeacherId, number> = { teacher: 0xf08a24, master: 0x4f9a5a };
@@ -4993,6 +5021,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    * Een blije jongen en een blij meisje van dezelfde soort krijgen na een poosje een jong.
    * Zijn er al twee jongen, dan is de oudste groot genoeg en verhuist naar een andere dierentuin.
    */
+  /** Hoe lang een blij paar van deze soort moet wachten op een jong, en hoe lang het daarna rustig blijft. */
+  birthPace(sp: string): [number, number] {
+    const level = this.levelDef();
+    const asks = !!level?.goals.some(g => goalProgress(g, this.stats) < g.n && (g.type === 'born' || (g.type === 'young' && g.species === sp)));
+    return asks ? BIRTH_FOR_GOAL : [BIRTH_SECONDS, BIRTH_REST];
+  }
+
   private checkBirths(): void {
     for (const pen of this.pens) {
       if (pen.closedUntil) continue;
@@ -5006,8 +5041,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
           continue;
         }
         pen.love[sp] = (pen.love[sp] ?? 0) + 0.4;
-        if (pen.love[sp] < BIRTH_SECONDS) continue;
-        pen.love[sp] = -40; // even rust voor het volgende jong
+        const [need, rest] = this.birthPace(sp);
+        if (pen.love[sp] < need) continue;
+        pen.love[sp] = -rest; // even rust voor het volgende jong
         const young = same.filter(a => a.young);
         if (young.length >= 2) {
           // een jong met een zeldzame kleur blijft het langst
@@ -5066,9 +5102,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private letEscape(forGoal: boolean, only?: Animal, how?: EscapeWay): void {
     // een zeedier springt nooit uit zijn bak
     const options = (only ? [only] : this.animals).filter(a => !a.sick && !a.escaped && !a.led && ESCAPE_WAY[a.species] && this.grid.enclosureAt(...tileXY(a.tile)));
-    const a = pickEscaper(options.map(item => ({ item, chance: escapeChance(item.species, !!item.needsFence, item.happy) })), forGoal);
+    const a = pickEscaper(options.map(item => ({ item, chance: escapeChance(item.species, !!item.needsFence, item.happy, item.fenceBroken) })), forGoal);
     if (!a) return;
     const region = this.grid.enclosureAt(...tileXY(a.tile))!;
+    // is er een hek kapot, dan loopt het dier gewoon door dat gat naar buiten
+    const hole = (e: Edge): boolean => this.wear.get(edgeKey(e)) === WEAR.broken;
     const inside = new Set(region.tiles);
     // wie duwt, duwt het hek altijd echt kapot: dus alleen tegen een hek dat kapot kan (hout, net, glas, het witte
     // hekje). Zit het dier alleen achter steen, poorten of ruiten, dan wringt het zich ergens door in plaats van te duwen
@@ -5081,7 +5119,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       });
     });
     const wanted = how ?? escapeWay(a.species, !!a.needsFence) ?? 'slip';
-    const way: EscapeWay = wanted === 'push' && !breakable ? 'slip' : wanted;
+    const way: EscapeWay = a.fenceBroken && !how ? 'slip' : wanted === 'push' && !breakable ? 'slip' : wanted;
     let best: { x: number; y: number; d: number; e: Edge; score: number } | null = null;
     for (const i of region.tiles) {
       const [x, y] = tileXY(i);
@@ -5093,7 +5131,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         if (way === 'push' && !pushable(kind)) continue;
         // het hek dicht bij het dier; wie glipt, kiest liefst een poort
         const likes = (way === 'push' && pushable(kind)) || (way === 'slip' && (kind === 2 || kind === 8));
-        const score = Math.hypot(x + 0.5 - a.gx, y + 0.5 - a.gy) + Math.random() * 0.8 - (likes ? 1.5 : 0);
+        const score = Math.hypot(x + 0.5 - a.gx, y + 0.5 - a.gy) + Math.random() * 0.8 - (likes ? 1.5 : 0) - (hole(e) ? 40 : 0);
         if (!best || score < best.score) best = { x: nx, y: ny, d: dx + dy, e, score };
       }
     }
@@ -5207,13 +5245,17 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     }
     if (this.has('escape')) {
       // vraagt het level erom, of staat er een dier achter het verkeerde hek, dan hoef je er niet lang op te wachten
+      // een kapot hek of een dier dat niet blij is (bijvoorbeeld in een te klein verblijf) maakt het ook eerder
       const goal = this.goalOpen('caught');
-      const wrong = this.animals.some(a => a.needsFence && !a.escaped && ESCAPE_WAY[a.species]);
-      if (goal) this.escapeIn = Math.min(this.escapeIn, ESCAPE_FOR_GOAL[1]);
-      else if (wrong) this.escapeIn = Math.min(this.escapeIn, ESCAPE_WRONG[1]);
+      const can = this.animals.filter(a => !a.escaped && !a.sick && ESCAPE_WAY[a.species]);
+      const broken = can.some(a => a.fenceBroken);
+      const wrong = can.some(a => a.needsFence);
+      const sad = can.some(a => !a.happy);
+      const pace = goal ? ESCAPE_FOR_GOAL : broken ? ESCAPE_BROKEN : wrong ? ESCAPE_WRONG : sad ? ESCAPE_SAD : ESCAPE_EVERY;
+      this.escapeIn = Math.min(this.escapeIn, pace[1]);
       this.escapeIn -= dt;
       if (this.escapeIn <= 0) {
-        this.escapeIn = between(goal ? ESCAPE_FOR_GOAL : wrong ? ESCAPE_WRONG : ESCAPE_EVERY);
+        this.escapeIn = between(pace);
         if (!this.animals.some(a => a.escaped)) this.letEscape(goal);
       }
     }
@@ -8561,7 +8603,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const { task, species } = kind === 'schoolclass' ? this.classTask() : { task: null, species: null };
     const plan = task && task !== 'guide' ? CLASS_TASKS[task] : null;
     // de weg wijzen is in het park zelf: daar hoort geen puzzeltje bij
-    const { says, ...mini } = task === 'guide' ? def.minis[0] : (kind === 'guess' && who ? this.guessMini(who) : null) ?? this.pickMini(plan ? `class.${task}` : kind, plan?.minis ?? def.minis);
+    const { says, label, ...mini } = task === 'guide' ? def.minis[0] : (kind === 'guess' && who ? this.guessMini(who) : null) ?? this.pickMini(plan ? `class.${task}` : kind, plan?.minis ?? def.minis);
     const picture = icon(def.icon);
     const line = this.eventLine(task ? `class.${task}` : kind, 'ask', who ? this.classTeacher.get(who) : undefined, says);
     // gaat het over gasten in het park, dan brengt een tik op de vraag je naar ze toe
@@ -8573,7 +8615,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.lines.push(say.eventNew());
     }
     this.offer = { kind, who, until: this.clock + 50, ask };
-    this.hud.showOffer(picture, t(plan?.label ?? `event.${kind}`), () => {
+    this.hud.showOffer(picture, t(plan?.label ?? label ?? `event.${kind}`), () => {
       // er ligt al een kaart met een spelletje: het kaartje wacht tot die klaar is
       if (this.playing()) return;
       this.closeOffer();
@@ -8594,11 +8636,22 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** Kiest het puzzeltje voor dit kaartje (`key`: het evenement of wat de klas vraagt). Zonder geluid komt er geen geluidspuzzel. */
   private pickMini(key: string, minis: MiniSetup[]): MiniSetup {
     const used = this.usedMinis.get(key) ?? [];
-    const mini = pickSetup(minis, used, this.lastMiniKind, m => m.kind !== 'sound' || !isMuted());
+    const mini = pickSetup(minis, used, this.lastMiniKind, m => this.miniFits(m.kind));
     // allemaal geweest: dan begint het rondje opnieuw, met dit puzzeltje als laatste
     this.usedMinis.set(key, minis.every(m => m === mini || used.includes(m)) ? [mini] : [...used, mini]);
     this.lastMiniKind = mini.kind;
     return mini;
+  }
+
+  /**
+   * Kan dit puzzeltje nu? Zonder geluid geen 'welk dier maakt dit geluid'; warm of koud pas als je de warmtelamp en het
+   * ijsblok kent; het aquarium poetsen alleen als er een aquarium met dieren is.
+   */
+  private miniFits(kind: MiniKind): boolean {
+    if (kind === 'sound') return !isMuted();
+    if (kind === 'climate') return this.has('climate');
+    if (kind === 'tank') return this.animals.some(a => AQUATIC.includes(a.species));
+    return true;
   }
 
   /** Het kaartje is aangetikt, weggeklikt of te lang blijven liggen. Wegklikken: het evenement gaat gewoon door, zonder beloning. */

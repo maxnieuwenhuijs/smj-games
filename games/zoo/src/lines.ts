@@ -153,6 +153,15 @@ export const EVENT_SAYS: Record<string, { who?: FigureId; ask: number; good: num
   'bedtime.bed': { who: 'keeper', ask: 1, good: 1, bad: 1 },
   'crates.eat': { who: 'keeper', ask: 1, good: 1, bad: 1 },
   'mayor.quiz': { who: 'director', ask: 1, good: 0, bad: 1 },
+  // de nieuwe spelletjes (29 november): elk met een eigen vraag, en meestal ook een eigen goed en fout
+  'till.pay': { who: 'cashier', ask: 1, good: 1, bad: 1 },
+  'till.tickets': { who: 'cashier', ask: 1, good: 1, bad: 1 },
+  'party.scoops': { who: 'host', ask: 1, good: 1, bad: 1 },
+  'mayor.sort': { who: 'director', ask: 1, good: 1, bad: 1 },
+  'crates.climate': { who: 'keeper', ask: 1, good: 1, bad: 1 },
+  'crates.tank': { who: 'keeper', ask: 1, good: 1, bad: 1 },
+  'class.tickets': { ask: 1, good: 0, bad: 0 },
+  'class.sort': { ask: 1, good: 0, bad: 0 },
 };
 /**
  * De uitleg boven een puzzeltje (minigame.ts): wie om hulp vroeg, leest hem voor. Elke nieuwe uitleg hoort hier bij,
@@ -161,6 +170,7 @@ export const EVENT_SAYS: Record<string, { who?: FigureId; ask: number; good: num
 export const MINI_SAYS = [
   'mini.sum.plus', 'mini.sum.minus', 'mini.count', 'mini.more', 'mini.spell', 'mini.order.size', 'mini.order.count', 'mini.memory', 'mini.odd', 'mini.pattern',
   'mini.shadow', 'mini.shadow.pick', 'mini.eat', 'mini.bed', 'mini.sound', 'mini.done.good', 'mini.done.try',
+  'mini.pay', 'mini.pay.two', 'mini.scoops', 'mini.tickets', 'mini.sort', 'mini.climate', 'mini.tank',
 ];
 
 /** Voor deze winkels heeft de gastvrouw een eigen zin als het er te druk is (host.busy.<soort>); voor al het andere een algemene. */

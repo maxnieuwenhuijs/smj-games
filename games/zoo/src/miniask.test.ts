@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { FOODS, SPECIES, type SpeciesId } from './data';
+import { CLIMATE, FOODS, SPECIES, type SpeciesId } from './data';
 import en from './en.json';
 import { EVENT_SAYS, MINI_SAYS } from './lines';
 import {
   COUNT_MAX, EAT_CLEAR, MEMORY, MORE_GRID, MORE_MAX, PATTERNS, PATTERN_SHOWN, SHADOW_CLEAR, SOUND_CLEAR, answersNear, askPool, bedChoices, dealPairs, eatChoices, freshOf, makeCount,
   makeMore, makeOdd, makePattern, makeSum, memoryClean, memoryPairs, pickOther, pickSetup, scatter, shadowChoices, soundChoices, sumKey, unseen,
+  BINS, CLIMATE_CLEAR, CLIMATE_COUNT, PAY, SCOOPS, SORT_COUNT, TANK, TICKETS, TICKET_ROW, WASTE, coinFits, makeClimate, makePrice, makeScoops, makeTank, makeTickets, makeWaste, scrub,
 } from './miniask';
 import nl from './nl.json';
 
@@ -314,5 +315,95 @@ describe('teksten bij de puzzeltjes', () => {
       expect(EVENT_SAYS[event].good).toBeGreaterThanOrEqual(1);
       expect(EVENT_SAYS[event].bad).toBeGreaterThanOrEqual(1);
     }
+  });
+});
+
+describe('de nieuwe spelletjes: kassa, ijsjes, kaartjes, afval, warm of koud en het aquarium', () => {
+  it('de kassa: de prijs loopt op, en pas bij de laatste vraag is er een munt van twee', () => {
+    const rnd = seeded(3);
+    for (let i = 0; i < 200; i++)
+      for (let round = 0; round < 3; round++) {
+        const { price, twos } = makePrice(round, rnd);
+        const [lo, hi] = PAY.prices[round];
+        expect(price).toBeGreaterThanOrEqual(lo);
+        expect(price).toBeLessThanOrEqual(hi);
+        expect(twos).toBe(round >= PAY.twosFrom);
+      }
+    expect(coinFits(3, 1, 4)).toBe(true);
+    expect(coinFits(3, 2, 4)).toBe(false);
+    expect(coinFits(4, 1, 4)).toBe(false);
+  });
+
+  it('ijsjes: het ijsje komt uit de bakken die er staan, en is nooit één smaak', () => {
+    const rnd = seeded(5);
+    for (let i = 0; i < 300; i++)
+      for (let round = 0; round < 3; round++) {
+        const { order, tubs } = makeScoops(round, rnd);
+        expect(order).toHaveLength(SCOOPS.scoops[round]);
+        expect(tubs).toHaveLength(SCOOPS.tubs[round]);
+        expect(new Set(tubs).size).toBe(tubs.length);
+        for (const k of order) expect(tubs).toContain(k);
+        expect(new Set(order).size).toBeGreaterThan(1);
+      }
+  });
+
+  it('kaartjes: precies zoveel goede kaartjes, en altijd ook een paar verkeerde', () => {
+    const rnd = seeded(7);
+    for (let i = 0; i < 300; i++)
+      for (let round = 0; round < 3; round++) {
+        const { want, row } = makeTickets(round, rnd);
+        expect(row).toHaveLength(TICKET_ROW.row[round]);
+        expect(row.filter(c => c === want)).toHaveLength(TICKET_ROW.right[round]);
+        expect(row.some(c => c !== want)).toBe(true);
+        for (const c of row) expect(TICKETS[c]).toBeTruthy();
+      }
+  });
+
+  it('afval: elke bak komt aan de beurt en niets komt twee keer', () => {
+    const rnd = seeded(9);
+    for (let i = 0; i < 300; i++)
+      for (let round = 0; round < 3; round++) {
+        const items = makeWaste(round, rnd);
+        expect(items).toHaveLength(SORT_COUNT[round]);
+        expect(new Set(items).size).toBe(items.length);
+        for (const bin of BINS) expect(items.some(k => WASTE[k] === bin)).toBe(true);
+      }
+  });
+
+  it('warm of koud: altijd minstens een die het warm en een die het koud wil', () => {
+    const rnd = seeded(11);
+    for (let i = 0; i < 200; i++) {
+      const seen = new Set<string>();
+      for (let round = 0; round < 3; round++) {
+        const list = makeClimate(round, CLIMATE_CLEAR, seen, rnd);
+        expect(list).toHaveLength(CLIMATE_COUNT[round]);
+        expect(new Set(list).size).toBe(list.length);
+        expect(list.some(sp => CLIMATE[sp] === 'lamp')).toBe(true);
+        expect(list.some(sp => CLIMATE[sp] === 'icebox')).toBe(true);
+      }
+    }
+    // zonder een dier dat het warm wil, kan het niet
+    expect(makeClimate(0, ['penguin', 'walrus'], new Set(), rnd)).toEqual([]);
+  });
+
+  it('aquarium: de plekken liggen in het glas en niet op elkaar, en een paar keer vegen is genoeg', () => {
+    const rnd = seeded(17);
+    for (let i = 0; i < 100; i++)
+      for (let round = 0; round < 3; round++) {
+        const { algae, litter } = makeTank(round, rnd);
+        expect(algae).toHaveLength(TANK.algae[round]);
+        expect(litter).toHaveLength(TANK.litter[round]);
+        const all = [...algae, ...litter];
+        for (const p of all) {
+          expect(p.x).toBeGreaterThan(0.1);
+          expect(p.x).toBeLessThan(0.9);
+          expect(p.y).toBeLessThan(0.75);
+        }
+        for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) expect(Math.hypot(all[a].x - all[b].x, all[a].y - all[b].y)).toBeGreaterThan(0.08);
+      }
+    let dirt = 1;
+    for (let i = 0; i < 4 && dirt > 0; i++) dirt = scrub(dirt, 0.15);
+    expect(dirt).toBe(0);
+    expect(scrub(1, 0.05)).toBeGreaterThan(0.8);
   });
 });
