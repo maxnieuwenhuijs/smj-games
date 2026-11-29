@@ -7629,12 +7629,32 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return {
       scene: this.view.scene,
       world: this,
+      eye: this.view.eyeCam,
       walker: () => [...this.walk.at, this.walk.facing] as [number, number, number],
       turn: (dx, dy) => this.walk.look(dx, dy),
       toScreen: (gx, gy, h) => this.view.toScreen(gx, gy, h),
       groundPoint: (x, y) => this.view.groundPoint(x, y),
-      poof: (gx, gy, h, size) => this.view.poof(gx, gy, h, size),
+      poof: (gx, gy, h, size, color) => this.view.poof(gx, gy, h, size, color),
       dust: (gx, gy, n, size, color) => this.view.dust(gx, gy, n, size, color),
+      puff: (gx, gy, n, size) => {
+        // stof in de kleur van de grond: wit op sneeuw en ijs, bruin in de modder; in het water spat het
+        const x = Math.floor(gx), y = Math.floor(gy), ground = this.grid.inBounds(x, y) ? TERRAINS[this.grid.terrain[tileIndex(x, y)]] : 'grass';
+        if (ground === 'water' || ground === 'seatunnel') this.view.splash(gx, gy);
+        else this.view.dust(gx, gy, n, size, ground === 'snow' || ground === 'ice' ? 0xf2f6fb : ground === 'mud' || ground === 'swamp' ? 0xa37d58 : undefined);
+      },
+      water: (gx, gy) => {
+        const x = Math.floor(gx), y = Math.floor(gy);
+        if (!this.grid.inBounds(x, y)) return null;
+        const tile = tileIndex(x, y), ground = TERRAINS[this.grid.terrain[tile]];
+        return ground === 'water' || ground === 'seatunnel' ? (this.inTank(tile) ? TANK_WATER : 0) : null;
+      },
+      shadow: (gx, gy, up, size) => this.blobs.spot(toWorldX(gx), toWorldZ(gy), up, size),
+      bump: (gx, gy) => {
+        const x = Math.floor(gx), y = Math.floor(gy);
+        const thing = this.beds.find(b => b.x === x && b.y === y) ?? this.troughs.find(tr => !tr.hang && tr.x === x && tr.y === y) ?? this.toys.find(toy => toy.x === x && toy.y === y);
+        if (thing) this.pulse('group' in thing.mesh ? thing.mesh.group : thing.mesh, 0.14, 0.5);
+      },
+      tufts: (gx, gy, h, color, n) => this.view.feathers(gx, gy, h, color, n),
       float: (text, gx, gy, h, cls) => this.floatAt(text, gx, gy, h, cls),
       toss: (a, from) => {
         const seconds = flightTime(Math.hypot(a.px - from[0], a.py - from[1]));

@@ -22,6 +22,7 @@ import { WALK } from './walk';
 import { SkyDome, useHaze } from './sky';
 import { dayLook, newLook } from './daylight';
 import { wears } from './wear';
+import { Poofs } from './poof';
 
 /**
  * Het licht: tone mapping laat felle plekken zacht aflopen in plaats van hard wit af te kappen. Neutral houdt de
@@ -192,6 +193,8 @@ const pipe = (r: number, pts: P3[], segs = 12, sides = 6): THREE.BufferGeometry 
 /** Een gladde bol op (x, y, z), zo nodig uitgerekt. */
 const orb = (r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry =>
   new THREE.SphereGeometry(r, 12, 8).scale(sx, sy, sz).translate(x, y, z);
+// De vormhulpjes zijn er ook voor modellen die in een ander bestand gebouwd worden (zie playtoys.ts).
+export { ball, blob, boxAt, cone, dot, merge, orb, paint, painted, pipe, rod, roundBox, shell, striped, tube, turned };
 /**
  * Eén bloem op (x, y, z): vijf ronde blaadjes rond een hartje; r is hoe groot hij is. Hij kijkt omhoog, of met
  * tilt een kwartslag (een halve pi) naar voren.
@@ -229,16 +232,6 @@ const WORN_GEOS = [
 const FALL_GEO = mergeGeometries([plank(1, 0.5, 0.17, 0), plank(1, 0.5, 0.37, 0)])!;
 /** Een stofwolkje (bolletje met facetjes) en een veertje (smal plaatje), voor het ontsnappen. */
 const PUFF_GEO = new THREE.IcosahedronGeometry(1, 0);
-/** Een plat sterretje met vijf punten (voor het pof-wolkje, zie `poof`). */
-const STAR_GEO = (() => {
-  const shape = new THREE.Shape();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 ? 0.45 : 1, a = (i / 10) * Math.PI * 2;
-    if (i) shape.lineTo(Math.sin(a) * r, Math.cos(a) * r);
-    else shape.moveTo(0, r);
-  }
-  return new THREE.ShapeGeometry(shape);
-})();
 const PLUME_GEO = new THREE.PlaneGeometry(0.1, 0.035);
 /** Zo lang blijft een veertje: dwarrelen en dan op de grond wegkrimpen. */
 const PLUME_SECONDS = 2.4;
@@ -338,6 +331,7 @@ const STEM_MAT = new THREE.MeshStandardMaterial({ color: 0x5fa544, roughness: 1 
 const PAINT_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
 /** Hetzelfde, maar dof: voor hout, steen, stro en alles wat niet glimt. */
 const MATTE_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+export { MATTE_MAT, PAINT_MAT };
 
 const NET_MAT = new THREE.MeshStandardMaterial({ color: 0x3f7f6b, roughness: 0.7 });
 const GLASS_FRAME_MAT = new THREE.MeshStandardMaterial({ color: 0xd9e6ee, roughness: 0.5 });
@@ -6793,36 +6787,16 @@ export class View {
   }
 
   /**
-   * Een licht pof-wolkje met sterretjes, op hoogte `height` (de loopstand: je hebt een dier of gast aangetikt). Een
-   * paar witte wolkjes die opbollen en vervagen, en kleine gele sterretjes die alle kanten op wegspringen. `size`:
-   * hoe groot (bij een olifant wat groter dan bij een kip).
+   * Een licht pof-wolkje met sterretjes, op hoogte `height` (de loopstand: je hebt een dier of gast aangetikt, of er
+   * is een ster verdiend): een lichtflits, een ring, zachte wolkjes en sterretjes die naar je toe draaien, tollen en
+   * uitdoven (zie poof.ts). `size`: hoe groot (bij een olifant wat groter dan bij een kip). `color`: de kleur van de
+   * sterretjes (zie starColor); zonder kleur zijn ze goud.
    */
-  poof(gx: number, gy: number, height: number, size = 1): void {
-    if (this.puffs.length > 70) return;
-    this.poofMats ??= {
-      cloud: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, transparent: true, opacity: 0.55, depthWrite: false }),
-      star: new THREE.MeshBasicMaterial({ color: 0xffe36b, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }),
-    };
-    const x = toWorldX(gx), z = toWorldZ(gy);
-    for (let i = 0; i < 5; i++) {
-      const mesh = new THREE.Mesh(PUFF_GEO, this.poofMats.cloud), a = (i / 5) * Math.PI * 2 + Math.random() * 0.6, v = (0.25 + Math.random() * 0.2) * size;
-      mesh.position.set(x + Math.sin(a) * 0.05, height, z + Math.cos(a) * 0.05);
-      mesh.scale.setScalar(0.001);
-      mesh.renderOrder = 4;
-      this.scene.add(mesh);
-      this.puffs.push({ mesh, vx: Math.sin(a) * v, vy: 0.15 + Math.random() * 0.1, vz: Math.cos(a) * v, t: 0, life: 0.45 + Math.random() * 0.15, size: (0.05 + Math.random() * 0.02) * size });
-    }
-    for (let i = 0; i < 6; i++) {
-      const mesh = new THREE.Mesh(STAR_GEO, this.poofMats.star), a = (i / 6) * Math.PI * 2 + Math.random() * 0.5, v = (0.55 + Math.random() * 0.35) * size;
-      mesh.position.set(x, height + 0.05, z);
-      mesh.rotation.set(Math.random() * 0.6 - 0.3, Math.random() * Math.PI * 2, Math.random() * Math.PI);
-      mesh.scale.setScalar(0.001);
-      mesh.renderOrder = 5;
-      this.scene.add(mesh);
-      this.puffs.push({ mesh, vx: Math.sin(a) * v, vy: 0.35 + Math.random() * 0.35, vz: Math.cos(a) * v, t: 0, life: 0.55 + Math.random() * 0.2, size: (0.035 + Math.random() * 0.015) * size });
-    }
+  poof(gx: number, gy: number, height: number, size = 1, color?: number): void {
+    this.poofs ??= new Poofs(this.scene);
+    this.poofs.burst(toWorldX(gx), height, toWorldZ(gy), size, color);
   }
-  private poofMats: { cloud: THREE.Material; star: THREE.Material } | undefined;
+  private poofs: Poofs | undefined;
 
   /** Een paar veertjes die van een vogel afwaaien en zacht heen en weer dwarrelend naar de grond zweven. */
   feathers(gx: number, gy: number, height: number, color: number, n = 3): void {
@@ -8773,6 +8747,7 @@ export class View {
     }
     if (this.falls.length) this.falls = this.falls.filter(f => f.t <= 2.2);
     this.stepEscapeFx(dt);
+    this.poofs?.update(dt, this.eye);
     if (this.fly) {
       const k = Math.min(1, dt * 5);
       this.target.x += (this.fly.x - this.target.x) * k;
