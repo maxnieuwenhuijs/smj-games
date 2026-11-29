@@ -127,6 +127,72 @@ const striped = (geo: THREE.BufferGeometry, colors: number[], bands: number, cx 
   return g.setAttribute('color', new THREE.BufferAttribute(a, 3));
 };
 /**
+ * Een vorm met ronde hoeken: van boven gezien een rechthoek van `w` bij `d` met hoeken van straal `r`. `profile` is
+ * de doorsnede van de wand, per punt [de hoogte, zo ver naar binnen]; tussen twee punten komt een strook rondom. Een
+ * buitenwand loopt omhoog, een binnenwand omlaag. `caps`: dicht bij het eerste punt (een bodem, kijkt omlaag), bij
+ * het laatste (kijkt omhoog) of allebei. Zo maak je een blok met zachte randen, een bak met een bodem of een rand.
+ */
+function shell(w: number, d: number, r: number, profile: [number, number][], caps: 'both' | 'first' | 'last' | 'none' = 'both', steps = 4): THREE.BufferGeometry {
+  const ring: [number, number, number, number][] = [];
+  for (let c = 0; c < 4; c++) {
+    const cx = (c === 0 || c === 3 ? 1 : -1) * (w / 2 - r), cz = (c < 2 ? 1 : -1) * (d / 2 - r);
+    for (let i = 0; i <= steps; i++) {
+      const a = ((c + i / steps) * Math.PI) / 2;
+      ring.push([cx + r * Math.cos(a), cz + r * Math.sin(a), Math.cos(a), Math.sin(a)]);
+    }
+  }
+  const n = ring.length, pos: number[] = [], nor: number[] = [], idx: number[] = [];
+  const row = (y: number, inset: number, kh: number, ky: number): number => {
+    const base = pos.length / 3;
+    for (const [px, pz, nx, nz] of ring) {
+      pos.push(px - nx * inset, y, pz - nz * inset);
+      nor.push(nx * kh, ky, nz * kh);
+    }
+    return base;
+  };
+  for (let k = 0; k + 1 < profile.length; k++) {
+    const [y0, in0] = profile[k], [y1, in1] = profile[k + 1], len = Math.hypot(y1 - y0, in1 - in0) || 1;
+    const a = row(y0, in0, (y1 - y0) / len, (in1 - in0) / len), b = row(y1, in1, (y1 - y0) / len, (in1 - in0) / len);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      idx.push(a + i, b + i, a + j, a + j, b + i, b + j);
+    }
+  }
+  const cap = ([y, inset]: [number, number], up: boolean): void => {
+    const base = row(y, inset, 0, up ? 1 : -1), mid = pos.length / 3;
+    pos.push(0, y, 0);
+    nor.push(0, up ? 1 : -1, 0);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      if (up) idx.push(mid, base + j, base + i);
+      else idx.push(mid, base + i, base + j);
+    }
+  };
+  if (caps === 'both' || caps === 'first') cap(profile[0], false);
+  if (caps === 'both' || caps === 'last') cap(profile[profile.length - 1], true);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  g.setIndex(idx);
+  return g;
+}
+/** Een blok met ronde hoeken en een zachte boven- en onderrand (`soft`); zijn midden staat op (x, y, z). */
+const roundBox = (w: number, h: number, d: number, r: number, x: number, y: number, z: number, soft = 0.012): THREE.BufferGeometry =>
+  shell(w, d, Math.max(r, soft + 0.002), [[-h / 2, soft], [-h / 2 + soft, 0], [h / 2 - soft, 0], [h / 2, soft]]).translate(x, y, z);
+/** Een ronde trommel langs z (een ketel, een buffer): `len` lang, met zijn midden op (x, y, z); `rFront` is de straal aan de kant van +z. */
+const drum = (r: number, len: number, x: number, y: number, z: number, sides = 18, rFront = r): THREE.BufferGeometry =>
+  new THREE.CylinderGeometry(rFront, r, len, sides).rotateX(Math.PI / 2).translate(x, y, z);
+/** Een gedraaide vorm om een staande as op (x, z), zoals een schoorsteen, een koepel of een knop: per punt [de straal, de hoogte], van onder naar boven. */
+const turned = (profile: [number, number][], x: number, z: number, sides = 16): THREE.BufferGeometry =>
+  new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides).translate(x, 0, z);
+/** Een gebogen buis langs deze punten (een beugel, een leuning). */
+const pipe = (r: number, pts: P3[], segs = 12, sides = 6): THREE.BufferGeometry =>
+  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), segs, r, sides, false);
+/** Een gladde bol op (x, y, z), zo nodig uitgerekt. */
+const orb = (r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry =>
+  new THREE.SphereGeometry(r, 12, 8).scale(sx, sy, sz).translate(x, y, z);
+/**
  * Eén bloem op (x, y, z): vijf ronde blaadjes rond een hartje; r is hoe groot hij is. Hij kijkt omhoog, of met
  * tilt een kwartslag (een halve pi) naar voren.
  */
@@ -2436,38 +2502,105 @@ SHOP_PARTS.shelter = [
 // gele streep waar je achter blijft), achterop een afdakje met een bankje en een lamp, en een rond bord met een
 // treintje. De gasten wachten voor het afdak (zie de houding 'station' bij de gasten).
 const SIGN_AT: P3 = [0.78, 1.5, 0.36];
+/** Het dak van de halte: hoe hoog en waar (z) de nok ligt, en hoe ver en hoe diep het naar voren en naar achteren afloopt. */
+const HALT_ROOF = { top: 1.66, z: -0.46, run: 0.56, rise: 0.22 };
+/**
+ * Een strook op het dak van de halte: aan de voorkant (`side` 1) of achter (-1), `w` breed langs de nok, `t` dik,
+ * `lift` boven het dakvlak, van `from` tot `to` langs de helling (0 is de nok, 1 de dakrand); `x`: zo ver opzij.
+ */
+const haltRoof = (side: number, w: number, t: number, lift: number, from = 0, to = 1, x = 0): THREE.BufferGeometry => {
+  const len = Math.hypot(HALT_ROOF.run, HALT_ROOF.rise);
+  return new THREE.BoxGeometry(w, t, (to - from) * len).translate(x, lift + t / 2, (side * (from + to) * len) / 2)
+    .rotateX(side * Math.atan2(HALT_ROOF.rise, HALT_ROOF.run)).translate(0, HALT_ROOF.top, HALT_ROOF.z);
+};
+/** De vier palen van het afdak: [x, z]. */
+const HALT_POSTS: [number, number][] = [[-0.72, -0.8], [0.72, -0.8], [-0.72, -0.12], [0.72, -0.12]];
+/** Een bloemetje met vijf ronde blaadjes en een geel hartje, voor in een bak. */
+const posy = (x: number, y: number, z: number, color: number, r = 0.04): THREE.BufferGeometry[] => [
+  ...[0, 1, 2, 3, 4].map(k => paint(new THREE.SphereGeometry(r * 0.55, 6, 4).scale(1, 0.4, 0.8).translate(r * 0.6, 0, 0).rotateY(k * 1.2566 + x * 7).translate(x, y, z), color)),
+  paint(new THREE.SphereGeometry(r * 0.36, 6, 4).translate(x, y + r * 0.12, z), 0xffd23f),
+];
 SHOP_PARTS.station = [
-  [boxAt(1.9, 0.12, 1.84, 0, 0.06, 0.02), std(0xd8c7ab, 1), false],
-  [boxAt(1.9, 0.02, 0.07, 0, 0.125, 0.74), P_YELLOW, false],
-  [mergeGeometries([
-    ...[-0.72, 0.72].flatMap(x => [boxAt(0.08, 1.24, 0.08, x, 0.74, -0.8), boxAt(0.08, 1.35, 0.08, x, 0.795, -0.12)]),
-    boxAt(1.0, 0.05, 0.26, 0, 0.36, -0.66), boxAt(1.0, 0.2, 0.04, 0, 0.5, -0.78), boxAt(0.06, 0.24, 0.22, -0.42, 0.24, -0.66), boxAt(0.06, 0.24, 0.22, 0.42, 0.24, -0.66),
-  ])!, WOOD_MAT],
-  [new THREE.BoxGeometry(1.8, 0.07, 0.98).rotateX(-0.16).translate(0, 1.45, -0.46), P_RED],
-  [boxAt(1.9, 0.124, 0.06, 0, 0.062, 0.97), WHITE_MAT, false],
-  [mergeGeometries([boxAt(1.84, 0.05, 0.07, 0, 1.54, 0.02), boxAt(0.03, 0.14, 0.03, 0, 1.33, -0.46)])!, DARK_MAT],
-  [ball(0.07, 0, 1.24, -0.46), LAMP_MAT, false],
-  [tube(0.025, 0.03, 1.2, SIGN_AT[0], 0.72, SIGN_AT[2]), METAL],
-  // het bord en het treintje erop: los, zodat het kan wiebelen
-  [new THREE.CylinderGeometry(0.2, 0.2, 0.04, 16).rotateX(Math.PI / 2).translate(...SIGN_AT), P_BLUE],
-  [mergeGeometries([
-    boxAt(0.2, 0.08, 0.07, SIGN_AT[0], SIGN_AT[1], SIGN_AT[2]), boxAt(0.08, 0.08, 0.07, SIGN_AT[0] - 0.06, SIGN_AT[1] + 0.07, SIGN_AT[2]),
-    boxAt(0.035, 0.06, 0.07, SIGN_AT[0] + 0.06, SIGN_AT[1] + 0.07, SIGN_AT[2]),
-    boxAt(0.05, 0.05, 0.07, SIGN_AT[0] - 0.06, SIGN_AT[1] - 0.06, SIGN_AT[2]), boxAt(0.05, 0.05, 0.07, SIGN_AT[0] + 0.06, SIGN_AT[1] - 0.06, SIGN_AT[2]),
-  ])!, WHITE_MAT],
-  // de aankleding (achteraan in de lijst, zodat de nummers hierboven blijven): een stationsklok op een paal links
-  // voor, een bak met bloemen ernaast en een koffer met een tas onder het afdak
+  // het perron: een stenen plaat met een zachte rand, betegeld in twee tinten
   [painted(
-    [0x8a8f98, tube(0.022, 0.028, 1.0, -0.8, 0.62, 0.42)],
-    [0x3d4f5a, new THREE.CylinderGeometry(0.16, 0.16, 0.07, 14).rotateX(Math.PI / 2).translate(-0.8, 1.22, 0.42), boxAt(0.016, 0.1, 0.086, -0.8, 1.26, 0.42), boxAt(0.07, 0.016, 0.086, -0.77, 1.22, 0.42)],
-    [0xf7f4ec, new THREE.CylinderGeometry(0.13, 0.13, 0.08, 14).rotateX(Math.PI / 2).translate(-0.8, 1.22, 0.42)],
-    [0xa8743f, boxAt(0.26, 0.14, 0.2, -0.8, 0.19, 0.06)],
-    [0x5fa544, blob(0.1, 1.2, 0.7, 0.9, -0.8, 0.3, 0.06, 0)],
-    [0xe0584f, dot(0.04, -0.87, 0.36, 0.08), dot(0.04, -0.74, 0.37, 0.02)],
-    [0xffd23f, dot(0.04, -0.8, 0.38, 0.1)],
-    [0x4a90e2, boxAt(0.22, 0.26, 0.12, 0.66, 0.25, -0.62), boxAt(0.1, 0.03, 0.03, 0.66, 0.395, -0.62)],
-    [0xf08a24, boxAt(0.16, 0.14, 0.1, 0.44, 0.19, -0.5)],
+    [0xd8c7ab, shell(1.9, 1.84, 0.04, [[0, 0], [0.1, 0], [0.12, 0.02]], 'last').translate(0, 0, 0.02)],
+    [0xcbb896, ...Array.from({ length: 30 }, (_, i) => [i % 6, Math.floor(i / 6)]).filter(([c, r]) => (c + r) % 2 === 0).map(([c, r]) => boxAt(0.29, 0.004, 0.29, -0.75 + c * 0.3, 0.121, -0.71 + r * 0.3))],
+  ), MATTE_MAT, false],
+  [boxAt(1.86, 0.02, 0.07, 0, 0.125, 0.74), P_YELLOW, false],
+  // het hout: vier palen met een schoor, de balken eroverheen, twee spanten met een makelaar, en het bankje
+  [merge([
+    ...HALT_POSTS.map(([x, z]) => roundBox(0.09, 1.3, 0.09, 0.02, x, 0.77, z, 0.008)),
+    ...HALT_POSTS.map(([x, z]) => roundBox(0.13, 0.1, 0.13, 0.025, x, 0.17, z, 0.01)),
+    ...HALT_POSTS.map(([x, z]) => beam(0.05, [x, 1.12, z], [x - Math.sign(x) * 0.24, 1.37, z])),
+    ...[-0.8, -0.12].map(z => boxAt(1.62, 0.07, 0.07, 0, 1.4, z)),
+    ...[-0.72, 0.72].flatMap(x => [
+      boxAt(0.07, 0.07, 1.02, x, 1.4, HALT_ROOF.z), boxAt(0.06, 0.2, 0.06, x, 1.53, HALT_ROOF.z),
+      haltRoof(1, 0.06, 0.05, -0.05, 0, 0.94, x), haltRoof(-1, 0.06, 0.05, -0.05, 0, 0.94, x),
+    ]),
+    ...[-0.75, -0.67, -0.59].map(z => boxAt(1.0, 0.03, 0.07, 0, 0.385, z)),
+    ...[0.5, 0.59].map(y => boxAt(1.0, 0.065, 0.03, 0, y, -0.8)),
+  ]), WOOD_MAT],
+  // het dak: twee rode vlakken met naden, een donkere nok met twee gouden pieken, en een crème rand met schulpen
+  [painted(
+    [0xe0584f, haltRoof(1, 1.96, 0.05, 0), haltRoof(-1, 1.96, 0.05, 0)],
+    [0xc8463e,
+      ...[1, -1].flatMap(side => Array.from({ length: 9 }, (_, i) => haltRoof(side, 0.03, 0.022, 0.05, 0.03, 1, (i - 4) * 0.235))),
+      boxAt(2.0, 0.05, 0.11, 0, HALT_ROOF.top + 0.045, HALT_ROOF.z),
+    ],
+    [0xf7f4ec,
+      ...[1, -1].flatMap(side => {
+        const z = HALT_ROOF.z + side * (HALT_ROOF.run + 0.008), y = HALT_ROOF.top - HALT_ROOF.rise;
+        return [
+          boxAt(1.96, 0.065, 0.022, 0, y - 0.012, z),
+          ...Array.from({ length: 19 }, (_, i) => drum(0.048, 0.018, (i - 9) * 0.1, y - 0.045, z, 12)),
+          haltRoof(side, 0.03, 0.075, -0.022, 0, 1, -0.975), haltRoof(side, 0.03, 0.075, -0.022, 0, 1, 0.975),
+        ];
+      }),
+    ],
+    [0xffd23f, ...[-0.97, 0.97].flatMap(x => [
+      turned([[0.03, HALT_ROOF.top + 0.06], [0.016, HALT_ROOF.top + 0.11], [0.012, HALT_ROOF.top + 0.17], [0, HALT_ROOF.top + 0.2]], x, HALT_ROOF.z, 8),
+      orb(0.024, x, HALT_ROOF.top + 0.125, HALT_ROOF.z),
+    ])],
   ), PAINT_MAT],
+  [boxAt(1.9, 0.124, 0.06, 0, 0.062, 0.97), WHITE_MAT, false],
+  // het ijzerwerk: de stang en de kap van de hanglamp, de armen van de twee lantaarns en het onderstel van het bankje
+  [merge([
+    boxAt(0.02, 0.28, 0.02, 0, 1.5, HALT_ROOF.z), tube(0.03, 0.08, 0.045, 0, 1.36, HALT_ROOF.z),
+    ...[-0.72, 0.72].flatMap(x => [beam(0.022, [x, 1.2, -0.12], [x, 1.25, 0.07]), tube(0.025, 0.06, 0.035, x, 1.225, 0.07)]),
+    ...[-0.44, 0.44].flatMap(x => [boxAt(0.05, 0.25, 0.24, x, 0.245, -0.67), boxAt(0.05, 0.03, 0.26, x, 0.5, -0.67), boxAt(0.04, 0.3, 0.03, x, 0.5, -0.815)]),
+  ]), DARK_MAT],
+  [merge([orb(0.06, 0, 1.305, HALT_ROOF.z), ...[-0.72, 0.72].map(x => orb(0.05, x, 1.17, 0.07))]), LAMP_MAT, false],
+  [merge([tube(0.025, 0.03, 1.2, SIGN_AT[0], 0.72, SIGN_AT[2]), tube(0.045, 0.06, 0.04, SIGN_AT[0], 0.14, SIGN_AT[2])]), METAL],
+  // het bord en het treintje erop: los, zodat het kan wiebelen
+  [new THREE.CylinderGeometry(0.2, 0.2, 0.04, 24).rotateX(Math.PI / 2).translate(...SIGN_AT), P_BLUE],
+  [merge([
+    new THREE.TorusGeometry(0.2, 0.018, 6, 28).translate(...SIGN_AT),
+    boxAt(0.2, 0.07, 0.07, SIGN_AT[0], SIGN_AT[1], SIGN_AT[2]), boxAt(0.08, 0.09, 0.07, SIGN_AT[0] - 0.06, SIGN_AT[1] + 0.07, SIGN_AT[2]),
+    boxAt(0.035, 0.06, 0.07, SIGN_AT[0] + 0.06, SIGN_AT[1] + 0.065, SIGN_AT[2]),
+    drum(0.032, 0.07, SIGN_AT[0] - 0.06, SIGN_AT[1] - 0.06, SIGN_AT[2], 10), drum(0.032, 0.07, SIGN_AT[0] + 0.06, SIGN_AT[1] - 0.06, SIGN_AT[2], 10),
+  ]), WHITE_MAT],
+  // de aankleding (achteraan in de lijst, zodat de nummers hierboven blijven): een groen schot achter het bankje,
+  // een stationsklok op een paal links voor, een bak met bloemen ernaast en een koffer met een tas onder het afdak
+  [merge([
+    painted(
+      [0x3f7d6b, boxAt(1.36, 0.68, 0.03, 0, 0.64, -0.855)],
+      [0x356b5b, ...Array.from({ length: 7 }, (_, i) => boxAt(0.012, 0.66, 0.034, (i - 3) * 0.17, 0.64, -0.855))],
+      [0xf7f4ec, boxAt(1.4, 0.04, 0.05, 0, 0.99, -0.855)],
+      [0x8a8f98, tube(0.022, 0.028, 1.0, -0.8, 0.62, 0.42), tube(0.045, 0.06, 0.04, -0.8, 0.14, 0.42)],
+      [0x3d4f5a, drum(0.16, 0.07, -0.8, 1.22, 0.42, 24), boxAt(0.016, 0.1, 0.086, -0.8, 1.26, 0.42), boxAt(0.07, 0.016, 0.086, -0.77, 1.22, 0.42)],
+      [0xf7f4ec, drum(0.132, 0.08, -0.8, 1.22, 0.42, 24)],
+      [0xffd23f, orb(0.03, -0.8, 1.395, 0.42), drum(0.02, 0.09, -0.8, 1.22, 0.42, 8)],
+      [0xa8743f, shell(0.3, 0.24, 0.04, [[0.12, 0.012], [0.13, 0], [0.25, -0.012], [0.26, -0.012], [0.26, 0.02], [0.23, 0.02]]).translate(-0.8, 0, 0.06)],
+      [0x8a5a2e, shell(0.318, 0.258, 0.048, [[0.17, 0], [0.19, 0]], 'none').translate(-0.8, 0, 0.06)],
+      [0x5fa544, orb(0.12, -0.8, 0.26, 0.06, 1.1, 0.6, 0.85)],
+      [0x4a90e2, roundBox(0.22, 0.28, 0.12, 0.03, 0.66, 0.26, -0.5)],
+      [0xf7f4ec, boxAt(0.03, 0.284, 0.124, 0.6, 0.26, -0.5), boxAt(0.03, 0.284, 0.124, 0.72, 0.26, -0.5)],
+      [0x3d4f5a, pipe(0.01, [[0.62, 0.4, -0.5], [0.63, 0.435, -0.5], [0.69, 0.435, -0.5], [0.7, 0.4, -0.5]], 6, 5)],
+      [0xf08a24, roundBox(0.16, 0.13, 0.1, 0.03, 0.44, 0.185, -0.42)],
+      [0xc86f14, pipe(0.008, [[0.4, 0.25, -0.42], [0.41, 0.3, -0.42], [0.47, 0.3, -0.42], [0.48, 0.25, -0.42]], 6, 5)],
+    ),
+    ...posy(-0.87, 0.335, 0.09, 0xe0584f), ...posy(-0.74, 0.34, 0.02, 0xe0584f), ...posy(-0.8, 0.355, 0.1, 0xffffff), ...posy(-0.82, 0.345, -0.01, 0xf06aa6),
+  ]), PAINT_MAT],
 ];
 // Bak met paraplu's: een emmer met drie dichte paraplu's die er schuin uit steken.
 const brolly = (parts: THREE.BufferGeometry[], x: number, z: number, tiltX: number, tiltZ: number): THREE.BufferGeometry =>
@@ -2525,11 +2658,13 @@ SHOP_PARTS.show = [
   ), PAINT_MAT],
 ];
 
-// Huisje van de kabelbaan: een houten perron met vier palen en een rood puntdak. Onder het dak hangt aan een as het
-// grote wiel; dat wiel, de kabel en de stoeltjes komen pas als er twee huisjes zijn (zie makeCable). De gasten
-// wachten in de hoekjes. Voor staat een rond bord met een stoeltje, en in de winter ligt er sneeuw op het dak.
-// De kabel mag alle kanten op: een hoekpaal waar de stoeltjes langs moeten gaat weg en het bord schuift dan naar een
-// vrije hoek (zie fitCableHouse). Daarom zijn de vier palen losse onderdelen, achteraan in de lijst.
+// Huisje van de kabelbaan: een houten perron van planken op een stenen rand, vier palen met schoren en een rood
+// puntdak van vier rijen dakpannen, met een crème rand, een donkere nok en twee gouden pieken. In de gevels zit een
+// spant en hangt een lantaarn. Onder het dak hangt aan een as het grote wiel; dat wiel, de kabel en de stoeltjes
+// komen pas als er twee huisjes zijn (zie makeCable). De gasten wachten in de hoekjes. Voor staat een rond bord met
+// een stoeltje, en in de winter ligt er sneeuw op het dak. De kabel mag alle kanten op: een hoekpaal waar de
+// stoeltjes langs moeten gaat weg en het bord schuift dan naar een vrije hoek (zie fitCableHouse). Daarom zijn de
+// vier palen losse onderdelen.
 const CABLE_SIGN: P3 = [0.4, 1.3, 0.93];
 /** Waar het bord mag staan, de eerste plek die vrij is van de stoeltjes: voor, in een hoek, en anders achter. */
 const CABLE_SIGN_SPOTS: P2[] = [[0.4, 0.93], [-0.4, 0.93], [0.93, 0.93], [-0.93, 0.93], [0.93, -0.93], [-0.93, -0.93], [0.4, -0.93], [-0.4, -0.93]];
@@ -2538,29 +2673,82 @@ const CABLE_SIGN_ROOM = 0.8;
 /** Sneeuw op de kabelbaan: alleen in de winter te zien (zie applySeason). */
 const CABLE_SNOW_MAT = std(0xf7fbff, 1);
 CABLE_SNOW_MAT.visible = false;
-const cableRoof = (lift: number, thick: number, deep: number): THREE.BufferGeometry =>
-  merge([-1, 1].map(s => new THREE.BoxGeometry(2.04 - lift, thick, deep).rotateX(s * 0.5).translate(0, 1.92 + lift, s * 0.5)));
+/** Het dak van het huisje: hoe hoog de nok ligt, hoe schuin het is (in radialen) en hoe lang een dakvlak is van de nok tot de rand. */
+const CABLE_ROOF = { top: 2.17, slope: 0.5, len: 1.16 };
+/**
+ * Een strook op het dak van het huisje: aan de voorkant (`side` 1) of achter (-1), `w` breed langs de nok, `t` dik,
+ * `lift` boven het dakvlak, van `from` tot `to` langs de helling (0 is de nok, 1 de dakrand); `x`: zo ver opzij.
+ */
+const cableRoof = (side: number, w: number, t: number, lift: number, from = 0, to = 1, x = 0): THREE.BufferGeometry =>
+  new THREE.BoxGeometry(w, t, (to - from) * CABLE_ROOF.len).translate(x, lift + t / 2, (side * (from + to) * CABLE_ROOF.len) / 2)
+    .rotateX(side * CABLE_ROOF.slope).translate(0, CABLE_ROOF.top, 0);
+/** Waar de dakrand ligt: de hoogte en hoe ver uit het midden. */
+const CABLE_EAVE = { y: CABLE_ROOF.top - CABLE_ROOF.len * Math.sin(CABLE_ROOF.slope), z: CABLE_ROOF.len * Math.cos(CABLE_ROOF.slope) };
 SHOP_PARTS.cablecar = [
-  floorOf(0xcfc6b6),
-  [boxAt(1.72, 0.1, 1.72, 0, 0.07, 0), std(0xd9b98c), false],
-  [merge([boxAt(1.7, 0.07, 0.07, 0, 1.64, 0.8), boxAt(1.7, 0.07, 0.07, 0, 1.64, -0.8), boxAt(0.07, 0.07, 1.7, 0.8, 1.64, 0), boxAt(0.07, 0.07, 1.7, -0.8, 1.64, 0)]), WOOD_MAT],
-  [cableRoof(0, 0.07, 1.16), P_RED],
-  [boxAt(2.1, 0.08, 0.12, 0, 2.2, 0), std(0xb8433b)],
-  [cableRoof(0.05, 0.05, 1.08), CABLE_SNOW_MAT, false],
-  // de as van het wiel en de motor erboven, onder de nok
-  [tube(0.045, 0.045, 0.8, 0, 1.46, 0), METAL],
-  [merge([boxAt(0.34, 0.2, 0.3, 0, 1.94, 0), tube(0.1, 0.1, 0.06, 0, 1.82, 0)]), P_YELLOW],
-  // het bord: een paal, en een blauw rond bord met een wit stoeltje aan de kabel (los, zodat het kan wiebelen)
-  [tube(0.025, 0.03, CABLE_SIGN[1], CABLE_SIGN[0], CABLE_SIGN[1] / 2, CABLE_SIGN[2]), METAL],
-  [new THREE.CylinderGeometry(0.2, 0.2, 0.04, 16).rotateX(Math.PI / 2).translate(...CABLE_SIGN), P_BLUE],
+  // de stenen rand en het perron van planken, in twee tinten
+  [shell(1.86, 1.86, 0.05, [[0, 0], [0.05, 0], [0.07, 0.02]], 'last'), std(0xcfc6b6, 1), false],
+  [painted(
+    [0xd9b98c, ...[0, 2, 4, 6, 8].map(i => boxAt(1.72, 0.1, 0.186, 0, 0.07, -0.768 + i * 0.192))],
+    [0xcfad7e, ...[1, 3, 5, 7].map(i => boxAt(1.72, 0.1, 0.186, 0, 0.07, -0.768 + i * 0.192))],
+    [0xb98f5e, boxAt(1.76, 0.104, 0.04, 0, 0.07, 0.86), boxAt(1.76, 0.104, 0.04, 0, 0.07, -0.86), boxAt(0.04, 0.104, 1.68, 0.86, 0.07, 0), boxAt(0.04, 0.104, 1.68, -0.86, 0.07, 0)],
+  ), MATTE_MAT, false],
+  // het hout onder het dak: de balken rondom, in elke gevel een spant met een makelaar en twee schoren, en de daksparren
   [merge([
-    new THREE.BoxGeometry(0.32, 0.025, 0.07).rotateZ(-0.15).translate(CABLE_SIGN[0], CABLE_SIGN[1] + 0.1, CABLE_SIGN[2]),
+    boxAt(1.7, 0.07, 0.07, 0, 1.64, 0.8), boxAt(1.7, 0.07, 0.07, 0, 1.64, -0.8), boxAt(0.07, 0.07, 1.7, 0.8, 1.64, 0), boxAt(0.07, 0.07, 1.7, -0.8, 1.64, 0),
+    ...[-0.8, 0.8].flatMap(x => [
+      boxAt(0.07, 0.48, 0.07, x, 1.91, 0), beam(0.05, [x, 1.68, 0.48], [x, 1.95, 0]), beam(0.05, [x, 1.68, -0.48], [x, 1.95, 0]),
+      cableRoof(1, 0.07, 0.06, -0.06, 0.02, 0.95, x), cableRoof(-1, 0.07, 0.06, -0.06, 0.02, 0.95, x),
+    ]),
+  ]), WOOD_MAT],
+  // het dak: aan elke kant vier rijen dakpannen over elkaar, een donkere nok, een crème rand en twee gouden pieken
+  [painted(
+    ...[0xe0584f, 0xd24c44].map((hex, tint): [number, ...THREE.BufferGeometry[]] => [hex, ...[1, -1].flatMap(side =>
+      [0, 1, 2, 3].filter(k => k % 2 === tint).map(k => cableRoof(side, 2.04, 0.05, k * 0.013, Math.max(0, 0.72 - k * 0.25), 1 - k * 0.25)))]),
+    // de nok, en de naden tussen de dakpannen: per rij een halve pan verschoven
+    [0xb8433b,
+      boxAt(2.1, 0.07, 0.15, 0, CABLE_ROOF.top + 0.085, 0),
+      ...[1, -1].flatMap(side => [0, 1, 2, 3].flatMap(k => Array.from({ length: k % 2 ? 12 : 11 }, (_, i) =>
+        cableRoof(side, 0.014, 0.05, k * 0.013 + 0.003, Math.max(0, 0.72 - k * 0.25), 1 - k * 0.25, (i - (k % 2 ? 5.5 : 5)) * 0.17)))),
+    ],
+    [0xf7f4ec,
+      ...[1, -1].flatMap(side => [
+        boxAt(2.04, 0.08, 0.03, 0, CABLE_EAVE.y + 0.012, side * (CABLE_EAVE.z + 0.012)),
+        cableRoof(side, 0.035, 0.09, -0.03, 0, 1.005, -1.035), cableRoof(side, 0.035, 0.09, -0.03, 0, 1.005, 1.035),
+      ]),
+    ],
+    [0xffd23f, ...[-1.02, 1.02].flatMap(x => [
+      turned([[0.034, CABLE_ROOF.top + 0.11], [0.018, CABLE_ROOF.top + 0.17], [0.013, CABLE_ROOF.top + 0.24], [0, CABLE_ROOF.top + 0.28]], x, 0, 8),
+      orb(0.028, x, CABLE_ROOF.top + 0.19, 0),
+    ])],
+  ), PAINT_MAT],
+  // de twee lantaarns in de gevels: die geven licht
+  [merge([-0.8, 0.8].map(x => orb(0.055, x, 1.44, 0))), LAMP_MAT, false],
+  [merge([cableRoof(1, 2.0, 0.05, 0.075), cableRoof(-1, 2.0, 0.05, 0.075), boxAt(2.06, 0.05, 0.2, 0, CABLE_ROOF.top + 0.14, 0)]), CABLE_SNOW_MAT, false],
+  // de as van het wiel, de voet van de motor, en de stangen en kapjes van de lantaarns
+  [merge([
+    tube(0.045, 0.045, 0.8, 0, 1.46, 0), new THREE.CylinderGeometry(0.13, 0.13, 0.03, 16).translate(0, 1.8, 0),
+    ...[-0.8, 0.8].flatMap(x => [boxAt(0.018, 0.1, 0.018, x, 1.555, 0), tube(0.025, 0.07, 0.04, x, 1.495, 0)]),
+  ]), METAL],
+  // de motor boven het wiel, onder de nok
+  [merge([roundBox(0.36, 0.2, 0.32, 0.06, 0, 1.94, 0, 0.02), new THREE.CylinderGeometry(0.1, 0.1, 0.06, 16).translate(0, 1.83, 0), drum(0.07, 0.42, 0, 1.94, 0, 14)]), P_YELLOW],
+  // het bord: een paal, en een blauw rond bord met een wit stoeltje aan de kabel (los, zodat het kan wiebelen)
+  [merge([tube(0.025, 0.03, CABLE_SIGN[1], CABLE_SIGN[0], CABLE_SIGN[1] / 2, CABLE_SIGN[2]), tube(0.045, 0.06, 0.04, CABLE_SIGN[0], 0.02, CABLE_SIGN[2])]), METAL],
+  [new THREE.CylinderGeometry(0.2, 0.2, 0.04, 24).rotateX(Math.PI / 2).translate(...CABLE_SIGN), P_BLUE],
+  [merge([
+    new THREE.TorusGeometry(0.2, 0.018, 6, 28).translate(...CABLE_SIGN),
+    new THREE.BoxGeometry(0.3, 0.025, 0.07).rotateZ(-0.15).translate(CABLE_SIGN[0], CABLE_SIGN[1] + 0.1, CABLE_SIGN[2]),
     boxAt(0.02, 0.12, 0.07, CABLE_SIGN[0], CABLE_SIGN[1] + 0.04, CABLE_SIGN[2]),
     boxAt(0.15, 0.03, 0.07, CABLE_SIGN[0] + 0.01, CABLE_SIGN[1] - 0.03, CABLE_SIGN[2]),
     boxAt(0.03, 0.1, 0.07, CABLE_SIGN[0] - 0.055, CABLE_SIGN[1] + 0.005, CABLE_SIGN[2]),
   ]), WHITE_MAT],
-  // de vier hoekpalen, in de volgorde van CABLE_CORNERS
-  ...CABLE_CORNERS.map(([x, z]): Part => [boxAt(0.1, 1.55, 0.1, x * CABLE_DECK.post, 0.895, z * CABLE_DECK.post), WOOD_MAT]),
+  // de vier hoekpalen, in de volgorde van CABLE_CORNERS: elk met een voet en twee schoren naar de balken
+  ...CABLE_CORNERS.map(([x, z]): Part => {
+    const px = x * CABLE_DECK.post, pz = z * CABLE_DECK.post;
+    return [merge([
+      roundBox(0.11, 1.55, 0.11, 0.025, px, 0.895, pz, 0.008), roundBox(0.17, 0.1, 0.17, 0.035, px, 0.17, pz, 0.012),
+      beam(0.05, [px, 1.3, pz], [px - x * 0.28, 1.62, pz]), beam(0.05, [px, 1.3, pz], [px, 1.62, pz - z * 0.28]),
+    ]), WOOD_MAT];
+  }),
 ];
 /** Het nummer van de eerste hoekpaal in de onderdelen van het huisje, en van de paal van het bord. */
 const CABLE_POSTS_AT = 11, CABLE_SIGN_AT = 8;
@@ -2591,17 +2779,33 @@ function fitCableHouse(group: THREE.Object3D): void {
 const CHAIR_COLORS = [0xe0584f, 0xffd23f, 0x4a90e2, 0x6cc04a, 0xf08a24, 0xa06ad9, 0xf06aa6, 0x2bb5a8];
 const CABLE_MAT = std(0x3d4f5a, 0.6);
 /**
- * Een stoeltje voor twee, met zijn draaipunt aan de kabel en zijn voorkant naar +z: een klem, een stang naar de
- * rugleuning, een zitting en een rug in een vrolijke kleur, armleuningen en een beugel voor.
+ * Een stoeltje voor twee, met zijn draaipunt aan de kabel en zijn voorkant naar +z: een klem met twee wieltjes op de
+ * kabel, een gebogen stang naar de rugleuning, een zitting en een schuine rug met zachte randen in een vrolijke
+ * kleur, gebogen armleuningen, een beugel voor de buik en een voetensteun.
  */
 const chairGeo = (color: number): THREE.BufferGeometry => {
-  const y = -CABLE.hang;
+  const y = -CABLE.hang, grey = 0x8a8f98;
   return painted(
-    [color, boxAt(0.5, 0.05, 0.26, 0, y, -0.02), boxAt(0.5, 0.26, 0.04, 0, y + 0.16, -0.15)],
-    [0x8a8f98,
-      boxAt(0.08, 0.08, 0.14, 0, -0.02, 0), beam(0.035, [0, -0.04, 0], [0, y + 0.33, -0.16]), boxAt(0.52, 0.03, 0.03, 0, y + 0.32, -0.16),
-      ...[-1, 1].flatMap(s => [boxAt(0.03, 0.3, 0.03, s * 0.25, y + 0.17, -0.16), boxAt(0.03, 0.03, 0.3, s * 0.25, y + 0.2, 0.01)]),
-      boxAt(0.52, 0.025, 0.025, 0, y + 0.2, 0.16)],
+    [color,
+      shell(0.5, 0.27, 0.05, [[y - 0.03, 0.012], [y - 0.018, 0], [y + 0.012, 0], [y + 0.026, 0.014]]).translate(0, 0, -0.015),
+      shell(0.5, 0.06, 0.025, [[0, 0.012], [0.012, 0], [0.26, 0], [0.275, 0.014]]).rotateX(-0.14).translate(0, y + 0.035, -0.135),
+    ],
+    [grey,
+      pipe(0.018, [[0, -0.02, 0], [0, -0.08, -0.1], [0, -0.17, -0.185], [0, y + 0.31, -0.2]], 10, 6),
+      rod(0.015, [-0.262, y + 0.31, -0.2], [0.262, y + 0.31, -0.2]),
+      ...[-1, 1].flatMap(s => [
+        rod(0.012, [s * 0.2, y + 0.31, -0.2], [s * 0.2, y - 0.03, -0.15]),
+        rod(0.012, [s * 0.2, y - 0.038, -0.15], [s * 0.2, y - 0.038, 0.11]),
+        pipe(0.014, [[s * 0.262, y + 0.31, -0.2], [s * 0.262, y + 0.2, -0.13], [s * 0.262, y + 0.19, 0.06], [s * 0.262, y + 0.12, 0.125], [s * 0.262, y - 0.02, 0.12]], 10, 5),
+        rod(0.011, [s * 0.13, y - 0.03, 0.1], [s * 0.13, y - 0.2, 0.2]),
+      ]),
+      rod(0.012, [-0.262, y + 0.19, 0.07], [0.262, y + 0.19, 0.07]),
+      rod(0.012, [-0.2, y - 0.2, 0.2], [0.2, y - 0.2, 0.2]),
+    ],
+    [0x3d4f5a,
+      roundBox(0.07, 0.07, 0.16, 0.02, 0, -0.005, 0, 0.01),
+      ...[-0.06, 0.06].map(z => new THREE.CylinderGeometry(0.03, 0.03, 0.05, 10).rotateZ(Math.PI / 2).translate(0, 0.03, z)),
+    ],
   );
 };
 /** De kleuren van de palen van de kabelbaan: de voet van steen, de blauwe paal, het geel, het rood en het grijze ijzer. */
@@ -2609,57 +2813,85 @@ const POLE_COLORS = [0xb9b2a6, 0x5b7c99, 0xffd23f, 0xe0584f, 0x8a8f98];
 /** Onder deze bocht (in radialen) gaat de kabel bij een tussenpaal rechtdoor: dan is er geen arm met een tweede wiel. */
 const MAST_STRAIGHT = 0.03;
 /**
- * Een groot liggend wiel waar de kabel omheen gaat: een rode rand met spaken en een gele naaf. In het huisje hangt
- * het aan een as (`hub`: een smalle naaf); op een tussenpaal draait het om de paal zelf (een brede naaf).
+ * Een groot liggend wiel waar de kabel omheen gaat: een ronde rode rand, zes spaken met een ring ertussen en een gele
+ * naaf met een kraag. In het huisje hangt het aan een as (`hub`: een smalle naaf); op een tussenpaal draait het om de
+ * paal zelf (een brede naaf).
  */
 const cableWheelGeo = (hub: number): THREE.BufferGeometry => painted(
-  [POLE_COLORS[3], new THREE.TorusGeometry(CABLE.r, 0.035, 6, 24).rotateX(Math.PI / 2)],
-  [POLE_COLORS[4], ...[0, 1, 2].map(k => boxAt(2 * CABLE.r, 0.025, 0.035, 0, 0, 0).rotateY((k * Math.PI) / 3))],
-  [POLE_COLORS[2], tube(hub, hub, 0.07, 0, 0, 0)],
+  [POLE_COLORS[3], new THREE.TorusGeometry(CABLE.r, 0.034, 8, 32).rotateX(Math.PI / 2)],
+  [POLE_COLORS[4],
+    ...[0, 1, 2, 3, 4, 5].map(k => rod(0.02, [0, 0, 0], [Math.cos((k * Math.PI) / 3) * (CABLE.r - 0.02), 0, Math.sin((k * Math.PI) / 3) * (CABLE.r - 0.02)], 6, 0.012)),
+    new THREE.TorusGeometry(CABLE.r * 0.62, 0.011, 5, 24).rotateX(Math.PI / 2),
+  ],
+  [POLE_COLORS[2], new THREE.CylinderGeometry(hub, hub, 0.085, 16), new THREE.CylinderGeometry(hub + 0.03, hub + 0.03, 0.03, 16)],
 );
 /** De onderdelen van een paal, per kleur van POLE_COLORS; de sneeuw erop komt apart. */
 type PoleParts = { stand: THREE.BufferGeometry[][]; snow: THREE.BufferGeometry[] };
 const poleParts = (): PoleParts => ({ stand: POLE_COLORS.map(() => []), snow: [] });
 /**
- * Een paal die vanzelf onder de kabel staat (zie cablePoles): een voet van steen, een blauwe paal, een gele dwarsbalk
- * dwars op de kabel met rode wieltjes eronder, en sneeuw erop.
+ * Een paal die vanzelf onder de kabel staat (zie cablePoles; het spel zet ze niet meer, het modellenblad nog wel):
+ * een voet van steen, een blauwe paal, een gele dwarsbalk dwars op de kabel met rode wieltjes eronder, en sneeuw erop.
  */
 function addCablePole(p: CablePole, into: PoleParts): void {
   const r = CABLE.r, h = p.h, yaw = Math.atan2(p.ax, p.ay), x = toWorldX(p.gx), z = toWorldZ(p.gy);
   const put = (geo: THREE.BufferGeometry): THREE.BufferGeometry => geo.rotateY(yaw).translate(x, 0, z);
-  into.stand[0].push(put(boxAt(0.32, 0.08, 0.32, 0, 0.04, 0)));
-  into.stand[1].push(put(tube(0.06, 0.09, h + 0.06, 0, (h + 0.06) / 2, 0)));
-  into.stand[2].push(put(boxAt(0.09, 0.07, 2 * r + 0.3, 0, h + 0.07, 0)));
-  for (const side of [-r, r]) into.stand[3].push(put(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 10).rotateX(Math.PI / 2).translate(0, h + 0.01, side)));
-  into.snow.push(put(boxAt(0.1, 0.035, 2 * r + 0.3, 0, h + 0.122, 0)), put(ball(0.07, 0, h + 0.11, 0)));
+  into.stand[0].push(put(shell(0.34, 0.34, 0.05, [[0, 0], [0.06, 0], [0.08, 0.02]], 'last')));
+  into.stand[1].push(put(new THREE.CylinderGeometry(0.06, 0.09, h + 0.06, 14).translate(0, (h + 0.06) / 2, 0)));
+  into.stand[2].push(put(roundBox(0.09, 0.07, 2 * r + 0.3, 0.03, 0, h + 0.07, 0)));
+  for (const side of [-r, r]) into.stand[3].push(put(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 12).rotateX(Math.PI / 2).translate(0, h + 0.01, side)));
+  into.snow.push(put(boxAt(0.1, 0.035, 2 * r + 0.3, 0, h + 0.122, 0)), put(orb(0.07, 0, h + 0.11, 0)));
 }
+/** Hoe dik een tussenpaal is op hoogte y: onderaan stevig, bovenaan slank (daar draaien de stoeltjes vlak langs de paal). */
+const MAST = { foot: 0.19, low: 0.105, top: 0.055 };
+const mastWide = (y: number): number => MAST.low - ((MAST.low - MAST.top) * (y - MAST.foot)) / (CABLE.high + 0.12);
+/** De paal zelf van een tussenpaal, van de voet tot boven het wiel. */
+const mastTube = (): THREE.BufferGeometry => new THREE.CylinderGeometry(MAST.top, MAST.low, CABLE.high + 0.12, 14).translate(0, MAST.foot + (CABLE.high + 0.12) / 2, 0);
+/** De voet van een tussenpaal: twee treden van steen met een zachte rand. */
+const mastFoot = (): THREE.BufferGeometry[] => [
+  shell(0.46, 0.46, 0.05, [[0, 0], [0.07, 0], [0.09, 0.02]], 'last'), shell(0.3, 0.3, 0.04, [[0.09, 0], [0.17, 0], [MAST.foot, 0.02]], 'last'),
+];
 /**
- * Een tussenpaal van de speler: steviger dan de palen die vanzelf komen, met een rode knop bovenop. Om de paal draait
- * een liggend wiel; in een bocht gaat daar de kabel van de buitenbocht omheen, en steekt er een gele arm naar de
- * binnenbocht met een tweede wiel voor de andere kabel. De wielen zelf draaien mee: waar ze komen en welke kant ze
- * op draaien, komt in `wheels` ([x, z, richting]).
+ * Een tussenpaal van de speler: een voet van twee treden steen, een slanke blauwe mast met een gele kraag onderaan en
+ * halverwege, een ladder tot aan die kraag, en bovenop een rood lichtje. Om de paal draait een liggend wiel; in een
+ * bocht gaat daar de kabel van de buitenbocht omheen, en steekt er een gele arm naar de binnenbocht met een tweede
+ * wiel voor de andere kabel. De wielen zelf draaien mee: waar ze komen en welke kant ze op draaien, komt in `wheels`
+ * ([x, z, richting]).
  */
 function addCableMast(m: CableMast, into: PoleParts, wheels: [number, number, number][]): void {
   const h = CABLE.high, yaw = Math.atan2(-m.ay, m.ax), x = toWorldX(m.x), z = toWorldZ(m.y);
   const put = (geo: THREE.BufferGeometry): THREE.BufferGeometry => geo.rotateY(yaw).translate(x, 0, z);
-  into.stand[0].push(put(boxAt(0.42, 0.08, 0.42, 0, 0.04, 0)), put(boxAt(0.3, 0.08, 0.3, 0, 0.12, 0)));
-  // (bovenaan slank: daar draaien de stoeltjes vlak langs de paal)
-  into.stand[1].push(put(tube(0.055, 0.11, h + 0.3, 0, (h + 0.3) / 2, 0)));
-  into.stand[3].push(put(ball(0.085, 0, h + 0.33, 0)));
-  into.snow.push(put(blob(0.075, 1, 0.6, 1, 0, h + 0.4, 0)));
+  into.stand[0].push(...mastFoot().map(put));
+  into.stand[1].push(put(mastTube()));
+  // de kragen: onderaan op de voet, en waar de ladder ophoudt (daarboven hangen de stoeltjes)
+  const collar = 1.9;
+  into.stand[2].push(
+    put(new THREE.CylinderGeometry(0.135, 0.135, 0.035, 14).translate(0, MAST.foot + 0.018, 0)),
+    put(new THREE.CylinderGeometry(mastWide(collar) + 0.016, mastWide(collar) + 0.016, 0.05, 14).translate(0, collar, 0)),
+    put(new THREE.CylinderGeometry(0.05, 0.062, 0.04, 12).translate(0, h + 0.3, 0)),
+  );
+  into.stand[3].push(put(orb(0.07, 0, h + 0.36, 0)));
+  // de ladder, aan de kant van +z
+  const rungs = 10, from = 0.26, to = collar - 0.06, out = (y: number): number => mastWide(y) + 0.04;
+  for (const s of [-0.045, 0.045]) into.stand[4].push(put(rod(0.008, [s, from, out(from)], [s, to, out(to)], 5)));
+  for (let i = 0; i < rungs; i++) {
+    const y = from + 0.1 + (i * (to - from - 0.16)) / (rungs - 1);
+    into.stand[4].push(put(boxAt(0.09, 0.012, 0.012, 0, y, out(y))));
+  }
+  for (const y of [from + 0.04, to - 0.04]) for (const s of [-0.045, 0.045]) into.stand[4].push(put(boxAt(0.012, 0.012, 0.05, s, y, out(y) - 0.022)));
+  into.snow.push(put(orb(0.075, 0, h + 0.42, 0, 1, 0.55, 1)));
   wheels.push([x, z, 1]);
   if (Math.abs(m.bend) < MAST_STRAIGHT) return;
   // de arm naar de binnenbocht (in de eigen stand van de paal langs +x), met een as voor het tweede wiel en een trekstang
   const reach = Math.hypot(m.wx - m.x, m.wy - m.y);
-  into.stand[2].push(put(boxAt(reach + 0.18, 0.07, 0.1, reach / 2, h + 0.15, 0)));
+  into.stand[2].push(put(roundBox(reach + 0.18, 0.07, 0.1, 0.03, reach / 2, h + 0.15, 0)));
   into.stand[4].push(put(tube(0.03, 0.03, 0.12, reach, h + 0.07, 0)), put(rod(0.016, [0, h + 0.3, 0], [reach * 0.85, h + 0.18, 0])));
   into.snow.push(put(boxAt(reach + 0.16, 0.035, 0.11, reach / 2, h + 0.202, 0)));
   wheels.push([toWorldX(m.wx), toWorldZ(m.wy), -1]);
 }
-/** Het doorzichtige voorbeeld van een tussenpaal: de paal, zijn voet, het wiel en de knop als één vorm. */
+/** Het doorzichtige voorbeeld van een tussenpaal: de voet, de paal, het wiel en het lichtje als één vorm. */
 const mastGhostGeo = (): THREE.BufferGeometry => merge([
-  boxAt(0.42, 0.08, 0.42, 0, 0.04, 0), tube(0.055, 0.11, CABLE.high + 0.3, 0, (CABLE.high + 0.3) / 2, 0), ball(0.085, 0, CABLE.high + 0.33, 0),
-  new THREE.TorusGeometry(CABLE.r, 0.035, 6, 24).rotateX(Math.PI / 2).translate(0, CABLE.high, 0),
+  ...mastFoot(), mastTube(), orb(0.07, 0, CABLE.high + 0.36, 0),
+  new THREE.TorusGeometry(CABLE.r, 0.034, 8, 32).rotateX(Math.PI / 2).translate(0, CABLE.high, 0),
 ]);
 
 // ====================================================================== de grote attracties van het eind
@@ -4927,30 +5159,99 @@ const trainGeo = (key: string, make: () => THREE.BufferGeometry): THREE.BufferGe
   if (!geo) trainGeos.set(key, (geo = make()));
   return geo;
 };
-/** De locomotief: een onderstel met bufferbalken, een ketel met een gele band en een koepel, een schoorsteen en een cabine met ramen en een geel dak. */
+/** De kleuren die elke trein heeft: het goud van de sierranden, het rood van de loopplank, het staal, het glas en het crème van de randen. */
+const TRAIN_GOLD = 0xffd23f, TRAIN_RED = 0xe0584f, TRAIN_STEEL = 0xaab0b8, TRAIN_GLASS = 0x9fd8f5, TRAIN_CREAM = 0xf7f4ec;
+/** Een donkerdere tint van een kleur (`k` keer zo licht), voor een sierstreep op een wagen. */
+const shadeOf = (hex: number, k: number): number => new THREE.Color(hex).multiplyScalar(k).getHex();
+/** Een buffer aan de kop van een wagen: een steel met een ronde schijf op (x, z); `face`: 1 aan de voorkant, -1 achter. */
+const trainBuffer = (x: number, z: number, face: number): THREE.BufferGeometry[] => [
+  drum(0.013, 0.036, x, 0.14, z - face * 0.022, 8), drum(0.032, 0.012, x, 0.14, z, 14),
+];
+/**
+ * De locomotief: een donker onderstel met een rode loopplank en een baanruimer, een ronde ketel met gouden banden,
+ * een rookkast met een bolle deur, een schoorsteen met een kraag, een gouden stoomdom en een fluit, en een cabine
+ * met ronde hoeken, ramen in een lijst en een gewelfd geel dak.
+ */
 const locoGeo = (boiler: number, cab: number): THREE.BufferGeometry => trainGeo(`loco${boiler}.${cab}`, () => painted(
-  [TRAIN_DARK, boxAt(0.4, 0.06, 0.82, 0, 0.15, 0), boxAt(0.05, 0.04, 0.14, 0, 0.14, -0.46), tube(0.045, 0.04, 0.17, CHIMNEY[0], 0.565, CHIMNEY[2]), tube(0.078, 0.045, 0.05, CHIMNEY[0], 0.675, CHIMNEY[2])],
-  [0xe0584f, boxAt(0.4, 0.07, 0.04, 0, 0.15, 0.42), boxAt(0.4, 0.07, 0.04, 0, 0.15, -0.42)],
-  [boiler, new THREE.CylinderGeometry(0.15, 0.15, 0.5, 12).rotateX(Math.PI / 2).translate(0, 0.33, 0.14), boxAt(0.28, 0.1, 0.5, 0, 0.22, 0.14)],
-  [cab, boxAt(0.38, 0.4, 0.3, 0, 0.38, -0.25)],
-  [0xffd23f, boxAt(0.44, 0.04, 0.38, 0, 0.6, -0.25), tube(0.05, 0.06, 0.07, 0, 0.5, 0.04), new THREE.CylinderGeometry(0.156, 0.156, 0.04, 12).rotateX(Math.PI / 2).translate(0, 0.33, 0.37)],
-  [0x9fd8f5, boxAt(0.386, 0.13, 0.16, 0, 0.45, -0.25), boxAt(0.2, 0.13, 0.306, 0, 0.45, -0.25)],
+  // het onderstel, de koppeling achter, de rookkast met zijn deur, de schoorsteen en het huis van de koplamp
+  [TRAIN_DARK,
+    shell(0.34, 0.8, 0.03, [[0.09, 0], [0.172, 0]]),
+    boxAt(0.05, 0.035, 0.1, 0, 0.13, -0.46),
+    drum(0.157, 0.13, 0, 0.34, 0.335, 20),
+    new THREE.SphereGeometry(0.15, 20, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.28, 1).rotateX(Math.PI / 2).translate(0, 0.34, 0.4),
+    turned([[0.064, 0.47], [0.05, 0.51], [0.04, 0.54], [0.04, 0.64], [0.05, 0.67], [0.074, 0.705], [0.076, CHIMNEY[1]], [0.058, CHIMNEY[1]], [0.046, 0.69], [0, 0.69]], CHIMNEY[0], CHIMNEY[2]),
+    drum(0.044, 0.05, 0, 0.537, 0.375, 12),
+    ...[-1, 1].map(s => boxAt(0.045, 0.012, 0.16, s * 0.215, 0.1, -0.25)),
+  ],
+  // de loopplank, de bufferbalken en de baanruimer voor
+  [TRAIN_RED,
+    shell(0.42, 0.86, 0.04, [[0.172, 0.008], [0.18, 0], [0.19, 0], [0.198, 0.008]]),
+    boxAt(0.4, 0.07, 0.03, 0, 0.137, 0.425), boxAt(0.4, 0.07, 0.03, 0, 0.137, -0.425),
+    ...[-3, -2, -1, 0, 1, 2, 3].map(i => rod(0.01, [i * 0.058, 0.165, 0.435], [i * 0.04, 0.03, 0.47], 5)),
+    rod(0.012, [-0.127, 0.03, 0.47], [0.127, 0.03, 0.47], 5),
+  ],
+  // de ketel, op een zadel
+  [boiler, drum(0.15, 0.4, 0, 0.34, 0.07, 20), boxAt(0.24, 0.12, 0.42, 0, 0.25, 0.1)],
+  // de cabine
+  [cab, shell(0.38, 0.3, 0.05, [[0.19, 0], [0.572, 0]], 'last').translate(0, 0, -0.25)],
+  // goud: de banden om de ketel, de stoomdom, de fluit, de ring en de knop van de deur, de band om de cabine en het dak
+  [TRAIN_GOLD,
+    drum(0.154, 0.016, 0, 0.34, 0, 20), drum(0.154, 0.016, 0, 0.34, 0.14, 20), drum(0.162, 0.014, 0, 0.34, 0.268, 20),
+    turned([[0.06, 0.47], [0.06, 0.525], [0.052, 0.555], [0.034, 0.578], [0.012, 0.588], [0, 0.589]], 0, 0.07, 14),
+    tube(0.011, 0.011, 0.08, 0, 0.52, -0.045), orb(0.017, 0, 0.565, -0.045),
+    new THREE.TorusGeometry(0.1, 0.008, 5, 20).translate(0, 0.34, 0.428), orb(0.014, 0, 0.34, 0.444),
+    shell(0.388, 0.308, 0.054, [[0.32, 0], [0.336, 0]], 'none').translate(0, 0, -0.25),
+    new THREE.CylinderGeometry(0.24, 0.24, 0.42, 16, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(1, 0.3, 1).translate(0, 0.58, -0.25),
+    boxAt(0.48, 0.02, 0.42, 0, 0.572, -0.25),
+  ],
+  // de lijsten van de ramen, en het glas erin
+  [TRAIN_CREAM, boxAt(0.392, 0.17, 0.19, 0, 0.455, -0.25), boxAt(0.23, 0.17, 0.312, 0, 0.455, -0.25)],
+  [TRAIN_GLASS, boxAt(0.4, 0.13, 0.15, 0, 0.455, -0.25), boxAt(0.19, 0.13, 0.32, 0, 0.455, -0.25)],
+  // staal: de buffers achter en de leuningen langs de ketel
+  [TRAIN_STEEL,
+    ...trainBuffer(-0.13, -0.468, -1), ...trainBuffer(0.13, -0.468, -1),
+    ...[-1, 1].flatMap(s => [
+      rod(0.006, [s * 0.165, 0.41, -0.09], [s * 0.165, 0.41, 0.25], 5),
+      rod(0.005, [s * 0.165, 0.41, 0.25], [s * 0.13, 0.4, 0.25], 5), rod(0.005, [s * 0.165, 0.41, 0.07], [s * 0.13, 0.4, 0.07], 5),
+    ]),
+  ],
 ));
-/** De koplamp voor op de ketel: die geeft licht (LAMP_MAT). */
-const LOCO_LAMP_GEO = ball(0.05, 0, 0.33, 0.405);
-/** Een open wagon in een vrolijke kleur, met een lichte rand, TRAIN.seats houten bankjes achter elkaar en een koppeling voor en achter. */
+/** De koplamp boven op de rookkast: die geeft licht (LAMP_MAT). Zijn huis hoort bij de locomotief zelf. */
+const LOCO_LAMP_GEO = orb(0.036, 0, 0.537, 0.4, 1, 1, 0.5);
+/**
+ * Een open wagon in een vrolijke kleur: een bak met ronde hoeken, een crème rand met vier gouden knoppen, een
+ * donkerdere sierstreep, TRAIN.seats houten bankjes achter elkaar, een opstapje aan elke kant en buffers voor en achter.
+ */
 const wagonGeo = (color: number): THREE.BufferGeometry => trainGeo(`wagon${color}`, () => painted(
-  [color, boxAt(0.42, 0.06, 0.8, 0, 0.15, 0), boxAt(0.03, 0.11, 0.8, -0.195, 0.235, 0), boxAt(0.03, 0.11, 0.8, 0.195, 0.235, 0), boxAt(0.42, 0.11, 0.03, 0, 0.235, -0.385), boxAt(0.42, 0.11, 0.03, 0, 0.235, 0.385)],
-  [0xf7f4ec, boxAt(0.04, 0.02, 0.82, -0.195, 0.3, 0), boxAt(0.04, 0.02, 0.82, 0.195, 0.3, 0), boxAt(0.43, 0.02, 0.04, 0, 0.3, -0.39), boxAt(0.43, 0.02, 0.04, 0, 0.3, 0.39)],
-  [0xc58a4b, ...Array.from({ length: TRAIN.seats }, (_, i) => boxAt(0.32, 0.04, 0.13, 0, 0.2, (i - (TRAIN.seats - 1) / 2) * 0.26))],
-  [TRAIN_DARK, boxAt(0.05, 0.04, 0.16, 0, 0.14, 0.46), boxAt(0.05, 0.04, 0.16, 0, 0.14, -0.46)],
+  [TRAIN_DARK,
+    shell(0.3, 0.74, 0.03, [[0.09, 0], [0.152, 0]]),
+    boxAt(0.05, 0.035, 0.1, 0, 0.13, 0.46), boxAt(0.05, 0.035, 0.1, 0, 0.13, -0.46),
+    ...[-1, 1].flatMap(s => [boxAt(0.05, 0.012, 0.2, s * 0.222, 0.1, 0), boxAt(0.012, 0.05, 0.012, s * 0.205, 0.125, -0.08), boxAt(0.012, 0.05, 0.012, s * 0.205, 0.125, 0.08)]),
+  ],
+  [color, shell(0.42, 0.8, 0.08, [[0.15, 0.014], [0.165, 0], [0.3, 0], [0.3, 0.028], [0.186, 0.028]])],
+  [shadeOf(color, 0.78), shell(0.426, 0.806, 0.083, [[0.212, 0], [0.23, 0]], 'none')],
+  [TRAIN_CREAM, shell(0.434, 0.814, 0.087, [[0.29, 0], [0.312, 0], [0.312, 0.042], [0.29, 0.042]], 'none')],
+  [TRAIN_GOLD, ...[-1, 1].flatMap(sx => [-1, 1].map(sz => orb(0.021, sx * 0.168, 0.326, sz * 0.358)))],
+  [0xc58a4b, ...Array.from({ length: TRAIN.seats }, (_, i) => shell(0.33, 0.14, 0.03, [[0.186, 0], [0.214, 0], [0.222, 0.008]], 'last').translate(0, 0, (i - (TRAIN.seats - 1) / 2) * 0.26))],
+  [TRAIN_STEEL, ...[-1, 1].flatMap(face => [...trainBuffer(-0.12, face * 0.468, face), ...trainBuffer(0.12, face * 0.468, face)])],
 ));
-/** Eén as: twee rode wielen op de rails, met een geel kruis erop zodat je ze ziet draaien. Het midden van de as is (0, 0, 0). */
-const AXLE_GEO = painted(
-  [0xe0584f, ...[-RAIL_GAUGE, RAIL_GAUGE].map(x => new THREE.CylinderGeometry(LOCO_WHEEL, LOCO_WHEEL, 0.045, 12).rotateZ(Math.PI / 2).translate(x, 0, 0))],
-  [0xffd23f, ...[-1, 1].flatMap(s => [boxAt(0.012, LOCO_WHEEL * 1.7, 0.03, s * (RAIL_GAUGE + 0.026), 0, 0), boxAt(0.012, 0.03, LOCO_WHEEL * 1.7, s * (RAIL_GAUGE + 0.026), 0, 0)])],
-  [TRAIN_DARK, boxAt(2 * RAIL_GAUGE, 0.025, 0.025, 0, 0, 0)],
-);
+/**
+ * Eén as: twee wielen op de rails, elk met een stalen band en een flens aan de binnenkant, een rode schijf, zes gouden
+ * spaken, een naaf en een donkere krukpen, zodat je ze ziet draaien. Het midden van de as is (0, 0, 0).
+ */
+const AXLE_GEO = ((): THREE.BufferGeometry => {
+  const disc = (r: number, w: number, x: number, sides = 20): THREE.BufferGeometry => new THREE.CylinderGeometry(r, r, w, sides).rotateZ(Math.PI / 2).translate(x, 0, 0);
+  const sides = [-1, 1];
+  return painted(
+    [0xc9ced6, ...sides.flatMap(s => [disc(LOCO_WHEEL, 0.036, s * RAIL_GAUGE), disc(LOCO_WHEEL + 0.009, 0.008, s * (RAIL_GAUGE - 0.02))])],
+    [TRAIN_RED, ...sides.map(s => disc(LOCO_WHEEL * 0.82, 0.044, s * (RAIL_GAUGE + 0.002)))],
+    [TRAIN_GOLD, ...sides.flatMap(s => [
+      disc(0.026, 0.06, s * (RAIL_GAUGE + 0.002), 12),
+      ...[0, 1, 2].map(k => boxAt(0.008, LOCO_WHEEL * 1.56, 0.017, s * (RAIL_GAUGE + 0.022), 0, 0).rotateX((k * Math.PI) / 3)),
+    ])],
+    [TRAIN_DARK, new THREE.CylinderGeometry(0.012, 0.012, 2 * RAIL_GAUGE, 6).rotateZ(Math.PI / 2), ...sides.map(s => orb(0.013, s * (RAIL_GAUGE + 0.028), LOCO_WHEEL * 0.5, 0))],
+  );
+})();
 const PUDDLE_GEO = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2);
 // Afval in vier soorten, groot en fel genoeg om tussen de gasten op te vallen: een omgevallen beker met een
 // rietje en een plasje, een frietbakje met frietjes en een prop papier, een bananenschil, en een blikje met een
