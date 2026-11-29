@@ -11,7 +11,7 @@ Dit is de werklijst voor een ronde 'mooier maken'. Alles hieronder is op 29 nove
 | Stok | `makeToss('stick')` in `animalplay.ts` | Een rechte bruine cilinder van 42 cm met één knoestje | Een krom takje met schors, een zijtakje en een blaadje; dwars in de bek dragen | **Mooi gemaakt** (29 november): een krom takje met schors, twee knoesten, lichte kopse kanten, een zijtakje en een blaadje (`twig`). Tolt door de lucht, blijft plat liggen, en het dier draagt hem dwars in de bek. |
 | Touw (touwtrekken) | `begin()` en `tugStep()` in `animalplay.ts` | Eén kaarsrechte dunne cilinder van jouw hand naar de bek van het dier | Een touw dat doorhangt en strak springt bij een ruk, gedraaide strengen, een knoop of handvat aan jouw kant, een hand in beeld die trekt (zoals `walkhand.ts`) | **Mooi gemaakt** (29 november): `Rope` in `playtoys.ts`: gedraaide strengen in twee tinten, hangt door en springt strak bij elke ruk, met een knoop bij de bek, een rood lintje dat naar je toe schuift als je wint en een houten handvat in je vuist. Win je, dan valt het slap op de grond. |
 | Pof-wolkje met sterretjes | `poof()` en `STAR_GEO` in `view.ts` | Vijf witte bolletjes en zes platte gele sterretjes die groter worden en weer krimpen | Sterretjes die naar je toe draaien en tollen, uitdoven in plaats van krimpen, een kleur per dier, een klein lichtflitsje | **Mooi gemaakt** (29 november): opnieuw gemaakt in `poof.ts`: sterretjes met een licht hart die naar je toe draaien, tollen en uitdoven, om en om goud en de kleur van het dier (`starColor`), met een lichtflits, een ring en zachte wolkjes. Alles samen vier tekenopdrachten, hoeveel wolkjes er ook zijn. |
-| Laag hekje langs de weg | `setBoundary()` in `view.ts` | Witte palen (blokjes) met een bolletje, twee latten en spitse planken, alles recht en hoekig | Ronde palen, een dikkere hoekpaal bij de poort, een heg of bloemen ertegen, lichtjes in de avond, een scheef plankje hier en daar | |
+| Laag hekje langs de weg | `setBoundary()` in `view.ts` | Witte palen (blokjes) met een bolletje, twee latten en spitse planken, alles recht en hoekig | Ronde palen, een dikkere hoekpaal bij de poort, een heg of bloemen ertegen, lichtjes in de avond, een scheef plankje hier en daar | **Mooi gemaakt** (29 november): ronde gedraaide palen met een bolletje; om en om is dat bolletje een lichtje dat 's avonds gloeit en een kringetje licht geeft. Bij de poort en op de hoek staat een dikke paal met een lantaarntje. Hier en daar staat een plankje scheef of is er een gezakt (steeds dezelfde), en in het gras erachter staan plukjes bloemen (in de winter niet). **Bewust niet:** een heg: die zou het hekje zelf verstoppen. |
 
 Snoepjes vangen gebruikt de snoepjes die er al waren (`carefx.ts`): daar is niets nieuws gemodelleerd.
 
@@ -80,6 +80,11 @@ Twaalf houdingen in `posePoke()` in `people.ts` als je een gast aantikt in de lo
 ## 6. Eerder gemodelleerd (27 november), ter herinnering
 
 De voeremmer aan het glas van het aquarium, het klimkasteel, de negen toestellen van de grote speeltuin en het naambord boven de ingang. De speeltoestellen en attracties hebben op 29 november in een andere ronde al een laagje detail gekregen (zie 'Een laagje detail over de attracties en de speeltuin' in `BOUWPLAN.md`); de voeremmer en het naambord nog niet.
+
+| Wat | Waar | Stand |
+|---|---|---|
+| De voeremmer aan het glas | `BUCKET_GEO` in `view.ts` | **Mooi gemaakt** (29 november): een ronde emmer met een omgekrulde witte rand, een voetring en een lichte band, gebogen haken over het glas, een hengsel met een houten greep, een wit visje op de kant van het glas (zo zie je van buiten wat erin zit) en een gootje met opstaande randen naar het water. |
+| Het naambord boven de ingang | `setParkName()` in `view.ts` | **Mooi gemaakt** (29 november): een bord met ronde hoeken en een boog erbovenop met een gouden pootafdruk, de naam in letters die in het hout lijken te liggen met een pootje ervoor en erachter (bij een lange naam alleen de naam), en twee vlaggetjes die wapperen. |
 
 ## 7. Gereedschap in je handen in de loopstand (29 november, later op de dag)
 

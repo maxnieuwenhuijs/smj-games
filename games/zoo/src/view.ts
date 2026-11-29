@@ -329,6 +329,15 @@ const STAR_GREY_MAT = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughnes
 const STEM_MAT = new THREE.MeshStandardMaterial({ color: 0x5fa544, roughness: 1 });
 /** Voor vormen met een eigen kleur per hoekpunt (zie `paint`): zo is een bont ding toch één onderdeel. */
 const PAINT_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+/**
+ * Het lage hekje langs de weg (zie `setBoundary`): de gedraaide paal (per punt de straal en de hoogte), de dikke paal
+ * bij de poort en op de hoek, en de kleuren van de bloemen erachter. De bloemen hebben een eigen materiaal: in de
+ * winter zijn ze weg.
+ */
+const FENCE_POST: [number, number][] = [[0.046, 0], [0.046, 0.03], [0.034, 0.045], [0.034, 0.33], [0.044, 0.345], [0.044, 0.365], [0.02, 0.375]];
+const FENCE_BIG_POST: [number, number][] = [[0.066, 0], [0.066, 0.04], [0.05, 0.06], [0.05, 0.44], [0.065, 0.456], [0.065, 0.486], [0.03, 0.5]];
+const FENCE_BLOOMS = [0xe0584f, 0xffd23f, 0xf48fb5, 0xffffff, 0xa06ad9];
+const FENCE_BLOOM_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
 /** Hetzelfde, maar dof: voor hout, steen, stro en alles wat niet glimt. */
 const MATTE_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
 export { MATTE_MAT, PAINT_MAT };
@@ -888,24 +897,39 @@ const SILO_TRAY_GEO = TROUGH_GEO.clone().scale(0.75, 0.8, 0.55).translate(0, 0, 
 const SILO_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
 /**
  * De voeremmer van het aquarium. Hij hangt aan de binnenkant van het glas (het glas ligt op z = -0.5, de bovenkant op
- * 0,74): twee haken over de rand, een blauwe emmer met een witte rand en een hengsel net boven het water (0,42), en een
- * glijgootje naar het water waar het voer in glijdt. De voerder schept er van buiten het voer in.
+ * 0,74): twee gebogen haken over de rand, een ronde blauwe emmer met een omgekrulde witte rand, een voetring, een
+ * lichte band en een wit visje op de kant van het glas, een hengsel met een houten greep net boven het water (0,42),
+ * en een glijgootje met opstaande randen naar het water waar het voer in glijdt. De voerder schept er van buiten het
+ * voer in.
  */
 const BUCKET_Z = -0.3;
+/** Hoe dik de emmer is op hoogte y: onderaan smal, bovenaan wijd. */
+const bucketR = (y: number): number => 0.13 + ((y - 0.485) * (0.17 - 0.13)) / (0.715 - 0.485);
+/** Het glijgootje loopt van de voorkant van de emmer schuin omlaag naar het water: zo lang is het, en zo schuin. */
+const CHUTE = { from: [0.655, BUCKET_Z + 0.15], to: [0.455, BUCKET_Z + 0.42] };
+const CHUTE_LEN = Math.hypot(CHUTE.to[0] - CHUTE.from[0], CHUTE.to[1] - CHUTE.from[1]), CHUTE_TILT = Math.atan2(CHUTE.from[0] - CHUTE.to[0], CHUTE.to[1] - CHUTE.from[1]);
+const chutePart = (w: number, h: number, x: number, up: number, len = CHUTE_LEN, along = 0): THREE.BufferGeometry =>
+  boxAt(w, h, len, x, up, along).rotateX(CHUTE_TILT).translate(0, (CHUTE.from[0] + CHUTE.to[0]) / 2, (CHUTE.from[1] + CHUTE.to[1]) / 2);
 const BUCKET_GEO = painted(
-  // de haken: over de rand van het glas, aan de buitenkant een stukje omlaag en binnen naar de emmer
-  [0x8a8f98, ...[-0.12, 0.12].flatMap(x => [boxAt(0.035, 0.03, 0.2, x, 0.775, -0.5), boxAt(0.035, 0.1, 0.03, x, 0.73, -0.6), boxAt(0.035, 0.03, 0.12, x, 0.775, -0.38)])],
-  [0x3f8fd0, tube(0.17, 0.13, 0.26, 0, 0.6, BUCKET_Z)],
-  [0xf7f4ec, tube(0.185, 0.185, 0.035, 0, 0.735, BUCKET_Z), tube(0.135, 0.135, 0.03, 0, 0.48, BUCKET_Z)],
-  // twee lichte banden: zo zie je dat het een emmer is
-  [0x7fbde8, tube(0.158, 0.158, 0.025, 0, 0.64, BUCKET_Z)],
-  // het hengsel, rechtop boven de emmer
-  [0x6b7480, new THREE.TorusGeometry(0.17, 0.012, 4, 12, Math.PI).translate(0, 0.74, BUCKET_Z)],
-  // het glijgootje: van de voorkant van de emmer schuin omlaag naar het water
-  [0xffd23f, beam(0.05, [0, 0.62, BUCKET_Z + 0.16], [0, 0.46, BUCKET_Z + 0.38]), beam(0.016, [-0.045, 0.64, BUCKET_Z + 0.16], [-0.045, 0.48, BUCKET_Z + 0.38]), beam(0.016, [0.045, 0.64, BUCKET_Z + 0.16], [0.045, 0.48, BUCKET_Z + 0.38])],
+  // de haken: buiten een stukje omlaag, in een boog over de rand van het glas en binnen naar de rand van de emmer
+  [0x8a8f98, ...[-0.1, 0.1].map(x => pipe(0.013, [[x, 0.655, -0.59], [x, 0.775, -0.59], [x, 0.805, -0.52], [x, 0.78, -0.455], [x, 0.74, -0.45]], 10, 5))],
+  // de emmer zelf: de bodem en de wand
+  [0x3f8fd0, turned([[0, 0.47], [0.118, 0.47], [0.13, 0.485], [0.17, 0.715]], 0, BUCKET_Z, 16)],
+  // de omgekrulde rand bovenaan (hij loopt binnen weer een stukje omlaag) en de voetring
+  [0xf7f4ec, turned([[0.17, 0.712], [0.187, 0.72], [0.187, 0.745], [0.172, 0.753], [0.162, 0.738], [0.157, 0.66]], 0, BUCKET_Z, 16), turned([[0.126, 0.47], [0.137, 0.476], [0.141, 0.505], [0.134, 0.509]], 0, BUCKET_Z, 16)],
+  // een lichte band om de buik
+  [0x7fbde8, turned([[bucketR(0.62) + 0.004, 0.62], [bucketR(0.655) + 0.004, 0.655]], 0, BUCKET_Z, 16)],
+  // een wit visje op de kant van het glas: zo zie je van buiten wat erin zit
+  [0xffffff, blob(0.036, 1.25, 0.75, 0.16, 0.012, 0.565, BUCKET_Z - bucketR(0.565) - 0.003), new THREE.ConeGeometry(0.026, 0.04, 3).rotateZ(-Math.PI / 2).scale(1, 1, 0.16).translate(-0.047, 0.565, BUCKET_Z - bucketR(0.565) - 0.001)],
+  // het hengsel, rechtop boven de emmer, met een oogje aan elke kant en een houten greep in het midden
+  [0x6b7480, new THREE.TorusGeometry(0.17, 0.011, 5, 14, Math.PI).translate(0, 0.74, BUCKET_Z), ...[-0.17, 0.17].map(x => dot(0.022, x, 0.738, BUCKET_Z))],
+  [0xc58a4b, new THREE.CylinderGeometry(0.024, 0.024, 0.11, 8).rotateZ(Math.PI / 2).translate(0, 0.91, BUCKET_Z)],
+  // het glijgootje: een plankje met twee opstaande randen en een dwarslatje onderaan, waar het voer nog even tegenaan botst
+  [0xffd23f, chutePart(0.11, 0.012, 0, 0)],
+  [0xe5b520, chutePart(0.014, 0.034, -0.055, 0.014), chutePart(0.014, 0.034, 0.055, 0.014), chutePart(0.11, 0.02, 0, 0.012, 0.014, CHUTE_LEN / 2 - 0.007)],
 );
 /** Het donkere binnenkant van de emmer, waar het voer op ligt. */
-const BUCKET_INSIDE_GEO = new THREE.CylinderGeometry(0.16, 0.16, 0.01, 10).translate(0, 0.665, BUCKET_Z);
+const BUCKET_INSIDE_GEO = new THREE.CylinderGeometry(0.16, 0.16, 0.01, 16).translate(0, 0.665, BUCKET_Z);
 const BUCKET_INSIDE_MAT = std(0x24557f, 0.8);
 const METAL = std(0x8a8f98, 0.6);
 const P_RED = std(0xe0584f), P_BLUE = std(0x4a90e2), P_YELLOW = std(0xffd23f, 0.6);
@@ -5970,63 +5994,104 @@ export class View {
     this.entrance = { gate, star, x: x + 0.5, z };
   }
 
-  /** Het lage witte hekje langs de voorkant van het park: de erfgrens tussen het park en de stoep en de weg. */
-  private boundary: THREE.Mesh | null = null;
+  /**
+   * Het lage witte hekje langs de voorkant van het park, de erfgrens tussen het park en de stoep: het hout, de lichtjes
+   * en de bloemen erachter (drie onderdelen in één groep).
+   */
+  private boundary: THREE.Group | null = null;
+  /** De lichtjes van het hekje, voor de nacht: bij elk lichtje blijft een klein rondje licht (zie `drawNight`). */
+  private fenceLights: ParkLight[] = [];
 
   /**
-   * Het lage witte hekje langs de voorkant van het park, tussen het park en de stoep: palen, twee latten en spitse
-   * planken, op kniehoogte van een gast. Bij de poort is het open. Koop je er een stuk grond naast bij, dan loopt het
-   * hekje mee tot de nieuwe hoek.
+   * Het lage witte hekje langs de voorkant van het park, tussen het park en de stoep, op kniehoogte van een gast: ronde
+   * gedraaide palen met een bolletje erop, twee latten en spitse planken. Om en om is het bolletje een lichtje, dat in
+   * de avond gaat gloeien. De paal bij de poort en op de hoek is dikker en hoger, met een lantaarntje erop. Hier en
+   * daar staat een plankje scheef of is er een gezakt (elke keer dezelfde: de plek bepaalt het), en in het gras erachter
+   * staan plukjes bloemen. Bij de poort is het open. Koop je er een stuk grond naast bij, dan loopt het hekje mee tot
+   * de nieuwe hoek.
    */
   private setBoundary(land: Land): void {
     if (this.boundary) {
       this.scene.remove(this.boundary);
-      this.boundary.geometry.dispose();
+      for (const m of this.boundary.children) (m as THREE.Mesh).geometry.dispose();
     }
+    this.boundary = null;
+    this.fenceLights = [];
     const z = toWorldZ(land.y1) + 0.12, gate = toWorldX(Math.floor(W / 2));
     const runs: [number, number][] = [[toWorldX(land.x0) + 0.04, gate - 0.26], [gate + 1.26, toWorldX(land.x1) - 0.04]];
-    const posts: THREE.BufferGeometry[] = [], caps: THREE.BufferGeometry[] = [], rails: THREE.BufferGeometry[] = [], boards: THREE.BufferGeometry[] = [];
-    for (const [a, b] of runs) {
+    type Geo = THREE.BufferGeometry;
+    const posts: Geo[] = [], caps: Geo[] = [], rails: Geo[] = [], boards: Geo[] = [], iron: Geo[] = [], lamps: Geo[] = [], stems: Geo[] = [], leaves: Geo[] = [];
+    const blooms: [number, ...Geo[]][] = FENCE_BLOOMS.map(c => [c]);
+    // een vast gokje per plek (0 tot 1): zo staat hetzelfde plankje elke keer scheef en bloeit dezelfde bloem
+    const luck = (n: number): number => {
+      const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    runs.forEach(([a, b], run) => {
       const len = b - a;
-      if (len < 0.3) continue;
-      // een paal aan elk eind en ongeveer elke tegel, met een bolletje erop
+      if (len < 0.3) return;
+      // een paal aan elk eind en ongeveer elke tegel
       const n = Math.max(1, Math.round(len));
       for (let i = 0; i <= n; i++) {
         const x = a + (len * i) / n;
-        posts.push(boxAt(0.075, 0.36, 0.075, x, 0.18, z));
-        caps.push(ball(0.045, x, 0.38, z));
+        if (i === 0 || i === n) {
+          // bij de poort en op de hoek: een dikke paal met een lantaarntje (een voetje, een lichtje en een dakje)
+          posts.push(turned(FENCE_BIG_POST, x, z, 8));
+          iron.push(tube(0.03, 0.04, 0.025, x, 0.512, z), cone(0.068, 0.055, x, 0.642, z, 6), dot(0.016, x, 0.676, z));
+          lamps.push(dot(0.046, x, 0.57, z));
+          this.fenceLights.push({ gx: x + W / 2, gy: z + H / 2, r: 1.5 });
+        } else {
+          posts.push(turned(FENCE_POST, x, z, 8));
+          (i % 2 ? lamps : caps).push(ball(0.042, x, 0.405, z));
+          if (i % 2) this.fenceLights.push({ gx: x + W / 2, gy: z + H / 2, r: 0.75 });
+        }
       }
       // twee latten aan de parkkant, en daarvoor de spitse planken
-      for (const y of [0.1, 0.25]) rails.push(boxAt(len, 0.035, 0.025, a + len / 2, y, z - 0.03));
+      rails.push(boxAt(len, 0.04, 0.028, a + len / 2, 0.1, z - 0.034), boxAt(len, 0.035, 0.026, a + len / 2, 0.25, z - 0.034));
       const k = Math.max(1, Math.round(len / 0.13));
       for (let i = 0; i < k; i++) {
         const x = a + (len * (i + 0.5)) / k;
-        if (posts.length && Math.abs(((x - a) / len) * n - Math.round(((x - a) / len) * n)) * (len / n) < 0.06) continue;
-        boards.push(boxAt(0.05, 0.25, 0.02, x, 0.145, z));
-        boards.push(new THREE.BoxGeometry(0.036, 0.036, 0.02).rotateZ(Math.PI / 4).translate(x, 0.27, z));
+        if (Math.abs(((x - a) / len) * n - Math.round(((x - a) / len) * n)) * (len / n) < 0.07) continue;
+        const r = luck(run * 1000 + i), tall = 0.25 + (luck(run * 500 + i * 3.1) - 0.5) * 0.03;
+        // een scheef plankje hier en daar, en af en toe een dat gezakt is
+        const tilt = r < 0.07 ? (r < 0.035 ? -1 : 1) * (0.09 + r * 1.6) : 0, drop = r > 0.95 ? 0.04 : 0;
+        boards.push(merge([boxAt(0.052, tall, 0.02, 0, tall / 2, 0), new THREE.BoxGeometry(0.037, 0.037, 0.02).rotateZ(Math.PI / 4).translate(0, tall, 0)]).rotateZ(tilt).translate(x, 0.02 - drop, z));
       }
-    }
-    if (!posts.length) {
-      this.boundary = null;
-      return;
-    }
-    const mesh = new THREE.Mesh(painted([0xf6f3ec, ...boards], [0xe4ddcf, ...rails], [0xefe9dd, ...posts], [0xffffff, ...caps]), PAINT_MAT);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    this.scene.add(mesh);
-    this.boundary = mesh;
+      // bloemen in het gras achter het hekje: een plukje om de anderhalve tegel, niet vlak bij de poort
+      const tufts = Math.floor(len / 1.4), gateEnd = run ? a : b;
+      for (let i = 0; i < tufts; i++) {
+        const x = a + (len * (i + 0.3 + luck(run * 77 + i) * 0.5)) / tufts;
+        if (Math.abs(x - gateEnd) < 0.7) continue;
+        for (let f = 0; f < 3; f++) {
+          const r = luck(run * 311 + i * 7 + f), fx = x + (f - 1) * 0.075 + (r - 0.5) * 0.04, fz = z - 0.1 - r * 0.08, h = 0.2 + r * 0.15;
+          stems.push(boxAt(0.012, h, 0.012, fx, h / 2, fz));
+          blooms[Math.floor(luck(run * 59 + i * 13 + f * 5) * blooms.length) % blooms.length].push(dot(0.036, fx, h + 0.014, fz));
+        }
+        leaves.push(blob(0.075, 1.6, 0.5, 1, x, 0.04, z - 0.14, 0));
+      }
+    });
+    if (!posts.length) return;
+    const group = new THREE.Group();
+    const wood = new THREE.Mesh(painted([0xf6f3ec, ...boards], [0xe4ddcf, ...rails], [0xefe9dd, ...posts], [0xffffff, ...caps], [0x4a4f57, ...iron]), PAINT_MAT);
+    wood.castShadow = true;
+    wood.receiveShadow = true;
+    group.add(wood, new THREE.Mesh(merge(lamps), LAMP_MAT));
+    if (stems.length) group.add(new THREE.Mesh(painted([0x5fa544, ...stems], [0x6cc04a, ...leaves], ...blooms), FENCE_BLOOM_MAT));
+    this.scene.add(group);
+    this.boundary = group;
   }
 
   /** De ingang: het bord met de ster in het midden, waar later de sterren van het park op komen. */
   private entrance!: { gate: THREE.Group; star: THREE.Mesh; x: number; z: number };
-  /** Het naambord boven de ingang: het bord zelf, het plaatje met de naam erop en de naam die er nu op staat. */
-  private nameBoard: { group: THREE.Group; tex: THREE.CanvasTexture; canvas: HTMLCanvasElement; text: string } | null = null;
+  /** Het naambord boven de ingang: het bord zelf, het plaatje met de naam erop, de naam die er nu op staat en de twee vlaggetjes. */
+  private nameBoard: { group: THREE.Group; tex: THREE.CanvasTexture; canvas: HTMLCanvasElement; text: string; flags: THREE.Mesh[] } | null = null;
 
   /**
-   * Het naambord boven de ingang, met de naam van het park (bijvoorbeeld "Dierentuin van Sam"): een houten bord op
-   * twee palen boven het bord met de sterren (de lantaarn van de ingang hangt ertussen), de naam aan beide kanten, en
-   * een vlaggetje aan elke kant. Een lange naam
-   * wordt kleiner geschreven, zodat hij altijd op het bord past.
+   * Het naambord boven de ingang, met de naam van het park (bijvoorbeeld "Dierentuin van Sam"): een houten bord met
+   * ronde hoeken op twee palen boven het bord met de sterren (de lantaarn van de ingang hangt ertussen), met een boog
+   * erbovenop waar een gouden pootafdruk op staat. De naam staat aan beide kanten, met een pootje ervoor en erachter.
+   * Aan elke kant wappert een vlaggetje (zie `stepNameFlags`). Een lange naam wordt kleiner geschreven, zodat hij altijd
+   * op het bord past.
    */
   setParkName(text: string): void {
     if (typeof document === 'undefined') return;
@@ -6039,12 +6104,13 @@ export class View {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       const group = new THREE.Group();
-      const W2 = 2.3, H2 = 0.5, Y = 2.55;
-      // de palen omhoog vanaf de ingang, en het bord met een donkere rand
+      const W2 = 2.3, H2 = 0.5, Y = 2.55, top = Y + H2 / 2;
       const wood = merge([
         // (de palen houden op onder het bord, zodat ze niet voor de letters langs lopen)
         ...[-0.12, 1.12].map(dx => boxAt(0.12, Y - H2 / 2 - 0.05 - 1.45, 0.12, x - 0.5 + dx, (Y - H2 / 2 - 0.05 + 1.45) / 2, z)),
-        boxAt(W2 + 0.1, H2 + 0.1, 0.1, x, Y, z),
+        // het bord: een plank met ronde hoeken (liggend gemaakt en rechtop gezet), en de boog: een schijf die er half achter zit
+        roundBox(W2 + 0.16, 0.1, H2 + 0.16, 0.1, 0, 0, 0).rotateX(Math.PI / 2).translate(x, Y, z),
+        new THREE.CylinderGeometry(0.34, 0.34, 0.09, 20).rotateX(Math.PI / 2).translate(x, top - 0.04, z),
       ]);
       const frame = new THREE.Mesh(wood, WOOD_MAT);
       frame.castShadow = true;
@@ -6055,37 +6121,103 @@ export class View {
       const back = new THREE.Mesh(new THREE.PlaneGeometry(W2, H2), face);
       back.position.set(x, Y, z - 0.056);
       back.rotation.y = Math.PI;
-      // een vlaggetje aan elke kant, en een bolletje op de palen
+      // de stokken van de vlaggetjes met een gouden bolletje, en de pootafdruk op de boog (aan beide kanten)
+      const paw = [-1, 1].flatMap(s => [
+        blob(0.078, 1.15, 0.9, 0.3, x, top + 0.085, z + s * 0.05),
+        ...[[-0.092, 0.075], [-0.034, 0.132], [0.034, 0.132], [0.092, 0.075]].map(([dx, dy]) => blob(0.034, 1, 1.15, 0.4, x + dx, top + 0.085 + dy, z + s * 0.05, 0)),
+      ]);
       const trim = painted(
-        [0xe0584f, ...[-1, 1].map(s => new THREE.ConeGeometry(0.12, 0.32, 3).rotateZ(s * -Math.PI / 2).scale(1, 1, 0.15).translate(x + s * (W2 / 2 + 0.2), Y + 0.32, z))],
         [0x8a8f98, ...[-1, 1].map(s => tube(0.015, 0.015, 0.5, x + s * (W2 / 2 + 0.04), Y + 0.25, z))],
-        [0xffd23f, ...[-1, 1].map(s => ball(0.05, x + s * (W2 / 2 + 0.04), Y + 0.52, z))],
+        [0xffd23f, ...[-1, 1].map(s => ball(0.05, x + s * (W2 / 2 + 0.04), Y + 0.52, z)), ...paw],
       );
-      group.add(frame, front, back, new THREE.Mesh(trim, PAINT_MAT));
+      // de vlaggetjes: een driehoek die bij de stok begint en naar buiten wijst; ze wapperen, dus elk een eigen onderdeel
+      const flagGeo = new THREE.ConeGeometry(0.12, 0.34, 3).rotateZ(-Math.PI / 2).scale(1, 1, 0.12).translate(0.17, 0, 0);
+      const flags = [-1, 1].map(s => {
+        const f = new THREE.Mesh(flagGeo, ROOF_MAT);
+        f.position.set(x + s * (W2 / 2 + 0.04), Y + 0.34, z);
+        f.rotation.y = s < 0 ? Math.PI : 0;
+        f.castShadow = true;
+        return f;
+      });
+      group.add(frame, front, back, new THREE.Mesh(trim, PAINT_MAT), ...flags);
       gate.add(group);
-      this.nameBoard = { group, tex, canvas, text: '' };
+      this.nameBoard = { group, tex, canvas, text: '', flags };
     }
     const board = this.nameBoard;
     if (board.text === text) return;
     board.text = text;
     const ctx = board.canvas.getContext('2d')!, w = board.canvas.width, h = board.canvas.height;
-    ctx.fillStyle = '#f7ead2';
+    // de rand in de kleur van het hout (dan valt het plaatje samen met het bord), daarbinnen een licht vlak met een lijntje
+    const panel = (inset: number, r: number): void => {
+      ctx.beginPath();
+      ctx.moveTo(inset + r, inset);
+      ctx.arcTo(w - inset, inset, w - inset, h - inset, r);
+      ctx.arcTo(w - inset, h - inset, inset, h - inset, r);
+      ctx.arcTo(inset, h - inset, inset, inset, r);
+      ctx.arcTo(inset, inset, w - inset, inset, r);
+      ctx.closePath();
+    };
+    ctx.fillStyle = '#a8743f';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#c58a4b';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(9, 9, w - 18, h - 18);
-    let size = 64;
-    ctx.font = `800 ${size}px system-ui, sans-serif`;
-    while (ctx.measureText(text).width > w - 60 && size > 22) {
-      size -= 2;
+    const shade = ctx.createLinearGradient(0, 0, 0, h);
+    shade.addColorStop(0, '#fff7e3');
+    shade.addColorStop(1, '#f1ddb4');
+    ctx.fillStyle = shade;
+    panel(3, 20);
+    ctx.fill();
+    ctx.strokeStyle = '#d9a45c';
+    ctx.lineWidth = 3;
+    panel(11, 13);
+    ctx.stroke();
+    // de naam zo groot als past; is hij kort genoeg, dan komt er een pootje voor en achter
+    const fit = (room: number): number => {
+      let size = 64;
       ctx.font = `800 ${size}px system-ui, sans-serif`;
-    }
-    ctx.fillStyle = '#6b3f1d';
+      while (ctx.measureText(text).width > room && size > 22) {
+        size -= 2;
+        ctx.font = `800 ${size}px system-ui, sans-serif`;
+      }
+      return size;
+    };
+    const paws = fit(w - 170) >= 32;
+    if (!paws) fit(w - 56);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    // een lichte rand onder de letters: zo lijken ze in het hout te liggen
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.fillText(text, w / 2, h / 2 + 6);
+    ctx.fillStyle = '#5d3516';
     ctx.fillText(text, w / 2, h / 2 + 3);
+    if (paws) {
+      ctx.fillStyle = '#e58a2c';
+      for (const [px, tilt] of [[50, -0.3], [w - 50, 0.3]]) {
+        ctx.save();
+        ctx.translate(px, h / 2 + 4);
+        ctx.rotate(tilt);
+        ctx.beginPath();
+        ctx.ellipse(0, 8, 14, 11, 0, 0, Math.PI * 2);
+        for (const [dx, dy] of [[-16, -6], [-6, -15], [6, -15], [16, -6]]) {
+          ctx.moveTo(dx + 5.5, dy);
+          ctx.ellipse(dx, dy, 5.5, 6.5, 0, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        ctx.restore();
+      }
+    }
     board.tex.needsUpdate = true;
   }
+
+  /** De vlaggetjes aan het naambord wapperen: ze zwaaien om hun stok, elk in zijn eigen tempo. */
+  private stepNameFlags(): void {
+    const flags = this.nameBoard?.flags;
+    if (!flags) return;
+    const t = this.speckTime;
+    flags.forEach((f, i) => {
+      f.rotation.y = (i ? 0 : Math.PI) + Math.sin(t * 3.1 + i * 1.7) * 0.32 + Math.sin(t * 7.3 + i * 0.9) * 0.09;
+      f.rotation.z = Math.sin(t * 2.3 + i) * 0.06;
+    });
+  }
+
   private entranceStars: THREE.Mesh[] = [];
 
   /**
@@ -6385,6 +6517,7 @@ export class View {
     groundColor(this.outerMat.color.setHex(this.worldGround), season);
     SEASON_LEAVES.forEach((l, i) => leafColor(l.mat.color, l.summer, season, i, l.pink));
     BLOSSOM_MAT.visible = season === 'spring';
+    FENCE_BLOOM_MAT.visible = season !== 'winter';
     CABLE_SNOW_MAT.visible = season === 'winter';
     if (tiles && this.grid) this.paintTerrain(this.grid);
   }
@@ -6415,6 +6548,7 @@ export class View {
     ctx.fillStyle = `rgba(6, 9, 30, ${0.95 * dark * (1 - (1 - WALK.night) * this.walkK)})`;
     ctx.fillRect(0, 0, w, h);
     const spots = lights
+      .concat(this.fenceLights)
       .map(l => ({ s: this.project(l.gx, l.gy, l.h ?? 0.3, false), r: l.r * this.pxPerTile(l.gx, l.gy, l.h ?? 0.3) * k * 1.25, high: !!l.h }))
       .filter(p => p.s.x > -p.r / k && p.s.x < innerWidth + p.r / k && p.s.y > -p.r / k && p.s.y < innerHeight + p.r / k);
     // een cirkel op de grond is op het scherm een platte ovaal; van dichtbij is het licht meer een bol om de lamp.
@@ -8722,6 +8856,7 @@ export class View {
     this.stepWeather(dt);
     this.placeRainbow();
     this.stepGong(dt);
+    this.stepNameFlags();
     this.stepSteam(dt);
     this.stepFireworks(dt);
     chaseLamps(this.speckTime);
