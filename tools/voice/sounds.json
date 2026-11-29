@@ -9,6 +9,11 @@
       "prompt": "Soft cute user interface button click, a short gentle wooden pop. Clean, dry, no reverb."
     },
     {
+      "id": "ui.click",
+      "seconds": 0.5,
+      "prompt": "A tiny, very short and light user interface click, like a small soft plastic switch tick. Single click only, crisp, clean, dry, no reverb, silence after the click."
+    },
+    {
       "id": "place",
       "seconds": 0.6,
       "prompt": "Soft cartoon thud of a small wooden object being placed on grass. Short and friendly."

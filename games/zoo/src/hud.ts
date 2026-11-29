@@ -168,9 +168,15 @@ export class Hud {
       showSound();
     });
     showSound();
-    // elke knop geeft een tikje
+    // elke knop geeft een tikje; de knoppen onderin (kiezen wat je gaat neerzetten) een eigen, heel klein klikje
     document.addEventListener('click', e => {
-      if ((e.target as HTMLElement).closest?.('button')) sfx('tap', { volume: 0.7 });
+      const b = (e.target as HTMLElement).closest?.('button');
+      if (!b) return;
+      // (alleen de eerste klik van het geluid: het is een klik-klak)
+      if (b.closest('#toolbar')) return sfx('ui.click', { volume: 0.4, every: 0.03, from: 0.04, cut: 0.075 });
+      // het ding zelf gekozen: nu kun je het neerzetten, en dat klinkt net iets hoger
+      if (b.closest('#options')) return sfx('ui.click', { volume: 0.45, rate: 1.25, every: 0.03, from: 0.04, cut: 0.075 });
+      sfx('tap', { volume: 0.7 });
     }, true);
   }
 

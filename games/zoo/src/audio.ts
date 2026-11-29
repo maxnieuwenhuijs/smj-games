@@ -214,9 +214,12 @@ export interface SfxOptions {
   every?: number;
   /** Waar het in het park gebeurt (in tegels): dan hoor je het alleen als het in beeld is, en links of rechts. */
   at?: [number, number];
+  /** Alleen een stukje laten horen: vanaf `from` seconden, zoveel seconden lang (met een heel kort uitdoven), bijvoorbeeld één klik van een klik-klak. */
+  cut?: number;
+  from?: number;
 }
 
-export function sfx(id: string, { volume = 1, rate = 1, every = 0.06, at }: SfxOptions = {}): void {
+export function sfx(id: string, { volume = 1, rate = 1, every = 0.06, at, cut, from = 0 }: SfxOptions = {}): void {
   const files = effects[id];
   if (!files?.length || !ctx || !master || muted || ctx.state !== 'running') return;
   // een geluid met een plek: buiten beeld hoor je het niet, aan de rand zacht
@@ -250,7 +253,12 @@ export function sfx(id: string, { volume = 1, rate = 1, every = 0.06, at }: SfxO
     const gain = audio.createGain();
     gain.gain.value = GAIN.sfx * volume;
     source.connect(gain).connect(out);
-    source.start();
+    if (!cut) return source.start(audio.currentTime, from);
+    // alleen het begin: daarna in een paar milliseconden zacht uit, zodat het niet knapt
+    const t0 = audio.currentTime, end = cut / source.playbackRate.value;
+    gain.gain.setValueAtTime(GAIN.sfx * volume, t0 + end);
+    gain.gain.linearRampToValueAtTime(0, t0 + end + 0.015);
+    source.start(t0, from, cut + 0.02);
   });
 }
 

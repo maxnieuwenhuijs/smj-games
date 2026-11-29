@@ -1151,6 +1151,12 @@ Een spelletje om een hek te maken ziet er nu elke keer een beetje anders uit (`w
 - **Net:** het net hangt elke keer op een andere plek het diepst door, en daar zit ook de ring om aan te trekken. De geknapte draden zitten ergens op het net, nooit twee vlak naast elkaar.
 - **Glas:** de barst loopt van boven naar beneden, dwars van links of rechts, of schuin vanuit een hoek. De vlekken lijm liggen ergens op de ruit, niet op de barst.
 
+### Een klein klikje bij de knoppen onderin (29 november)
+
+Kies je onderin een knop (Voerbak, Dier, Winkels), dan hoor je een heel klein klikje (`ui.click`, gemaakt met ElevenLabs). Kies je daarna in de rij erboven wat je gaat neerzetten, dan klinkt hetzelfde klikje net iets hoger: nu kun je het plaatsen. Het geluid is een klik-klak; het spel laat alleen de eerste klik horen (`from` en `cut` bij `sfx` in `audio.ts`). Andere knoppen geven nog steeds `tap`, maar dat bestand is bijna stil (zie hieronder).
+
+- **Let op:** het geluid `tap` (gebruikt bij heel veel knoppen en tikken) is in het bestand vrijwel stil, met een piek rond -68 dB. Het is daardoor niet te horen.
+
 ### Een laag hekje langs de weg (29 november)
 
 Langs de voorkant van het park, tussen het park en de stoep, staat een laag wit hekje als erfgrens: palen met een bolletje, twee latten en spitse planken, op kniehoogte van een gast. Bij de poort is het open. Koop je er grond naast bij, dan loopt het hekje mee tot de nieuwe hoek (`setBoundary` in `view.ts`, vanuit `setLand`).
