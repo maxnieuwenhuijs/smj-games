@@ -1255,6 +1255,50 @@ De spullen van de gasten waren nog van blokjes: uitgerekte kopieën van een paar
 - **Modellenblad:** een nieuw blad 'spullen' met alles wat gasten dragen, kopen en rijden, en de vrachtwagen (`sampleThing`, `sampleTruck`).
 - **Niet aangepast:** de koopwaar die op de kramen zelf ligt, de paraplu, de zonnebril en het gereedschap van het personeel.
 
+## Mooier maken: spelen met een dier en de kunstjes (29 november 2026)
+
+De eerste twee rondes van de werklijst in `docs/NIEUW-GEMODELLEERD.md`: de spullen en momenten van het spelen in de loopstand, en de kunstjes van de dieren. De regels van de spelletjes zijn gelijk gebleven (`playplan.ts` en zijn tests zijn niet aangeraakt); alleen hoe het eruitziet en beweegt is anders.
+
+### Een eigen laag beweging over de botten (`rig.ts`)
+
+Elk van de 54 diermodellen heeft dezelfde tien botten: `root`, `body`, `head`, `lids`, vier poten en twee staartbotten. In rust staan ze allemaal recht (x is links, y omhoog, z vooruit), en elke clip stuurt elk bot aan. Daar ligt nu een eigen laag overheen, boven op de clip:
+
+- **`BonePose`:** wat er dit beeldje bij komt, in radialen: de kop (`nod`, `turn`, `tilt`), de staart (`wag`, `tailUp`, `whip`), elke poot (`fl`, `fr`, `hl`, `hr`, en `spread` en `splay` om ze naar buiten te zetten) en de oogleden (`shut`, van open tot dicht). `place()` in `animal.ts` vult hem per kunstje in en `Rig.apply` zet hem op de botten.
+- **Terugzetten:** de animatiespeler schrijft een bot alleen opnieuw als de clip het verandert. Daarom gaat de eigen draaiing er elk beeldje weer af voor de speler aan de beurt is (`Rig.restore`, aan het begin van `Animal.update`). Zonder dat draait een poot die in de clip stilstaat steeds verder door.
+- **Eén keer gemeten per model** (`measureRig`, bij het laden in `models.ts`): de punt van de snuit of snavel gezien vanuit het kopbot (daar draagt het dier een bal of stok), hoe ver de oogleden schuiven om de ogen te sluiten (uit de clip `Sleep`), de kleur van de vacht, de hoogte van de heup en de schouder, de maat van de romp, en of de voorpoten op de grond staan. Bij vogels zijn de voorpoten de vleugels, bij zeedieren de vinnen; dolfijn, rog en zeehond hebben geen achterpoten. Een kunstje vraagt dat na (`rig.info.frontLegs`) en doet dan iets wat past: in de salto trekt een koe zijn poten in en slaat een pinguïn zijn vleugels uit.
+- **Op de zij en op de rug** (`lieOver`): een dier draaide bij rollen en dood spelen om zijn poten en zakte daardoor half in de grond. Nu blijft het lijf boven de grond, op de halve breedte als het op zijn zij ligt en op de halve hoogte op zijn rug.
+- **Stof op het goede moment** (`TRICK_FX`): bij het afzetten en landen van de salto, het neerploffen bij dood spelen, de poten bij het rondjes rennen en het wegglijden bij het touwtrekken. Het gebruikt het stof van het ontsnappen (`boltFx`), dus op sneeuw is het wit en in de modder bruin.
+
+### De kunstjes
+
+- **Salto, ronddraaien, rondjes rennen, heupwiegen, dood spelen en touwtrekken** hebben elk een eigen beweging van kop, staart, poten en ogen gekregen; wat precies staat per kunstje in de werklijst. Rondjes rennen is nu twee hele rondjes (bij anderhalf sprong het dier aan het eind terug naar zijn plek), en daarna hijgt het dier uit.
+- **Nieuw voor het spelen:** `pickup` en `putdown` (bukken en happen, of neerleggen), `nudge` (een duw met de kop of de neus), `snuffle` (snuffelen aan je hand), `peekaboo` (kiekeboe van achter een schuilplek, met een knipoog), `tickled` (op de rug liggen trappelen van het kriebelen) en `tumble` (voorover struikelen en omrollen als het touw losschiet).
+- **De oudere kunstjes van het ritme en het nadoen** doen ook mee: bij stampen gaat om en om een voorpoot omhoog, bij zwaaien zwaait echt één poot, bij klappen slaan de vinnen of vleugels tegen elkaar, knikken zit in de kop zelf, bij huilen gaat de snuit omhoog met de ogen dicht.
+- **Dichterbij komen, maar niet in je gezicht:** een aangetikt dier bleef een tegel voor je staan, en een leeuw of olifant vulde dan je hele beeld. Het blijft nu met zijn neus een halve stap van je af (`room` in `poked` en `meet`). Bij het spelen liep een dier bovendien naar de tegel naast de bal in plaats van naar de bal zelf; nu loopt het het laatste stukje precies naar het punt (`exact` bij `playGo`).
+
+### De spullen (`playtoys.ts`) en je eigen hand (`playhand.ts`)
+
+Alles is in code gebouwd met de vormhulpjes uit `view.ts` (die daarvoor nu geëxporteerd worden), één onderdeel per ding.
+
+- **Bal, strandbal en takje:** zie de werklijst. De bal en de strandbal hebben een eigen glimmend materiaal; het takje en het touw zijn dof.
+- **Het touw (`Rope`):** een buis waarvan elk beeldje alleen de hoekpunten verschuiven, langs een boog die doorhangt (`ropeAt`). De lichte en donkere banen draaien om het touw heen: zo lijken het strengen. Hoe ver het doorhangt is een veer (`spring`): bij een ruk van het dier of een tik van jou springt het strak en trilt het na.
+- **Je hand:** een rechterhand met vier vingers en een duim (kootjes, knokkels, nagels), een pols en een blauwe mouw met een geribbelde boord en plooien, in vier houdingen (`HAND_POSES`): een vuist om het handvat of de stok, een open hand met de palm omhoog (voor de bal, en om aan te laten snuffelen), een vlakke hand onder de band van de borstel, en een vuist met de duim boven voor de veer. Hij hangt aan de camera van de loopstand en wordt gewoon met diepte getekend.
+- **De borstel en de veer** volgen je vinger zolang je veegt (`PlayHand.rub`).
+- **De trommel:** de ketel, het vel en twee stokken; het vel is een veer die indeukt en natrilt.
+
+### Het spelen zelf (`animalplay.ts`)
+
+- **Gooien en halen:** de bal ligt in je hand; een tik en je hand haalt uit en gooit. De worp is vooraf uitgerekend (`planToss`: de boog, de stuiten en het uitrollen, met tests in `playmotion.test.ts`) en komt altijd uit op de tegel die het spel koos. In het water stuitert niets: een plons, en de bal dobbert. Na de ster springt hij terug in je hand.
+- **Verstoppertje:** het spel verklapt nog steeds niets tot de hint; het scherm is nu echt donker terwijl het dier wegrent.
+- **Het pof-wolkje (`poof.ts`)** is ook voor de rest van het spel nieuw: `view.poof` heeft een kleur erbij gekregen (`starColor` maakt van de vachtkleur een felle sterrenkleur; een grijs of wit dier krijgt zilverblauw).
+
+### Nakijken (`tools/playtest/studio.js`)
+
+Een proefverblijf om bewegingen te bekijken: `S.row([...])` zet soorten op een rij voor de camera van de loopstand, `S.all('flip')` laat ze hetzelfde kunstje doen, en `S.play('lion', 'fetch')` begint een spelletje. Met `S.freeze()` staat het spel stil en loopt de tijd alleen nog met `S.step(tellen)` en `S.until(() => ...)`; ook de wekkers van het spel lopen dan mee. Zo maak je een foto van precies het goede moment, ook in een traag of verborgen venster.
+
+- **Nagekeken in de browser:** de zes kunstjes en het omrollen met koe, pinguïn, dolfijn en kip, en nog eens met olifant, kangoeroe, zeehond en flamingo; de oudere kunstjes met koe, aap, zeehond, kip en wolf; gooien en halen met leeuw (bal), wolf (stok), neushoorn (strandbal op het land) en dolfijn (strandbal in een bak van glas); touwtrekken met de geit, borstelen met de koe, kriebelen met het varken, het ritme met de koe en verstoppertje met het varken. Gooien en halen is ook met echte klikken gespeeld.
+- **Niet nagekeken:** het geluid (de proef draaide zonder), en hoe het op een echte tablet aanvoelt.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

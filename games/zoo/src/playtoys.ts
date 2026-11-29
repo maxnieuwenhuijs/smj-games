@@ -7,7 +7,7 @@ import { MATTE_MAT, PAINT_MAT, ball, blob, boxAt, merge, paint, painted, pipe, r
 
 const RED = 0xe0584f, YELLOW = 0xffd23f, BLUE = 0x4a90e2, CREAM = 0xf7f4ec, GOLD = 0xf2b632;
 const BARK = 0x8a5a2e, BARK_DARK = 0x6e4524, WOOD = 0xd9b98a, LEAF = 0x6cc04a;
-const ROPE = 0xdcb872, ROPE_DARK = 0xb38a45;
+const ROPE = 0xf3d9a4, ROPE_DARK = 0xcf9a55;
 const SKIN = 0xf2c49b, SKIN_DARK = 0xdba27a, NAIL = 0xfbe2d0, SLEEVE = 0x4a90e2, SLEEVE_DARK = 0x3a78c4;
 
 /** Speelgoed van rubber en plastic glimt: je ziet de zon erin. */
@@ -188,9 +188,9 @@ const HAND_POSES: Record<HandPose, { curl: [number, number, number]; thumb: [num
   // een open hand met de palm omhoog, een beetje hol: om aan te laten snuffelen, of met de bal erop
   open: { curl: [0.2, 0.26, 0.2], thumb: [0.95, 0.12, 0.2], fan: 1.3, turn: [0, 0, Math.PI], arm: [0.33, -0.42, 0.85] },
   // een vlakke hand met de vingers omhoog en de rug naar je toe: zo zit hij onder de band van de borstel
-  flat: { curl: [0.07, 0.1, 0.08], thumb: [0.8, 0.1, 0.15], fan: 0.7, turn: [Math.PI / 2, 0, 0], arm: [0.2, -0.92, 0.33] },
+  flat: { curl: [0.07, 0.1, 0.08], thumb: [0.8, 0.1, 0.15], fan: 0.7, turn: [Math.PI / 2, 0, 0], arm: [0.36, -0.9, 0.24] },
   // dezelfde vuist, een kwartslag gedraaid: de duim boven, de rug van de hand naar rechts (om de veer)
-  wand: { curl: [1.2, 1.4, 0.9], thumb: [0.85, 0.5, 0.6], fan: 0.5, turn: [0, 0, -Math.PI / 2], arm: [0.33, -0.42, 0.85] },
+  wand: { curl: [1.2, 1.4, 0.9], thumb: [0.85, 0.5, 0.6], fan: 0.5, turn: [0, 0, -Math.PI / 2], arm: [0.42, -0.86, 0.28] },
 };
 
 /**
@@ -237,9 +237,10 @@ function sleeveParts(): THREE.BufferGeometry[] {
     ...[0.0105, 0.0175, 0.0245].map(y => paint(ring(0.0299, y, 0.0014), 0xdcd6c6)),
     // in de boord is het donker
     paint(new THREE.CylinderGeometry(0.0228, 0.0228, 0.002, 14).translate(0, 0.004, 0), 0x2c5a94),
-    paint(turned([[0.0275, 0.033], [0.0318, 0.05], [0.0345, 0.1], [0.0385, 0.18], [0.0415, 0.27]], 0, 0, 16), SLEEVE),
+    paint(turned([[0.0275, 0.033], [0.0318, 0.05], [0.0345, 0.1], [0.0385, 0.18], [0.0425, 0.3], [0.048, 0.56]], 0, 0, 16), SLEEVE),
     paint(ring(0.0336, 0.082, 0.0026, 0.16, 0.1), SLEEVE_DARK),
     paint(ring(0.0368, 0.135, 0.003, -0.13, -0.08), SLEEVE_DARK),
+    paint(ring(0.0412, 0.245, 0.0032, 0.1, 0.12), SLEEVE_DARK),
   ];
 }
 
@@ -299,12 +300,12 @@ export function makeBrush(): THREE.Mesh {
 export function makeFeather(): THREE.Mesh {
   if (!FEATHER_GEO) {
     // de omtrek van de veer: per punt [hoe ver langs de schacht (0 tot 1), de halve breedte]
-    const outline: [number, number][] = [[0.16, 0], [0.24, 0.03], [0.4, 0.045], [0.6, 0.046], [0.78, 0.036], [0.92, 0.02], [1, 0]];
+    const outline: [number, number][] = [[0.14, 0], [0.2, 0.024], [0.3, 0.041], [0.42, 0.05], [0.5, 0.036], [0.52, 0.052], [0.66, 0.05], [0.72, 0.033], [0.74, 0.046], [0.86, 0.034], [0.95, 0.016], [1, 0]];
     const len = 0.3, bend = (t: number): number => -0.05 * t * t;
     const half = (side: 1 | -1): THREE.BufferGeometry => {
       const pos: number[] = [], idx: number[] = [];
       outline.forEach(([t, w], i) => {
-        pos.push(0, t * len, bend(t), side * w * (i % 2 ? 0.86 : 1), t * len - w * 0.5, bend(t) - w * 0.25);
+        pos.push(0, t * len, bend(t), side * w, t * len - w * 0.55, bend(t) - w * 0.25);
         if (i) idx.push((i - 1) * 2, i * 2, (i - 1) * 2 + 1, (i - 1) * 2 + 1, i * 2, i * 2 + 1);
       });
       const g = new THREE.BufferGeometry();

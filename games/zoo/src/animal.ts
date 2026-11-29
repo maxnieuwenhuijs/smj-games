@@ -191,7 +191,9 @@ type Solo = 'hop' | 'spin' | 'roll' | 'shake' | 'wiggle' | 'stretch' | 'sniff' |
   | 'tug'
   // spelen met de speler: bukken en iets in de bek nemen, het weer neerleggen, een duw met de kop of de neus, snuffelen
   // aan je hand, kiekeboe van achter een schuilplek, en op de rug liggen kronkelen van het kriebelen
-  | 'pickup' | 'putdown' | 'nudge' | 'snuffle' | 'peekaboo' | 'tickled';
+  | 'pickup' | 'putdown' | 'nudge' | 'snuffle' | 'peekaboo' | 'tickled'
+  // het touw schiet los (de speler wint het touwtrekken): voorover struikelen en lachend op de rug rollen
+  | 'tumble';
 type Trick = Solo | 'nuzzle' | 'greet' | 'dance' | 'leap' | 'look' | 'tunnel' | 'peekin' | 'fetch'
   // bij het speelgoed dat zelf beweegt: schommelen, wippen, stootjes geven, klimmen en ergens onderdoor lopen
   | 'swing' | 'rock' | 'punch' | 'climb' | 'under'
@@ -229,9 +231,22 @@ const SHOW: Record<Solo, [number, string]> = {
   sniff: [2.62, 'Eat'], dig: [2.2, 'Eat'], bow: [1.8, 'Idle'], jumpturn: [1.8, 'Happy'], sway: [2.95, 'Idle'], peek: [2.6, 'Idle'], survey: [5.24, 'Idle'],
   roar: [2.2, 'Idle'], howl: [3, 'Sit'], stomp: [2.6, 'Idle'], wave: [2.6, 'Idle'], hoof: [3, 'Idle'], beg: [2.2, 'Idle'], prance: [2.6, 'Run'],
   bob: [2.2, 'Idle'], fan: [3.4, 'Idle'], lean: [3.6, 'Idle'], spray: [2.8, 'Idle'], clap: [2.4, 'Idle'], snap: [2.07, 'Idle'],
-  flip: [1.6, 'Happy'], twirl: [2.4, 'Happy'], zoom: [3, 'Run'], shimmy: [2.6, 'Idle'], playdead: [3.6, 'Lie'],
+  flip: [1.6, 'Happy'], twirl: [2.4, 'Happy'], zoom: [3, 'Run'], shimmy: [2.6, 'Idle'], playdead: [3.6, 'Idle'],
   tug: [60, 'Idle'],
-  pickup: [0.9, 'Eat'], putdown: [0.8, 'Eat'], nudge: [1.1, 'Idle'], snuffle: [1.3, 'Idle'], peekaboo: [1.7, 'Idle'], tickled: [2.8, 'Lie'],
+  pickup: [0.9, 'Eat'], putdown: [0.8, 'Eat'], nudge: [1.1, 'Idle'], snuffle: [1.3, 'Idle'], peekaboo: [1.7, 'Idle'], tickled: [2.8, 'Idle'], tumble: [2.5, 'Idle'],
+};
+/** Rondjes rennen: zo lang duurt het rennen zelf; daarna hijgt het dier nog uit. */
+const ZOOM_RUN = 2.3;
+/**
+ * De momenten in een kunstje waarop er stof opstuift of iets te horen is (zie BoltFx): bij het afzetten en landen
+ * van de salto, het neerploffen bij dood spelen, de poten bij het rondjes rennen, en het omtuimelen.
+ */
+const TRICK_FX: Partial<Record<Trick, [number, BoltFx][]>> = {
+  flip: [[0.3, 'takeoff'], [1.1, 'land']],
+  playdead: [[0.85, 'land']],
+  zoom: [[0.45, 'paw'], [0.85, 'paw'], [1.25, 'paw'], [1.65, 'paw'], [ZOOM_RUN, 'land']],
+  tumble: [[0.6, 'land']],
+  tickled: [[0.4, 'paw']],
 };
 /** Bij het oppakken en neerleggen: op dit moment (in tellen) zit het ding in de bek, of ligt het op de grond. */
 export const PICK_AT = 0.45;
@@ -458,6 +473,12 @@ export class Animal {
   private skip = false;
   /** Bij het spelen: het laatste stukje precies naar het punt lopen (de bal, de plek voor de speler). */
   private exact = false;
+  /** Waar het dier dit beeldje getekend staat, met de stapjes van zijn kunstje erbij: daar stuift het stof op. */
+  private drawX = 0;
+  private drawY = 0;
+  /** Hoeveel momenten uit TRICK_FX er in dit kunstje al geweest zijn, en hoe ver de speler het touw de vorige keer had. */
+  private fxDone = 0;
+  private tugSeen = 0;
   /** De botten van het model, met de eigen bewegingen boven op de clips (zie rig.ts), en de houding van dit beeldje. */
   readonly rig: Rig;
   private readonly bones = new BonePose();
@@ -672,6 +693,11 @@ export class Animal {
         sx = sz = 1 - (h - 0.5) * 0.08;
         if (k.kind === 'dance') yaw += Math.sin(u * 5) * 0.6;
         if (k.kind === 'greet') yaw += Math.sin(u * 12) * 0.12;
+        // de kop wipt mee met elke sprong, en de staart kwispelt (bij het dansen zwiert de kop ook opzij)
+        B.nod = (0.5 - h) * 0.22;
+        B.wag = Math.sin(u * 14) * 0.35;
+        B.tailUp = 0.25;
+        if (k.kind === 'dance') B.tilt = Math.sin(u * 5) * 0.2;
       } else if ((k.kind === 'leap' || k.kind === 'breach') && this.leap) {
         // door de hoepel (of zomaar uit het water): een boog van de ene kant naar de andere, neus eerst omhoog en dan omlaag
         const p = Math.min(1, u / this.leap.seconds);
@@ -900,9 +926,11 @@ export class Animal {
           }
         }
       } else if (k.kind === 'flip') {
-        // een salto: diep door de knieen, hoog de lucht in en een hele keer achterover, en dan inveren bij de landing
+        // een salto: diep door de knieen (de kop omlaag, de poten uit elkaar), hoog de lucht in en een hele keer
+        // achterover, opgerold met de poten ingetrokken (een vogel slaat zijn vleugels uit), en dan inveren bij de landing
         const crouch = u < 0.3 ? Math.sin((u / 0.3) * Math.PI * 0.5) : 0;
         const p = clamp((u - 0.3) / 0.8, 0, 1), air = u >= 0.3 && u < 1.1, land = u >= 1.1 ? Math.sin(clamp((u - 1.1) / 0.5, 0, 1) * Math.PI) : 0;
+        const tuck = air ? Math.sin(p * Math.PI) : 0;
         if (air) {
           y += Math.sin(p * Math.PI) * (tall * 0.75 + 0.12);
           pitch = -p * p * (3 - 2 * p) * Math.PI * 2;
@@ -911,41 +939,111 @@ export class Animal {
         }
         sy = 1 - 0.2 * crouch - 0.2 * land;
         sx = sz = 1 + 0.06 * (crouch + land);
+        sz -= 0.1 * tuck;
+        B.nod = 0.3 * crouch + 0.5 * tuck + 0.2 * land;
+        B.tailUp = 0.5 * crouch - 0.6 * tuck + 0.45 * land;
+        B.wag = Math.sin(u * 20) * 0.35 * land;
+        if (this.rig.info.frontLegs) {
+          B.front(-0.3 * crouch + 0.95 * tuck - 0.25 * land);
+          B.hind(0.25 * crouch - 0.95 * tuck + 0.25 * land);
+          B.spread = B.splay = 0.12 * (crouch + land);
+        } else {
+          // armen, vleugels of vinnen: wijd uit in de lucht, met een paar slagen
+          B.spread = 0.25 * crouch + (0.7 + Math.sin(u * 30) * 0.3) * tuck + 0.3 * land;
+          B.hind(-0.6 * tuck);
+        }
       } else if (k.kind === 'twirl') {
-        // springend ronddraaien, als een dansje
-        const h = Math.abs(Math.sin(u * 6));
+        // springend ronddraaien, als een dansje: de staart en de poten zwieren naar buiten en de kop knikt op de maat
+        const h = Math.abs(Math.sin(u * 6)), s = swell(u, 2.4, 0.3);
         y += h * tall * 0.35;
         yaw += u * 5.2;
         sy = 1 + (h - 0.5) * 0.12;
+        B.nod = (0.12 - h * 0.3) * s;
+        B.tilt = 0.18 * s;
+        B.wag = (-0.55 + Math.sin(u * 12) * 0.15) * s;
+        B.tailUp = (0.3 + h * 0.3) * s;
+        B.spread = (this.rig.info.frontLegs ? h * 0.22 : 0.5 + h * 0.4) * s;
+        B.splay = h * 0.18 * s;
       } else if (k.kind === 'zoom') {
-        // rondjes rennen: anderhalf rondje om de eigen plek, eerst op gang komen en aan het eind afremmen
-        const p = clamp(u / 3, 0, 1), a = (p * p * (3 - 2 * p)) * Math.PI * 3, r = Math.min(0.42, 0.12 + tall * 0.6);
+        // rondjes rennen: twee rondjes om de eigen plek, eerst op gang komen, slippend door de bocht (de neus naar
+        // binnen, de kont naar buiten), met een slip tot stilstand komen en dan uithijgen
+        const p = clamp(u / ZOOM_RUN, 0, 1), a = (p * p * (3 - 2 * p)) * Math.PI * 4, r = Math.min(0.42, 0.12 + tall * 0.6);
+        const speed = Math.sin(p * Math.PI), pant = clamp((u - ZOOM_RUN) / 0.2, 0, 1) * clamp((3 - u) / 0.15, 0, 1), huff = Math.sin(u * 21) * pant;
         along = Math.sin(a) * r;
         aside = (1 - Math.cos(a)) * r;
-        yaw -= a;
-        y += Math.abs(Math.sin(u * 14)) * tall * 0.07;
-        roll = -0.12 * Math.sin(p * Math.PI);
+        yaw -= a - 0.35 * speed;
+        y += Math.abs(Math.sin(u * 14)) * tall * 0.07 * (1 - pant);
+        roll = -0.2 * speed;
+        pitch = -0.12 * clamp((p - 0.86) / 0.14, 0, 1) * (1 - pant);
+        // uithijgen: de flanken gaan snel op en neer, de kop hangt en de ogen vallen half dicht
+        sy = 1 + huff * 0.035;
+        sx = 1 - huff * 0.02;
+        B.nod = 0.08 * speed + (0.22 + huff * 0.04) * pant;
+        B.tailUp = 0.5 * speed - 0.2 * pant;
+        B.wag = 0.3 * speed;
+        B.shut = 0.35 * pant;
       } else if (k.kind === 'shimmy') {
-        // heupwiegen: het lijf schudt van links naar rechts op de maat, met een draaitje
-        const beat = Math.sin(u * 9);
-        roll = beat * 0.18;
-        aside = beat * 0.05;
-        y += Math.abs(beat) * tall * 0.04;
-        yaw += Math.sin(u * 2.2) * 0.5;
+        // heupwiegen: de kont zwaait van links naar rechts op de maat en de kop gaat er juist tegenin, zodat hij je
+        // blijft aankijken; de staart zwiept mee met de heupen
+        const s = swell(u, 2.6, 0.3), beat = Math.sin(u * 9);
+        roll = beat * 0.15 * s;
+        aside = beat * 0.05 * s;
+        y += Math.abs(beat) * tall * 0.04 * s;
+        yaw += (beat * 0.22 + Math.sin(u * 2.2) * 0.35) * s;
+        B.turn = -beat * 0.3 * s;
+        B.tilt = -beat * 0.22 * s;
+        B.nod = (-0.08 + Math.abs(beat) * 0.08) * s;
+        B.wag = beat * 0.7 * s;
+        B.tailUp = 0.35 * s;
+        B.hl = beat * 0.14 * s;
+        B.hr = -beat * 0.14 * s;
+        if (!this.rig.info.frontLegs) B.spread = (0.3 + Math.abs(beat) * 0.3) * s;
       } else if (k.kind === 'playdead') {
-        // dood spelen: omvallen op de zij, stil blijven liggen (met een trillend pootje), en dan ineens weer opspringen
-        const fall = clamp(u / 0.5, 0, 1), up = clamp((u - 2.7) / 0.4, 0, 1);
-        roll = 1.45 * (fall * fall * (3 - 2 * fall)) * (1 - up) + (u > 1.2 && u < 2.6 ? Math.sin(u * 30) * 0.015 : 0);
-        y += Math.sin(up * Math.PI) * tall * 0.6;
+        // dood spelen: wankelen, omvallen als een boom en doorrollen tot op de rug, de poten stijf omhoog en de ogen
+        // dicht; dan stiekem even kijken of je nog kijkt, weer dood, en ineens weer opspringen
+        const sway = clamp(1 - Math.abs(u - 0.2) / 0.2, 0, 1), fall = clamp((u - 0.35) / 0.5, 0, 1), up = clamp((u - 2.9) / 0.4, 0, 1);
+        const stiff = fall * fall * (3 - 2 * fall) * (1 - up * up * (3 - 2 * up));
+        // even naveren als het lijf de grond raakt
+        const thud = u > 0.85 && u < 1.25 ? Math.sin(((u - 0.85) / 0.4) * Math.PI * 2) * (1.25 - u) * 0.35 : 0;
+        roll = Math.sin(u * 16) * 0.09 * sway + (2.55 + thud) * stiff;
+        const [up2, side] = this.lieOver(roll, 0.6);
+        y += up2 + Math.sin(up * Math.PI) * tall * 0.5;
+        aside += side;
+        const peek = clamp(1 - Math.abs(u - 2.05) / 0.3, 0, 1), twitch = u > 1.3 && u < 1.6 ? Math.sin(u * 40) * 0.12 : 0;
+        B.shut = stiff * (1 - peek);
+        B.nod = -0.3 * sway - 0.25 * stiff + 0.35 * peek * stiff;
+        B.tilt = 0.3 * stiff * (1 - peek);
+        B.spread = B.splay = 0.22 * stiff;
+        B.front(-0.2 * stiff);
+        B.hind(0.2 * stiff);
+        B.hl += twitch;
+        B.tailUp = -0.3 * stiff;
       } else if (k.kind === 'tug') {
-        // touwtrekken: achterover leunen en zich schrap zetten; hoe harder de speler trekt, hoe verder het dier naar
-        // voren wordt getrokken, met kleine rukjes terug
-        const pull = this.tugPull, jerk = Math.sin(u * 13) * 0.5 + 0.5;
+        // touwtrekken: schrap in de grond met de poten ver naar voren en het lijf laag en achterover, de kop omlaag en
+        // schuddend aan het touw; hoe verder de speler trekt, hoe verder het dier al glijdend naar voren komt
+        const pull = this.tugPull, jerk = Math.sin(u * 13) * 0.5 + 0.5, set = clamp(u / 0.35, 0, 1), brace = (0.3 + 0.12 * jerk * (1 - pull)) * set;
         this.tugJerk = jerk;
-        pitch = -0.1 - 0.12 * (1 - pull) * jerk;
-        along = 0.05 * pull - 0.05 * (1 - pull) * jerk;
-        roll = Math.sin(u * 17) * 0.035;
-        sy = 1 - 0.04 * jerk;
+        if (this.rig.info.frontLegs) {
+          // de poten schuin naar voren: het lijf zakt en schuift naar achteren, zodat de voeten op hun plek blijven
+          const leg = this.rig.info.shoulder * MODEL_SCALE;
+          B.front(-brace);
+          B.hind(-brace);
+          y -= leg * (1 - Math.cos(brace));
+          along -= leg * Math.sin(brace);
+          pitch = -0.06 * set;
+        } else {
+          // armen, vleugels of vinnen: naar voren aan het touw, en achterover hangen
+          B.front(-0.7 * set);
+          pitch = (-0.16 - 0.1 * jerk * (1 - pull)) * set;
+        }
+        along += 0.22 * pull;
+        roll = Math.sin(u * 17) * 0.03;
+        sy = 1 - 0.03 * jerk * set;
+        B.nod = (0.22 + 0.08 * jerk) * set;
+        B.turn = Math.sin(u * 15) * 0.2 * jerk * set;
+        B.tilt = Math.sin(u * 15 + 1) * 0.14 * jerk * set;
+        B.tailUp = 0.3 * set;
+        B.wag = Math.sin(u * 9) * 0.25 * set;
       } else if (k.kind === 'pickup' || k.kind === 'putdown') {
         // bukken en happen, of neerleggen: de clip Eat brengt de kop naar de grond; daar een korte hap (of de bek open),
         // en al kwispelend weer omhoog
@@ -992,11 +1090,18 @@ export class Animal {
         B.shut = clamp(1 - Math.abs(u - 0.85) / 0.09, 0, 1);
         B.wag = Math.sin(u * 16) * 0.5 * look;
         B.tailUp = 0.3 * look;
-      } else if (k.kind === 'tickled') {
+      } else if (k.kind === 'tickled' || k.kind === 'tumble') {
         // op de rug liggen kronkelen van het kriebelen: omrollen, met de poten in de lucht trappelen, de ogen dicht van
-        // het lachen, en weer overeind
-        const over = clamp(u / 0.45, 0, 1), up = clamp((u - 2.35) / 0.4, 0, 1), s = over * over * (3 - 2 * over) * (1 - up * up * (3 - 2 * up));
+        // het lachen, en weer overeind. Na het touwtrekken (`tumble`) struikelt het dier eerst voorover: het touw schoot los
+        const trips = k.kind === 'tumble', t0 = trips ? 0.28 : 0, len = SHOW[k.kind][0];
+        const over = clamp((u - t0) / 0.45, 0, 1), up = clamp((u - len + 0.45) / 0.4, 0, 1), s = over * over * (3 - 2 * over) * (1 - up * up * (3 - 2 * up));
         const kick = Math.sin(u * 15);
+        if (trips) {
+          const trip = clamp(1 - Math.abs(u - 0.2) / 0.2, 0, 1);
+          pitch = 0.3 * trip;
+          along = 0.16 * clamp(u / 0.3, 0, 1) * (1 - up);
+          B.nod = 0.25 * trip;
+        }
         roll = s * (Math.PI - 0.25) + Math.sin(u * 6) * 0.2 * s;
         const [up2, side] = this.lieOver(roll);
         y += up2;
@@ -1012,7 +1117,21 @@ export class Animal {
         B.wag = Math.sin(u * 19) * 0.5 * s;
         y += Math.sin(up * Math.PI) * tall * 0.25;
       } else if (k.kind === 'spin') yaw += u * 7.5;
-      else if (k.kind === 'roll') roll = Math.sin(u * 2.4) * 1.25;
+      else if (k.kind === 'roll') {
+        // rollen: om en om op de ene en de andere zij, boven de grond, met trappelende poten en de ogen dicht van plezier
+        roll = Math.sin(u * 2.4) * 1.25;
+        const [up2, side] = this.lieOver(roll, 0, true), s = Math.abs(Math.sin(u * 2.4)), kick = Math.sin(u * 13) * s;
+        y += up2;
+        aside += side;
+        B.fl = kick * 0.3;
+        B.fr = -kick * 0.3;
+        B.hl = -kick * 0.25;
+        B.hr = kick * 0.25;
+        B.spread = B.splay = 0.14 * s;
+        B.tilt = -roll * 0.15;
+        B.shut = clamp((s - 0.6) / 0.2, 0, 1);
+        B.wag = Math.sin(u * 17) * 0.4 * s;
+      }
       else if (k.kind === 'shake') roll = Math.sin(u * 40) * 0.16;
       else if (k.kind === 'wiggle') yaw += Math.sin(u * 15) * 0.24;
       else if (k.kind === 'stretch') {
@@ -1154,24 +1273,42 @@ export class Animal {
         along = 0.08 * s;
         roll = Math.sin(u * 38) * 0.035 * s;
         sy = 1 + 0.05 * s;
+        B.nod = (-0.22 + Math.sin(u * 38) * 0.03) * s;
+        B.wag = Math.sin(u * 6) * 0.45 * s;
+        B.tailUp = 0.2 * s;
       } else if (k.kind === 'howl') {
         // huilen: eerst kwispelen, dan de neus recht omhoog
         const s = swell(u - 0.7, 2.3, 0.4);
         if (u < 0.8) yaw += Math.sin(u * 20) * 0.14;
         pitch = -0.55 * s;
         roll = Math.sin(u * 2.6) * 0.05 * s;
+        B.nod = -0.35 * s;
+        B.shut = s;
+        B.wag = u < 0.8 ? Math.sin(u * 20) * 0.5 : 0;
+        B.tailUp = 0.25 * (1 - s);
       } else if (k.kind === 'stomp') {
         // stampen: de kop omlaag en met de poten op de grond, daarna de kop omhoog (en loeien)
         const down = swell(u, 1.5, 0.25), up = swell(u - 1.5, 1.1, 0.25), beat = Math.sin(u * 10);
         pitch = 0.14 * down - 0.22 * up;
         y += Math.abs(beat) * tall * 0.05 * down;
         along = beat * 0.04 * down;
+        // om en om gaat een voorpoot omhoog en stampt hij neer; de kop knikt mee op de maat
+        B.fl = -Math.max(0, beat) * 0.45 * down;
+        B.fr = -Math.max(0, -beat) * 0.45 * down;
+        B.nod = Math.abs(beat) * 0.16 * down - 0.2 * up;
+        B.wag = Math.sin(u * 5) * 0.4 * (down + up);
+        B.tailUp = 0.3 * up;
       } else if (k.kind === 'wave') {
         // rechtop op de achterpoten en zwaaien: het lijf wiebelt heen en weer
         const s = swell(u, 2.6, 0.4);
         pitch = -0.95 * s;
         yaw += Math.sin(u * 9) * 0.2 * s;
         roll = Math.sin(u * 9 + 1) * 0.06 * s;
+        // één voorpoot (of arm, of vleugel) gaat omhoog en zwaait; de kop kijkt je aan
+        B.fl = (-0.9 + Math.sin(u * 11) * 0.35) * s;
+        B.spread = (0.25 + Math.sin(u * 11) * 0.2) * s;
+        B.nod = 0.55 * s;
+        B.tilt = Math.sin(u * 4.5) * 0.12 * s;
       } else if (k.kind === 'hoof') {
         // met de voorpoten tegen het hek: half overeind, zo ver naar voren als kan, en nieuwsgierig knikken
         const s = swell(u, 3, 0.4);
@@ -1193,9 +1330,12 @@ export class Animal {
       } else if (k.kind === 'bob') {
         // knikken met de kop, met kleine sprongetjes en een beetje heen en weer draaien
         const s = swell(u, 2.2, 0.25);
-        pitch = Math.max(0, Math.sin(u * 11)) * 0.24 * s;
+        pitch = Math.max(0, Math.sin(u * 11)) * 0.12 * s;
         y += Math.abs(Math.sin(u * 5.5)) * tall * 0.1 * s;
         yaw += Math.sin(u * 2.8) * 0.3 * s;
+        // het knikken zit in de kop zelf; de staart wipt tegen de maat in
+        B.nod = Math.max(0, Math.sin(u * 11)) * 0.38 * s;
+        B.tailUp = Math.max(0, -Math.sin(u * 11)) * 0.3 * s;
       } else if (k.kind === 'fan') {
         // pronken: zich groot maken, langzaam een hele draai, en aan het eind de veren schudden
         const s = swell(u, 3.4, 0.4), p = clamp((u - 0.4) / 2.2, 0, 1);
@@ -1220,14 +1360,20 @@ export class Animal {
         // klappen met de vinnen: half overeind en snel wiebelen van links naar rechts
         const s = swell(u, 2.4, 0.3);
         pitch = -0.45 * s;
-        roll = Math.sin(u * 17) * 0.13 * s;
+        roll = Math.sin(u * 17) * 0.07 * s;
         y += Math.abs(Math.sin(u * 8.5)) * tall * 0.05 * s;
+        // de vinnen, vleugels of voorpoten gaan naar voren en slaan tegen elkaar
+        B.front(-0.55 * s);
+        B.spread = (0.2 + Math.sin(u * 17) * 0.45) * s;
+        B.nod = 0.3 * s + Math.abs(Math.sin(u * 8.5)) * 0.08 * s;
       } else if (k.kind === 'snap') {
         // happen: de bek gaat langzaam open (de kop omhoog) en klapt met een rukje naar voren dicht
         const f = (u * 1.45) % 1, open = f < 0.7 ? f / 0.7 : 0, shut = f < 0.7 ? 0 : Math.sin(((f - 0.7) / 0.3) * Math.PI);
-        pitch = -0.24 * open + 0.06 * shut;
+        pitch = -0.16 * open + 0.06 * shut;
         along = shut * 0.14;
         sy = 1 + 0.07 * open;
+        B.nod = -0.25 * open + 0.22 * shut;
+        B.wag = Math.sin(u * 4) * 0.3;
       } else if (k.kind === 'slide' && this.dash) {
         // op de buik glijden: plat voorover, een tegel ver (eerst snel, dan uitglijden), en weer overeind
         const d = this.dash, p = Math.min(1, u / d.seconds), q = 1 - (1 - p) * (1 - p);
@@ -1265,6 +1411,8 @@ export class Animal {
       px = clamp(fx, Math.min(px, this.x0), Math.max(px, this.x1));
       py = clamp(fy, Math.min(py, this.y0), Math.max(py, this.y1));
     }
+    this.drawX = px;
+    this.drawY = py;
     const root = this.model.root;
     root.position.set(toWorldX(px), y, toWorldZ(py));
     root.rotation.order = 'YXZ';
@@ -1277,11 +1425,12 @@ export class Animal {
   /**
    * Op de zij of op de rug gaan liggen: het dier draait om zijn lengteas, maar het lijf blijft boven de grond (zonder
    * dit draait het om zijn poten en zakt het half in de grond weg). `angle`: hoe ver (een halve pi is op de zij, pi
-   * op de rug). `topple`: 0 = het rolt om op zijn plek, 1 = het valt om als een boom, om zijn poten heen. Geeft terug
-   * hoeveel het dier daarvoor omhoog en opzij moet (in tegels; opzij is naar zijn linkerkant).
+   * op de rug). `topple`: 0 = het rolt om op zijn plek, 1 = het valt om als een boom, om zijn poten heen. `lying`: het
+   * dier ligt al (de clip Lie): zijn lijf is dan al gezakt tot vlak boven de grond. Geeft terug hoeveel het dier
+   * daarvoor omhoog en opzij moet (in tegels; opzij is naar zijn linkerkant).
    */
-  private lieOver(angle: number, topple = 0): [up: number, aside: number] {
-    const [c, a, b] = this.rig.info.body, r = Math.min(Math.PI, Math.abs(angle)), sin = Math.sin(r), cos = Math.cos(r);
+  private lieOver(angle: number, topple = 0, lying = false): [up: number, aside: number] {
+    const [stand, a, b] = this.rig.info.body, c = lying ? b * 1.2 : stand, r = Math.min(Math.PI, Math.abs(angle)), sin = Math.sin(r), cos = Math.cos(r);
     // het midden van het lijf: staand op hoogte c, op de zij op de halve breedte a, op de rug op de halve hoogte b
     const h = r <= Math.PI / 2 ? c * cos * cos + a * sin * sin : a * sin * sin + b * cos * cos;
     return [(h - c * cos) * MODEL_SCALE, Math.sign(angle) * (1 - topple) * c * sin * MODEL_SCALE];
@@ -1324,6 +1473,8 @@ export class Animal {
     this.eatAt = null;
     this.play(clip);
     this.trick = { kind, t: 0 };
+    this.fxDone = 0;
+    this.tugSeen = this.tugPull;
   }
 
   /** Een van de losse kunstjes doen. */
@@ -1392,7 +1543,9 @@ export class Animal {
     const region = w.grid.enclosureAt(x, y);
     this.stop();
     this.state = 'idle';
-    if (region && Math.hypot(gx - this.gx, gy - this.gy) > 1.8 && this.goNear(w, region.tiles, gx, gy, i => isTroughTile(w, i), 'show', 7)) {
+    // het komt naar je toe, maar blijft met zijn neus een halve stap van je af (een leeuw of olifant vult anders je hele beeld)
+    const room = Math.max(0.85, (this.info.length - this.info.back) * MODEL_SCALE + 0.5);
+    if (region && Math.hypot(gx - this.gx, gy - this.gy) > Math.max(1.8, room + 0.6) && this.goNear(w, region.tiles, gx, gy, i => isTroughTile(w, i), 'show', 7, false, room)) {
       this.acting = true;
       this.surprise = true;
       return 'come';
@@ -2339,29 +2492,30 @@ export class Animal {
   }
 
   /** De vrije tegel van het verblijf die het dichtst bij dit punt ligt (-1: geen). */
-  private nearest(tiles: number[], gx: number, gy: number, blocked: (i: number) => boolean, onto = false): number {
+  private nearest(tiles: number[], gx: number, gy: number, blocked: (i: number) => boolean, onto = false, room = 0): number {
     // niet boven op de gast gaan staan (in de kinderboerderij loopt die in het verblijf); `onto`: de tegel van het punt
-    // zelf mag wel (bij het spelen: daar ligt de bal)
+    // zelf mag wel (bij het spelen: daar ligt de bal). `room`: zo ver blijft het dier minstens van het punt af (een
+    // groot dier komt de speler in de loopstand niet tot in zijn gezicht); kan dat nergens, dan gewoon zo dichtbij als kan
     const at = tileIndex(Math.floor(gx), Math.floor(gy));
     let best = -1, bestD = Infinity;
     for (const i of tiles) {
       if ((i === at && !onto) || blocked(i)) continue;
       const [x, y] = tileXY(i);
       const d = Math.hypot(x + 0.5 - gx, y + 0.5 - gy);
-      if (d < bestD) {
+      if (d < bestD && d >= room) {
         bestD = d;
         best = i;
       }
     }
-    return best;
+    return best < 0 && room > 0 ? this.nearest(tiles, gx, gy, blocked, onto) : best;
   }
 
   /**
    * Naar de tegel het dichtst bij dit punt lopen. `goal`: wat het dier daar doet. `most`: hooguit zoveel tegels ver;
    * is het verder, dan loopt het dier een eind die kant op en draaft het (anders is de gast al weg).
    */
-  private goNear(w: AnimalWorld, tiles: number[], gx: number, gy: number, blocked: (i: number) => boolean, goal: 'come' | 'look' | 'show' | 'beg' | 'play' = 'come', most = 0, onto = false): boolean {
-    const best = this.nearest(tiles, gx, gy, blocked, onto);
+  private goNear(w: AnimalWorld, tiles: number[], gx: number, gy: number, blocked: (i: number) => boolean, goal: 'come' | 'look' | 'show' | 'beg' | 'play' = 'come', most = 0, onto = false, room = 0): boolean {
+    const best = this.nearest(tiles, gx, gy, blocked, onto, room);
     const route = best < 0 ? null : w.grid.path(this.tile, best, blocked);
     if (!route) return false;
     this.drop();
@@ -3070,6 +3224,20 @@ export class Animal {
     this.ny += (ty - this.ny) * f;
   }
 
+  /** Stof en geluid op de goede momenten van een kunstje (zie TRICK_FX), en bij het touwtrekken als het dier wegglijdt. */
+  private trickFx(w: AnimalWorld, k: { kind: Trick; t: number }): void {
+    const fx = (what: BoltFx): void => w.boltFx(this, what, this.drawX, this.drawY, 0, this.drawX, this.drawY, 0, 1);
+    const cues = TRICK_FX[k.kind];
+    if (cues && !this.sink) while (this.fxDone < cues.length && cues[this.fxDone][0] <= k.t) fx(cues[this.fxDone++][1]);
+    if (k.kind === 'tug' && !this.sink && this.tugPull > this.tugSeen + 0.07) {
+      // de speler trekt het dier naar zich toe: het glijdt, en dat stuift
+      this.tugSeen = this.tugPull;
+      fx('paw');
+    } else if (k.kind === 'tug' && this.tugPull < this.tugSeen) this.tugSeen = this.tugPull;
+    // na het rennen staat het dier uit te hijgen
+    if (k.kind === 'zoom' && k.t > ZOOM_RUN) this.play('Idle');
+  }
+
   /** Het snoepje: de animatie en de plons bij elk stuk (omhoog kijken, springen, smullen). */
   private treatStep(w: AnimalWorld): void {
     const u = this.trick!.t, stage = u < this.treatWait ? 0 : u < this.treatWait + CATCH_UP ? 1 : 2;
@@ -3129,6 +3297,7 @@ export class Animal {
       w.spray(this.px + Math.sin(this.heading) * front, this.py + Math.cos(this.heading) * front, this.top * 0.9);
     }
     if (this.trick?.kind === 'treat') this.treatStep(w);
+    if (this.trick) this.trickFx(w, this.trick);
     if (this.trick?.kind === 'shake' && Math.random() < dt * 6) w.splash(this.gx, this.gy);
     if (this.glee > 0) this.glee = Math.max(0, this.glee - dt);
     if (this.gleam > 0) {

@@ -784,7 +784,7 @@ export class AnimalPlay {
       // gewonnen: het dier laat los en valt lachend om; het touw valt slap op de grond
       if (this.rope) this.rope.loose = 0;
       a.tugPull = 0;
-      a.playMove(this.host.world, 'roll');
+      a.playMove(this.host.world, 'tumble');
       this.hand.pull(1.6);
       this.stars = PLAY_ROUNDS.tug - 1;
       this.star();

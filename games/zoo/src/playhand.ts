@@ -67,7 +67,7 @@ export class PlayHand {
     this.brush.position.set(0, 0.045, -0.014);
     // de schacht van de veer steekt boven uit je vuist, schuin naar voren
     this.feather.position.set(FIST_GRIP[1], 0.004, FIST_GRIP[2]);
-    this.feather.rotation.set(-0.55, 0, 0.12);
+    this.feather.rotation.set(-0.95, 0, 0.12);
     this.root.add(...Object.values(this.hands), this.handle, this.brush, this.feather, this.palm, this.knot);
     this.root.visible = false;
   }
@@ -169,9 +169,11 @@ export class PlayHand {
     if (tool && this.point) {
       // borstelen: de hand gaat naar je vinger toe en wiebelt met elke haal
       const wag = Math.sin(this.clock * 26) * this.stroke, f = Math.min(1, dt * 22);
-      this.at.x += (this.point.x + 0.01 - this.at.x) * f;
-      this.at.y += (this.point.y - 0.05 - this.at.y) * f;
-      this.at.z += (this.point.z - this.at.z) * f;
+      // de borstel ligt onder je vinger; van de veer komt de punt daar, dus je hand blijft er een stuk onder
+      const [ox, oy, oz] = this.mode === 'feather' ? [0.05, -0.14, 0.06] : [0.01, -0.05, 0];
+      this.at.x += (this.point.x + ox - this.at.x) * f;
+      this.at.y += (this.point.y + oy - this.at.y) * f;
+      this.at.z += (this.point.z + oz - this.at.z) * f;
       rz += wag * 0.3;
       rx += wag * 0.1 + (this.mode === 'feather' ? 0.25 : 0.15);
       ry *= 0.4;
