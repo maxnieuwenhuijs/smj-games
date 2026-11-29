@@ -10,7 +10,8 @@ import { BASE_LAND, FULL_LAND, Grid, edgeKey, tileIndex, type Edge, type EdgeKin
 import { View, toWorldX, toWorldZ } from './view';
 import { CABLE, cableAt, cableChairs, cablePath, cablePoles, cableSpot, type P2 } from './cable';
 import { FACES, sampleHead, showSample } from './faces';
-import { SAMPLE_PEOPLE, samplePerson } from './people';
+import { SAMPLE_PEOPLE, SAMPLE_THINGS, samplePerson, sampleThing } from './people';
+import { sampleTruck } from './road';
 import { RIDE_SEATS, isRide, newRide, rideStep } from './rides';
 
 const query = new URLSearchParams(location.search);
@@ -261,6 +262,25 @@ const SHOP_SETS: Record<string, ShopKind[]> = {
   // de grote attracties van het eind
   groot: ['coaster', 'flume', 'ship', 'swinger', 'airballoon', 'safari'],
 };
+/** Iets wat een gast draagt, koopt of rijdt (zie sampleThing in people.ts): eten, drinken, hoeden, een knuffel, ballonnen, de rolstoel en de kinderwagen. */
+const thing = (name: string, i: number): Item => ({
+  name, size: 1,
+  put: (x, y) => {
+    const model = sampleThing(i);
+    model.position.set(toWorldX(x + 0.5), 0, toWorldZ(y + 0.5));
+    view.scene.add(model);
+  },
+});
+/** De vrachtwagen met voer die bij de poort stopt (zie road.ts), schuin neergezet. */
+const truck: Item = {
+  name: 'vrachtwagen', size: 3, deep: 2,
+  put: (x, y) => {
+    const model = sampleTruck();
+    model.position.set(toWorldX(x + 1.5), 0, toWorldZ(y + 1));
+    model.rotation.y = Math.PI / 2 + 0.5;
+    view.scene.add(model);
+  },
+};
 const GROUPS: Record<string, Item[]> = {
   bedden: BEDS.map(bed),
   voer: [...TROUGHS.map(kind => trough(kind, null, 0)), ...FOODS.map(food => trough('wood', food, 4)), trough('big', 'hay', 8), trough('silo', 'grain', 12), trough('bucket', null, 0), trough('bucket', 'fish', 8)],
@@ -279,6 +299,8 @@ const GROUPS: Record<string, Item[]> = {
   gezichten: Array.from({ length: FACES }, (_, i) => face(i)),
   // hele poppetjes: elk kapsel, kinderen, een paar met een hoedje, een werker en een verkoper
   poppetjes: SAMPLE_PEOPLE.map(person),
+  // wat de gasten dragen, kopen en rijden, en de vrachtwagen met voer
+  spullen: [...SAMPLE_THINGS.map(thing), truck],
   pad: [path('flowerpath'), path('bridge')],
   // elke soort ondergrond als een veldje, tegen elkaar aan: zo zie je ook de overgangen
   grond: TERRAINS.filter(kind => kind !== 'rails' && kind !== 'crossing').map(patch),
@@ -310,7 +332,7 @@ const items = (GROUPS[groupName] ?? []).filter(item => !only || only.includes(it
 const LOOK: Record<string, { tall?: number; gap?: number; row?: number; wide?: number; rowGap?: number }> = {
   kramen: { tall: 3.2 }, gebouwen: { tall: 3, gap: 2, wide: 9 }, speeltuin: { tall: 3.6, gap: 2, wide: 8 }, speeltuin2: { tall: 3.4, gap: 2, wide: 9 }, attracties: { tall: 8.6, gap: 2, wide: 14, rowGap: 4 }, afval: { tall: 0.5 }, klein: { tall: 1.2 },
   voer: { tall: 1.4 }, hekken: { tall: 1.4 }, slijtage: { tall: 1.4, row: 3 }, trein: { tall: 1.2, row: 1 }, spoor: { tall: 1.2 }, kabelbaan: { tall: 3.4 }, parkjes: { tall: 0.7, gap: 0, row: 5 }, grond: { tall: 0.4, gap: 0, row: 7 }, gezichten: { tall: 0.8, gap: 0, row: 8 },
-  poppetjes: { tall: 1.2, gap: 0, row: 8 },
+  poppetjes: { tall: 1.2, gap: 0, row: 8 }, spullen: { tall: 1.6, gap: 0, row: 7 },
 };
 const look = only ? {} : LOOK[groupName] ?? {};
 const perRow = num('rij', look.row ?? (look.wide ? Infinity : Math.ceil(Math.sqrt(items.length * 1.6))));

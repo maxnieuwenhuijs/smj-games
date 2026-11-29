@@ -170,19 +170,71 @@ function busBody(): Geo {
   );
 }
 
-/** De vrachtwagen van het plaatje: een oranje laadbak met twee donkere strepen en een blauwe cabine. */
+/**
+ * De vrachtwagen van het plaatje: een oranje laadbak met twee donkere strepen en een blauwe cabine. Op de laadbak
+ * staat een wit bord met een wortel (er zit voer in); verder hoekprofielen, deuren met hendels en spatlappen achter,
+ * en aan de cabine een dakspoiler, een zonneklep, spiegels, een grille met een nummerbord, een tank, een opstapje en
+ * een uitlaat die boven de laadbak uitsteekt.
+ */
 function truckBody(): Geo {
+  const orange = 0xf08a24, dark = 0xc96f14, blue = 0x4a90e2, navy = 0x356fb5, chrome = 0xcfd6dc;
+  const sides = [-1, 1];
   return painted(
-    [0x5a6670, box(0.72, 0.1, 2.5, 0, 0.23, 0.02)],
-    [0xf08a24, box(0.86, 0.84, 1.62, 0, 0.7, -0.42)],
-    [0xc96f14, box(0.875, 0.06, 1.3, 0, 0.84, -0.42), box(0.875, 0.06, 1.3, 0, 0.6, -0.42), box(0.03, 0.7, 0.015, 0, 0.7, -1.236)],
-    // de cabine en de korte neus
-    [0x4a90e2, box(0.8, 0.62, 0.52, 0, 0.59, 0.72), box(0.8, 0.3, 0.26, 0, 0.43, 1.1)],
+    // het onderstel, de tank, de opstapjes en de spatlappen
+    [0x5a6670,
+      box(0.72, 0.1, 2.5, 0, 0.23, 0.02), box(0.1, 0.14, 0.36, 0.4, 0.27, 0.12), box(0.1, 0.14, 0.36, -0.4, 0.27, 0.12),
+      ...sides.flatMap(x => [box(0.1, 0.03, 0.2, x * 0.42, 0.3, 0.72), box(0.15, 0.17, 0.012, x * 0.37, 0.2, -1.04)]),
+    ],
+    // de laadbak, met een lichter dak
+    [orange, box(0.86, 0.84, 1.62, 0, 0.7, -0.42)],
+    [0xffa94a, box(0.84, 0.02, 1.6, 0, 1.127, -0.42)],
+    [dark,
+      box(0.875, 0.06, 1.3, 0, 0.98, -0.42), box(0.875, 0.06, 1.3, 0, 0.42, -0.42), box(0.03, 0.7, 0.015, 0, 0.7, -1.236),
+      ...sides.flatMap(x => [box(0.03, 0.86, 0.03, x * 0.43, 0.7, 0.385), box(0.03, 0.86, 0.03, x * 0.43, 0.7, -1.225)]),
+      box(0.88, 0.03, 0.03, 0, 1.125, -1.225), box(0.88, 0.03, 0.03, 0, 0.275, -1.225),
+    ],
+    // het bord op de zijkant: wit, met een wortel en zijn loof
+    [0xfff8ea, ...sides.map(x => box(0.012, 0.42, 0.78, x * 0.436, 0.7, -0.42))],
+    [0xf5731f, ...sides.map(x => new THREE.ConeGeometry(0.085, 0.36, 8).rotateX(-Math.PI / 2).scale(0.12, 1, 1).translate(x * 0.445, 0.7, -0.5))],
+    [0x5fa544, ...sides.flatMap(x => [-0.35, 0, 0.35].map(t => new THREE.BoxGeometry(0.012, 0.035, 0.17).rotateX(t).translate(x * 0.445, 0.7 - t * 0.2, -0.22)))],
+    // de cabine en de korte neus, met een donkerder dak, een zonneklep en een spoiler
+    [blue, box(0.8, 0.62, 0.52, 0, 0.59, 0.72), box(0.8, 0.3, 0.26, 0, 0.43, 1.1)],
+    [navy,
+      box(0.82, 0.05, 0.56, 0, 0.925, 0.72), box(0.76, 0.035, 0.09, 0, 0.885, 1.01),
+      new THREE.BoxGeometry(0.76, 0.22, 0.06).rotateX(0.6).translate(0, 1.02, 0.55),
+      ...sides.map(x => box(0.012, 0.3, 0.012, x * 0.403, 0.44, 0.47)),
+    ],
     [0xd6ecfb, box(0.68, 0.24, 0.03, 0, 0.74, 0.985), box(0.815, 0.22, 0.3, 0, 0.74, 0.76)],
-    [HUB, box(0.84, 0.09, 0.06, 0, 0.25, 1.25)],
+    // chroom: de bumpers, de grille, de hendels en de uitlaat
+    [chrome,
+      box(0.84, 0.09, 0.06, 0, 0.25, 1.25), box(0.84, 0.06, 0.05, 0, 0.25, -1.25),
+      ...[0.39, 0.44, 0.49].map(y => box(0.42, 0.022, 0.02, 0, y, 1.238)),
+      ...sides.flatMap(x => [box(0.012, 0.02, 0.07, x * 0.405, 0.56, 0.58), box(0.03, 0.012, 0.012, x * 0.1, 0.68, -1.245)]),
+      new THREE.CylinderGeometry(0.03, 0.03, 0.78, 8).translate(0.3, 0.82, 0.425), new THREE.CylinderGeometry(0.036, 0.036, 0.05, 8).translate(0.3, 1.2, 0.425),
+    ],
+    [0x2c3138,
+      box(0.46, 0.17, 0.016, 0, 0.44, 1.232),
+      ...sides.flatMap(x => [box(0.05, 0.14, 0.03, x * 0.47, 0.74, 0.97), box(0.07, 0.016, 0.016, x * 0.435, 0.7, 0.97)]),
+      new THREE.BoxGeometry(0.2, 0.012, 0.012).rotateZ(0.5).translate(-0.12, 0.66, 1.003), new THREE.BoxGeometry(0.2, 0.012, 0.012).rotateZ(0.5).translate(0.16, 0.66, 1.003),
+    ],
+    [0xf7f4ec, box(0.2, 0.06, 0.012, 0, 0.25, 1.283)],
     [HEAD, box(0.14, 0.09, 0.03, -0.26, 0.44, 1.235), box(0.14, 0.09, 0.03, 0.26, 0.44, 1.235)],
     [TAIL, box(0.12, 0.07, 0.03, -0.26, 0.44, -1.24), box(0.12, 0.07, 0.03, 0.26, 0.44, -1.24)],
+    // drie oranje lampjes op het dak
+    [0xffb347, ...[-0.22, 0, 0.22].map(x => box(0.07, 0.03, 0.03, x, 0.965, 0.975))],
   );
+}
+
+/** De vrachtwagen voor de modellenpagina: de bak en de wielen, stilstaand, met de neus naar +z. */
+export function sampleTruck(): THREE.Group {
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(truckBody(), PAINT));
+  for (const z of [0.95, -0.8]) {
+    const axle = new THREE.Mesh(BIG_AXLE, PAINT);
+    axle.position.set(0, 0.19, z);
+    group.add(axle);
+  }
+  return group;
 }
 
 interface Vehicle {
@@ -402,6 +454,9 @@ export class Road {
   private figureIn = 3;
   private busDue = false;
   private truckDue = false;
+  /** Blijft de vrachtwagen bij de poort staan (zolang de opdracht met het voer loopt), en sinds wanneer (zie `callTruck`)? */
+  private truckHold = false;
+  private truckHeld = 0;
   private clock = 0;
   private night = 0;
   private lampLights: Light[];
@@ -444,9 +499,22 @@ export class Road {
     if (!this.bus.active) this.busDue = true;
   }
 
-  /** De vrachtwagen komt: hij staat een poosje stil bij de poort en rijdt dan weer weg. */
+  /**
+   * De vrachtwagen komt en blijft bij de poort staan tot `releaseTruck`: zo staat hij er echt zolang de opdracht met
+   * het voer loopt. Staat hij er al, dan blijft hij gewoon staan.
+   */
   callTruck(): void {
+    this.truckHold = true;
+    this.truckHeld = this.clock;
     if (!this.truck.active) this.truckDue = true;
+    // was hij net weer vertrokken, dan komt er straks een nieuwe
+    else if (this.truck.halt === 3) this.truckDue = true;
+  }
+
+  /** De opdracht is klaar of voorbij: de vrachtwagen blijft nog heel even staan en rijdt dan weg. */
+  releaseTruck(): void {
+    this.truckHold = false;
+    this.truck.wait = Math.min(this.truck.wait, 2.5);
   }
 
   busStopped(): boolean {
@@ -477,7 +545,7 @@ export class Road {
       // de bus en de vrachtwagen komen over de baan langs het park, en gaan voor
       if (lane === 0 && (this.busDue || this.truckDue)) {
         const v = this.busDue ? this.bus : this.truck;
-        if (this.enter(v, 0, v === this.bus ? 4 : 3.7)) {
+        if (!v.active && this.enter(v, 0, v === this.bus ? 4 : 3.7)) {
           v.halt = 1;
           if (v === this.bus) this.busDue = false;
           else this.truckDue = false;
@@ -541,7 +609,9 @@ export class Road {
     if (v.halt === 2) {
       want = 0;
       v.v = 0;
-      v.wait -= dt;
+      // de vrachtwagen wacht zolang het spel hem vasthoudt (hooguit vier minuten, voor het geval het hem vergeet)
+      if (v === this.truck && this.truckHold && this.clock - this.truckHeld > 240) this.truckHold = false;
+      if (v !== this.truck || !this.truckHold) v.wait -= dt;
       if (v.wait <= 0) v.halt = 3;
     }
     v.v = want > v.v ? Math.min(want, v.v + 1.8 * dt) : Math.max(want, v.v - 7 * dt);

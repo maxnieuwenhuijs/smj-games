@@ -1225,6 +1225,21 @@ Vooral de kale vloerplaten en de lege hoeken vielen op. Daarom twee dingen: mooi
   - **Kruipheuvel:** paddenstoelen aan de voet, een struikje met bloemen achter, twee stapstenen naar de eerste trede en een lieveheersbeestje op de helling.
   - **Station van de safaritrein:** een tropenhelm en een verrekijker op de balie, een jerrycan en een reservewiel tegen de hut, en pollen hoog gras op de achterste hoeken.
 
+## Rolstoel, kinderwagen, vrachtwagen en wat gasten kopen (29 november 2026)
+
+De spullen van de gasten waren nog van blokjes: uitgerekte kopieën van een paar vaste vormen. Nu heeft elk ding een eigen, ronde vorm.
+
+- **Eén onderdeel per ding (people.ts):** elk ding is één vorm met zijn kleuren erin (`ITEM_MAT`, `tinted`), die één keer wordt gemaakt en daarna gedeeld (`item`). Een ijsje of een hoed kost zo één tekenopdracht, waar het er eerst twee tot vier waren. De plekken en de maten zijn gelijk gebleven, dus het eten, opzetten en knuffelen werkt zoals het deed.
+- **Rolstoel:** een zitting en een rugleuning met zachte randen, armleuningen, duwhandvatten en voetsteunen aan een grijs frame (`CHAIR_GEO`); grote wielen met een band, een hoepel en spaken, en zwenkwieltjes voor (`CHAIR_WHEELS`).
+- **Kinderwagen:** een bak met zachte randen op een kruisframe, een halve kap met een witte bies, een dekentje met een baby eronder en een duwstang (`pramGeo`, in vier kleuren).
+- **Eten en drinken (`treatMesh`):** friet in een rode zak met een witte band, drie pannenkoeken op een bordje met stroop en boter, een broodje met worst en mosterd, een witte beker met een gekleurde band, een deksel en een rietje, een hoorntje met een bol en een kers, een waterijsje en een suikerspin als een wolk.
+- **Hoeden (`makeHat`):** het petje is een bolle kap met een klep en een knoopje (`CAP_GEO`, ook voor het personeel), de strohoed heeft een opkrullende rand en een rood lint, de feestmuts banen, een pompon en een ruche, de kroon zes punten, edelstenen en rood fluweel.
+- **Knuffel en ballonnen:** de knuffel is een beertje met een lichte snuit, oortjes, armpjes en pootjes; de ballon is glad met een knoopje, en de hartballon is een echt hart (`HEART_GEO`).
+- **Vrachtwagen (road.ts):** dezelfde oranje laadbak en blauwe cabine als op het plaatje, nu met een wit bord met een wortel, hoekprofielen, deurhendels en spatlappen, en aan de cabine een dakspoiler, een zonneklep, spiegels, een grille met een nummerbord, een tank, een opstapje en een uitlaat.
+- **De vrachtwagen blijft staan:** hij reed na een kwartier tellen weer weg, ook als de opdracht nog open stond. Nu houdt het spel hem vast (`callTruck`) en laat het hem los als het kaartje weggaat of het tellen klaar is (`releaseTruck`); dan staat hij nog heel even en rijdt weg. Tik je het kaartje aan, dan blijft hij staan zolang je telt. Voor de zekerheid laat de weg hem na vier minuten zelf los. Auto's wachten achter hem.
+- **Modellenblad:** een nieuw blad 'spullen' met alles wat gasten dragen, kopen en rijden, en de vrachtwagen (`sampleThing`, `sampleTruck`).
+- **Niet aangepast:** de koopwaar die op de kramen zelf ligt, de paraplu, de zonnebril en het gereedschap van het personeel.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

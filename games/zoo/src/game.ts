@@ -8871,6 +8871,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // er ligt al een kaart met een spelletje: het kaartje wacht tot die klaar is
       if (this.playing()) return;
       this.closeOffer();
+      // zolang je de kisten telt, blijft de vrachtwagen bij de poort staan
+      if (kind === 'delivery') this.road.callTruck();
       if (species && who) return this.startGuide(species, who);
       this.hud.hush();
       // wie om hulp vroeg, leest ook de uitleg van het puzzeltje voor; de vragen gaan het liefst over je eigen dieren
@@ -8910,6 +8912,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private closeOffer(): void {
     // stond de vraag nog in de rij, dan hoeft hij niet meer te klinken
     const ask = this.offer?.ask;
+    // de vrachtwagen met voer hoeft niet langer te wachten (wie het kaartje aantikt, houdt hem weer vast: zie offerEvent)
+    if (this.offer?.kind === 'delivery') this.road.releaseTruck();
     this.lines = this.lines.filter(l => l !== ask);
     this.offer = null;
     this.hud.hideOffer();
@@ -8961,6 +8965,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    * beloning. Weggeklikt: er gebeurt niets.
    */
   private endEvent(kind: CardEvent, who: Guest | null, how: 'won' | 'lost' | 'skip', guided = false, says?: string): void {
+    if (kind === 'delivery') this.road.releaseTruck();
     if (how === 'skip') return;
     const def = EVENTS[kind];
     const here = who && this.guests.guests.includes(who) ? who : null;
