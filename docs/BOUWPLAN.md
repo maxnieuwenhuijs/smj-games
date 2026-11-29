@@ -1162,6 +1162,20 @@ De modellen van het treintje, de treinhalte en de kabelbaan zijn opnieuw gemaakt
 - **Tussenpalen:** een voet van twee treden steen, een slanke mast met een gele kraag onderaan en op 1,9 hoog, een ladder tot aan die kraag (daarboven hangen de stoeltjes) en een rood lichtje bovenop. Het grote wiel heeft een ronde rand, zes spaken met een ring ertussen en een naaf met een kraag. Het doorzichtige voorbeeld bij het neerzetten heeft dezelfde vorm.
 - **Niet aangepast:** de rails, de overweg en de spoorbomen, de jeep en het station van de safaritrein.
 
+## Een laagje detail over de attracties en de speeltuin (29 november 2026)
+
+Vooral de kale vloerplaten en de lege hoeken vielen op. Daarom twee dingen: mooiere vloeren voor iedereen, en per toestel één onderdeel met details erbij.
+
+- **De stenen vloer (`floorOf`):** een plaat met een zachte rand, een donkerdere band langs die rand en tegels om en om in twee tinten. Hij is nu geschilderd (`MATTE_MAT`) en krijgt dus ook de schaduw vlak bij de grond; daarom is de kleur zelf iets lichter gemaakt (`tintOf`). Alles wat `floorOf` gebruikt krijgt hem: reuzenrad, draaimolen, botsauto's, fontein, uitkijktoren, dierenshow, zweefmolen, schommelschip, luchtballon, wildwaterbaan, achtbaan, restaurant en schuilhut.
+- **De speelvloer (`playFloor`):** een bed van houtsnippers in drie tinten met een rand van ronde balken en een paaltje op elke hoek. Voor glijbaan, schommel, wipwap, wipkip, trampoline, klimkasteel, kabelbaantje, draaimolentje, nestschommel en ballenbak.
+- **Details per toestel:** staan in één blok in view.ts ('Een laagje detail'), vlak voor de extra's van het wc-gebouw. Elk toestel krijgt er één onderdeel bij, achteraan in zijn lijst (`SHOP_PARTS.x.push`), zodat de nummers van de onderdelen die het spel aanwijst gelijk blijven. Alles daarin staat stil; wat beweegt staat in `RIDE_BUILD` en is niet aangeraakt.
+- **Hulpjes:** `tub` (een bloembak van aardewerk met groen en drie bloemen), `lampBed` (een perkje rond de voet van een lantaarn) en `pennants` (een rij vlaggetjes aan een lijn).
+- **Glijbaan:** schoren achter het torentje, een crème rand met schulpen onder het dak, gele panelen met een blauw rondje in het hek, knoppen op de trappalen, een blauwe mat onderaan en een wimpel op het dak.
+- **Schommel, wipwap, wipkip, trampoline:** voetplaten, gele ogen en kragen op de balk en uitgesleten plekken onder de zitjes; rubberen matten onder de banden, blauwe doppen op de as en bouten; een ronde blauwe mat met een gele rand; een witte bies langs de kussens, voetjes, twee leuningen aan het trapje en twee paar schoenen ernaast.
+- **Reuzenrad:** een rode schijf met een witte ster op de lagers, bouten in de voeten, vier bloembakken en een perkje rond elke lantaarn. **Draaimolen en fontein:** een bloembak op elke hoek. **Botsauto's:** vlaggetjes boven de nok en een stapel banden op de hoek. **Uitkijktoren:** een stenen voet met een gouden ring onder elke paal. **Dierenshow:** een reddingsboei op elke zijkant en een emmer met vis bij het podium.
+- **Grote attracties:** een perkje rond elke lantaarn (zweefmolen, schommelschip, luchtballon, wildwaterbaan, achtbaan), en bij de zweefmolen en het schommelschip twee bloembakken achter. **Klimkasteel, draaimolentje, ballenbak:** een bloembak op de achterste hoeken.
+- **Alleen de nieuwe vloer, geen eigen details:** kabelbaantje en nestschommel. **Niet aangeraakt:** zandbak, waterspeeltuin, springkussen, piratenschip, kruipheuvel en het station van de safaritrein (die hebben een eigen vloer).
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
