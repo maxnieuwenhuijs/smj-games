@@ -3,7 +3,8 @@
 //   steen: leg de gevallen stenen terug in de gaten en smeer de voegen dicht met de troffel.
 //   net: trek het doorgezakte net strak omhoog en knoop de losse eindjes vast.
 //   glas: lijm de barst dicht en veeg het glas schoon met een doekje.
-// Elk spelletje duurt een paar tellen en heeft een eigen tekening. Hoe erger het hek versleten is, hoe meer er te doen
+// Elk spelletje duurt een paar tellen en heeft een eigen tekening, die elke keer een beetje anders is: andere planken
+// en spijkers, andere gaten in de muur, een net dat ergens anders doorhangt, een barst die ergens anders loopt. Hoe erger het hek versleten is, hoe meer er te doen
 // is (zie FIX in wear.ts). Fout gaan kan niet; een handje doet voor wat je moet doen. Wegklikken mag altijd: dan
 // blijft het hek zoals het was. Het spel roept playFix aan en hoort via onDone of het hek gemaakt is.
 import './fixgame.css';
@@ -11,7 +12,7 @@ import { t } from '@smj/shared';
 import { sfx } from './audio';
 import { icon, type IconId } from './icons';
 import { burst, openCard, track, type PlayCard, type Point } from './playcard';
-import { FIX, MEND_ICON, fixCount, hammerIn, pullUp, smudgeCount, type Mend } from './wear';
+import { FIX, MEND_ICON, PANE, crackLine, fixCount, hammerIn, netDip, netLayout, pullUp, smudgeCount, smudgeSpots, woodLayout, type Mend } from './wear';
 
 export interface FixOptions {
   /** Hoe dit hek gemaakt wordt: timmeren, metselen, knopen of lijmen. */
@@ -112,33 +113,36 @@ function finale(job: Job, icons: IconId[]): void {
 
 // ------------------------------------------------------------ hout: spijkers erin timmeren
 /**
- * Een houten hek met twee planken tussen twee palen. De bovenste plank hangt aan één kant los (bij een kapot hek de
- * onderste ook), en er steken spijkers uit. Tik op een spijker: de hamer slaat, de spijker gaat een stukje verder
+ * Een houten hek met twee of drie planken tussen twee palen. Elke keer hangt een andere plank aan een andere kant los
+ * (bij een kapot hek meer planken), en daar steken spijkers uit (zie woodLayout). Tik op een spijker: de hamer slaat, de spijker gaat een stukje verder
  * het hout in en de plank zwaait een stukje terug. Na een paar tikken zit hij vast. Naast een spijker tikken geeft
  * alleen een tikje op het hout.
  */
 function woodGame(job: Job): void {
   const n = fixCount('wood', job.opts.phase);
-  const droop = [0, 7, 14, 26][Math.max(1, Math.min(3, job.opts.phase))];
+  const layout = woodLayout(n, job.opts.phase);
+  const rows = layout.planks === 2 ? [89, 145] : [74, 116, 158];
   const wood = job.opts.white && !job.opts.color ? '#f7f4ec' : job.color, edge = shade(wood, 0.78), post = shade(wood, 0.88);
-  // de spijkers: waar hij zit, welke plank hij optilt (en hoeveel graden die nu hangt) en hoe ver hij er al in zit
-  const nails = [
-    { x: 274, y: 89, plank: 'top', hang: droop, depth: 0 },
-    { x: 274, y: 145, plank: '', hang: 0, depth: 0 },
-    { x: 46, y: 89, plank: '', hang: 0, depth: 1 / FIX.wood.hits },
-  ].slice(0, n);
-  // kapot: ook de onderste plank hangt los, aan de andere kant
-  if (n >= 3) Object.assign(nails[1], { x: 46, y: 145, plank: 'low', hang: -10 });
-  const plank = (id: string, y: number): string =>
-    `<g class="fx-plank" data-plank="${id}"><rect x="26" y="${y - 11}" width="268" height="22" rx="5" fill="${wood}" stroke="${edge}" stroke-width="3"/>` +
-    `<path d="M70 ${y - 3} h60 M150 ${y + 4} h44 M214 ${y - 2} h36" stroke="${edge}" stroke-width="2" stroke-linecap="round" opacity=".55"/></g>`;
+  // de spijkers: waar hij zit, welke plank hij optilt (en hoeveel graden die nu hangt) en hoe ver hij er al in zit;
+  // soms zit een spijker er al een stukje in
+  // een plank zakt nooit verder dan het gras (een lage plank kan dus maar een klein stukje doorhangen)
+  const room = (y: number): number => (Math.asin(Math.min(1, (182 - y) / 268)) * 180) / Math.PI;
+  const nails = layout.nails.map((k, i) => ({
+    x: k.side > 0 ? 274 : 46, y: rows[k.plank], plank: String(k.plank), hang: k.side * Math.min(k.hang, room(rows[k.plank])), depth: i && Math.random() < 0.4 ? 1 / FIX.wood.hits : 0,
+  }));
+  // de nerven in het hout liggen elke keer ergens anders
+  const plank = (id: number, y: number): string => {
+    const a = 56 + rnd(30), b = a + 70 + rnd(30), c = b + 58 + rnd(26);
+    return `<g class="fx-plank" data-plank="${id}"><rect x="26" y="${y - 11}" width="268" height="22" rx="5" fill="${wood}" stroke="${edge}" stroke-width="3"/>` +
+      `<path d="M${a} ${y - 3} h${40 + rnd(26)} M${b} ${y + 4} h${30 + rnd(20)} M${c} ${y - 2} h${22 + rnd(18)}" stroke="${edge}" stroke-width="2" stroke-linecap="round" opacity=".55"/></g>`;
+  };
   const pole = (x: number): string =>
     `<path d="M${x - 12} 196 V62 L${x} 48 L${x + 12} 62 V196Z" fill="${post}" stroke="${edge}" stroke-width="3" stroke-linejoin="round"/>`;
   // de spijkers die er al in zitten (op de plekken waar niet getimmerd hoeft te worden)
-  const fixed = [[46, 89], [274, 89], [46, 145], [274, 145]].filter(([x, y]) => !nails.some(k => k.x === x && k.y === y));
+  const fixed = rows.flatMap(y => [[46, y], [274, y]]).filter(([x, y]) => !nails.some(k => k.x === x && k.y === y));
   draw(
     job,
-    GRASS + pole(46) + pole(274) + plank('low', 145) + plank('top', 89) +
+    GRASS + pole(46) + pole(274) + rows.map((y, i) => plank(i, y)).reverse().join('') +
       fixed.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="#8a8f98" stroke="#3a2a1a" stroke-width="2"/>`).join('') +
       nails.map((_, i) => `<g class="fx-nail" data-i="${i}"><circle class="fx-ring" r="20"/><path class="fx-shaft" stroke="#8a8f98" stroke-width="6" stroke-linecap="round"/><ellipse class="fx-head" rx="9" ry="6.5" fill="#c8cdd4" stroke="#3a2a1a" stroke-width="2.5"/></g>`).join(''),
   );
@@ -210,19 +214,20 @@ function woodGame(job: Job): void {
 
 // ------------------------------------------------------------ steen: metselen
 /**
- * Een stenen muur waar een paar stenen uit gevallen zijn; ze liggen ervoor op de grond. Eerst leg je ze terug: tik op
+ * Een stenen muur waar een paar stenen uit gevallen zijn; ze liggen ervoor op de grond. De muur is elke keer anders:
+ * drie of vier rijen hoog, het verband begint met een hele of een halve steen, en de gaten zitten steeds ergens anders. Eerst leg je ze terug: tik op
  * een steen (hij vliegt naar een gat) of sleep hem zelf naar een gat. Liggen ze er allemaal in, dan smeer je met de
  * troffel de voegen dicht: veeg of tik op elke teruggelegde steen.
  */
 function stoneGame(job: Job): void {
   const n = fixCount('stone', job.opts.phase);
-  const bw = 54, bh = 32, gap = 4, x0 = 22, y0 = 42;
+  const bw = 54, bh = 32, gap = 4, x0 = 22, rowsN = 3 + rnd(2), flip = rnd(2), y0 = 42 + (4 - rowsN) * 22;
   const stone = job.color, edge = shade(stone, 0.7), mortar = '#e9e5db';
-  // de muur: vier rijen stenen in halfsteens verband; in de oneven rijen staat aan elk eind een halve steen
+  // de muur: drie of vier rijen stenen in halfsteens verband; in de andere rijen staat aan elk eind een halve steen
   const bricks: { x: number; y: number; w: number; row: number }[] = [];
-  for (let row = 0; row < 4; row++) {
+  for (let row = 0; row < rowsN; row++) {
     const y = y0 + row * (bh + gap);
-    if (row % 2 === 0) for (let c = 0; c < 5; c++) bricks.push({ x: x0 + c * (bw + gap), y, w: bw, row });
+    if ((row + flip) % 2 === 0) for (let c = 0; c < 5; c++) bricks.push({ x: x0 + c * (bw + gap), y, w: bw, row });
     else {
       const half = (bw - gap) / 2;
       bricks.push({ x: x0, y, w: half, row });
@@ -232,16 +237,16 @@ function stoneGame(job: Job): void {
   }
   // de gaten: hele stenen, niet aan de rand, en niet twee naast elkaar in dezelfde rij
   const holes: typeof bricks = [];
-  for (const b of shuffle(bricks.filter(b => b.w === bw && b.x > x0 + 10 && b.x + b.w < x0 + 5 * (bw + gap) - 14 && b.row < 3))) {
+  for (const b of shuffle(bricks.filter(b => b.w === bw && b.x > x0 + 10 && b.x + b.w < x0 + 5 * (bw + gap) - 14 && b.row < rowsN - 1))) {
     if (holes.length < n && !holes.some(h => h.row === b.row && Math.abs(h.x - b.x) < bw * 1.5)) holes.push(b);
   }
   const tone = (i: number): string => shade(stone, [1, 0.93, 1.12, 0.97, 1.06][i % 5]);
   const rect = (b: { x: number; y: number; w: number }, fill: string): string => `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${bh}" rx="5" fill="${fill}" stroke="${edge}" stroke-width="2.5"/>`;
   // de losse stenen liggen op het gras, elk een beetje scheef: één in het midden, of verdeeld van links naar rechts
-  const loose = holes.map((_, i) => ({ hole: -1, x: holes.length === 1 ? 160 : 70 + (i * 180) / (holes.length - 1), y: 190, turn: [-9, 7, -5][i % 3], tone: tone(i + 2), mortar: 0 }));
+  const loose = holes.map((_, i) => ({ hole: -1, x: (holes.length === 1 ? 130 + rnd(60) : 60 + (i * 190) / (holes.length - 1)) + rnd(16) - 8, y: 186 + rnd(8), turn: rnd(24) - 12, tone: tone(i + 2), mortar: 0 }));
   draw(
     job,
-    GRASS + `<rect x="${x0 - 6}" y="${y0 - 6}" width="${5 * (bw + gap) + 8}" height="${4 * (bh + gap) + 8}" rx="9" fill="${mortar}"/>` +
+    GRASS + `<rect x="${x0 - 6}" y="${y0 - 6}" width="${5 * (bw + gap) + 8}" height="${rowsN * (bh + gap) + 8}" rx="9" fill="${mortar}"/>` +
       bricks.map((b, i) => (holes.includes(b) ? `<rect class="fx-hole" x="${b.x}" y="${b.y}" width="${b.w}" height="${bh}" rx="5"/>` : rect(b, tone(i)))).join('') +
       loose.map((s, i) => `<g class="fx-brick" data-i="${i}">${rect({ x: -bw / 2, y: -bh / 2, w: bw }, s.tone)}<rect class="fx-gapline" x="${-bw / 2 - 2}" y="${-bh / 2 - 2}" width="${bw + 4}" height="${bh + 4}" rx="6"/><rect class="fx-joint" x="${-bw / 2 - 2}" y="${-bh / 2 - 2}" width="${bw + 4}" height="${bh + 4}" rx="6" pathLength="100"/></g>`).join(''),
   );
@@ -346,8 +351,8 @@ function stoneGame(job: Job): void {
 
 // ------------------------------------------------------------ net: strak trekken en knopen
 /**
- * Een net tussen twee palen dat in het midden doorhangt, met een paar geknapte draden. Eerst trek je het strak: sleep
- * de ring in het midden van de bovenrand omhoog (of tik een paar keer: bij elke tik gaat hij een stuk omhoog). Daarna
+ * Een net tussen twee palen dat doorhangt, met een paar geknapte draden. Waar het het diepst hangt en welke draden
+ * geknapt zijn, verschilt per keer (zie netLayout). Eerst trek je het strak: sleep de ring op het diepste punt omhoog (of tik een paar keer: bij elke tik gaat hij een stuk omhoog). Daarna
  * knoop je de losse eindjes vast: tik op elke plek waar een draad geknapt is.
  */
 function netGame(job: Job): void {
@@ -358,13 +363,11 @@ function netGame(job: Job): void {
   // de dwarsdraden: hoe hoog ze hangen als het net strak is, en hoeveel ze meezakken
   const rows = [{ y: 84, f: 0.7 }, { y: 120, f: 0.45 }, { y: 156, f: 0.2 }];
   const cols = [1, 2, 3, 4, 5].map(k => left + (k * span) / 6);
-  /** Hoe ver een draad op plek x doorhangt, als het midden `sag` zakt. */
-  const dip = (x: number, sag: number): number => {
-    const u = (x - left) / span;
-    return sag * 4 * u * (1 - u);
-  };
+  const layout = netLayout(n), peakX = left + layout.peak * span;
+  /** Hoe ver een draad op plek x doorhangt, als het diepste punt `sag` zakt. */
+  const dip = (x: number, sag: number): number => sag * netDip((x - left) / span, layout.peak);
   // de geknapte draden: op een kruispunt van een dwarsdraad en een staande draad
-  const tears = shuffle([[0, 1], [1, 3], [0, 3], [1, 1], [2, 2]]).slice(0, n).map(([r, c]) => ({ r, c, tied: false }));
+  const tears = layout.tears.map(({ r, c }) => ({ r, c, tied: false }));
   let sag = 1, tight = false, busy = false;
   draw(
     job,
@@ -377,7 +380,9 @@ function netGame(job: Job): void {
   /** Tekent het net zoals het nu hangt. */
   const show = (): void => {
     const s = sag * start;
-    q(job, '.fx-rope').setAttribute('d', `M${left} ${top} Q${(left + right) / 2} ${top + s * 2} ${right} ${top}`);
+    let rope = `M${left} ${top}`;
+    for (let k = 1; k <= 24; k++) rope += ` L${(left + (k * span) / 24).toFixed(1)} ${(top + dip(left + (k * span) / 24, s)).toFixed(1)}`;
+    q(job, '.fx-rope').setAttribute('d', rope);
     let d = '';
     for (const x of cols) d += `M${x} ${(top + dip(x, s)).toFixed(1)} V${bottom}`;
     rows.forEach((row, r) => {
@@ -391,7 +396,7 @@ function netGame(job: Job): void {
       }
     });
     q(job, '.fx-net').setAttribute('d', d);
-    q(job, '.fx-pull').setAttribute('transform', `translate(${(left + right) / 2} ${(top + s).toFixed(1)})`);
+    q(job, '.fx-pull').setAttribute('transform', `translate(${peakX.toFixed(1)} ${(top + s).toFixed(1)})`);
     tears.forEach((tr, i) => q(job, `.fx-tear[data-i="${i}"]`).setAttribute('transform', `translate(${cols[tr.c]} ${(rows[tr.r].y + dip(cols[tr.c], s) * rows[tr.r].f).toFixed(1)})`));
   };
   show();
@@ -451,31 +456,31 @@ function netGame(job: Job): void {
   });
   showSteps(job, STEPS.net, 0);
   job.card.title(t('fix.net.how'));
-  job.card.hint(job.scene, 'drag', toPoint((left + right) / 2, top + start), toPoint((left + right) / 2, top));
+  job.card.hint(job.scene, 'drag', toPoint(peakX, top + start), toPoint(peakX, top));
 }
 
 // ------------------------------------------------------------ glas: lijmen en schoonvegen
 /**
- * Een ruit in een lijst, met een barst van boven naar beneden (bij een bak staat er water achter en zwemt er een vis).
+ * Een ruit in een lijst, met een barst (bij een bak staat er water achter en zwemt er een vis). De barst loopt elke keer
+ * anders: van boven naar beneden, dwars van links of rechts, of schuin vanuit een hoek (zie crackLine).
  * Eerst lijm je de barst dicht: ga er met de lijm overheen (slepen), of tik op elk stuk. Daarna liggen er nog een paar
  * vlekken lijm op het glas: veeg ze weg met het doekje. Dan glimt de ruit weer.
  */
 function glassGame(job: Job): void {
   const n = fixCount('glass', job.opts.phase), spots = smudgeCount(job.opts.phase);
   const frame = job.color, edge = shade(frame, 0.72);
-  // de barst: een zigzag van de bovenrand naar beneden, met net zoveel stukken als er te lijmen zijn
-  const x = 150 + rnd(50), points: [number, number][] = [[x, 36]];
-  for (let i = 1; i <= n; i++) points.push([x + (i % 2 ? -1 : 1) * (18 + rnd(16)) + (i - n / 2) * 6, 36 + (i * 140) / n]);
+  // de barst: een zigzag met net zoveel stukken als er te lijmen zijn
+  const points = crackLine(n);
   const parts = points.slice(1).map((p, i) => ({ a: points[i], b: p, sealed: false }));
-  // de vlekken: naast de barst, om en om links en rechts
-  const smudges = Array.from({ length: spots }, (_, i) => ({ x: x + (i % 2 ? 62 : -66) + rnd(14), y: spots === 1 ? 110 : 70 + (i * 90) / (spots - 1), dirt: 1 }));
+  // de vlekken: ergens op de ruit, niet op de barst
+  const smudges = smudgeSpots(spots, points).map(([x, y]) => ({ x, y, dirt: 1 }));
   draw(
     job,
     GRASS + `<rect x="22" y="22" width="276" height="176" rx="12" fill="${frame}" stroke="${edge}" stroke-width="3"/><rect x="36" y="36" width="248" height="148" rx="6" fill="#d8f0fb"/>` +
       (job.opts.tank ? '<path class="fx-water" d="M36 66 q16 -8 31 0 t31 0 t31 0 t31 0 t31 0 t31 0 t31 0 t31 0 V184 H36Z" fill="#8fd0ee"/><g class="fx-fish" transform="translate(70 128)"><path d="M0 0 Q14 -12 30 0 Q14 12 0 0Z M30 0 L42 -9 V9Z" fill="#f08a24"/><circle cx="9" cy="-2" r="2" fill="#3a2a1a"/></g>' : '') +
       '<path d="M52 150 L96 52 M74 160 L104 92" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".6"/>' +
       parts.map((s, i) => `<g class="fx-part" data-i="${i}"><path class="fx-crack" d="M${s.a[0]} ${s.a[1]} L${s.b[0]} ${s.b[1]}"/><path class="fx-glue" d="M${s.a[0]} ${s.a[1]} L${s.b[0]} ${s.b[1]}"/><circle class="fx-ring" cx="${(s.a[0] + s.b[0]) / 2}" cy="${(s.a[1] + s.b[1]) / 2}" r="15"/></g>`).join('') +
-      (job.opts.tank ? parts.filter((_, i) => i % 2 === 0).map(s => `<path class="fx-drip" d="M${s.b[0]} ${s.b[1]} v14" />`).join('') : '') +
+      (job.opts.tank ? parts.filter((_, i) => i % 2 === 0).map(s => `<path class="fx-drip" d="M${s.b[0].toFixed(1)} ${s.b[1].toFixed(1)} v${Math.min(14, PANE.y1 - s.b[1]).toFixed(1)}" />`).join('') : '') +
       smudges.map((s, i) => `<ellipse class="fx-smudge" data-i="${i}" cx="${s.x}" cy="${s.y}" rx="19" ry="13" transform="rotate(${i * 50 - 20} ${s.x} ${s.y})"/>`).join('') +
       '<clipPath id="fx-pane"><rect x="36" y="36" width="248" height="148" rx="6"/></clipPath><g clip-path="url(#fx-pane)"><path class="fx-shine" d="M-60 190 L0 30 H44 L-16 190Z" fill="#fff"/></g>',
   );

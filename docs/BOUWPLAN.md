@@ -1139,6 +1139,15 @@ Een blij paar krijgt eens in de vijf minuten een jong in plaats van om de anderh
 
 Is een hek helemaal kapot, dan ontsnapt er binnen ongeveer een minuut een dier uit dat verblijf (`ESCAPE_BROKEN`), ook als het verder blij is, en het loopt door het gat naar buiten. Een dier dat niet blij is (bijvoorbeeld in een te klein verblijf) laat de volgende ontsnapping ook wat eerder komen: eens in de drie tot vier minuten in plaats van vijf tot zeven (`ESCAPE_SAD`). Zie ook de regel bij 'Rust' bovenaan.
 
+### De hekspelletjes elke keer anders (29 november)
+
+Een spelletje om een hek te maken ziet er nu elke keer een beetje anders uit (`woodLayout`, `netLayout`, `crackLine` en `smudgeSpots` in `wear.ts`, met tests; de tekening in `fixgame.ts`):
+
+- **Hout:** twee of drie planken. Elke losse spijker zit in een andere plank, links of rechts, en een andere keer is het een andere plank. De eerste plank hangt het verst door, de andere een beetje, en een plank zakt nooit onder het gras. Soms zit een spijker er al een stukje in, en de nerven in het hout liggen steeds ergens anders.
+- **Steen:** een muur van drie of vier rijen, het verband begint met een hele of een halve steen, de gaten zitten steeds ergens anders en de gevallen stenen liggen steeds anders op het gras.
+- **Net:** het net hangt elke keer op een andere plek het diepst door, en daar zit ook de ring om aan te trekken. De geknapte draden zitten ergens op het net, nooit twee vlak naast elkaar.
+- **Glas:** de barst loopt van boven naar beneden, dwars van links of rechts, of schuin vanuit een hoek. De vlekken lijm liggen ergens op de ruit, niet op de barst.
+
 ## Het treintje en de kabelbaan mooier (29 november 2026)
 
 De modellen van het treintje, de treinhalte en de kabelbaan zijn opnieuw gemaakt, met ronde hoeken en zachte randen in plaats van kale blokken. De maten die het spel gebruikt zijn gelijk gebleven: de assen en de wielen (`LOCO_AXLES`, `WAGON_AXLES`, `LOCO_WHEEL`), de plek van de schoorsteen (`CHIMNEY`), de bankjes in de wagons (om de 0,26 en op 0,22 hoog), de zitting van een stoeltje (`CABLE.hang`), het perron (0,12 hoog) en de plek van de palen. De nummers van de onderdelen die het spel aanwijst zijn ook gelijk (het bord van de halte op 8 en 9, het bord van het huisje op 8 tot 10, de hoekpalen vanaf 11).

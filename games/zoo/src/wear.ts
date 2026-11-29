@@ -76,3 +76,113 @@ const snap = (v: number): number => (v < 0.02 ? 0 : v > 0.98 ? 1 : v);
 export const hammerIn = (depth: number): number => snap(clamp01(depth + 1 / FIX.wood.hits));
 /** Het net: hoe ver het nog doorhangt (1 tot 0) na een tikje, of als de vinger het tot `to` (1 onderaan, 0 strak) omhoog heeft getrokken. Het zakt nooit terug. */
 export const pullUp = (sag: number, to?: number): number => snap(clamp01(Math.min(sag, to ?? sag - 1 / FIX.net.pulls)));
+
+// ------------------------------------------------------------ elke keer een ander hek
+// Zodat een spelletje niet elke keer precies hetzelfde is: waar de spijkers zitten, waar het net doorhangt en waar de
+// barst loopt, verschilt per keer. Het toeval komt van buiten (`rnd`), zodat het te testen is.
+export type Rnd = () => number;
+const pick = (n: number, rnd: Rnd): number => Math.floor(rnd() * n);
+function mixed<T>(list: readonly T[], rnd: Rnd): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = pick(i + 1, rnd);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** Een losse spijker: in welke plank (van boven af), aan welke kant (-1 links, 1 rechts), en hoeveel graden die plank doorhangt. */
+export interface LooseNail { plank: number; side: -1 | 1; hang: number }
+/** Hoeveel graden een plank doorhangt per fase. */
+export const DROOP = [0, 7, 14, 26];
+/**
+ * Hout: twee of drie planken (met drie losse spijkers altijd drie), en elke losse spijker in een andere plank, links of
+ * rechts. Zo hangt de ene keer de bovenste plank rechts naar beneden, de andere keer de middelste links. De eerste
+ * hangt het verst door, de andere een beetje.
+ */
+export function woodLayout(n: number, phase: number, rnd: Rnd = Math.random): { planks: number; nails: LooseNail[] } {
+  const planks = n >= 3 ? 3 : rnd() < 0.5 ? 2 : 3;
+  const droop = DROOP[phaseOf(phase)];
+  const nails = mixed(Array.from({ length: planks }, (_, i) => i), rnd)
+    .slice(0, n)
+    // de eerste plank hangt het verst door, de andere maar een beetje
+    .map((plank, i) => ({ plank, side: (rnd() < 0.5 ? -1 : 1) as -1 | 1, hang: droop * (i ? 0.35 + rnd() * 0.2 : 0.85 + rnd() * 0.3) }));
+  return { planks, nails };
+}
+
+/** Het net: op welke rij en welke staande draad een draad geknapt is. Drie rijen en vijf staande draden. */
+export const NET_GRID = { rows: 3, cols: 5 };
+/**
+ * Net: waar het het diepst doorhangt (van 0, links, tot 1, rechts: daar zit ook de ring om aan te trekken) en welke
+ * draden geknapt zijn: elke keer andere, en nooit twee vlak naast elkaar.
+ */
+export function netLayout(n: number, rnd: Rnd = Math.random): { peak: number; tears: { r: number; c: number }[] } {
+  const peak = 0.28 + rnd() * 0.44;
+  const spots = mixed(Array.from({ length: NET_GRID.rows * NET_GRID.cols }, (_, i) => ({ r: Math.floor(i / NET_GRID.cols), c: i % NET_GRID.cols })), rnd);
+  const tears: { r: number; c: number }[] = [];
+  for (const s of spots) if (tears.length < n && !tears.some(t => Math.abs(t.r - s.r) + Math.abs(t.c - s.c) < 2)) tears.push(s);
+  return { peak, tears };
+}
+/** Hoe ver het net op plek `u` (0 tot 1) doorhangt als het diepste punt bij `peak` 1 zakt: aan de palen niets. */
+export function netDip(u: number, peak: number): number {
+  const v = u <= peak ? u / peak : (1 - u) / (1 - peak);
+  const w = Math.max(0, Math.min(1, v));
+  return w * (2 - w);
+}
+
+/** De ruit in de tekening van het glas: hier loopt de barst en liggen de vlekken. */
+export const PANE = { x0: 36, y0: 36, x1: 284, y1: 184 };
+export type Pt = [number, number];
+/**
+ * Glas: een barst als zigzag met `n` stukken. Hij begint elke keer ergens anders: van de bovenrand naar beneden, van
+ * links of rechts dwars over de ruit, of schuin vanuit een hoek.
+ */
+export function crackLine(n: number, rnd: Rnd = Math.random): Pt[] {
+  const { x0, y0, x1, y1 } = PANE;
+  const kind = pick(4, rnd);
+  let a: Pt, b: Pt;
+  if (kind === 0) {
+    const x = 120 + rnd() * 80;
+    a = [x, y0];
+    b = [x + (rnd() - 0.5) * 80, y1 - 10];
+  } else if (kind === 1 || kind === 2) {
+    const y = 70 + rnd() * 70, left = kind === 1;
+    a = [left ? x0 : x1, y];
+    b = [left ? x1 - 40 - rnd() * 30 : x0 + 40 + rnd() * 30, y + (rnd() - 0.5) * 70];
+  } else {
+    const left = rnd() < 0.5;
+    a = [left ? x0 + 8 : x1 - 8, y0 + 8];
+    b = [left ? x1 - 60 - rnd() * 30 : x0 + 60 + rnd() * 30, y1 - 14];
+  }
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
+  const out: Pt[] = [a];
+  for (let i = 1; i <= n; i++) {
+    const f = i / n, wiggle = i === n ? 0 : (i % 2 ? 1 : -1) * (12 + rnd() * 14);
+    const x = a[0] + (b[0] - a[0]) * f + nx * wiggle, y = a[1] + (b[1] - a[1]) * f + ny * wiggle;
+    out.push([Math.max(x0 + 6, Math.min(x1 - 6, x)), Math.max(y0 + 6, Math.min(y1 - 6, y))]);
+  }
+  return out;
+}
+/** Hoe ver punt p van het stuk van a naar b ligt. */
+export function segmentDistance(p: Pt, a: Pt, b: Pt): number {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+}
+/** De vlekken lijm op het glas: ergens op de ruit, niet op de barst en niet op elkaar. */
+export function smudgeSpots(n: number, crack: Pt[], rnd: Rnd = Math.random): Pt[] {
+  const out: Pt[] = [];
+  for (let i = 0; i < n; i++) {
+    let best: Pt = [160, 110], far = -1;
+    for (let k = 0; k < 30; k++) {
+      const p: Pt = [PANE.x0 + 26 + rnd() * (PANE.x1 - PANE.x0 - 52), PANE.y0 + 22 + rnd() * (PANE.y1 - PANE.y0 - 44)];
+      const d = Math.min(...crack.slice(1).map((q, j) => segmentDistance(p, crack[j], q)), ...out.map(q => Math.hypot(p[0] - q[0], p[1] - q[1])));
+      if (d > far) {
+        far = d;
+        best = p;
+      }
+    }
+    out.push(best);
+  }
+  return out;
+}
