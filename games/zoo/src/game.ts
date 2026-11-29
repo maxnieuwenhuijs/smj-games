@@ -7439,8 +7439,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   /**
-   * Waar de loper niet doorheen kan: buiten het park, in een verblijf, in het water, door een gebouw of kraam, een
-   * versiering of een boom of rots van de natuur, en niet door een hek, bankje, paal of bord op de rand van een tegel.
+   * Waar de loper niet doorheen kan: buiten het park, in het water, door een gebouw of kraam, een versiering of een
+   * boom of rots van de natuur, een voerbak of slaapplek, en niet door een hek, bankje, paal of bord op de rand van een
+   * tegel. Een verblijf in kan wel: door de poort (of het hekje van de kinderboerderij), en dan loop je tussen de dieren.
    */
   private walkGround(): WalkGround {
     const g = this.grid, blocks = new Map<number, Box[]>();
@@ -7451,7 +7452,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     };
     const { x0, y0, x1, y1 } = g.land;
     for (let y = y0; y < y1; y++)
-      for (let x = x0; x < x1; x++) if (g.enclosureAt(x, y) || g.terrain[tileIndex(x, y)] === WATER) add(x, y, [x, y, x + 1, y + 1]);
+      for (let x = x0; x < x1; x++) if (g.terrain[tileIndex(x, y)] === WATER || (g.tube >= 0 && g.terrain[tileIndex(x, y)] === g.tube)) add(x, y, [x, y, x + 1, y + 1]);
+    // in een verblijf: om de voerbakken en slaapplekken heen (een voeremmer hangt aan het glas)
+    for (const tr of this.troughs) if (!tr.hang) add(tr.x, tr.y, [tr.x + 0.18, tr.y + 0.18, tr.x + 0.82, tr.y + 0.82]);
+    for (const b of this.beds) add(b.x, b.y, [b.x + 0.15, b.y + 0.15, b.x + 0.85, b.y + 0.85]);
     for (const shop of this.shops) {
       if (shop.edge) continue;
       const [w, h] = shopTiles(shop);
@@ -7487,7 +7491,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const none: Box[] = [];
     return {
       boxes: (x, y) => (g.inBounds(x, y) ? blocks.get(tileIndex(x, y)) ?? none : [[x, y, x + 1, y + 1]]),
-      wall: (o, x, y) => g.getEdge({ o, x, y }) !== 0 || walls.has(`${o}${x},${y}`),
+      // een poort (en het hekje van de kinderboerderij) kun je door: zo kom je een verblijf in
+      wall: (o, x, y) => {
+        const kind = g.getEdge({ o, x, y });
+        return (kind !== 0 && kind !== 2 && kind !== 8) || walls.has(`${o}${x},${y}`);
+      },
     };
   }
 
@@ -7539,17 +7547,20 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   /**
-   * Je tikt in de loopstand een dier aan: het laat zich horen, kijkt je aan, komt naar het hek en doet zijn kunstje,
-   * met een hartje. Een slapend dier slaapt gewoon door. Hooguit eens per WALK.again tellen.
+   * Je tikt in de loopstand een dier aan (van buiten het hek, of in het verblijf zelf): het laat zich horen, komt naar
+   * je toe en doet elke keer iets anders (dansen, een salto, rondjes rennen, dood spelen; zie `Animal.poked`), met een
+   * hartje en sterretjes. Een slapend dier slaapt gewoon door. Hooguit eens per WALK.again tellen.
    */
   private walkPoke(a: Animal): void {
     if (this.clock - (this.walkPoked.get(a) ?? -99) < WALK.again) return;
     this.walkPoked.set(a, this.clock);
     if (a.sleeping) return this.floatAt(icon('sleep', 'tiny'), a.px, a.py, a.top);
     const [gx, gy] = this.walk.at;
-    const glad = a.visitor(this, gx, gy);
+    const move = a.poked(this, gx, gy);
     animalSound(a.species, a.young, 0.8, [a.gx, a.gy]);
-    if (glad) this.floatAt(icon('heart'), a.px, a.py, a.top + 0.15);
+    if (!move) return;
+    this.floatAt(icon('heart'), a.px, a.py, a.top + 0.15);
+    if (move !== 'come') this.floatAt(icon('sparkle'), a.px + 0.2, a.py, a.top + 0.35);
   }
 
   /**

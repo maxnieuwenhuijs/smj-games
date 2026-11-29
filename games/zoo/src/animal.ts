@@ -182,7 +182,10 @@ const wet = (w: AnimalWorld, tile: number): boolean => w.grid.terrain[tile] === 
 type Solo = 'hop' | 'spin' | 'roll' | 'shake' | 'wiggle' | 'stretch' | 'sniff' | 'dig' | 'bow' | 'jumpturn' | 'sway' | 'peek' | 'survey'
   // voor de gasten bij het hek: brullen, huilen, stampen, zwaaien, de poten op het hek, bedelen, trappelen, knikken,
   // pronken, de nek buigen, spuiten, klappen en happen
-  | 'roar' | 'howl' | 'stomp' | 'wave' | 'hoof' | 'beg' | 'prance' | 'bob' | 'fan' | 'lean' | 'spray' | 'clap' | 'snap';
+  | 'roar' | 'howl' | 'stomp' | 'wave' | 'hoof' | 'beg' | 'prance' | 'bob' | 'fan' | 'lean' | 'spray' | 'clap' | 'snap'
+  // als je in de loopstand een dier aantikt (zie `poked`): een salto, springend ronddraaien, rondjes rennen,
+  // heupwiegen en dood spelen
+  | 'flip' | 'twirl' | 'zoom' | 'shimmy' | 'playdead';
 type Trick = Solo | 'nuzzle' | 'greet' | 'dance' | 'leap' | 'look' | 'tunnel' | 'peekin' | 'fetch'
   // bij het speelgoed dat zelf beweegt: schommelen, wippen, stootjes geven, klimmen en ergens onderdoor lopen
   | 'swing' | 'rock' | 'punch' | 'climb' | 'under'
@@ -220,7 +223,21 @@ const SHOW: Record<Solo, [number, string]> = {
   sniff: [2.62, 'Eat'], dig: [2.2, 'Eat'], bow: [1.8, 'Idle'], jumpturn: [1.8, 'Happy'], sway: [2.95, 'Idle'], peek: [2.6, 'Idle'], survey: [5.24, 'Idle'],
   roar: [2.2, 'Idle'], howl: [3, 'Sit'], stomp: [2.6, 'Idle'], wave: [2.6, 'Idle'], hoof: [3, 'Idle'], beg: [2.2, 'Idle'], prance: [2.6, 'Run'],
   bob: [2.2, 'Idle'], fan: [3.4, 'Idle'], lean: [3.6, 'Idle'], spray: [2.8, 'Idle'], clap: [2.4, 'Idle'], snap: [2.07, 'Idle'],
+  flip: [1.6, 'Happy'], twirl: [2.4, 'Happy'], zoom: [3, 'Run'], shimmy: [2.6, 'Idle'], playdead: [3.6, 'Lie'],
 };
+/**
+ * Wat een dier kan doen als je het in de loopstand aantikt (zie `poked`): elke keer iets anders. 'own' is het kunstje
+ * van zijn eigen soort (zie SHOW_OF). In het water: wat daar kan.
+ */
+export const POKE_LAND = ['dance', 'twirl', 'flip', 'zoom', 'shimmy', 'playdead', 'hop', 'jumpturn', 'spin', 'roll', 'bow', 'prance', 'wave', 'stretch', 'shake', 'own'] as const;
+export const POKE_WATER = ['breach', 'clap', 'spin', 'twirl', 'flip', 'shake'] as const;
+export type PokeMove = (typeof POKE_LAND)[number] | (typeof POKE_WATER)[number];
+/** Een kunstje uit de lijst, maar niet hetzelfde als de vorige keer. */
+export function pickPoke(list: readonly PokeMove[], last: PokeMove | null, rnd: () => number = Math.random): PokeMove {
+  const other = list.filter(m => m !== last);
+  const from = other.length ? other : list;
+  return from[Math.floor(rnd() * from.length)];
+}
 /**
  * Wat een dier laat zien als er gasten bij het hek staan. Elke soort heeft zijn eigen manier:
  * `roar` brullen met de kop omhoog, `howl` kwispelen en huilen, `stomp` stampen en loeien, `wave` rechtop gaan staan
@@ -415,6 +432,9 @@ export class Animal {
    * hek om hem aan te kijken ('look'), zijn kunstje te laten zien ('show') of te bedelen ('beg').
    */
   private goal: 'roll' | 'come' | 'look' | 'show' | 'beg' | 'rub' | 'nibble' | 'gaze' | null = null;
+  /** De loopstand: bij het hek (of bij de speler in het verblijf) aangekomen doet het dier iets verrassends, en wat het de vorige keer deed. */
+  private surprise = false;
+  private lastPoke: PokeMove | null = null;
   private spotX = 0;
   private spotY = 0;
   /** Tikkertje: het dier rent naar zijn vriendje, en dat rent dan weg. */
@@ -846,6 +866,44 @@ export class Animal {
             }
           }
         }
+      } else if (k.kind === 'flip') {
+        // een salto: diep door de knieen, hoog de lucht in en een hele keer achterover, en dan inveren bij de landing
+        const crouch = u < 0.3 ? Math.sin((u / 0.3) * Math.PI * 0.5) : 0;
+        const p = clamp((u - 0.3) / 0.8, 0, 1), air = u >= 0.3 && u < 1.1, land = u >= 1.1 ? Math.sin(clamp((u - 1.1) / 0.5, 0, 1) * Math.PI) : 0;
+        if (air) {
+          y += Math.sin(p * Math.PI) * (tall * 0.75 + 0.12);
+          pitch = -p * p * (3 - 2 * p) * Math.PI * 2;
+          // om het midden van het lijf draaien, niet om de poten
+          y += (1 - Math.cos(pitch)) * tall * 0.5;
+        }
+        sy = 1 - 0.2 * crouch - 0.2 * land;
+        sx = sz = 1 + 0.06 * (crouch + land);
+      } else if (k.kind === 'twirl') {
+        // springend ronddraaien, als een dansje
+        const h = Math.abs(Math.sin(u * 6));
+        y += h * tall * 0.35;
+        yaw += u * 5.2;
+        sy = 1 + (h - 0.5) * 0.12;
+      } else if (k.kind === 'zoom') {
+        // rondjes rennen: anderhalf rondje om de eigen plek, eerst op gang komen en aan het eind afremmen
+        const p = clamp(u / 3, 0, 1), a = (p * p * (3 - 2 * p)) * Math.PI * 3, r = Math.min(0.42, 0.12 + tall * 0.6);
+        along = Math.sin(a) * r;
+        aside = (1 - Math.cos(a)) * r;
+        yaw -= a;
+        y += Math.abs(Math.sin(u * 14)) * tall * 0.07;
+        roll = -0.12 * Math.sin(p * Math.PI);
+      } else if (k.kind === 'shimmy') {
+        // heupwiegen: het lijf schudt van links naar rechts op de maat, met een draaitje
+        const beat = Math.sin(u * 9);
+        roll = beat * 0.18;
+        aside = beat * 0.05;
+        y += Math.abs(beat) * tall * 0.04;
+        yaw += Math.sin(u * 2.2) * 0.5;
+      } else if (k.kind === 'playdead') {
+        // dood spelen: omvallen op de zij, stil blijven liggen (met een trillend pootje), en dan ineens weer opspringen
+        const fall = clamp(u / 0.5, 0, 1), up = clamp((u - 2.7) / 0.4, 0, 1);
+        roll = 1.45 * (fall * fall * (3 - 2 * fall)) * (1 - up) + (u > 1.2 && u < 2.6 ? Math.sin(u * 30) * 0.015 : 0);
+        y += Math.sin(up * Math.PI) * tall * 0.6;
       } else if (k.kind === 'spin') yaw += u * 7.5;
       else if (k.kind === 'roll') roll = Math.sin(u * 2.4) * 1.25;
       else if (k.kind === 'shake') roll = Math.sin(u * 40) * 0.16;
@@ -1073,7 +1131,7 @@ export class Animal {
         y += Math.sin(pitch) * this.info.back * MODEL_SCALE * 0.5;
       }
       // voorover of achterover: iets optillen, anders zakt de neus of de staart door de grond (niet op de schommel of de wipplank: daar kantelt het dier mee)
-      if (pitch && k.kind !== 'leap' && k.kind !== 'breach' && k.kind !== 'swing' && k.kind !== 'rock') y += Math.abs(Math.sin(pitch)) * (pitch > 0 ? this.info.length - this.info.back : this.info.back) * MODEL_SCALE * 0.5;
+      if (pitch && k.kind !== 'leap' && k.kind !== 'breach' && k.kind !== 'swing' && k.kind !== 'rock' && k.kind !== 'flip') y += Math.abs(Math.sin(pitch)) * (pitch > 0 ? this.info.length - this.info.back : this.info.back) * MODEL_SCALE * 0.5;
     } else if (this.anim === 'Sleep') {
       sy = 1 + Math.sin(this.bob * 1.7) * 0.035; // ademen in de slaap
       // af en toe een schokje: het dier droomt
@@ -1169,6 +1227,52 @@ export class Animal {
    * komt naar het hek als dat kan en laat daar het kunstje van zijn soort zien (zie SHOW_OF). Staat het al vlakbij,
    * dan doet het dat meteen. Geeft terug of het meedoet (niet als het slaapt, ziek of bang is, of net al bezig is).
    */
+  /**
+   * De loopstand: je tikt het dier aan vanaf (gx, gy), van buiten het hek of in het verblijf zelf. Het komt naar je toe
+   * als dat kan, en doet dan elke keer iets anders: dansen, een salto, springend ronddraaien, rondjes rennen,
+   * heupwiegen, dood spelen, buigen, rollen, of het kunstje van zijn soort (zie POKE_LAND en POKE_WATER). Staat het
+   * al vlakbij, dan doet het dat meteen. Geeft terug wat het gaat doen, of null als het niet meedoet.
+   */
+  poked(w: AnimalWorld, gx: number, gy: number): PokeMove | 'come' | null {
+    if (this.sick || this.escaped || this.sleeping || this.drugged || this.leash || this.scaredOf || this.goal === 'show') return null;
+    const k = this.trick?.kind;
+    if (this.state === 'poop' || this.state === 'pee' || k === 'leap' || k === 'breach' || k === 'treat' || k === 'wash' || k === 'bolt') return null;
+    const [x, y] = tileXY(this.tile);
+    const region = w.grid.enclosureAt(x, y);
+    this.stop();
+    this.state = 'idle';
+    if (region && Math.hypot(gx - this.gx, gy - this.gy) > 1.8 && this.goNear(w, region.tiles, gx, gy, i => isTroughTile(w, i), 'show', 7)) {
+      this.acting = true;
+      this.surprise = true;
+      return 'come';
+    }
+    return this.poke(w, gx, gy);
+  }
+
+  /** Doet iets verrassends voor de speler op (gx, gy), en geeft terug wat. */
+  private poke(w: AnimalWorld, gx: number, gy: number): PokeMove {
+    const move = pickPoke(this.sink ? POKE_WATER : POKE_LAND, this.lastPoke);
+    this.lastPoke = move;
+    this.acting = true;
+    if (move === 'own') {
+      this.perform(w, gx, gy);
+      return move;
+    }
+    if (move === 'breach') this.breach(w);
+    else if (move === 'dance') this.doTrick('dance', 2.4 + Math.random(), 'Happy');
+    else this.show(move);
+    if (move === 'clap') {
+      if (this.sink) w.splash(this.gx, this.gy);
+      w.trickSound(this, 'clap');
+    }
+    if (move === 'prance') w.trickSound(this, 'trot');
+    // na de salto of het dood spelen nog even blij springen
+    if (move === 'playdead' || move === 'flip') this.encore = 'hop';
+    if (move !== 'zoom' && move !== 'breach') this.face(gx, gy);
+    w.showOff(this);
+    return move;
+  }
+
   visitor(w: AnimalWorld, gx: number, gy: number): boolean {
     if (this.sick || this.escaped || this.sleeping || this.drugged || this.leash || this.scaredOf || this.goal === 'show') return false;
     const k = this.trick?.kind;
@@ -1261,7 +1365,9 @@ export class Animal {
     // bang voor het roofdier: zit trillend in een hoekje (rennen, eten en lopen zie je gewoon)
     if (this.scaredOf && (k === 'tremble' || this.state === 'rest' || this.state === 'idle' || this.anim === 'Sad')) return 'scared';
     if (k) {
-      if (k === 'hop' || k === 'jumpturn' || k === 'dance' || k === 'spin' || k === 'breach' || k === 'prance' || k === 'bob') return 'jump';
+      if (k === 'hop' || k === 'jumpturn' || k === 'dance' || k === 'spin' || k === 'breach' || k === 'prance' || k === 'bob' || k === 'flip' || k === 'twirl' || k === 'shimmy') return 'jump';
+      if (k === 'zoom') return 'run';
+      if (k === 'playdead') return 'roll';
       if (k === 'wave' || k === 'hoof' || k === 'beg' || k === 'lean' || k === 'roar' || k === 'howl' || k === 'stomp') return 'greet';
       if (k === 'fan') return 'watch';
       if (k === 'roll') return 'roll';
@@ -2680,7 +2786,7 @@ export class Animal {
       const half = Math.min(front, back, 0.14 + this.info.height * MODEL_SCALE * 0.22);
       const s = Math.sin(this.heading), c = Math.cos(this.heading), as = Math.abs(s), ac = Math.abs(c);
       // hoe ver het lijf naar elke kant reikt; wie ronddraait heeft overal zijn hele lengte nodig
-      const turning = kind === 'spin' || kind === 'dance' || kind === 'jumpturn' || kind === 'peek' || kind === 'survey' || kind === 'fan' || kind === 'prance';
+      const turning = kind === 'spin' || kind === 'dance' || kind === 'jumpturn' || kind === 'peek' || kind === 'survey' || kind === 'fan' || kind === 'prance' || kind === 'twirl' || kind === 'zoom' || kind === 'flip';
       const all = Math.max(front, back);
       const east = turning ? all : (s > 0 ? front : back) * as + half * ac, west = turning ? all : (s > 0 ? back : front) * as + half * ac;
       const south = turning ? all : (c > 0 ? front : back) * ac + half * as, north = turning ? all : (c > 0 ? back : front) * ac + half * as;
@@ -2815,9 +2921,11 @@ export class Animal {
           else this.doTrick('greet', 1.8, 'Happy');
           this.face(this.spotX, this.spotY);
         } else if (this.goal === 'show') {
-          // bij de gasten aan het hek: het kunstje van deze soort
+          // bij de gasten aan het hek: het kunstje van deze soort (of, aangetikt in de loopstand, iets verrassends)
           this.goal = null;
-          this.perform(w, this.spotX, this.spotY);
+          if (this.surprise) this.poke(w, this.spotX, this.spotY);
+          else this.perform(w, this.spotX, this.spotY);
+          this.surprise = false;
         } else if (this.goal === 'rub' || this.goal === 'nibble' || this.goal === 'gaze') {
           // bij de boom, de plant of de steen: ertegenaan schuren, ervan snoepen of er rondkijken
           const what = this.goal;

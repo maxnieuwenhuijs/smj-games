@@ -778,6 +778,8 @@ Vanaf het level met paden staat er een knop met een lopend kindje. Daarmee zak j
 - **Lopen:** pijltjes of WASD (links en rechts draaien, Shift erbij om opzij te stappen), rondkijken door te slepen; op een tablet een grote ronde knop linksonder. Rustig tempo, een zacht knikkend hoofd en voetstapjes (`walk.step`).
 - **Niet door** hekken, verblijven, water, gebouwen, kramen, versieringen, bomen en rotsen; tegen een muur glijd je erlangs.
 - **Kijken en aantikken:** een stipje in het midden. Kijk je binnen 5 tegels naar een dier, gast of kraam, dan wordt het stipje geel en zie je de naam. Tik (of Spatie/E): een dier laat zich horen, komt naar het hek en doet het kunstje van zijn soort, met een hartje; een gast zwaait terug en een kind springt.
+- **Een verblijf in** (29 november): door een poort (of het hekje van de kinderboerderij) loop je een verblijf in en sta je tussen de dieren. Een gewoon hek, water, voerbakken en slaapplekken houden je tegen (`walkGround` in `game.ts`).
+- **Een dier aantikken** (29 november): het komt naar je toe en doet elke keer iets anders, nooit twee keer hetzelfde achter elkaar: dansen, springend ronddraaien, een salto, rondjes rennen, heupwiegen, dood spelen (en daarna blij opspringen), springen, een draaisprong, een rondje om de eigen as, rollen, buigen, steigeren, op de achterpoten zwaaien, zich uitrekken, zich uitschudden, of het kunstje van zijn soort. In het water: uit het water springen, klappen met de vinnen, draaien of een salto (`poked`, `POKE_LAND` en `POKE_WATER` in `animal.ts`). Je ziet een hartje en een sterretje.
 - Tijdens het lopen verdwijnen de bouwknoppen; munten, sterren en de klok blijven. Dag en nacht, regen en sneeuw lopen gewoon door.
 - **Kopen bij een kraam:** tik op een kraam en je krijgt iets van wat hij verkoopt (verkoopt hij meer dingen, dan kies je met grote plaatjes). Het kost 1 munt; zonder munten krijg je het toch. Je houdt het rechtsonder in beeld vast en het wiebelt mee met je stappen. Eten en drinken ga je vanzelf, hapje voor hapje (zie de ronde van 27 november); tik op het scherm (als je nergens naar kijkt) of Spatie om het meteen te gebruiken: drie hapjes of slokjes, een hoedje opzetten (je ziet de rand bovenin en een hoedje bij je munten), aan de ballon trekken, de knuffel knuffelen, of je schmink zien. De wc spoelt door. Wat je vasthoudt wordt altijd vooraan getekend (`held.ts`, `walkhand.ts`).
 
@@ -1148,6 +1150,10 @@ Een spelletje om een hek te maken ziet er nu elke keer een beetje anders uit (`w
 - **Steen:** een muur van drie of vier rijen, het verband begint met een hele of een halve steen, de gaten zitten steeds ergens anders en de gevallen stenen liggen steeds anders op het gras.
 - **Net:** het net hangt elke keer op een andere plek het diepst door, en daar zit ook de ring om aan te trekken. De geknapte draden zitten ergens op het net, nooit twee vlak naast elkaar.
 - **Glas:** de barst loopt van boven naar beneden, dwars van links of rechts, of schuin vanuit een hoek. De vlekken lijm liggen ergens op de ruit, niet op de barst.
+
+### Een laag hekje langs de weg (29 november)
+
+Langs de voorkant van het park, tussen het park en de stoep, staat een laag wit hekje als erfgrens: palen met een bolletje, twee latten en spitse planken, op kniehoogte van een gast. Bij de poort is het open. Koop je er grond naast bij, dan loopt het hekje mee tot de nieuwe hoek (`setBoundary` in `view.ts`, vanuit `setLand`).
 
 ## Het treintje en de kabelbaan mooier (29 november 2026)
 

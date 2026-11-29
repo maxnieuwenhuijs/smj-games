@@ -5835,6 +5835,53 @@ export class View {
     this.entrance = { gate, star, x: x + 0.5, z };
   }
 
+  /** Het lage witte hekje langs de voorkant van het park: de erfgrens tussen het park en de stoep en de weg. */
+  private boundary: THREE.Mesh | null = null;
+
+  /**
+   * Het lage witte hekje langs de voorkant van het park, tussen het park en de stoep: palen, twee latten en spitse
+   * planken, op kniehoogte van een gast. Bij de poort is het open. Koop je er een stuk grond naast bij, dan loopt het
+   * hekje mee tot de nieuwe hoek.
+   */
+  private setBoundary(land: Land): void {
+    if (this.boundary) {
+      this.scene.remove(this.boundary);
+      this.boundary.geometry.dispose();
+    }
+    const z = toWorldZ(land.y1) + 0.12, gate = toWorldX(Math.floor(W / 2));
+    const runs: [number, number][] = [[toWorldX(land.x0) + 0.04, gate - 0.26], [gate + 1.26, toWorldX(land.x1) - 0.04]];
+    const posts: THREE.BufferGeometry[] = [], caps: THREE.BufferGeometry[] = [], rails: THREE.BufferGeometry[] = [], boards: THREE.BufferGeometry[] = [];
+    for (const [a, b] of runs) {
+      const len = b - a;
+      if (len < 0.3) continue;
+      // een paal aan elk eind en ongeveer elke tegel, met een bolletje erop
+      const n = Math.max(1, Math.round(len));
+      for (let i = 0; i <= n; i++) {
+        const x = a + (len * i) / n;
+        posts.push(boxAt(0.075, 0.36, 0.075, x, 0.18, z));
+        caps.push(ball(0.045, x, 0.38, z));
+      }
+      // twee latten aan de parkkant, en daarvoor de spitse planken
+      for (const y of [0.1, 0.25]) rails.push(boxAt(len, 0.035, 0.025, a + len / 2, y, z - 0.03));
+      const k = Math.max(1, Math.round(len / 0.13));
+      for (let i = 0; i < k; i++) {
+        const x = a + (len * (i + 0.5)) / k;
+        if (posts.length && Math.abs(((x - a) / len) * n - Math.round(((x - a) / len) * n)) * (len / n) < 0.06) continue;
+        boards.push(boxAt(0.05, 0.25, 0.02, x, 0.145, z));
+        boards.push(new THREE.BoxGeometry(0.036, 0.036, 0.02).rotateZ(Math.PI / 4).translate(x, 0.27, z));
+      }
+    }
+    if (!posts.length) {
+      this.boundary = null;
+      return;
+    }
+    const mesh = new THREE.Mesh(painted([0xf6f3ec, ...boards], [0xe4ddcf, ...rails], [0xefe9dd, ...posts], [0xffffff, ...caps]), PAINT_MAT);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
+    this.boundary = mesh;
+  }
+
   /** De ingang: het bord met de ster in het midden, waar later de sterren van het park op komen. */
   private entrance!: { gate: THREE.Group; star: THREE.Mesh; x: number; z: number };
   /** Het naambord boven de ingang: het bord zelf, het plaatje met de naam erop en de naam die er nu op staat. */
@@ -6096,6 +6143,7 @@ export class View {
     const m = new THREE.Matrix4();
     const none = new THREE.Matrix4().makeScale(0, 0, 0);
     this.ground.setLand(land);
+    this.setBoundary(land);
     const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();
     this.treeSpots.forEach((spot, i) => {
       const inside = spot.gx > land.x0 - 0.9 && spot.gx < land.x1 + 0.9 && spot.gy > land.y0 - 0.9 && spot.gy < land.y1 + 0.9;
