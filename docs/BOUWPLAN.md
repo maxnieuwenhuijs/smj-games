@@ -1316,6 +1316,34 @@ Het proefverblijf (`tools/playtest/studio.js`) kan nu ook gasten op een rij zett
 - **Nagekeken in de browser:** alle twaalf houdingen op meerdere momenten, bij een volwassene en een kind; de zeven houdingen voor rolstoel en kinderwagen; zwaaien, high five, lachen en kletsen bij een gast met een ijsje (het ijsje gaat mee en zit daarna weer bij de mond); het praatwolkje met alle drie de plaatjes.
 - **Niet nagekeken:** het geluid, en het praatwolkje op een echte tablet (het gebruikt `:has()` om het naamkaartje te verbergen; een oude browser die dat niet kent laat het kaartje gewoon staan).
 
+## Mooier maken: de tekeningen (29 november 2026)
+
+De vierde ronde van de werklijst in `docs/NIEUW-GEMODELLEERD.md`: alles wat plat getekend is bij het spelen met een dier, de zes nieuwe puzzeltjes en het net van de hekspelletjes. Aan de regels is niets veranderd (`playplan.ts`, `miniask.ts` en `wear.ts` en hun tests zijn niet aangeraakt); alleen wat je ziet is nieuw.
+
+### De balk bij het spelen (`animalplay.css`, `playicons.ts`)
+
+- **Een diertje dat de beweging voordoet.** De knoppen bij het nadoen hadden een dun lijntje als plaatje. Nu doet een oranje diertje elke beweging voor (`moveIcon`): het is één tekening (`pet`) met een houding erbij (waar het staat, hoe ver het gedraaid is, de poten, de kop en de staart), plus een pijl, streepjes of druppels. Zo zijn de veertien plaatjes samen maar een paar regels, en zien ze er als één familie uit.
+- **Een eigen plaatje per spelletje** (`gameIcon`): een geel rondje dat boven de linkerhoek van de balk uitsteekt, met de bal, het takje of de strandbal (wat dit dier krijgt), het touw, de borstel of de veer, de trommel, of twee oren boven een struik voor verstoppertje.
+- **Sterren:** een lege ster per ronde, en de gouden ster draait erin als je de ronde haalt (`.pp-pip.new`). Eerder waren het grijze sterren die bij elke nieuwe tekst opnieuw opsprongen.
+- **Touwtrekken:** links het dier zelf, rechts je hand, ertussen een touw met gedraaide strengen. Het rode lintje moet naar het groene stuk bij je hand.
+- **Borstelen en kriebelen:** de borstel of de veer schuift over de meter naar een hartje toe.
+- **Rustig:** de sterren staan altijd boven de tekst, zodat de balk niet verspringt als de tekst wisselt; de tekst wisselt met een klein veertje (`retitle`), en knoppen veren zacht in. Wie in zijn apparaat om minder beweging vraagt, krijgt een stilstaande balk.
+
+### De puzzeltjes (`minigame.ts`, `minigame.css`)
+
+- **IJsjes:** een wafel met ruitjes en een dikke rand, bolletjes met een glimmer, bakken met een band in de kleur van de smaak. Is het ijsje klaar, dan gaat er een hapje uit het bovenste bolletje (een rondje met twee tandjes in de kleur van de kaart; alleen opmaak, geen extra code).
+- **Kaartjes:** elke gast in de rij heeft een ander hoofd (`passenger`: huid, haar en kapsel). De trui is bij iedereen licht: zo heeft alleen het kaartje een kleur, en daar gaat de vraag over. Een schaartje knipt het goede kaartje en het stukje valt eraf.
+- **Afval sorteren:** de negen dingen zijn opnieuw getekend met een lichte en een donkere kant (een opgevouwen krant, een open doos, een tas met een hengsel, een schuine fles, een chipszak, een beker met een deksel, een klokhuis, een bananenschil, een wortel). De bakken zijn rolcontainers met een wiel; de klep scharniert links en zwaait open als er iets in valt, en het ding vliegt er met een draai heen.
+- **Warm of koud:** de warmtelamp gloeit zacht en bij het ijsblok dwarrelen sneeuwvlokjes.
+- **Het aquarium:** een vis bestaat uit drie lagen die elk iets anders doen: de buitenste zwemt naar de overkant en keert daar om, de middelste deint op en neer met de neus mee, en het plaatje zelf kwispelt. Elke vis heeft zijn eigen tempo, dus geen twee zwemmen dezelfde baan. Verder: wieren met blaadjes die meedeinen, een koraal, een steen, een zeester en een schelp, lichtbundels en opstijgende bellen. Alles is opmaak; er draait geen code per beeldje.
+
+### Het net van de hekspelletjes (`fixgame.ts`)
+
+De dwarsdraden liepen in rechte stukken van staande draad naar staande draad. Nu volgen ze in kleine stukjes dezelfde kromme als het touw erboven (`netDip`), krullen de geknapte eindjes omlaag, zit er een knoopje op elk kruispunt en hebben het touw en de onderrand gedraaide strengen. De palen hebben een kap.
+
+- **Nagekeken in de browser:** de balk bij nadoen (met echte tikken: de knop wordt groen en de ster goud), touwtrekken, borstelen, kriebelen en de trommel, ook op een smal scherm (390 en 320 breed); alle veertien bewegingen en de tien plaatjes van de spelletjes naast elkaar, groot en op knopgrootte; de ijsjes, de kaartjes, het afval, warm of koud, het aquarium en het net, elk met echte tikken en slepen tot en met de ster of 'Zo goed als nieuw'.
+- **Niet nagekeken:** het geluid, en een echte tablet.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

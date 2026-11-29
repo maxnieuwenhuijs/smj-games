@@ -839,6 +839,34 @@ const SHAPES: Record<string, string> = {
   circle: '<circle cx="31" cy="23" r="10" fill="#fff"/>',
   triangle: '<path d="M31 12 L42 33 L20 33Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>',
 };
+const SKINS = ['#f6cfa6', '#e8b88a', '#c68e5f', '#8d5a3b'];
+const HAIRS = ['#7a4a22', '#2f2a26', '#e8c25a', '#c8552f', '#b9bcc2'];
+/**
+ * Een gast in de rij: steeds een ander hoofd (huid, haar, kapsel). De trui is bij iedereen licht: zo heeft alleen het
+ * kaartje een kleur, en daar gaat de vraag over.
+ */
+function passenger(i: number): string {
+  const skin = SKINS[(i * 3) % SKINS.length], hair = HAIRS[(i * 2 + 1) % HAIRS.length], style = (i * 3 + 1) % 4;
+  const top =
+    style === 0
+      ? `<path d="M12.5 17 Q12 4.5 24 4.5 Q36 4.5 35.5 17 Q30 10.5 24 11 Q18 10.5 12.5 17Z" fill="${hair}"/>` // kort
+      : style === 1
+        ? `<path d="M11.5 27 Q8.5 5 24 4.5 Q39.5 5 36.5 27 L33.6 27 Q35.5 13 24 11.5 Q12.5 13 14.4 27Z" fill="${hair}"/>` // lang
+        : style === 2
+          ? `<circle cx="10.5" cy="12.5" r="4.4" fill="${hair}"/><circle cx="37.5" cy="12.5" r="4.4" fill="${hair}"/><path d="M12.5 16.5 Q12.5 5 24 5 Q35.5 5 35.5 16.5 Q24 9.5 12.5 16.5Z" fill="${hair}"/>` // twee knotjes
+          : `<path d="M12.6 15.5 Q13 5 24 5 Q35 5 35.4 15.5 Q31 9.6 27 12.4 Q21 8.4 12.6 15.5Z" fill="${hair}"/><path d="M22 6 Q25 0.5 29.5 3" fill="none" stroke="${hair}" stroke-width="3" stroke-linecap="round"/>`; // een kuif
+  return (
+    '<svg class="ic" viewBox="0 0 48 48" aria-hidden="true">' +
+    '<path d="M6 46 Q6 30 24 30 Q42 30 42 46Z" fill="#eef1f4" stroke="#cfd6dd" stroke-width="1.6"/>' +
+    `<circle cx="24" cy="18" r="11.5" fill="${skin}"/>${top}` +
+    '<circle cx="19.8" cy="19.4" r="1.7" fill="#3a2a1a"/><circle cx="28.2" cy="19.4" r="1.7" fill="#3a2a1a"/><path d="M20 24 Q24 27.5 28 24" fill="none" stroke="#3a2a1a" stroke-width="1.8" stroke-linecap="round"/></svg>'
+  );
+}
+/** Het schaartje dat een goed kaartje knipt: twee bladen en twee rode ogen. */
+const SNIP_SVG =
+  '<svg viewBox="0 0 48 48" aria-hidden="true"><g class="mg-blade"><path d="M22 26 L37 4 Q40 9 28.5 27.5Z" fill="#cfd6dd" stroke="#8a929b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="17" cy="36" r="6.5" fill="none" stroke="#e0584f" stroke-width="4"/></g>' +
+  '<g class="mg-blade two"><path d="M26 26 L11 4 Q8 9 19.5 27.5Z" fill="#e3e8ee" stroke="#8a929b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="31" cy="36" r="6.5" fill="none" stroke="#e0584f" stroke-width="4"/></g>' +
+  '<circle cx="24" cy="26.5" r="2" fill="#5d646c"/></svg>';
 /** Een kaartje: de kleur met een eigen vorm erop, en rechts het stukje dat eraf geknipt wordt. */
 function ticketSvg(k: number): string {
   const c = TICKETS[k];
@@ -859,7 +887,7 @@ function ticketsRound(s: Session): void {
   show(
     t('mini.tickets'),
     `<div class="mg-gate"><span class="mg-ride">${icon(ride)}</span><span class="mg-want">${ticketSvg(want)}</span></div>` +
-      `<div class="mg-row mg-queue">${row.map((k, i) => `<button class="mg-btn mg-pass" type="button" data-i="${i}">${icon('guest')}${ticketSvg(k)}</button>`).join('')}</div>`,
+      `<div class="mg-row mg-queue">${row.map((k, i) => `<button class="mg-btn mg-pass" type="button" data-i="${i}">${passenger(i + s.round * 3)}${ticketSvg(k)}</button>`).join('')}</div>`,
   );
   let left = row.filter(k => k === want).length;
   for (const b of buttons())
@@ -869,7 +897,9 @@ function ticketsRound(s: Session): void {
         b.disabled = true;
         return miss(s, b, 'no');
       }
+      // knip: het schaartje hapt, het stukje valt eraf en de gast huppelt blij
       b.classList.add('cut');
+      b.insertAdjacentHTML('beforeend', `<span class="mg-snip">${SNIP_SVG}</span><i class="mg-stub" style="--c:${TICKETS[want].color};--d:${TICKETS[want].shade}"></i>`);
       b.disabled = true;
       left--;
       sfx('place', { volume: 0.6, rate: 1.4 });
@@ -878,34 +908,79 @@ function ticketsRound(s: Session): void {
 }
 
 // ------------------------------------------------------------ afval sorteren
-/** Het afval, getekend. */
+/** Het afval, getekend: elk ding met een lichte en een donkere kant, zodat het vorm heeft. */
 const WASTE_SVG: Record<string, string> = {
+  // een opgevouwen krant, een beetje scheef, met een kop, een foto en regels
   newspaper:
-    '<rect x="8" y="10" width="32" height="28" rx="2" fill="#f2f2ee" stroke="#9aa0a6" stroke-width="2"/><rect x="12" y="14" width="11" height="9" fill="#9fb8d8"/>' +
-    '<path d="M26 15 H36 M26 19 H36 M26 23 H36 M12 27 H36 M12 31 H36 M12 35 H30" stroke="#9aa0a6" stroke-width="2"/>',
-  box: '<path d="M8 18 L24 12 L40 18 V36 L24 42 L8 36Z" fill="#d5a46a" stroke="#a87a43" stroke-width="2" stroke-linejoin="round"/><path d="M8 18 L24 24 L40 18 M24 24 V42" fill="none" stroke="#a87a43" stroke-width="2"/><path d="M8 18 L3 12 L19 7 L24 12" fill="#e2b77e" stroke="#a87a43" stroke-width="2" stroke-linejoin="round"/>',
-  paperbag: '<path d="M12 14 H36 L38 42 H10Z" fill="#d9b382" stroke="#a8814f" stroke-width="2" stroke-linejoin="round"/><path d="M12 14 L15 8 H33 L36 14" fill="#c9a06a" stroke="#a8814f" stroke-width="2" stroke-linejoin="round"/><path d="M19 20 a5 5 0 0 0 10 0" fill="none" stroke="#a8814f" stroke-width="2"/>',
-  bottle: '<rect x="20" y="4" width="8" height="6" rx="1.5" fill="#3d8be0"/><path d="M20 10 H28 V14 C34 16 34 20 34 24 V40 a3 3 0 0 1 -3 3 H17 a3 3 0 0 1 -3 -3 V24 C14 20 14 16 20 14Z" fill="#cfe8fb" stroke="#79b4e6" stroke-width="2"/><rect x="14" y="24" width="20" height="9" fill="#7ec8f0"/>',
-  crisps: '<path d="M11 8 L37 8 L35 13 C38 22 38 30 35 37 L37 42 L11 42 L13 37 C10 30 10 22 13 13Z" fill="#e8574c" stroke="#b33c33" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="25" r="7" fill="#ffd23f"/><path d="M11 8 H37 M11 42 H37" stroke="#b33c33" stroke-width="3" stroke-dasharray="2 2"/>',
-  cup: '<path d="M13 14 H35 L32 43 H16Z" fill="#fff" stroke="#9aa0a6" stroke-width="2" stroke-linejoin="round"/><path d="M14.5 24 H33.5 M15.3 32 H32.7" stroke="#f08a2c" stroke-width="4"/><rect x="11" y="10" width="26" height="5" rx="2" fill="#dfe4e8" stroke="#9aa0a6" stroke-width="2"/><path d="M26 10 L30 2" stroke="#e0584f" stroke-width="3" stroke-linecap="round"/>',
-  apple: '<path d="M16 8 C16 4 32 4 32 8 C32 13 27 15 26 20 V28 C27 33 33 35 33 40 C33 45 15 45 15 40 C15 35 21 33 22 28 V20 C21 15 16 13 16 8Z" fill="#fbf1d0" stroke="#d9c38c" stroke-width="2"/><path d="M16 8 C16 4 32 4 32 8 C29 10 19 10 16 8Z M15 40 C15 45 33 45 33 40 C29 38 19 38 15 40Z" fill="#e0584f"/><path d="M24 5 L25 0" stroke="#7a5230" stroke-width="2.5" stroke-linecap="round"/>',
-  banana: '<path d="M24 22 C20 30 13 36 7 38 C14 33 18 27 20 20Z" fill="#ffd23f" stroke="#c9a020" stroke-width="2" stroke-linejoin="round"/><path d="M24 22 C28 30 35 36 41 38 C34 33 30 27 28 20Z" fill="#ffd23f" stroke="#c9a020" stroke-width="2" stroke-linejoin="round"/><path d="M22 20 C22 30 24 38 24 44 C26 38 26 30 26 20Z" fill="#fbe27a" stroke="#c9a020" stroke-width="2" stroke-linejoin="round"/><rect x="21" y="8" width="6" height="13" rx="2.5" fill="#ffd23f" stroke="#c9a020" stroke-width="2"/><rect x="22.5" y="4" width="3" height="5" fill="#6b4a2a"/>',
-  carrot: '<path d="M18 16 C24 14 30 16 30 20 L22 44 C20 46 19 45 19 43Z" fill="#f08a2c" stroke="#c8681b" stroke-width="2" stroke-linejoin="round"/><path d="M21 24 L25 25 M20 31 L23 32" stroke="#c8681b" stroke-width="2" stroke-linecap="round"/><path d="M24 16 C22 10 18 6 15 5 M25 16 C26 9 26 5 25 2 M26 16 C30 10 34 8 37 8" stroke="#5aa83a" stroke-width="3.5" fill="none" stroke-linecap="round"/>',
+    '<g transform="rotate(-6 24 24)"><rect x="10" y="12.5" width="32" height="27" rx="2" fill="#cfd2cd"/><rect x="7" y="9" width="32" height="27.5" rx="2" fill="#fbfaf5" stroke="#9aa0a6" stroke-width="2"/>' +
+    '<rect x="10.5" y="12" width="25" height="4.6" rx="1" fill="#3f4d5c"/><rect x="10.5" y="19" width="11.5" height="9.5" rx="1" fill="#9fc3e8"/><path d="M10.5 28.5 l4 -4.4 l2.6 2.4 l1.8 -1.6 l3.1 3.6Z" fill="#6da35a"/><circle cx="19" cy="21.6" r="1.4" fill="#ffd23f"/>' +
+    '<path d="M25 20 H35.5 M25 23.5 H35.5 M25 27 H35.5 M10.5 31.4 H35.5 M10.5 34 H29" stroke="#9aa0a6" stroke-width="1.8" stroke-linecap="round"/></g>',
+  // een open kartonnen doos met twee flappen
+  box:
+    '<path d="M7 19 L24 13 L41 19 V37 L24 43 L7 37Z" fill="#d9a96f"/><path d="M24 25 L41 19 V37 L24 43Z" fill="#bf8b4f"/><path d="M7 19 L24 25 L41 19 L24 13Z" fill="#8c6235"/>' +
+    '<path d="M7 19 L2.5 12.5 L18 7.5 L24 13Z" fill="#e8c08a" stroke="#a87a43" stroke-width="1.8" stroke-linejoin="round"/><path d="M41 19 L45.5 12.5 L30 7.5 L24 13Z" fill="#ddb077" stroke="#a87a43" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<path d="M7 19 L24 13 L41 19 V37 L24 43 L7 37Z M7 19 L24 25 L41 19 M24 25 V43" fill="none" stroke="#a87a43" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<path d="M12.5 26 l7 2.5 v5.5 l-7 -2.5Z" fill="#f6efe0"/><path d="M31 27.6 l5.5 -2 M31 31.6 l5.5 -2" stroke="#9c7140" stroke-width="1.6" stroke-linecap="round"/>',
+  // een papieren tas met een hengsel en een donkere zijkant
+  paperbag:
+    '<path d="M17 15.5 C17 3.5 31 3.5 31 15.5" fill="none" stroke="#8c6a3d" stroke-width="2.6" stroke-linecap="round"/><path d="M11 15 H37 L39 43 H9Z" fill="#dfbb8b"/><path d="M30 15 H37 L39 43 H32.5Z" fill="#c59b66"/>' +
+    '<path d="M11 15 L14.5 9.5 H33.5 L37 15Z" fill="#c9a06a"/><path d="M11 15 H37 L39 43 H9Z M11 15 L14.5 9.5 H33.5 L37 15" fill="none" stroke="#a8814f" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M14.5 23 l7.5 5 M13.5 35 l5 -3 M25 36.5 l4.5 2.5" stroke="#b8905a" stroke-width="1.8" stroke-linecap="round"/>',
+  // een plastic fles, schuin, met een dop, een etiket en een glans
+  bottle:
+    '<g transform="rotate(14 24 24)"><rect x="20" y="2.5" width="8" height="5.8" rx="1.6" fill="#3d8be0"/><rect x="19" y="8" width="10" height="3.2" rx="1.2" fill="#a9d2f2"/>' +
+    '<path d="M20 11 H28 C28 15 34 16 34 22 V41 a3 3 0 0 1 -3 3 H17 a3 3 0 0 1 -3 -3 V22 C14 16 20 15 20 11Z" fill="#dbeefc" stroke="#79b4e6" stroke-width="2"/>' +
+    '<rect x="14" y="23" width="20" height="10.5" fill="#4aa3e8"/><path d="M14 23 H34 M14 33.5 H34" stroke="#2f7fc4" stroke-width="1.4"/><circle cx="24" cy="28.2" r="3.1" fill="#fff"/>' +
+    '<path d="M17.4 15 C16.4 17.5 16.6 19 16.6 20.5 M17 37 V41" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".9"/><path d="M14.8 38 H33.2" stroke="#79b4e6" stroke-width="1.4"/></g>',
+  // een chipszak met gekartelde randen, een chipje erop en een glimmende vouw
+  crisps:
+    '<path d="M11 9 H37 L35.5 14 C38.5 22 38.5 30 35.5 36 L37 41 H11 L12.5 36 C9.5 30 9.5 22 12.5 14Z" fill="#e8574c"/><path d="M30 14 C33 22 33 30 30 36 H35.5 C38.5 30 38.5 22 35.5 14Z" fill="#cf463c"/>' +
+    '<path d="M11 9 H37 L35.5 14 H12.5Z M12.5 36 H35.5 L37 41 H11Z" fill="#c23a31"/><path d="M15 9.5 v4 M19.5 9.5 v4 M24 9.5 v4 M28.5 9.5 v4 M33 9.5 v4 M15 36.5 v4 M19.5 36.5 v4 M24 36.5 v4 M28.5 36.5 v4 M33 36.5 v4" stroke="#ef7a70" stroke-width="1.4" stroke-linecap="round"/>' +
+    '<ellipse cx="23" cy="25" rx="8.5" ry="7.5" fill="#ffd23f"/><path d="M17.6 25.4 q2.7 -4.2 5.4 0 t5.4 0" fill="none" stroke="#e59a1f" stroke-width="2" stroke-linecap="round"/>' +
+    '<path d="M14.6 17 C13.6 21 13.6 26 14.3 30" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".55" fill="none"/>',
+  // een kartonnen beker met een bolle deksel, een oranje band en een rietje
+  cup:
+    '<path d="M27 12 L31 1.5" stroke="#e0584f" stroke-width="3.2" stroke-linecap="round"/><path d="M13 15 H35 L32 43 a2 2 0 0 1 -2 1.6 H18 a2 2 0 0 1 -2 -1.6Z" fill="#fff" stroke="#9aa0a6" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M14.2 23 H33.8 L32.6 34 H15.4Z" fill="#f08a2c"/><circle cx="24" cy="28.5" r="3.6" fill="#fff"/><path d="M29 16 H34 L31.3 42.5 H27.6Z" fill="#9aa0a6" opacity=".18"/>' +
+    '<path d="M12 15 Q12 8.5 24 8.5 Q36 8.5 36 15Z" fill="#eef2f5" stroke="#9aa0a6" stroke-width="2" stroke-linejoin="round"/><rect x="10" y="13.5" width="28" height="4" rx="2" fill="#dfe4e8" stroke="#9aa0a6" stroke-width="1.6"/>',
+  // een klokhuis: boven en onder nog rood, in het midden afgekloven, met pitjes, een steeltje en een blaadje
+  apple:
+    '<path d="M24 9 Q24 4 27.5 2" fill="none" stroke="#7a5230" stroke-width="2.6" stroke-linecap="round"/><path d="M27 6.5 Q33 3 35 8 Q30 11 27 6.5Z" fill="#6cc04a"/>' +
+    '<path d="M14.5 13 C14.5 6.5 33.5 6.5 33.5 13 C33.5 17 28.5 18.5 28 23 V27 C28.5 31.5 34 33 34 38 C34 44.5 14 44.5 14 38 C14 33 19.5 31.5 20 27 V23 C19.5 18.5 14.5 17 14.5 13Z" fill="#fdf3d3" stroke="#dcc58d" stroke-width="1.8"/>' +
+    '<path d="M14.5 13 C14.5 6.5 33.5 6.5 33.5 13 C33.5 15 31.5 16.2 30 17.4 C26 15.6 22 15.6 18 17.4 C16.5 16.2 14.5 15 14.5 13Z" fill="#e0584f"/>' +
+    '<path d="M14 38 C14 44.5 34 44.5 34 38 C34 36 32.5 34.8 31 33.6 C26.5 35.6 21.5 35.6 17 33.6 C15.5 34.8 14 36 14 38Z" fill="#e0584f"/>' +
+    '<ellipse cx="22.4" cy="25" rx="1.2" ry="2" fill="#6b4a2a"/><ellipse cx="25.8" cy="25.6" rx="1.2" ry="2" fill="#6b4a2a"/><path d="M18 10.6 Q20 8.7 23 8.7" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".6"/>',
+  // een bananenschil: drie slippen die openvallen, met bruine vlekjes
+  banana:
+    '<path d="M21 17 C14 22 8 30 4.5 40 C12.5 37.5 19 31 23 22Z" fill="#ffd23f" stroke="#c9a020" stroke-width="1.8" stroke-linejoin="round"/><path d="M27 17 C34 22 40 30 43.5 40 C35.5 37.5 29 31 25 22Z" fill="#f6c52c" stroke="#c9a020" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<path d="M21 18 C20 28 21.5 37 24 45 C26.5 37 28 28 27 18Z" fill="#fff0a6" stroke="#c9a020" stroke-width="1.8" stroke-linejoin="round"/><path d="M21.5 9 h5 l1 9.5 h-7Z" fill="#f2cf35" stroke="#c9a020" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<rect x="22.2" y="4" width="3.6" height="6" rx="1" fill="#6b4a2a"/><circle cx="11" cy="33" r="1.4" fill="#a8791e"/><circle cx="36" cy="31.5" r="1.3" fill="#a8791e"/><circle cx="16.5" cy="27" r="1" fill="#a8791e"/><circle cx="31" cy="26" r="1" fill="#a8791e"/>',
+  // een wortel met loof, een lichte kant en ribbeltjes
+  carrot:
+    '<path d="M23.5 15 C21 9.5 17 6 13.5 5 M24.5 15 C25.6 9 25.6 5 24.6 1.5 M25.6 15 C29.5 9.5 33.5 7.6 36.8 7.6" stroke="#5aa83a" stroke-width="3.6" fill="none" stroke-linecap="round"/>' +
+    '<path d="M17 18 C17 13.5 31 13.5 31 18 C31 24 26.5 37 23.5 44 C22.8 45.6 21.2 45.6 20.8 44 C18.5 35.5 17 24 17 18Z" fill="#f08a2c" stroke="#c8681b" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<path d="M26 16.5 C28 16.8 29.3 17.3 29.3 18.3 C29.3 23 26.5 32 24 39" fill="none" stroke="#d9741c" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>' +
+    '<path d="M19.5 24 h4 M20.3 30 h3.2 M21.2 36 h2.2" stroke="#c8681b" stroke-width="1.8" stroke-linecap="round"/><path d="M20 18.5 C19.6 21 19.8 24 20.3 27" stroke="#ffb866" stroke-width="2" stroke-linecap="round" fill="none"/>',
 };
 const wasteSvg = (k: string): string => `<svg class="mg-waste" viewBox="0 0 48 48" aria-hidden="true">${WASTE_SVG[k]}</svg>`;
-/** Elke bak met zijn kleur en een plaatje van wat erin hoort. */
-const BIN_LOOK: Record<Bin, { color: string; shade: string; show: string }> = {
-  paper: { color: '#4a90e2', shade: '#2f6fb8', show: 'newspaper' },
-  plastic: { color: '#f08a2c', shade: '#c8681b', show: 'bottle' },
-  green: { color: '#6cc04a', shade: '#4f9a35', show: 'apple' },
+/** Elke bak met zijn kleur (licht, donker en de binnenkant) en een plaatje van wat erin hoort. */
+const BIN_LOOK: Record<Bin, { color: string; shade: string; dark: string; show: string }> = {
+  paper: { color: '#4a90e2', shade: '#2f6fb8', dark: '#1f4f88', show: 'newspaper' },
+  plastic: { color: '#f08a2c', shade: '#c8681b', dark: '#8f4a12', show: 'bottle' },
+  green: { color: '#6cc04a', shade: '#4f9a35', dark: '#346b22', show: 'apple' },
 };
+/** Een rolcontainer: een wiel, een klep die aan de linkerkant scharniert (en opengaat als er iets in valt) en een rond plaatje op de voorkant. */
 function binSvg(bin: Bin): string {
   const b = BIN_LOOK[bin];
   return (
-    '<svg class="mg-bin" viewBox="0 0 64 72" aria-hidden="true">' +
-    `<path d="M10 20 H54 L50 68 a3 3 0 0 1 -3 3 H17 a3 3 0 0 1 -3 -3Z" fill="${b.color}" stroke="${b.shade}" stroke-width="3" stroke-linejoin="round"/>` +
-    `<g class="mg-lid"><rect x="6" y="11" width="52" height="10" rx="4" fill="${b.shade}"/><rect x="25" y="5" width="14" height="8" rx="3" fill="none" stroke="${b.shade}" stroke-width="3"/></g>` +
-    `<circle cx="32" cy="45" r="16" fill="#fff" opacity=".92"/><svg x="18" y="31" width="28" height="28" viewBox="0 0 48 48">${WASTE_SVG[b.show]}</svg></svg>`
+    '<svg class="mg-bin" viewBox="0 0 64 76" aria-hidden="true">' +
+    '<circle cx="17" cy="68" r="6.4" fill="#3a3f47"/><circle cx="17" cy="68" r="2.5" fill="#9aa0a6"/>' +
+    `<path d="M9 18 H55 L54 26 H10Z" fill="${b.dark}"/>` +
+    `<path d="M10 22 H54 L50.5 66.5 a3.5 3.5 0 0 1 -3.5 3.2 H17 a3.5 3.5 0 0 1 -3.5 -3.2Z" fill="${b.color}" stroke="${b.shade}" stroke-width="3" stroke-linejoin="round"/>` +
+    `<path d="M45 24 H52.4 L49.2 66 a2 2 0 0 1 -2 1.9 H42.5Z" fill="${b.shade}" opacity=".4"/><path d="M16 28 L18.2 63" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".45"/>` +
+    `<g class="mg-lid"><rect x="24" y="3.5" width="16" height="8" rx="3.2" fill="none" stroke="${b.shade}" stroke-width="3"/><path d="M5 12.5 Q5 9.5 8 9.5 H56 Q59 9.5 59 12.5 V19.5 a2.5 2.5 0 0 1 -2.5 2.5 H7.5 A2.5 2.5 0 0 1 5 19.5Z" fill="${b.shade}"/>` +
+    '<rect x="8.5" y="11.5" width="47" height="3" rx="1.5" fill="#fff" opacity=".28"/></g>' +
+    `<circle cx="32" cy="46" r="15.5" fill="#fff"/><svg x="18.5" y="32.5" width="27" height="27" viewBox="0 0 48 48">${WASTE_SVG[b.show]}</svg></svg>`
   );
 }
 
@@ -974,11 +1049,19 @@ function climateRound(s: Session): void {
  * alg: veeg ze weg met je vinger (het doekje gaat mee). In het water drijft afval: tik erop en het netje vist het eruit.
  * Alles schoon: de vissen springen blij op. Fout gaan kan niet.
  */
-/** Waterplanten en een roze koraaltakje op de bodem van het aquarium. */
+/** Op de bodem van het aquarium: drie wieren met blaadjes die meedeinen, een roze koraal met ronde toppen en een steen. */
 const WEED_SVG =
-  '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M14 60 C8 48 20 40 14 28 C10 20 16 12 14 4" stroke="#4f9a35" stroke-width="6" fill="none" stroke-linecap="round"/>' +
-  '<path d="M26 60 C30 50 22 42 28 32 C32 24 26 18 30 10" stroke="#6cc04a" stroke-width="6" fill="none" stroke-linecap="round"/>' +
-  '<path d="M46 60 V40 M46 48 L38 38 M46 44 L54 34 M38 38 L36 30 M54 34 L56 26" stroke="#f5879a" stroke-width="5" fill="none" stroke-linecap="round"/></svg>';
+  '<svg viewBox="0 0 70 60" aria-hidden="true">' +
+  '<g class="mg-weed"><path d="M12 60 C7 49 17 41 12 30 C8 22 14 14 12 5" stroke="#4f9a35" stroke-width="5.5" fill="none" stroke-linecap="round"/><path d="M12 44 q-8 -2 -9 -9 q8 1 9 9Z M13 31 q8 -3 8 -10 q-8 2 -8 10Z M11.5 19 q-7 -2 -7.5 -8 q7 1 7.5 8Z" fill="#5fae42"/></g>' +
+  '<g class="mg-weed two"><path d="M27 60 C31 50 23 43 28 33 C32 25 26 19 29 11" stroke="#6cc04a" stroke-width="5.5" fill="none" stroke-linecap="round"/><path d="M27.5 47 q8 -1 10 -8 q-8 0 -10 8Z M27 35 q-8 -2 -8.5 -9 q8 1 8.5 9Z M28.5 22 q7 -2 8 -8 q-7 1 -8 8Z" fill="#86d262"/></g>' +
+  '<path d="M50 60 V42 M50 50 L41 39 M50 46 L59 35 M41 39 L39 30 M59 35 L61.5 26 M50 42 L50 31" stroke="#f5879a" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+  '<g fill="#fbb3c0"><circle cx="39" cy="29" r="3.3"/><circle cx="61.5" cy="25" r="3.3"/><circle cx="50" cy="30" r="3.3"/></g>' +
+  '<path d="M58 60 Q58 51 65 51 Q70 51 70 60Z" fill="#9aa5ad"/><path d="M61 55 q3 -2.5 6 -0.5" fill="none" stroke="#c3ccd2" stroke-width="1.8" stroke-linecap="round"/></svg>';
+/** Een zeester en een schelp, links op het zand. */
+const SHORE_SVG =
+  '<svg viewBox="0 0 60 30" aria-hidden="true"><path d="M17 3 L20.5 12 L30 13 L22.5 19 L25 28 L17 23 L9 28 L11.5 19 L4 13 L13.5 12Z" fill="#f29a4a" stroke="#d97b2a" stroke-width="1.6" stroke-linejoin="round"/>' +
+  '<circle cx="17" cy="16" r="1.2" fill="#d97b2a"/><circle cx="13.5" cy="14.5" r="0.9" fill="#d97b2a"/><circle cx="20.5" cy="14.5" r="0.9" fill="#d97b2a"/>' +
+  '<path d="M40 27 Q39 14 49 13 Q59 14 58 27Z" fill="#fbe9d2" stroke="#d9b98f" stroke-width="1.6" stroke-linejoin="round"/><path d="M49 27 V14 M44.5 27 L45.5 15.5 M53.5 27 L52.5 15.5" stroke="#d9b98f" stroke-width="1.4"/></svg>';
 
 function tankRound(s: Session): void {
   const { algae, litter } = makeTank(s.round);
@@ -989,8 +1072,11 @@ function tankRound(s: Session): void {
   show(
     t('mini.tank'),
     '<div class="mg-tank"><div class="mg-water">' +
-      fish.map((f, i) => `<span class="mg-fish f${i}">${f}</span>`).join('') +
-      `<span class="mg-sand"></span><span class="mg-coral">${WEED_SVG}</span>` +
+      '<i class="mg-ray"></i><i class="mg-ray two"></i>' +
+      // elke vis in drie lagen: de buitenste zwemt heen en weer en keert om, de middelste deint op en neer, het plaatje kwispelt
+      fish.map((f, i) => `<span class="mg-fish f${i}"><i>${f}</i></span>`).join('') +
+      [0, 1, 2, 3, 4].map(i => `<i class="mg-bubble b${i}"></i>`).join('') +
+      `<span class="mg-sand"></span><span class="mg-shore">${SHORE_SVG}</span><span class="mg-coral">${WEED_SVG}</span>` +
       litter.map((p, i) => `<button class="mg-junk" type="button" style="left:${pc(p.x)};top:${pc(p.y)}">${wasteSvg(junk[i % junk.length])}</button>`).join('') +
       algae.map(p => `<span class="mg-algae" style="left:${pc(p.x)};top:${pc(p.y)};--dirt:1"></span>`).join('') +
       `<span class="mg-cloth">${icon('cloth')}</span></div></div>`,

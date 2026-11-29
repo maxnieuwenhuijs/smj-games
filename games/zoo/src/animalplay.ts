@@ -11,10 +11,11 @@ import { drum, sfx } from './audio';
 import type { SpeciesId } from './data';
 import { H, W, tileXY } from './grid';
 import { icon } from './icons';
-import { MODEL_SCALE } from './models';
+import { MODEL_SCALE, speciesIcon } from './models';
 import { PlayHand } from './playhand';
+import { gameIcon, moveIcon, rubIcon } from './playicons';
 import { TOSS, planToss, ropeAt, spring, tossAt, type Spot, type Toss, type TossStyle } from './playmotion';
-import { BEAT, BRUSH, PLAY_OF, PLAY_ROUNDS, beatCount, beatGap, beatJudge, brushAfter, hideSpot, movesOf, simonRow, tugAfter, type PlayKind, type PlayMove } from './playplan';
+import { BEAT, BRUSH, PLAY_OF, PLAY_ROUNDS, beatCount, beatGap, beatJudge, brushAfter, hideSpot, movesOf, simonRow, tugAfter, type PlayKind } from './playplan';
 import { DRUM, Rope, TOY_REST, makeDrum, makeKnot, makeRibbon, makeToss, type Drum, type TossKind } from './playtoys';
 import { starColor } from './poof';
 import { toWorldX, toWorldZ } from './view';
@@ -66,25 +67,6 @@ const smooth = (k: number): number => {
   const v = Math.max(0, Math.min(1, k));
   return v * v * (3 - 2 * v);
 };
-
-/** Kleine tekeningetjes voor de knoppen bij nadoen. */
-const MOVE_SVG: Record<PlayMove, string> = {
-  hop: '<path d="M10 34 Q24 4 38 34" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M32 30 L38 34 L40 27" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
-  jumpturn: '<path d="M8 36 Q20 6 32 20 Q40 30 30 34" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M34 28 L30 34 L37 37" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
-  spin: '<path d="M36 24 A12 12 0 1 1 30 13" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M24 9 L31 13 L27 20" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
-  bow: '<path d="M12 12 Q24 40 36 30" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="36" cy="30" r="4" fill="currentColor"/>',
-  roll: '<circle cx="24" cy="24" r="12" fill="none" stroke="currentColor" stroke-width="5"/><path d="M24 12 V24 L32 30" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
-  wave: '<path d="M16 38 V16 M22 38 V10 M28 38 V12 M34 38 V20" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M8 10 Q4 16 8 22 M42 10 Q46 16 42 22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
-  stretch: '<path d="M6 24 H42 M12 17 L6 24 L12 31 M36 17 L42 24 L36 31" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
-  shake: '<path d="M8 24 L14 14 L20 34 L26 14 L32 34 L38 14 L42 24" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
-  bob: '<circle cx="24" cy="14" r="7" fill="currentColor"/><path d="M14 30 Q24 40 34 30 M18 38 Q24 44 30 38" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
-  fan: '<path d="M24 40 L6 18 M24 40 L14 10 M24 40 L24 6 M24 40 L34 10 M24 40 L42 18" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',
-  clap: '<path d="M14 36 L20 10 M34 36 L28 10" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M24 6 V2 M16 6 L13 3 M32 6 L35 3" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
-  breach: '<path d="M4 38 Q12 32 20 38 T36 38 T46 38" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M14 30 Q24 2 34 30" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',
-  prance: '<path d="M12 40 L18 22 L30 16 L36 6 M18 22 L22 40 M30 16 L34 26" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
-  flip: '<path d="M24 38 C4 38 4 8 24 8 C44 8 44 30 28 30" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M33 25 L28 30 L34 35" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
-};
-const moveIcon = (m: PlayMove): string => `<svg viewBox="0 0 48 48" aria-hidden="true">${MOVE_SVG[m]}</svg>`;
 
 /** Een nootje dat bij elke tel van het ritme boven het dier opstijgt en danst; elke tel een andere kleur. */
 const NOTE_COLORS = ['#e0584f', '#4a90e2', '#f08a24', '#6cc04a', '#a06ad9', '#f06aa6'];
@@ -286,15 +268,31 @@ export class AnimalPlay {
     if (fade) fade.style.opacity = '0';
   }
 
-  /** De balk onderin: wat je moet doen, de sterren, en eventueel knoppen. */
+  /**
+   * De balk onderin: linksboven het plaatje van het spelletje, dan de sterren (een lege ster per ronde, die goud wordt),
+   * wat je moet doen, en eventueel knoppen.
+   */
   private draw(title: string, buttons: string, say = false): void {
-    const pips = this.kind ? Array.from({ length: PLAY_ROUNDS[this.kind] }, (_, i) => `<span class="pp-pip${i < this.stars ? ' ok' : ''}">${icon('star')}</span>`).join('') : '';
+    const a = this.animal, kind = this.kind;
+    const pips = kind ? Array.from({ length: PLAY_ROUNDS[kind] }, (_, i) => `<span class="pp-pip${i < this.stars ? ' ok' : ''}">${icon('star_empty')}${icon('star')}</span>`).join('') : '';
+    const badge = a && kind ? `<span class="pp-badge">${gameIcon(kind, PLAY_OF[a.species as SpeciesId])}</span>` : '';
     this.bar.innerHTML =
-      `<button class="pp-close" type="button" aria-label="${t('mini.close')}">${icon('cross')}</button>` +
+      `<button class="pp-close" type="button" aria-label="${t('mini.close')}"><span>${icon('cross')}</span></button>` +
+      badge +
       `<div class="pp-head"><span class="pp-pips">${pips}</span><b class="pp-title">${title}</b></div>` +
       (buttons ? `<div class="pp-row">${buttons}</div>` : '');
     this.bar.querySelector('.pp-close')!.addEventListener('click', () => this.stop());
     if (say) this.host.say(title);
+  }
+
+  /** Een nieuwe regel in de balk (nu ben jij aan de beurt): de tekst wisselt met een klein veertje. */
+  private retitle(text: string): void {
+    const title = this.bar.querySelector<HTMLElement>('.pp-title');
+    if (!title) return;
+    title.textContent = text;
+    title.classList.remove('new');
+    void title.offsetWidth;
+    title.classList.add('new');
   }
 
   /** De kleur van de sterretjes bij dit dier. */
@@ -305,8 +303,11 @@ export class AnimalPlay {
   /** Een ster erbij; na de laatste is het spelletje gewonnen. */
   private star(): void {
     this.stars++;
-    // de ster licht meteen op in de balk
-    this.bar.querySelectorAll('.pp-pip').forEach((pip, i) => pip.classList.toggle('ok', i < this.stars));
+    // de ster licht meteen op in de balk: de nieuwe draait erin
+    this.bar.querySelectorAll('.pp-pip').forEach((pip, i) => {
+      pip.classList.toggle('new', i === this.stars - 1);
+      pip.classList.toggle('ok', i < this.stars);
+    });
     sfx('chime', { volume: 0.5, rate: 1 + this.stars * 0.08 });
     const a = this.animal!;
     this.host.poof(a.px, a.py, a.top * 0.6, 0.8, this.tint(a));
@@ -408,7 +409,7 @@ export class AnimalPlay {
         this.rope = { rope: new Rope(), knot: makeKnot(), ribbon: makeRibbon(), sag: 0.12, sagSpeed: 0, loose: -1, end: new THREE.Vector3(), jerk: 0 };
         this.host.scene.add(this.rope.rope.mesh, this.rope.knot, this.rope.ribbon);
         this.hand.set('rope');
-        this.draw(t('play.tug'), '<div class="pp-tug"><i></i><b></b></div>', true);
+        this.draw(t('play.tug'), `<div class="pp-tug"><span class="pp-end">${speciesIcon(a.species)}</span><div class="pp-rope"><i></i><b></b></div><span class="pp-end you">${icon('hand')}</span></div>`, true);
         break;
       case 'simon':
         this.simonShow();
@@ -419,7 +420,7 @@ export class AnimalPlay {
         a.playFace(gx, gy);
         this.pad.classList.add('rub');
         this.hand.set(style.rub === 'tickle' ? 'feather' : 'brush');
-        this.draw(t(style.rub === 'tickle' ? 'play.tickle' : 'play.brush'), '<div class="pp-meter"><i></i></div>', true);
+        this.draw(t(style.rub === 'tickle' ? 'play.tickle' : 'play.brush'), `<div class="pp-meter"><i><b>${rubIcon(style.rub === 'tickle')}</b></i><em>${icon('heart')}</em></div>`, true);
         break;
       case 'rhythm':
         this.rhythmShow();
@@ -848,8 +849,7 @@ export class AnimalPlay {
     setTimeout(() => {
       if (this.animal !== a || this.kind !== 'simon') return;
       this.showing = false;
-      const title = this.bar.querySelector('.pp-title');
-      if (title) title.textContent = t('play.simon.you');
+      this.retitle(t('play.simon.you'));
       if (this.round === 0) this.host.say(t('play.simon.you'));
     }, 500 + this.row.length * gap * 1000);
   }
@@ -949,8 +949,7 @@ export class AnimalPlay {
     window.setTimeout(() => {
       if (!mine()) return;
       this.showing = false;
-      const title = this.bar.querySelector('.pp-title');
-      if (title) title.textContent = t('play.rhythm.you');
+      this.retitle(t('play.rhythm.you'));
       if (this.round === 0 && !again) this.host.say(t('play.rhythm.you'));
     }, 600 + n * gap + 300);
   }
@@ -1073,8 +1072,7 @@ export class AnimalPlay {
       a.model.root.visible = false;
       if (fade) fade.style.opacity = '0';
       this.hintAt = this.clock + 6;
-      const title = this.bar.querySelector('.pp-title');
-      if (title) title.textContent = t('play.hide.find');
+      this.retitle(t('play.hide.find'));
       if (this.round === 0) this.host.say(t('play.hide.find'));
     }, 1800);
   }

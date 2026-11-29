@@ -47,12 +47,12 @@
 .fx-trowel { transform: translate(-10%, -86%); }
 
 /* ---------- net ---------- */
-.fx-net, .fx-rope { transition: none; }
+.fx-net, .fx-rope, .fx-rope2, .fx-dots { transition: none; }
 /* de gele ring om het net aan omhoog te trekken; hij wipt op en neer */
 .fx-pull circle, .fx-pull path { animation: fx-bob 0.9s ease-in-out infinite; }
 @keyframes fx-bob { 50% { transform: translateY(-7px); } }
 .fx-scene.tight .fx-pull { display: none; }
-.fx-scene.tight .fx-rope { animation: fx-twang 0.3s ease-out; }
+.fx-scene.tight .fx-rope, .fx-scene.tight .fx-rope2 { animation: fx-twang 0.3s ease-out; }
 @keyframes fx-twang { 30% { transform: translateY(-4px); } 60% { transform: translateY(3px); } }
 /* de plek van een geknapte draad: pas aan de beurt als het net strak is; een tik legt er een knoop in */
 .fx-scene:not(.tight) .fx-tear .fx-ring { display: none; }

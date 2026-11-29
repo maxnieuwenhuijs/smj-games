@@ -357,8 +357,10 @@ function stoneGame(job: Job): void {
  */
 function netGame(job: Job): void {
   const n = fixCount('net', job.opts.phase);
-  const net = job.color, rope = shade(net, 0.75);
+  const net = job.color, rope = shade(net, 0.75), light = shade(net, 1.45);
   const left = 34, right = 286, top = 46, bottom = 188, span = right - left;
+  /** Een rondje als stukje van een pad (voor de knoopjes op de kruispunten). */
+  const dot = (x: number, y: number, r: number): string => `M${(x - r).toFixed(1)} ${y.toFixed(1)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
   const start = [0, 30, 48, 70][Math.max(1, Math.min(3, job.opts.phase))];
   // de dwarsdraden: hoe hoog ze hangen als het net strak is, en hoeveel ze meezakken
   const rows = [{ y: 84, f: 0.7 }, { y: 120, f: 0.45 }, { y: 156, f: 0.2 }];
@@ -371,9 +373,13 @@ function netGame(job: Job): void {
   let sag = 1, tight = false, busy = false;
   draw(
     job,
-    GRASS + `<rect x="${left - 9}" y="${top - 16}" width="18" height="${bottom - top + 24}" rx="6" fill="${rope}"/><rect x="${right - 9}" y="${top - 16}" width="18" height="${bottom - top + 24}" rx="6" fill="${rope}"/>` +
-      `<path class="fx-net" fill="none" stroke="${net}" stroke-width="3.5" stroke-linecap="round"/><path class="fx-rope" fill="none" stroke="${rope}" stroke-width="8" stroke-linecap="round"/>` +
-      `<path d="M${left} ${bottom} H${right}" stroke="${rope}" stroke-width="7" stroke-linecap="round"/>` +
+    GRASS +
+      // de twee palen, elk met een lichte kap en een glans
+      [left, right].map(x => `<rect x="${x - 9}" y="${top - 16}" width="18" height="${bottom - top + 24}" rx="6" fill="${rope}"/><rect x="${x - 11}" y="${top - 21}" width="22" height="10" rx="5" fill="${light}"/><path d="M${x - 4} ${top - 5} V${bottom}" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".16"/>`).join('') +
+      // het net met een knoopje op elk kruispunt, en het touw erboven: gedraaid, met lichte strengen
+      `<path class="fx-net" fill="none" stroke="${net}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path class="fx-dots" fill="${rope}"/>` +
+      `<path class="fx-rope" fill="none" stroke="${rope}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path class="fx-rope2" fill="none" stroke="${light}" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="5 8" opacity=".75"/>` +
+      `<path d="M${left} ${bottom} H${right}" stroke="${rope}" stroke-width="7" stroke-linecap="round"/><path d="M${left + 4} ${bottom} H${right - 4}" stroke="${light}" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="5 8" opacity=".75"/>` +
       tears.map((_, i) => `<g class="fx-tear" data-i="${i}"><circle class="fx-ring" r="20"/><g class="fx-knot"><circle r="9" fill="${net}" stroke="${rope}" stroke-width="3"/><path d="M-5 -2 Q0 3 5 -2" fill="none" stroke="${rope}" stroke-width="2.5" stroke-linecap="round"/></g></g>`).join('') +
       `<g class="fx-pull"><circle r="15" fill="#ffd95a" stroke="#d9a520" stroke-width="4"/><path d="M-6 3 L0 -5 L6 3" fill="none" stroke="#3a2a1a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>`,
   );
@@ -383,19 +389,29 @@ function netGame(job: Job): void {
     let rope = `M${left} ${top}`;
     for (let k = 1; k <= 24; k++) rope += ` L${(left + (k * span) / 24).toFixed(1)} ${(top + dip(left + (k * span) / 24, s)).toFixed(1)}`;
     q(job, '.fx-rope').setAttribute('d', rope);
-    let d = '';
+    q(job, '.fx-rope2').setAttribute('d', rope);
+    let d = '', dots = '';
     for (const x of cols) d += `M${x} ${(top + dip(x, s)).toFixed(1)} V${bottom}`;
     rows.forEach((row, r) => {
-      // een dwarsdraad loopt in stukjes van staande draad naar staande draad; op een geknapte plek hangen de eindjes los
-      const xs = [left, ...cols, right];
+      // een dwarsdraad hangt als een vloeiende boog van staande draad naar staande draad (in kleine stukjes, langs
+      // dezelfde kromme als het touw); op een geknapte plek krullen de losse eindjes omlaag
+      const xs = [left, ...cols, right], y = (x: number): number => row.y + dip(x, s) * row.f;
+      const torn = (x: number): boolean => tears.some(tr => !tr.tied && tr.r === r && cols[tr.c] === x);
       for (let k = 0; k + 1 < xs.length; k++) {
-        const a = xs[k], b = xs[k + 1], ya = row.y + dip(a, s) * row.f, yb = row.y + dip(b, s) * row.f;
-        const tornA = tears.some(tr => !tr.tied && tr.r === r && cols[tr.c] === a), tornB = tears.some(tr => !tr.tied && tr.r === r && cols[tr.c] === b);
-        const ax = tornA ? a + 13 : a, bx = tornB ? b - 13 : b;
-        d += `M${ax} ${(tornA ? ya + 11 : ya).toFixed(1)} L${bx} ${(tornB ? yb + 11 : yb).toFixed(1)}`;
+        const a = xs[k], b = xs[k + 1], tornA = torn(a), tornB = torn(b);
+        const x0 = tornA ? a + 17 : a, x1 = tornB ? b - 17 : b;
+        d += tornA ? `M${a + 9} ${(y(a) + 15).toFixed(1)} Q${a + 9} ${(y(a + 11) + 1).toFixed(1)} ${x0} ${y(x0).toFixed(1)}` : `M${x0} ${y(x0).toFixed(1)}`;
+        for (let j = 1; j <= 4; j++) {
+          const x = x0 + ((x1 - x0) * j) / 4;
+          d += ` L${x.toFixed(1)} ${y(x).toFixed(1)}`;
+        }
+        if (tornB) d += ` Q${b - 9} ${(y(b - 11) + 1).toFixed(1)} ${b - 9} ${(y(b) + 15).toFixed(1)}`;
       }
+      // een knoopje op elk kruispunt dat nog heel is
+      for (const x of cols) if (!torn(x)) dots += dot(x, y(x), 2.7);
     });
     q(job, '.fx-net').setAttribute('d', d);
+    q(job, '.fx-dots').setAttribute('d', dots);
     q(job, '.fx-pull').setAttribute('transform', `translate(${peakX.toFixed(1)} ${(top + s).toFixed(1)})`);
     tears.forEach((tr, i) => q(job, `.fx-tear[data-i="${i}"]`).setAttribute('transform', `translate(${cols[tr.c]} ${(rows[tr.r].y + dip(cols[tr.c], s) * rows[tr.r].f).toFixed(1)})`));
   };
