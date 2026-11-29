@@ -1181,7 +1181,15 @@ Vooral de kale vloerplaten en de lege hoeken vielen op. Daarom twee dingen: mooi
 - **Schommel, wipwap, wipkip, trampoline:** voetplaten, gele ogen en kragen op de balk en uitgesleten plekken onder de zitjes; rubberen matten onder de banden, blauwe doppen op de as en bouten; een ronde blauwe mat met een gele rand; een witte bies langs de kussens, voetjes, twee leuningen aan het trapje en twee paar schoenen ernaast.
 - **Reuzenrad:** een rode schijf met een witte ster op de lagers, bouten in de voeten, vier bloembakken en een perkje rond elke lantaarn. **Draaimolen en fontein:** een bloembak op elke hoek. **Botsauto's:** vlaggetjes boven de nok en een stapel banden op de hoek. **Uitkijktoren:** een stenen voet met een gouden ring onder elke paal. **Dierenshow:** een reddingsboei op elke zijkant en een emmer met vis bij het podium.
 - **Grote attracties:** een perkje rond elke lantaarn (zweefmolen, schommelschip, luchtballon, wildwaterbaan, achtbaan), en bij de zweefmolen en het schommelschip twee bloembakken achter. **Klimkasteel, draaimolentje, ballenbak:** een bloembak op de achterste hoeken.
-- **Alleen de nieuwe vloer, geen eigen details:** kabelbaantje en nestschommel. **Niet aangeraakt:** zandbak, waterspeeltuin, springkussen, piratenschip, kruipheuvel en het station van de safaritrein (die hebben een eigen vloer).
+- **De rest, in een tweede ronde op dezelfde dag** (blok 'De rest van de speeltuin' in view.ts, met de hulpjes `toadstool` en `shoes`):
+  - **Tokkelbaan:** schoren onder het torentje, rode knoppen op de palen, een geel bord in het hek, een wimpel op de beginpaal, een schietschijf op de eindpaal, een gele rand om de mat en een bloembak in de hoek.
+  - **Nestschommel:** voetplaten, gele kragen op de balk en een uitgesleten plek onder het nest.
+  - **Zandbak:** zand dat over de rand op het gras ligt, een lichte bies op de rand, een vlaggetje op het zandkasteel, drie zandtaartjes, een bal en een harkje.
+  - **Waterspeeltuin:** een stoeprand om de tegels, plasjes bij de fonteintjes, een badeendje in het bassin, een strandbal en een emmertje bij de pomp.
+  - **Springkussen:** een blauw zeil eronder met haringen op de hoeken, een mat waar je opstapt met drie paar schoenen erop, en een oranje snoer van de blazer. Het kussen zelf beweegt en is niet aangeraakt.
+  - **Piratenschip:** op de zee-mat een eilandje met een schatkist, munten en een palmpje, een haaienvin, een boei en een ton naast de loopplank.
+  - **Kruipheuvel:** paddenstoelen aan de voet, een struikje met bloemen achter, twee stapstenen naar de eerste trede en een lieveheersbeestje op de helling.
+  - **Station van de safaritrein:** een tropenhelm en een verrekijker op de balie, een jerrycan en een reservewiel tegen de hut, en pollen hoog gras op de achterste hoeken.
 
 ## Bekende zwakke punten van de modellen
 
