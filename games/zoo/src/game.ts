@@ -36,7 +36,7 @@ import { TEACHERS, type TeacherId } from './figures';
 import { MODEL_SCALE, hasSpecies, loadSpecies, modelReady, spawnModel, spawnStatic, speciesIcon } from './models';
 import { ENTRANCE, GuestManager, Vendor, Worker, edgePose, edgeSides, shopCenter, shopTiles, type Guest, type GuestSave, type GuestWorld, type KeeperPoop, type KeeperTrough, type PetSpot, type ShopSpot, type VetJob, type WorkerRole, type WorkerWorld, type FixJob, type GuardJob } from './people';
 import { Jeep, SIGHT, setSink, type GuestCue, type GuestPoke, type GuestWish, type JeepRoute, type Sight } from './people';
-import { PEN } from './people';
+import { PEN, POKE_TIME } from './people';
 import { CableCar, type TrainSeat } from './people';
 import { Clown } from './people';
 import { CLUES, FACE_PAINTS, PARADE, WAY, guessChoices, nearestTile, paintId, paradeLoop, paradeWait } from './guestfun';
@@ -4162,9 +4162,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.pulse(tr.mesh.group, 0.12, 0.5);
   }
 
-  private floatAt(html: string, gx: number, gy: number, height = 0.4, cls = ''): void {
+  private floatAt(html: string, gx: number, gy: number, height = 0.4, cls = '', ms?: number): void {
     const s = this.view.toScreen(gx, gy, height);
-    this.hud.float(html, s.x, s.y, cls);
+    this.hud.float(html, s.x, s.y, cls, ms);
   }
 
   /** Dat kan hier niet: een kruisje en een geluidje. */
@@ -7708,7 +7708,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const kind = guest.poked(px, py);
     if (!kind) return this.waveTo(guest);
     this.view.poof(guest.gx, guest.gy, guest.height * 0.7, 0.8);
-    const n = WALK_GUEST_LINES[kind], line = t(`walk.guest.${kind}.${1 + Math.floor(Math.random() * n)}`);
+    const n = WALK_GUEST_LINES[kind], nr = 1 + Math.floor(Math.random() * n), line = t(`walk.guest.${kind}.${nr}`);
+    if (kind === 'talk') {
+      // kletsen: een praatwolkje met een plaatje van waar hij het over heeft (zijn lievelingsdier, een ijsje, de zon)
+      // en het zinnetje eronder; het blijft staan zolang hij praat
+      const pic = nr === 1 ? (guest.fav ? speciesIcon(guest.fav) : icon('paw')) : icon(nr === 2 ? 'icecream' : 'sun');
+      return this.floatAt(`${pic}<span>${line}</span>`, guest.gx, guest.gy, guest.height + 0.03, 'talk', POKE_TIME.talk * 1000);
+    }
     this.floatAt(line, guest.gx, guest.gy, guest.height + 0.45, 'word');
     this.floatAt(icon('heart'), guest.gx, guest.gy, guest.height + 0.15);
   }

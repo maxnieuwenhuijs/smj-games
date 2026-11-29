@@ -361,6 +361,32 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
   font-size: 16px; font-weight: 800; background: #fff; border-radius: 12px; padding: 3px 10px; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.15);
 }
 .float.coin { font-size: 30px; }
+/* het praatwolkje van een gast die kletst (loopstand): een plaatje van waar hij het over heeft, met het zinnetje eronder */
+.float.talk {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 16px; font-weight: 800; background: #fff;
+  border-radius: 20px; padding: 9px 14px 8px; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15); transform-origin: 50% 100%;
+  transform: translate(-50%, -100%); animation: talk-pop 2.6s ease-out forwards; z-index: 2;
+}
+.float.talk .ic { font-size: 58px; animation: talk-pic 0.65s ease-in-out 0.25s 3; }
+.float.talk::after {
+  content: ''; position: absolute; left: 50%; bottom: -8px; width: 18px; height: 18px; margin-left: -9px; background: #fff;
+  border-radius: 0 0 5px 0; transform: rotate(45deg); box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.12);
+}
+/* zolang het praatwolkje er staat, is het naamkaartje van de loopstand even weg: ze staan op dezelfde plek */
+#ui:has(.float.talk) #walktag { opacity: 0; }
+@keyframes talk-pop {
+  0% { opacity: 0; transform: translate(-50%, -100%) scale(0.2); }
+  7% { opacity: 1; transform: translate(-50%, -100%) scale(1.12); }
+  12% { transform: translate(-50%, -100%) scale(0.96); }
+  17% { transform: translate(-50%, -100%) scale(1); }
+  86% { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -112%) scale(0.85); }
+}
+@keyframes talk-pic {
+  0%, 100% { transform: rotate(0) scale(1); }
+  30% { transform: rotate(-7deg) scale(1.08); }
+  70% { transform: rotate(7deg) scale(1.08); }
+}
 .float.word.boy { background: var(--boy); color: #fff; }
 .float.word.girl { background: var(--girl); color: #fff; }
 @keyframes rise {

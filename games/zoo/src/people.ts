@@ -472,6 +472,27 @@ const ARM_GEO = loft([[0.008, 0.02, 0.026, 0, 0], [-0.015, 0.029, 0.036, 0, 0], 
 // een beetje schaduw onderaan het poppetje (zie shade.ts en ToneMaterial): de benen hangen aan de heup op 0,2, de
 // romp zit op 0,31 en de armen op 0,41; het hele poppetje is 0,66 hoog. Alle vormen met kleurvakken hebben hem.
 for (const [geo, lift] of [[LEG_GEO, 0.2], [BODY_GEO, 0.31], [ARM_GEO, 0.41]] as const) shadeAttribute(geo, lift, 0, 0.66, PERSON_SHADE);
+/**
+ * Een arm in twee stukken, voor een arm die buigt (zie `armTo` bij de gast): de bovenarm tot de elleboog, en de
+ * onderarm met de hand, die aan de elleboog hangt. Samen zijn ze even lang als ARM_GEO, met dezelfde kleurvakken.
+ * `ELBOW`: zo ver onder de schouder zit de elleboog; `HAND`: zo ver onder de elleboog zit het midden van de hand.
+ */
+const ELBOW = -0.098, HAND = -0.07;
+const UPPER_GEO = loft([[0.008, 0.02, 0.026, 0, 0], [-0.015, 0.029, 0.036, 0, 0], [-0.075, 0.027, 0.033, 0, 2], [ELBOW - 0.006, 0.0262, 0.0322, 0]]);
+const FORE_GEO = loft([[0.014, 0.0258, 0.0318, 0, 2], [-0.042, 0.026, 0.032, 0, 1], [-0.087, 0.023, 0.029, 0]]);
+shadeAttribute(UPPER_GEO, 0.41, 0, 0.66, PERSON_SHADE);
+shadeAttribute(FORE_GEO, 0.41 + ELBOW, 0, 0.66, PERSON_SHADE);
+/** Bij een aangetikte gast: de twee onderarmen, de spulletjes bij de houding, en wat er al in zijn handen zat (met de plek en de draaiing die het had). */
+interface PokeKit {
+  fore: [THREE.Mesh, THREE.Mesh];
+  props: Map<string, THREE.Mesh>;
+  held: Map<THREE.Object3D, [THREE.Vector3, THREE.Quaternion]>;
+}
+/** De duim bij duim omhoog (in de kleur van de huid) en de spierbal bij spierballen (in de kleur van de mouw). */
+const THUMB_GEO = new THREE.CapsuleGeometry(0.0115, 0.03, 3, 7);
+const BULGE_GEO = new THREE.SphereGeometry(0.036, 8, 6).scale(1, 1.2, 1.05);
+const ARM_DOWN = new THREE.Vector3(0, -1, 0), ARM_DIR = new THREE.Vector3(), ARM_Q = new THREE.Quaternion();
+const PROP_Q = new THREE.Quaternion(), PROP_E = new THREE.Euler(), PROP_V = new THREE.Vector3();
 const mats = new Map<number, THREE.MeshStandardMaterial>();
 const mat = (color: number): THREE.MeshStandardMaterial => {
   let m = mats.get(color);
@@ -675,6 +696,11 @@ const NO_SHADOW = new Set<THREE.BufferGeometry>([HAIR_GEO, HAIR_BACK_GEO, SKIRT_
 class Crowd {
   private pools = new Map<THREE.BufferGeometry, CrowdPool>();
   private mat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+  /**
+   * Voor een vorm met zijn kleuren in de hoekpunten (wat een gast draagt of koopt, zie ITEM_MAT): zonder dit tekent
+   * de menigte zo'n ding helemaal wit, want het gewone materiaal kijkt niet naar de kleuren in de vorm.
+   */
+  private matItem = new THREE.MeshStandardMaterial({ roughness: 0.8, vertexColors: true });
   private mat2 = new ToneMaterial();
   private m = new THREE.Matrix4();
   private c = new THREE.Color();
@@ -727,7 +753,7 @@ class Crowd {
       tint = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
       shape.setAttribute('tint2', tint);
     }
-    const mesh = new THREE.InstancedMesh(shape, tint ? this.mat2 : this.mat, cap);
+    const mesh = new THREE.InstancedMesh(shape, tint ? this.mat2 : geo.hasAttribute('color') ? this.matItem : this.mat, cap);
     mesh.castShadow = !NO_SHADOW.has(geo);
     mesh.frustumCulled = false;
     mesh.count = 0;
@@ -899,6 +925,22 @@ const item = (key: string, make: () => THREE.BufferGeometry): THREE.Mesh => {
   if (!geo) itemGeos.set(key, (geo = make()));
   return new THREE.Mesh(geo, ITEM_MAT);
 };
+/** De telefoon voor een selfie: een donker toestel in een rood hoesje, met een licht scherm aan de ene en een lens aan de andere kant. */
+const phoneGeo = (): THREE.BufferGeometry => tinted(
+  [0xe0584f, slabAt(0.052, 0.092, 0.008, 0, 0, -0.002)],
+  [0x2f2b33, slabAt(0.047, 0.087, 0.006, 0, 0, 0.003)],
+  [0x9fd8f5, slabAt(0.04, 0.072, 0.002, 0, 0.002, 0.0065)],
+  [0x1c1a20, slabAt(0.014, 0.014, 0.003, 0.012, 0.03, -0.0065)],
+);
+/** Een ster met acht punten, plat: `long` zijn de vier lange punten, `short` de vier korte ertussen, met een bolletje in het midden. */
+const sparkGeo = (long: number, short: number, a: number, b: number, c: number): THREE.BufferGeometry => tinted(
+  [a, slabAt(long, long * 0.11, 0.004, 0, 0, 0), slabAt(long * 0.11, long, 0.004, 0, 0, 0)],
+  [b, slabAt(short, short * 0.13, 0.004, 0, 0, 0).rotateZ(Math.PI / 4), slabAt(short * 0.13, short, 0.004, 0, 0, 0).rotateZ(Math.PI / 4)],
+  [c, new THREE.SphereGeometry(long * 0.16, 8, 6).scale(1, 1, 0.35)],
+);
+/** De flits van de telefoon (wit) en de ster van een high five (geel met een wit hart). */
+const flashGeo = (): THREE.BufferGeometry => sparkGeo(0.2, 0.13, 0xffffff, 0xfff3a8, 0xffffff);
+const starBurst = (): THREE.BufferGeometry => sparkGeo(0.15, 0.11, 0xffd23f, 0xf08a24, 0xffffff);
 const orbAt = (r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry =>
   new THREE.SphereGeometry(r, 10, 8).scale(sx, sy, sz).translate(x, y, z);
 const canAt = (rTop: number, rBottom: number, h: number, x: number, y: number, z: number, sides = 10): THREE.BufferGeometry =>
@@ -2150,119 +2192,307 @@ export class Guest implements Leader {
     return kind;
   }
 
-  /** De houding bij een aantikken in de loopstand (zie `poked`): over alles heen, en de gast kijkt de speler aan. */
-  private posePoke(dt: number, right: THREE.Object3D, left: THREE.Object3D, head: THREE.Object3D): void {
+  /**
+   * Bij een aantikken in de loopstand buigen de armen: de arm wordt dan een bovenarm met een losse onderarm eraan
+   * (zie UPPER_GEO en FORE_GEO), en er komen spulletjes bij (een telefoon, een duim, spierballen, een klap-ster).
+   * Alles wordt de eerste keer gemaakt en daarna bewaard; na afloop is de arm weer gewoon.
+   */
+  private pokeKit: PokeKit | null = null;
+
+  /** De onderarmen en de spulletjes voor de houdingen van `posePoke`. */
+  private pokeGear(): PokeKit {
+    if (this.pokeKit) return this.pokeKit;
+    const fore = [2, 3].map(i => {
+      const arm = this.limbs[i], f = new THREE.Mesh(FORE_GEO, arm.material);
+      f.position.y = ELBOW;
+      f.castShadow = true;
+      f.visible = false;
+      arm.add(f);
+      return f;
+    }) as [THREE.Mesh, THREE.Mesh];
+    return (this.pokeKit = { fore, props: new Map(), held: new Map() });
+  }
+
+  /** Een spulletje bij een houding: de eerste keer gemaakt (en aan `on` gehangen), daarna alleen weer zichtbaar. */
+  private pokeProp(key: string, on: THREE.Object3D, make: () => THREE.Mesh): THREE.Mesh {
+    const kit = this.pokeGear();
+    let m = kit.props.get(key);
+    if (!m) {
+      kit.props.set(key, (m = make()));
+      m.castShadow = false;
+      on.add(m);
+    }
+    m.visible = true;
+    return m;
+  }
+
+  /**
+   * Zet een arm (0 is de arm bij limbs[2], 1 die bij limbs[3]). `raise`: hoe ver omhoog (0 hangt, een halve pi wijst
+   * recht van het lijf af, pi recht omhoog; min is naar achteren). `out`: hoe ver opzij (0 recht naar voren, een halve
+   * pi opzij). `bend`: hoe ver de elleboog buigt. `roll`: draait de arm om zijn eigen as, dus waar de onderarm heen
+   * buigt (plus is naar buiten, min naar binnen; bij een arm die opzij wijst is een halve pi recht omhoog).
+   */
+  private armTo(i: 0 | 1, raise: number, out: number, bend = 0, roll = 0): void {
+    const arm = this.limbs[2 + i], side = i ? -1 : 1, fore = this.pokeGear().fore[i];
+    const s = Math.sin(raise), d = ARM_DIR.set(side * s * Math.sin(out), -Math.cos(raise), s * Math.cos(out));
+    arm.quaternion.setFromUnitVectors(ARM_DOWN, d).multiply(ARM_Q.setFromAxisAngle(ARM_DOWN, -roll * side));
+    arm.geometry = UPPER_GEO;
+    fore.visible = true;
+    fore.rotation.set(-bend, 0, 0);
+    // wat de gast in deze hand heeft (een ijsje, een ballon, een zakje voer) gaat mee met de onderarm. Het blijft aan
+    // de arm zelf hangen (andere code haalt het daar weer af) en krijgt elke keer de plek en de draaiing van de hand.
+    const kit = this.pokeGear();
+    for (const c of arm.children) {
+      if (c === fore || (c as THREE.Mesh).geometry === BULGE_GEO) continue;
+      let was = kit.held.get(c);
+      if (!was) kit.held.set(c, (was = [c.position.clone(), c.quaternion.clone()]));
+      c.position.copy(was[0]);
+      c.position.y -= ELBOW;
+      c.position.applyQuaternion(fore.quaternion);
+      c.position.y += ELBOW;
+      c.quaternion.copy(fore.quaternion).multiply(was[1]);
+    }
+  }
+
+  /**
+   * Zet een spulletje in de hand van een arm, gezien vanuit het lijf van de gast en niet vanuit de arm: zo staat een
+   * duim altijd recht omhoog en kijkt het scherm van de telefoon altijd naar het gezicht, hoe de arm ook gebogen is.
+   * (rx, ry, rz): hoe het ding gedraaid is; (x, y, z): hoe ver van het midden van de hand (z is naar voren).
+   */
+  private inHand(m: THREE.Object3D, i: 0 | 1, rx: number, ry: number, rz: number, x = 0, y = 0, z = 0): void {
+    const fore = this.pokeGear().fore[i];
+    // van het lijf naar de onderarm: de draaiing van de arm en de elleboog terug
+    PROP_Q.copy(this.limbs[2 + i].quaternion).multiply(fore.quaternion).invert();
+    m.position.set(0, HAND, 0).add(PROP_V.set(x, y, z).applyQuaternion(PROP_Q));
+    m.quaternion.copy(PROP_Q).multiply(ARM_Q.setFromEuler(PROP_E.set(rx, ry, rz)));
+  }
+
+  /** De houding is voorbij: de armen en benen zijn weer gewoon, en de spulletjes zijn weg. */
+  private endPoke(): void {
+    this.poke = null;
+    const kit = this.pokeKit;
+    for (const i of [0, 1, 2, 3]) this.limbs[i].rotation.set(0, 0, 0);
+    this.limbs[2].geometry = this.limbs[3].geometry = ARM_GEO;
+    if (!kit) return;
+    for (const f of kit.fore) f.visible = false;
+    for (const m of kit.props.values()) m.visible = false;
+    // wat in de hand zat, hangt weer zoals het hing
+    for (const [c, [pos, quat]] of kit.held) {
+      c.position.copy(pos);
+      c.quaternion.copy(quat);
+    }
+    kit.held.clear();
+  }
+
+  /**
+   * De houding bij een aantikken in de loopstand (zie `poked`): over alles heen, en de gast kijkt de speler aan. Elke
+   * houding is een klein toneelstukje met een aanloop, het moment zelf en een uitloop; de armen buigen (zie `armTo`).
+   */
+  private posePoke(dt: number, _right: THREE.Object3D, _left: THREE.Object3D, head: THREE.Object3D): void {
     const pk = this.poke!;
     pk.t += dt;
-    if (pk.t >= pk.dur || !this.afoot) {
-      this.poke = null;
-      return;
-    }
+    if (pk.t >= pk.dur || !this.afoot) return this.endPoke();
     const t = pk.t, u = t / pk.dur, ease = Math.min(1, t * 4, (pk.dur - t) * 4);
     const face = Math.atan2(pk.fx - this.gx, pk.fy - this.gy), d = Math.atan2(Math.sin(face - this.heading), Math.cos(face - this.heading));
     this.twist = d * ease;
-    right.rotation.z = left.rotation.z = 0;
+    const kit = this.pokeGear(), [legA, legB] = this.limbs, skin = (this.limbs[2].material as Partial<ToneMaterial>).second ?? 0xf2c49b;
+    for (const m of kit.props.values()) m.visible = false;
+    legA.rotation.set(0, 0, 0);
+    legB.rotation.set(0, 0, 0);
+    // van 0 naar 1 tussen twee momenten, zacht
+    const ramp = (a: number, b: number): number => {
+      const k = Math.max(0, Math.min(1, (u - a) / (b - a)));
+      return k * k * (3 - 2 * k);
+    };
+    // eerst hangen de armen gewoon; elke houding zet ze daarna zelf
+    this.armTo(0, 0.08, 0.6);
+    this.armTo(1, 0.08, 0.6);
     switch (pk.kind) {
       case 'dance': {
-        // armen om de beurt omhoog, heupen heen en weer, een draaitje en kleine sprongetjes
-        const b = Math.sin(t * 8);
-        right.rotation.x = -2.5 + b * 0.5;
-        left.rotation.x = -2.5 - b * 0.5;
-        right.rotation.z = -0.3;
-        left.rotation.z = 0.3;
-        this.tilt = b * 0.12;
-        this.hop = Math.abs(b) * 0.04;
-        this.twist += Math.sin(t * 4) * 0.4;
-        head.rotation.z = b * 0.15;
-        this.limbs[0].rotation.x = Math.max(0, b) * -0.5;
-        this.limbs[1].rotation.x = Math.max(0, -b) * -0.5;
+        // drie stukjes: stappen met wiegende heupen en pompende armen, een draai met de armen omhoog, en een
+        // discopasje (om en om een arm schuin de lucht in) met een tadaa aan het eind
+        const b = Math.sin(t * 9), part = Math.min(2, Math.floor(u * 3)), q = u * 3 - part;
+        this.hop = Math.abs(b) * 0.035;
+        if (part === 0) {
+          this.tilt = b * 0.14;
+          this.armTo(0, 0.7 + b * 0.35, 0.5, 1.5 - b * 0.4, -0.3);
+          this.armTo(1, 0.7 - b * 0.35, 0.5, 1.5 + b * 0.4, -0.3);
+          legA.rotation.set(Math.max(0, b) * -0.55, 0, Math.max(0, b) * 0.25);
+          legB.rotation.set(Math.max(0, -b) * -0.55, 0, Math.max(0, -b) * -0.25);
+          head.rotation.z = -b * 0.18;
+        } else if (part === 1) {
+          const turn = q * q * (3 - 2 * q);
+          this.twist += turn * Math.PI * 2;
+          this.hop = Math.sin(q * Math.PI) * 0.07;
+          this.armTo(0, 2.75, 1.0, 0.25 + Math.sin(t * 14) * 0.2);
+          this.armTo(1, 2.75, 1.0, 0.25 - Math.sin(t * 14) * 0.2);
+          legB.rotation.x = Math.sin(q * Math.PI) * 0.55;
+        } else {
+          const up = b > 0 ? 0 : 1, end = ramp(0.9, 0.97);
+          this.tilt = (up ? -0.1 : 0.1) * (1 - end);
+          this.armTo(up as 0 | 1, 2.5 - end * 0.9, 1.1, 0.1);
+          this.armTo((1 - up) as 0 | 1, 0.75 + end * 0.85, 1.1 + end * 0.2, 1.9 - end * 1.8, -0.9 + end * 0.9);
+          (up ? legA : legB).rotation.x = -0.45 * (1 - end);
+          head.rotation.set(-0.1, (up ? -0.35 : 0.35) * (1 - end), 0);
+          this.lean = 0.12 * end;
+        }
         break;
       }
-      case 'jump':
-        // twee keer hoog springen met de armen in de lucht
-        this.hop = Math.abs(Math.sin(u * Math.PI * 2)) * 0.16;
-        right.rotation.x = left.rotation.x = -2.9;
+      case 'jump': {
+        // twee sprongen: eerst door de knieën met de armen naar achteren, dan een ster (armen en benen wijd), en nog
+        // een kleinere sprong met de knieën omhoog
+        const first = u < 0.55, p = first ? u / 0.55 : (u - 0.55) / 0.45, squat = Math.max(0, 1 - Math.abs(p - 0.12) / 0.12), air = Math.max(0, Math.sin(((p - 0.24) / 0.76) * Math.PI));
+        this.hop = air * (first ? 0.2 : 0.12);
+        this.lean = 0.22 * squat;
+        if (first) {
+          this.armTo(0, -0.7 * squat + 2.4 * air, 1.2, 0.2);
+          this.armTo(1, -0.7 * squat + 2.4 * air, 1.2, 0.2);
+          legA.rotation.z = 0.5 * air;
+          legB.rotation.z = -0.5 * air;
+        } else {
+          this.armTo(0, -0.5 * squat + 2.9 * air, 0.4, 0.3);
+          this.armTo(1, -0.5 * squat + 2.9 * air, 0.4, 0.3);
+          legA.rotation.x = legB.rotation.x = -0.9 * air;
+        }
+        head.rotation.x = 0.2 * squat - 0.25 * air;
         break;
+      }
       case 'spin': {
-        // een pirouette met de armen wijd
-        const p = Math.min(1, u * 1.25);
-        this.twist += p * p * (3 - 2 * p) * Math.PI * 2;
-        right.rotation.x = left.rotation.x = -1.5;
-        right.rotation.z = -1.1;
-        left.rotation.z = 1.1;
-        this.hop = Math.sin(p * Math.PI) * 0.03;
+        // een pirouette: de armen wijd, tijdens het draaien tegen de borst getrokken en op de tenen, en aan het eind
+        // open met één arm omhoog en een been naar achteren
+        const p = ramp(0.08, 0.78), open = 1 - Math.sin(Math.min(1, u / 0.78) * Math.PI), end = ramp(0.78, 0.92);
+        this.twist += p * Math.PI * 4;
+        this.hop = Math.sin(Math.min(1, u / 0.78) * Math.PI) * 0.035 + end * 0.01;
+        this.armTo(0, 1.5 + end * 1.2, 1.5 * open + 0.15, 2.2 * (1 - open), -1.2 * (1 - open));
+        this.armTo(1, 1.5 - end * 0.2, 1.5 * open + 0.15, 2.2 * (1 - open), -1.2 * (1 - open));
+        legB.rotation.x = 0.6 * end + 0.25 * (1 - open) * (1 - end);
+        head.rotation.x = -0.15 * end;
+        this.tilt = 0.06 * end;
         break;
       }
-      case 'laugh':
-        // lachen: schuddende schouders, handen op de buik
-        this.hop = Math.abs(Math.sin(t * 12)) * 0.025;
-        head.rotation.x = -0.2 + Math.sin(t * 12) * 0.1;
-        right.rotation.x = left.rotation.x = -0.9;
-        right.rotation.z = 0.5;
-        left.rotation.z = -0.5;
+      case 'laugh': {
+        // een buiklach: eerst achterover met het hoofd in de nek, dan dubbelklappen met de handen op de buik en
+        // schuddende schouders, en aan het eind een klap op de knie
+        const shake = Math.sin(t * 16), fold = ramp(0.25, 0.5) * (1 - ramp(0.85, 1)), back = ramp(0, 0.15) * (1 - ramp(0.2, 0.4)), slap = Math.max(0, 1 - Math.abs(u - 0.78) / 0.06);
+        this.hop = Math.abs(shake) * 0.022;
+        this.lean = -0.16 * back + 0.34 * fold;
+        head.rotation.x = -0.4 * back + 0.25 * fold + shake * 0.07;
+        this.armTo(0, 0.75 + fold * 0.2, 0.35, 1.75, -1.0);
+        this.armTo(1, 0.75 + fold * 0.2 + slap * 0.5, 0.35 + slap * 0.3, 1.75 - slap * 1.3, -1.0 + slap * 0.8);
         break;
+      }
       case 'five': {
-        // de hand omhoog naar de speler, klap, en dan blij
-        const slap = u > 0.4 && u < 0.55 ? Math.sin(((u - 0.4) / 0.15) * Math.PI) : 0;
-        right.rotation.x = -2.35 + slap * 0.35;
-        right.rotation.z = -0.15;
-        this.lean = 0.12 * slap;
-        if (u > 0.6) this.hop = Math.abs(Math.sin(t * 10)) * 0.05;
+        // een high five: de hand ver naar achteren en omhoog, uithalen naar de speler, klap (met een ster), en daarna
+        // een sprongetje met een gebalde vuist
+        const wind = ramp(0, 0.3) * (1 - ramp(0.3, 0.45)), hit = Math.max(0, 1 - Math.abs(u - 0.47) / 0.07), after = ramp(0.6, 0.72) * (1 - ramp(0.92, 1));
+        this.lean = -0.1 * wind + 0.2 * hit;
+        this.armTo(0, 2.35 + wind * 0.5 - hit * 0.55 - after * 1.3, 0.25 + wind * 0.5, 0.25 + wind * 0.5 + after * 1.7, 0);
+        this.armTo(1, 0.2 + wind * 0.3, 0.9, 0.5);
+        if (hit > 0) {
+          const star = this.pokeProp('star', kit.fore[0], () => item('pokestar', starBurst));
+          this.inHand(star, 0, 0, 0, t * 9, 0, 0.01, 0.045);
+          star.scale.setScalar(0.25 + hit * 1.1);
+        }
+        if (after > 0) this.hop = Math.abs(Math.sin(t * 11)) * 0.06 * after;
+        head.rotation.x = -0.12 * after;
         break;
       }
       case 'clap': {
-        const c = Math.abs(Math.sin(t * 10)) * 0.5;
-        right.rotation.x = left.rotation.x = -1.25;
-        right.rotation.z = -c;
-        left.rotation.z = c;
-        head.rotation.x = -0.1;
+        // klappen: de handen voor de borst tegen elkaar, met een veertje in de knieën en een knikkend hoofd
+        const c = Math.abs(Math.sin(t * 11)), bob = Math.abs(Math.sin(t * 5.5));
+        this.hop = bob * 0.025;
+        this.armTo(0, 0.95, 0.55 - c * 0.5, 1.35, -0.35 - c * 0.5);
+        this.armTo(1, 0.95, 0.55 - c * 0.5, 1.35, -0.35 - c * 0.5);
+        head.rotation.set(-0.08 + bob * 0.1, 0, Math.sin(t * 2.7) * 0.12);
+        this.tilt = Math.sin(t * 2.7) * 0.05;
         break;
       }
       case 'bow': {
-        // diep buigen, een hand op de buik
-        const b = Math.sin(u * Math.PI);
-        this.lean = 0.5 * b;
-        right.rotation.x = -0.9 * b;
-        right.rotation.z = 0.7 * b;
-        head.rotation.x = 0.25 * b;
+        // een sierlijke buiging: een arm zwiert opzij en komt voor de buik, de andere gaat achter de rug, een voet
+        // naar achteren, diep voorover en weer omhoog met de armen open
+        const down = Math.sin(Math.min(1, u / 0.8) * Math.PI), sweep = ramp(0, 0.25), open = ramp(0.8, 0.95);
+        this.lean = 0.62 * down;
+        head.rotation.x = 0.3 * down - 0.1 * open;
+        this.armTo(0, 1.4 * (1 - sweep) * (1 - open) + 0.75 * sweep + open * 0.55, 1.5 * (1 - sweep) + 0.2 + open * 0.9, 1.7 * sweep * (1 - open), -1.0 * sweep * (1 - open));
+        this.armTo(1, -0.55 * down + open * 0.55, 0.7 + open * 0.4, 1.3 * down, -0.4);
+        legB.rotation.x = 0.42 * down;
         break;
       }
-      case 'wave':
-        // met twee handen zwaaien
-        right.rotation.x = left.rotation.x = -2.7;
-        right.rotation.z = Math.sin(t * 9) * 0.45;
-        left.rotation.z = -Math.sin(t * 9) * 0.45;
+      case 'wave': {
+        // met twee handen zwaaien, hoog boven het hoofd: de onderarmen wuiven, op de tenen, het hoofd wiegt mee
+        const w = Math.sin(t * 10);
+        this.hop = 0.015 + Math.abs(Math.sin(t * 5)) * 0.02;
+        this.armTo(0, 2.55, 0.9, 0.45 + w * 0.4, 1.2 + w * 0.5);
+        this.armTo(1, 2.55, 0.9, 0.45 - w * 0.4, 1.2 - w * 0.5);
+        head.rotation.z = Math.sin(t * 5) * 0.14;
+        this.tilt = Math.sin(t * 5) * 0.04;
         break;
-      case 'selfie':
-        // de telefoon voor je uit, een beetje schuin, en lachen naar de camera
-        right.rotation.x = -2.0;
-        right.rotation.z = 0.55;
-        head.rotation.y = 0.3;
-        head.rotation.z = -0.15;
-        this.tilt = -0.06;
+      }
+      case 'selfie': {
+        // een selfie: de telefoon omhoog voor je uit, schuin naar de telefoon leunen met de andere hand in de zij,
+        // flits, en dan de telefoon naar je toe om de foto te bekijken en tevreden knikken
+        const up = ramp(0, 0.2), look = ramp(0.62, 0.78), flash = Math.max(0, 1 - Math.abs(u - 0.47) / 0.05);
+        this.armTo(0, (1.9 - look * 0.75) * up, 0.4, (0.85 + look * 0.9) * up, -0.25);
+        this.armTo(1, 0.55 * up, 1.2, 1.9 * up, -1.35);
+        head.rotation.set(look * 0.3 + Math.sin(t * 9) * 0.06 * look, 0.28 * (1 - look) * up, -0.2 * (1 - look) * up);
+        this.tilt = -0.08 * up * (1 - look);
+        this.hop = flash * 0.03;
+        const phone = this.pokeProp('phone', kit.fore[0], () => item('pokephone', phoneGeo));
+        // het scherm kijkt naar het gezicht (van voren zie je het hoesje met de lens); bij het bekijken kantelt het naar boven
+        this.inHand(phone, 0, 0.25 - look * 0.9, Math.PI + 0.25 * (1 - look), 0, 0, 0.035, 0.012);
+        if (flash > 0) {
+          const f = this.pokeProp('flash', phone, () => item('pokeflash', flashGeo));
+          f.position.set(0.012, 0.03, -0.014);
+          f.rotation.z = t * 4;
+          f.scale.setScalar(0.2 + flash * 1.2);
+        }
         break;
-      case 'thumbs':
-        // duim omhoog en knikken
-        right.rotation.x = -1.6;
-        right.rotation.z = -0.25;
-        head.rotation.x = Math.sin(t * 6) * 0.12;
+      }
+      case 'thumbs': {
+        // duim omhoog: de vuist naar voren met de duim recht omhoog, een stevig duwtje erbij, knikken, en dan de
+        // tweede duim erbij
+        const up = ramp(0, 0.18), punch = Math.max(0, 1 - Math.abs(u - 0.3) / 0.08), both = ramp(0.5, 0.65);
+        this.armTo(0, (1.25 + punch * 0.2) * up, 0.25, (0.75 - punch * 0.45) * up, 0);
+        this.armTo(1, 0.5 * up * (1 - both) + 1.25 * both, 1.2 * (1 - both) + 0.25, 1.9 * (1 - both) * up + 0.75 * both, -1.3 * (1 - both));
+        this.lean = 0.06 * punch;
+        head.rotation.x = Math.sin(t * 7) * 0.12 * up;
+        this.hop = Math.abs(Math.sin(t * 9)) * 0.02 * both;
+        for (const i of both > 0.5 ? [0, 1] : [0]) {
+          const thumb = this.pokeProp(`thumb${i}`, kit.fore[i], () => new THREE.Mesh(THUMB_GEO, mat(skin)));
+          this.inHand(thumb, i as 0 | 1, 0, 0, 0, 0, 0.036, 0);
+        }
         break;
-      case 'flex':
-        // spierballen: allebei de armen opzij en gebogen, en een beetje stoer wiebelen
-        right.rotation.x = left.rotation.x = -1.6;
-        right.rotation.z = -1.0 - Math.sin(t * 7) * 0.12;
-        left.rotation.z = 1.0 + Math.sin(t * 7) * 0.12;
-        this.lean = -0.06;
-        this.hop = Math.abs(Math.sin(t * 7)) * 0.015;
+      }
+      case 'flex': {
+        // spierballen: de armen opzij met de vuisten omhoog, twee keer aanspannen (de spierbal zwelt op), borst
+        // vooruit, en naar links en rechts kijken hoe sterk hij is
+        const up = ramp(0, 0.2), squeeze = Math.max(0, Math.sin(u * Math.PI * 4 - 0.6)) * up;
+        this.lean = -0.08 * up;
+        this.hop = squeeze * 0.012;
+        head.rotation.set(-0.08, Math.sin(u * Math.PI * 2) * 0.55 * up, 0);
+        for (const i of [0, 1] as const) {
+          this.armTo(i, 1.45 * up, 1.45, (1.75 + squeeze * 0.35) * up, 1.57);
+          const bulge = this.pokeProp(`bulge${i}`, this.limbs[2 + i], () => new THREE.Mesh(BULGE_GEO, this.limbs[2].material));
+          bulge.position.set(0, -0.055, 0);
+          bulge.scale.setScalar(0.6 * up + squeeze * 0.75);
+        }
         break;
-      case 'talk':
-        // kletsen: met een hand gebaren, het hoofd beweegt mee
-        right.rotation.x = -1.0 + Math.sin(t * 5) * 0.3;
-        right.rotation.z = Math.sin(t * 3) * 0.2;
-        head.rotation.x = Math.sin(t * 7) * 0.08;
-        head.rotation.z = Math.sin(t * 3) * 0.1;
+      }
+      case 'talk': {
+        // kletsen: om en om een hand die uitlegt (de palm omhoog), knikken, van het ene been op het andere, en
+        // halverwege even de schouders ophalen
+        const a = Math.sin(t * 4.2), shrug = Math.max(0, 1 - Math.abs(u - 0.55) / 0.1);
+        this.tilt = a * 0.05;
+        this.hop = shrug * 0.02;
+        this.armTo(0, 0.7 + Math.max(0, a) * 0.45 + shrug * 0.3, 0.45 + shrug * 0.5, 1.45 - Math.max(0, a) * 0.5, 0.2 + shrug * 0.6);
+        this.armTo(1, 0.55 + Math.max(0, -a) * 0.5 + shrug * 0.45, 0.45 + shrug * 0.5, 1.5 - Math.max(0, -a) * 0.5, 0.2 + shrug * 0.6);
+        head.rotation.set(Math.sin(t * 8) * 0.07, a * 0.12, Math.sin(t * 2.6) * 0.1 + shrug * 0.12);
         break;
+      }
     }
+    // in een rolstoel of achter een kinderwagen blijft het lijf recht en op de grond (anders kantelt de stoel of de
+    // wagen mee): alleen de armen en het hoofd doen de houding
+    if (this.wheels) this.lean = this.tilt = this.hop = 0;
   }
 
   /** Instappen in het treintje, op plek `seat`: met een stapje van het perron de wagon in. */

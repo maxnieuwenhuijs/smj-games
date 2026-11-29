@@ -45,13 +45,16 @@ Bij de spelletjes zelf (`animalplay.ts`):
 
 Twaalf houdingen in `posePoke()` in `people.ts` als je een gast aantikt in de loopstand: dansen, springen, pirouette, lachen, high five, klappen, buigen, met twee handen zwaaien, selfie, duim omhoog, spierballen en kletsen. Het zijn alleen draaiingen van armen, benen, hoofd en lijf.
 
-| Wat mooier kan | |
-|---|---|
-| Selfie | Een telefoontje in de hand en een flits |
-| High five | Een klap-sterretje op het moment van de klap |
-| Dansen | Voeten die echt stappen, heupen, af en toe een draai |
-| Kletsen | Een praatwolkje met een plaatje van waar hij het over heeft |
-| Duim omhoog en spierballen | Nu bijna hetzelfde als zwaaien: een eigen handvorm |
+**Sinds de ronde 'mooier maken' (29 november):** alle twaalf zijn opnieuw gemaakt als een klein toneelstukje met een aanloop, het moment zelf en een uitloop. De armen buigen nu bij de elleboog: tijdens een houding is de arm een bovenarm met een losse onderarm (`UPPER_GEO`, `FORE_GEO` en `armTo()` in `people.ts`), daarna weer de gewone arm. Wat een gast al vasthoudt (een ijsje, een ballon) gaat mee met zijn hand. In een rolstoel of achter een kinderwagen doen alleen de armen en het hoofd mee.
+
+| Houding | Wat mooier kon | Stand |
+|---|---|---|
+| Selfie | Een telefoontje in de hand en een flits | **Mooi gemaakt** (29 november): een telefoon in een rood hoesje gaat omhoog, de gast leunt ernaartoe met de andere hand in de zij, er is een witte flits, en daarna bekijkt hij knikkend de foto. |
+| High five | Een klap-sterretje op het moment van de klap | **Mooi gemaakt** (29 november): uithalen van ver achter, een gele ster op het moment van de klap, en een sprongetje met een gebalde vuist erna. |
+| Dansen | Voeten die echt stappen, heupen, af en toe een draai | **Mooi gemaakt** (29 november): drie stukjes: stappen met wiegende heupen en pompende armen, een hele draai met de armen omhoog, en een discopasje dat eindigt met de armen wijd. |
+| Kletsen | Een praatwolkje met een plaatje van waar hij het over heeft | **Mooi gemaakt** (29 november): handen die om en om iets uitleggen, knikken en halverwege de schouders ophalen; erboven een praatwolkje met een plaatje (zijn lievelingsdier, een ijsje of de zon) en het zinnetje eronder (`.float.talk` in `style.css`). |
+| Duim omhoog en spierballen | Nu bijna hetzelfde als zwaaien: een eigen handvorm | **Mooi gemaakt** (29 november): een echte duim op de vuist, met een duwtje naar voren en daarna de tweede duim erbij. Bij spierballen de armen opzij met de vuisten omhoog en een spierbal die twee keer opzwelt, terwijl hij trots naar links en rechts kijkt. |
+| Springen, pirouette, lachen, klappen, buigen en zwaaien | Stonden niet apart in de lijst | **Mooi gemaakt** (29 november): een stersprong en daarna een sprong met de knieen omhoog; een pirouette met de armen tegen de borst die eindigt op een been; een buiklach met een klap op de knie; klappen met de handen echt tegen elkaar; een zwierige buiging met een arm voor de buik en een voet naar achteren; zwaaien met wuivende onderarmen. |
 
 ## 4. De loopstand zelf
 

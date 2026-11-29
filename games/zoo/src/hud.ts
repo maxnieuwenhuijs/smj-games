@@ -552,12 +552,12 @@ export class Hud {
   }
 
   /** Plaatje of woord dat even omhoog zweeft. */
-  float(html: string, x: number, y: number, cls = ''): void {
+  float(html: string, x: number, y: number, cls = '', ms = 1200): void {
     const f = el('div', `float ${cls}`, html);
     f.style.left = `${x}px`;
     f.style.top = `${y}px`;
     this.layer.append(f);
-    setTimeout(() => f.remove(), 1200);
+    setTimeout(() => f.remove(), ms);
   }
 
   // ------------------------------------------------------------ het wijzende handje

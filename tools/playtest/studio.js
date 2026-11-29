@@ -235,3 +235,94 @@ export const S = {
     });
   },
 };
+
+/**
+ * Gasten op een rij, om hun houdingen na te kijken (zie posePoke in people.ts). Ze staan op een pad (naast een pad
+ * haalt het spel een gast weg): standaard op het dwarspad van het testpark, bij (22,5 en 26,5).
+ *
+ *   await S.guests(4);            // vier gasten die nu rondlopen komen op een rij staan, met hun neus naar de camera
+ *   S.pokeAll('selfie');          // ze doen allemaal hetzelfde, alsof je ze aantikt in de loopstand
+ */
+Object.assign(S, {
+  people: [],
+  guestRow: [22.5, 26.5],
+
+  async guests(n = 4, gap = 0.62, dist = 1.8) {
+    const g = z();
+    this.calm();
+    if (!g.walk.on) {
+      g.walk.set(true);
+      if (this.frozen) await this.step(2);
+      else await new Promise(r => setTimeout(r, 3600));
+    }
+    this.people = g.guests.guests.filter(p => p.afoot && !p.gone && !p.riding && !p.wheels).slice(0, n);
+    this.gapPeople = gap;
+    this.standPeople();
+    this.camPeople(dist);
+    return this.people.map(p => (p.child ? 'kind' : 'groot'));
+  },
+
+  /**
+   * Een rij van zelfgemaakte gasten in plaats van wie er toevallig rondloopt: per gast een lijstje opties, bv.
+   * `{ wheels: 'chair' }`, `{ wheels: 'pram' }`, `{ child: true }`, of `{ treat: true }` voor een gast met een ijsje.
+   * Alle andere gasten gaan weg uit het park (alleen in een testpark doen).
+   */
+  async makePeople(list, gap = 0.75, dist = 1.5) {
+    const g = z(), gm = g.guests, [x, y] = this.guestRow;
+    this.calm();
+    if (!g.walk.on) {
+      g.walk.set(true);
+      if (this.frozen) await this.step(2);
+      else await new Promise(r => setTimeout(r, 3600));
+    }
+    for (const p of gm.guests) p.mesh.removeFromParent();
+    gm.guests = [];
+    gm.spawnIn = 1e9;
+    const tile = Math.floor(y) * g.grid.w + Math.floor(x);
+    this.people = list.map(o => {
+      const p = gm.make(o, tile);
+      g.view.scene.add(p.mesh);
+      if (o.treat) {
+        p.ask = 'icecream';
+        p.freshIceCream();
+        p.eating = 60;
+      }
+      return p;
+    });
+    this.gapPeople = gap;
+    this.standPeople();
+    this.camPeople(dist);
+    return this.people.length;
+  },
+
+  /** De camera voor de rij gasten: zo ver ervoor, zo ver opzij, en hoe ver omlaag hij kijkt. */
+  camPeople(dist = 1.8, side = 0, pitch = -0.1) {
+    const w = z().walk, [x, y] = this.guestRow;
+    w.gx = x + side;
+    w.gy = y + dist;
+    w.yaw = Math.atan2(x - w.gx, y - w.gy);
+    w.pitch = pitch;
+  },
+
+  /** De gasten terug op hun plek in de rij, stil, met hun neus naar de camera. */
+  standPeople(turn = 0) {
+    const [x, y] = this.guestRow, n = this.people.length;
+    this.people.forEach((p, i) => {
+      p.gx = x + (i - (n - 1) / 2) * this.gapPeople;
+      p.gy = y;
+      p.heading = turn;
+      p.stall = 30;
+      p.route = [];
+    });
+  },
+
+  /** Alle gasten in de rij doen deze houding (een GuestPoke), alsof de speler voor ze staat. */
+  pokeAll(kind, seconds) {
+    const w = z().walk;
+    this.standPeople();
+    for (const p of this.people) {
+      p.poke = { kind, t: 0, dur: seconds ?? 3, fx: w.gx, fy: w.gy };
+      p.stall = 30;
+    }
+  },
+});
