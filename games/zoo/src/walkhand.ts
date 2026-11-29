@@ -12,7 +12,9 @@ import { PRODUCTS } from './data';
 import { makeHeld } from './people';
 import type { FacePaint } from './guestfun';
 import type { View } from './view';
+import { Arm } from './arms';
 import { touchy } from './walkmode';
+import { clearer, inHand } from './walktool';
 
 /** Wat de hand van het spel nodig heeft. */
 export interface HandHost {
@@ -44,9 +46,11 @@ const USE_SOUND: Record<HeldUse, [string, number]> = {
   bite: ['guest.bite', 0.6], lick: ['guest.yum', 0.6], sip: ['guest.slurp', 0.6], wear: ['chime', 0.4], tug: ['ride.boing', 0.3], hug: ['heart', 0.5],
 };
 const CRUMB_GEO = new THREE.BoxGeometry(0.006, 0.006, 0.006);
-/** Je hand: een vuistje dat het ding vasthoudt, net onder in beeld. */
-const FIST_GEO = new THREE.BoxGeometry(0.05, 0.045, 0.05).translate(0, -0.03, 0);
-const FIST_MAT = new THREE.MeshStandardMaterial({ color: 0xf2c49b, roughness: 0.9 });
+/**
+ * Je hand om wat je vasthoudt: een vuist met de duim boven, net onder het ding. Het hoorntje, de beker of het stokje
+ * loopt door de kromming van je vingers: zo ver staat het midden van je hand daarvandaan.
+ */
+const FIST_AT: [number, number, number] = [0.021, -0.036, 0.035];
 const crumbMats = new Map<number, THREE.MeshBasicMaterial>();
 const crumbMat = (color: number): THREE.MeshBasicMaterial => {
   let m = crumbMats.get(color);
@@ -78,7 +82,9 @@ export class WalkHand {
   /** Hangt aan de loopcamera: alles hierin staat vast in beeld. */
   private root = new THREE.Group();
   private model: THREE.Group | null = null;
-  private fist = new THREE.Mesh(FIST_GEO, FIST_MAT);
+  /** Je arm: de hand zit in `fist` (dat meebeweegt met wat je vasthoudt), de mouw komt uit de hoek van het beeld. */
+  private fist = new THREE.Group();
+  private arm = new Arm('wand');
   /** Wat je hand nu doet, en hoe lang al (tellen). */
   private act: { use: HeldUse; t: number; gone: boolean; from: number; to: number; chomps: number } | null = null;
   /** Over zoveel tellen neem je vanzelf het volgende hapje; en zo lang kauw je nog na. */
@@ -110,8 +116,12 @@ export class WalkHand {
     ui.append(this.pick, this.useBtn);
     this.root.visible = false;
     this.fist.visible = false;
-    onTop(this.fist);
-    this.root.add(this.fist);
+    this.arm.hand.position.set(...FIST_AT);
+    this.arm.attach(this.fist, this.root);
+    // (het dingetje dat de diepte wist, blijft zoals het is: dat moet net voor de hand aan de beurt zijn)
+    inHand(this.fist);
+    inHand(this.arm.sleeve);
+    this.root.add(clearer(), this.fist);
   }
 
   /** Is het rijtje om te kiezen open? */
@@ -181,18 +191,24 @@ export class WalkHand {
     this.held = h;
     this.act = null;
     this.model = makeHeld(SHOP_OF[h.kind], product);
-    onTop(this.model);
+    inHand(this.model);
     this.root.add(this.model);
     this.autoIn = HELD.first;
     this.place(0, 0);
     this.useBtn.innerHTML = this.host.pic(product);
   }
 
-  /** Gooi weg wat je vasthoudt (bij een prullenbak). Geeft terug of je iets had. */
-  toss(): boolean {
-    if (!this.held) return false;
+  /**
+   * Gooi weg wat je vasthoudt (bij een prullenbak). Geeft het ding zelf terug, zoals het in je hand hing: wie het
+   * krijgt, laat het in de bak vliegen en ruimt het daarna op (zie WalkFx.fling). Null: je had niets.
+   */
+  toss(): THREE.Object3D | null {
+    const m = this.model;
+    if (!this.held || !m) return null;
+    this.model = null;
+    this.fist.visible = this.arm.hand.visible = this.arm.sleeve.visible = false;
     this.drop();
-    return true;
+    return m;
   }
 
   /** Tik op het scherm (niet op een dier, gast of kraam): gebruik wat je vasthoudt. Geeft terug of er iets gebeurde. */
@@ -326,10 +342,11 @@ export class WalkHand {
     m.position.set(x, y, z);
     m.rotation.set(tilt, -0.35, roll);
     m.scale.set(size * sx, size * sy, size * sx);
-    // het vuistje houdt het onderaan vast; een hoed gaat zonder hand je hoofd op
-    this.fist.visible = a?.use !== 'wear';
+    // je hand houdt het onderaan vast; een hoed gaat zonder hand je hoofd op
+    this.fist.visible = this.arm.hand.visible = a?.use !== 'wear';
     this.fist.position.set(x, y, z);
     this.fist.rotation.set(tilt, -0.35, roll);
+    this.arm.aim();
   }
 
   /** Klaar met een hapje, de hoed of een knuffel. Op: dan is je hand weer leeg. */
@@ -379,7 +396,7 @@ export class WalkHand {
   private dropModel(): void {
     if (this.model) this.root.remove(this.model);
     this.model = null;
-    this.fist.visible = false;
+    this.fist.visible = this.arm.hand.visible = this.arm.sleeve.visible = false;
   }
 
   /** Uit de loopstand: alles wat je vasthoudt of draagt wordt opgeruimd. */
@@ -401,24 +418,4 @@ export class WalkHand {
   worn(): string {
     return (this.hat ? icon(this.hat as IconId) : '') + (this.paint ? icon(`paint_${this.paint}` as IconId) : '');
   }
-}
-
-/**
- * Wat je in je hand hebt, wordt altijd vooraan getekend: ook als je vlak tegen een kraam of muur staat, steekt het er
- * niet in. Elk stukje krijgt een eigen kopie van zijn materiaal, zodat de gasten met hetzelfde ding gewoon blijven.
- */
-function onTop(obj: THREE.Object3D): void {
-  obj.traverse(o => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    const mats = (Array.isArray(m.material) ? m.material : [m.material]).map(x => {
-      const own = x.clone();
-      own.depthTest = false;
-      own.depthWrite = false;
-      return own;
-    });
-    m.material = Array.isArray(m.material) ? mats : mats[0];
-    m.renderOrder = 1000;
-    m.castShadow = false;
-  });
 }

@@ -37,6 +37,7 @@ import { MODEL_SCALE, hasSpecies, loadSpecies, modelReady, spawnModel, spawnStat
 import { ENTRANCE, GuestManager, Vendor, Worker, edgePose, edgeSides, shopCenter, shopTiles, type Guest, type GuestSave, type GuestWorld, type KeeperPoop, type KeeperTrough, type PetSpot, type ShopSpot, type VetJob, type WorkerRole, type WorkerWorld, type FixJob, type GuardJob } from './people';
 import { Jeep, SIGHT, setSink, type GuestCue, type GuestPoke, type GuestWish, type JeepRoute, type Sight } from './people';
 import { PEN, POKE_TIME } from './people';
+import { WalkFx } from './walkfx';
 import { CableCar, type TrainSeat } from './people';
 import { Clown } from './people';
 import { CLUES, FACE_PAINTS, PARADE, WAY, guessChoices, nearestTile, paintId, paradeLoop, paradeWait } from './guestfun';
@@ -54,7 +55,7 @@ import { BOOK_HEART, KID_MOMENT, KID_MOMENTS, SPLAT_MELT, momentReady, type KidM
 import { DAY_HOUR, EDGE_SHIFT, FENCE_TOP, View, toWorldX, toWorldZ, type FenceWobble, type ParkLight, type TroughMesh } from './view';
 import { CARE_ACTIONS, CATCH, DIRTY, DUST, HOSE, TREAT, dirtyMost, dustAfter, dustPace, dustSpecks, flightTime, isCare, muddyAfter, treatFor, treatReady, type CareAction, dusty } from './care';
 import { CareFx } from './carefx';
-import { WALK, type Box, type WalkGround } from './walk';
+import { WALK, type Body, type Box, type WalkGround } from './walk';
 import { AnimalPlay, type PlayHost } from './animalplay';
 import { WalkMode, tagHtml, type WalkTarget } from './walkmode';
 import { WalkHand } from './walkhand';
@@ -149,6 +150,8 @@ const BIRTH_FOR_GOAL: [number, number] = [50, 40];
 const PLAY_OFFER = 10;
 /** De loopstand: zo hoog zijn je ogen als je op een bankje zit. */
 const WALK_SIT_EYE = 0.42;
+/** Zo hoog staat het water in de vijver van de fontein: daar plonst het muntje van een wens in. */
+const WISH_WATER = 0.36;
 /** Hoeveel zinnetjes er zijn bij elke reactie van een gast in de loopstand (walk.guest.<soort>.<n>). */
 const WALK_GUEST_LINES: Record<GuestPoke, number> = { dance: 2, jump: 2, spin: 2, laugh: 2, five: 2, clap: 2, bow: 2, wave: 2, selfie: 2, thumbs: 2, flex: 2, talk: 3 };
 /** Om de zoveel seconden wordt er een dier ziek of ontsnapt er een; vaker als het level erom vraagt. */
@@ -800,6 +803,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private walkBoughtAt = -99;
   /** Het gereedschap in je handen in de loopstand: de bezem, de prikker, de voeremmer en de tuinslang (walktool.ts). */
   private walkTool!: WalkTool;
+  /** Wat je in de loopstand ziet gebeuren als je iets aantikt: een muntje, vlinders, iets wat in de bak vliegt (walkfx.ts). */
+  private walkFx!: WalkFx;
   /**
    * Het spoor (zie rails.ts). `crossLook`: per overweg welk soort pad eronder ligt. `railsKey`: het spoor en de haltes
    * van de laatste keer dat de routes zijn uitgezocht; `railsIn`: over zoveel tellen wordt er weer gekeken of er iets
@@ -874,6 +879,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       pic: id => this.productIcon(id),
     });
     this.walkTool = new WalkTool({ view: this.view, gait: () => this.walk.gait });
+    this.walkFx = new WalkFx(this.view);
+    // (het donkere vlak is er ook voor verstoppertje met een dier: dat moet er dus altijd zijn)
+    this.walkFade();
     addEventListener('pagehide', () => void this.save());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) void this.save();
@@ -7425,6 +7433,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       use: () => void this.hand.use(),
       key: (code: string) => this.hand.key(code),
       outIcon: () => icon('stepout'),
+      bodies: () => this.walkBodies(),
     };
   }
 
@@ -7452,6 +7461,39 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (let i = 0; i < this.grid.terrain.length; i++) if (this.grid.inBounds(...tileXY(i)) && free(i)) open.push(i);
     const any = nearestTile(open, cx, cy, Infinity, tileXY) ?? ENTRANCE;
     return [tileXY(any)[0] + 0.5, tileXY(any)[1] + 0.5, this.view.viewYaw];
+  }
+
+  /** De vier randen van de tegel waar je staat (steeds dezelfde vier dingen, zodat er per beeldje niets bij komt). */
+  private gateEdges: Edge[] = [{ o: 'h', x: 0, y: 0 }, { o: 'h', x: 0, y: 0 }, { o: 'v', x: 0, y: 0 }, { o: 'v', x: 0, y: 0 }];
+  /** Zit je in de loopstand op een bankje? Dan zie je je eigen benen (zie WalkFx.sit). */
+  private onBench = false;
+
+  /** In de loopstand: sta je vlak voor een poort, dan zwaait hij voor je open (van je af) en valt hij achter je weer dicht. */
+  private walkGates(): void {
+    const [gx, gy] = this.walk.at, x = Math.floor(gx), y = Math.floor(gy), es = this.gateEdges;
+    es[0].x = es[1].x = es[2].x = x;
+    es[0].y = es[2].y = es[3].y = y;
+    es[1].y = y + 1;
+    es[3].x = x + 1;
+    for (const e of es) {
+      if (!this.grid.inBounds(x, y) || this.grid.getEdge(e) !== 2) continue;
+      const across = e.o === 'h' ? gy - e.y : gx - e.x, along = e.o === 'h' ? gx - e.x - 0.5 : gy - e.y - 0.5;
+      if (Math.abs(across) > 0.62 || Math.abs(along) > 0.5) continue;
+      if (this.view.swingGate(e, across < 0 ? 1 : -1)) sfx('place', { volume: 0.3, rate: 1.5, every: 0.3 });
+    }
+  }
+
+  /**
+   * De dieren waar je in de loopstand omheen loopt: elk een rondje, zo dik als het dier ongeveer is. Het dier waar je
+   * mee speelt telt niet mee: dat komt juist naar je toe.
+   */
+  private walkBodies(): Body[] {
+    const [wx, wy] = this.walk.at, out: Body[] = [];
+    for (const a of this.animals) {
+      if (a.playing || Math.abs(a.px - wx) > 2 || Math.abs(a.py - wy) > 2) continue;
+      out.push([a.px, a.py, Math.max(0.16, Math.min(0.6, a.info.length * MODEL_SCALE * 0.32))]);
+    }
+    return out;
   }
 
   /**
@@ -7729,12 +7771,17 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const sides = [-0.2, 0.2].map(lx => [bx + lx * Math.cos(rot) - 0.02 * Math.sin(rot), by - lx * Math.sin(rot) - 0.02 * Math.cos(rot)] as const);
     const [sx, sy] = sides.sort((a, b) => Math.hypot(a[0] - wx, a[1] - wy) - Math.hypot(b[0] - wx, b[1] - wy))[0];
     const sat = this.walk.sit({
-      pose: () => (this.shops.includes(shop) ? [sx, sy, WALK_SIT_EYE, rot] : null),
+      // je leunt een beetje achterover (je kijkt wat omhoog), en je hoofd deint rustig mee
+      pose: () => (this.shops.includes(shop) ? [sx, sy, WALK_SIT_EYE, rot, 0.05 + Math.sin(this.clock * 0.9) * 0.012] : null),
       // opstaan: weer op de plek waar je stond voor je ging zitten
       exit: () => [wx, wy, rot],
       // (tik je een poepje of een voerbak aan, dan sta je vanzelf op)
       loose: true,
+      left: () => {
+        this.onBench = false;
+      },
     });
+    this.onBench = sat;
     if (sat) sfx('guest.aah', { volume: 0.6 });
   }
 
@@ -7744,17 +7791,24 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (this.clock - this.walkBoughtAt < 1.5) return;
     this.walkBoughtAt = this.clock;
     sfx('guest.sniff', { volume: 0.7 });
+    // je buigt voorover naar de bloemen, en er dwarrelen vlinders en bloemblaadjes op
+    this.walkFx.bow(1.5, 0.3, 0.2);
+    this.walkFx.flutter(bx, by, 0.3);
     this.floatAt(t('walk.smell'), bx, by, 0.9, 'word');
     this.floatAt(icon('heart'), bx, by, 0.6);
   }
 
-  /** In de prullenbak gooien wat je vasthoudt. */
+  /** In de prullenbak gooien wat je vasthoudt: het vliegt met een boog in de bak, en de bak veert ervan. */
   private walkToss(shop: ShopObj): void {
-    const [bx, by] = edgePose(shop);
-    if (!this.hand.toss()) return;
-    sfx('place', { volume: 0.6, rate: 0.8 });
-    this.floatAt(icon('sparkle'), bx, by, 0.7);
-    this.floatAt(t('walk.toss'), bx, by, 1, 'word');
+    const [bx, by] = edgePose(shop), thing = this.hand.toss();
+    if (!thing) return;
+    sfx('tap', { volume: 0.5, rate: 1.3 });
+    this.walkFx.fling(thing, [bx, by, 0.52], () => {
+      sfx('place', { volume: 0.6, rate: 0.8 });
+      if (this.shops.includes(shop)) this.pulse(shop.mesh, 0.14, 0.45);
+      this.floatAt(icon('sparkle'), bx, by, 0.7);
+      this.floatAt(t('walk.toss'), bx, by, 1, 'word');
+    });
   }
 
   /** Een muntje in de fontein gooien en een wens doen: een plons, een glinster en sterretjes. */
@@ -7763,10 +7817,15 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (this.clock - this.walkBoughtAt < 2) return;
     this.walkBoughtAt = this.clock;
     sfx('coin', { volume: 0.5 });
-    setTimeout(() => sfx('park.splash', { volume: 0.6 }), 450);
-    this.view.poof(cx, cy, 0.5, 1);
-    this.floatAt(icon('coin'), cx, cy, 0.9);
-    this.floatAt(t('walk.wish'), cx, cy, 1.4, 'word');
+    // het muntje valt tussen jou en het midden in het water: daar zie je het het best
+    const [wx, wy] = this.walk.at, d = Math.hypot(wx - cx, wy - cy) || 1, sx = cx + ((wx - cx) / d) * 0.72, sy = cy + ((wy - cy) / d) * 0.72;
+    this.walkFx.tossCoin([sx, sy, WISH_WATER], () => {
+      sfx('park.splash', { volume: 0.6 });
+      this.view.burst(sx, sy, WISH_WATER, 0xd6f1ff, 6);
+      this.walkFx.ripple(sx, sy, WISH_WATER, 0.42);
+      this.view.poof(cx, cy, 1.3, 1);
+      this.floatAt(t('walk.wish'), cx, cy, 1.4, 'word');
+    });
   }
 
   /**
@@ -7891,14 +7950,23 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     ox /= len;
     oy /= len;
     const inYaw = Math.atan2(-ox, -oy), outYaw = Math.atan2(ox, oy), start = performance.now() / 1000;
-    const fade = this.walkFade();
-    let peed = false, flushed = false;
+    const door = this.toiletDoor(), ease = (k: number): number => k * k * (3 - 2 * k);
+    let peed = false, flushed = false, shut = false, opened = false;
+    door.hidden = false;
     const sat = this.walk.sit({
       pose: () => {
         if (!this.shops.includes(shop)) return null;
         const t = performance.now() / 1000 - start;
-        // naar de deur lopen, binnen (donker), en weer naar buiten
-        fade.style.opacity = String(t < 0.6 ? 0 : t < 1 ? (t - 0.6) / 0.4 : t < 3.4 ? 1 : t < 3.8 ? 1 - (t - 3.4) / 0.4 : 0);
+        // naar de deur lopen, de deur zwaait achter je dicht (je staat binnen, bij een lampje), en hij gaat weer open
+        door.style.setProperty('--shut', (t < 0.6 ? 0 : t < 1 ? ease((t - 0.6) / 0.4) : t < 3.4 ? 1 : t < 3.8 ? 1 - ease((t - 3.4) / 0.4) : 0).toFixed(3));
+        if (t > 0.95 && !shut) {
+          shut = true;
+          sfx('place', { volume: 0.5, rate: 0.7 });
+        }
+        if (t > 3.4 && !opened) {
+          opened = true;
+          sfx('tap', { volume: 0.6, rate: 0.8 });
+        }
         if (t > 1.2 && !peed) {
           peed = true;
           sfx('toilet.pee', { volume: 0.6 });
@@ -7916,12 +7984,28 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       },
       exit: () => [dx + ox * 0.45, dy + oy * 0.45, outYaw],
       left: () => {
-        fade.style.opacity = '0';
+        door.hidden = true;
         sfx('guest.phew', { volume: 0.7 });
         this.floatAt(t('walk.phew'), dx + ox * 0.6, dy + oy * 0.6, 1, 'word');
       },
     });
-    if (!sat) fade.style.opacity = '0';
+    if (!sat) door.hidden = true;
+  }
+
+  /**
+   * De deur van de wc, van binnen gezien: een houten deur met een hartje erin die voor je dichtzwaait (hoe ver, zegt
+   * `--shut`, van 0 tot 1) en daarna weer open. Binnen is het schemerig, met een lampje boven je. Maakt hem één keer aan.
+   */
+  private toiletDoor(): HTMLElement {
+    let el = document.getElementById('walkdoor');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'walkdoor';
+      el.hidden = true;
+      el.innerHTML = '<div class="wd-leaf"><i class="wd-heart"></i><i class="wd-knob"></i></div><div class="wd-glow"></div>';
+      document.body.append(el);
+    }
+    return el;
   }
 
   /** Een zwart vlak over het beeld, om even 'binnen' te zijn (de wc). Maakt het één keer aan. */
@@ -8157,6 +8241,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (!on) {
       this.animalPlay?.stop();
       this.walkTool?.clear();
+      this.walkFx?.clear();
       return this.hand.clear();
     }
     this.hud.hideMenu();
@@ -9774,6 +9859,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     // het gereedschap in je handen: na de camera, zodat de punt precies op het ding in de wereld staat. Wat je van een
     // kraam vasthoudt, zakt zolang uit beeld.
     this.walkTool.update(dt, this.walk.on && this.view.walkDown);
+    this.walkFx.update(dt);
+    if (this.walk.on && this.view.walkDown) this.walkGates();
+    this.walkFx.sit(this.walk.on && this.view.walkDown && this.walk.seated && this.onBench, dt);
     this.hand.away = this.walkTool.shown;
     this.hand.update(dt, this.walk.on && this.view.walkDown, this.walk.at);
     this.updateNight();

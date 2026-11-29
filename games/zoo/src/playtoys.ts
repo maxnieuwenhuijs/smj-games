@@ -263,6 +263,24 @@ const HAND_GEOS: Partial<Record<HandPose, THREE.BufferGeometry>> = {};
 export function makeHand(pose: HandPose): THREE.Mesh {
   return new THREE.Mesh((HAND_GEOS[pose] ??= handGeo(pose)), SKIN_MAT);
 }
+
+const BARE_GEOS = new Map<string, THREE.BufferGeometry>();
+/**
+ * Alleen de hand, zonder mouw: voor een arm waarvan de mouw los beweegt (zie arms.ts). `turn`: hoe de hand gedraaid
+ * is, als dat anders moet dan de houding zelf zegt. Geeft ook het punt van de pols terug, gezien vanuit de hand.
+ */
+export function makeBareHand(pose: HandPose, turn?: [number, number, number]): { mesh: THREE.Mesh; wrist: THREE.Vector3 } {
+  const use = turn ?? HAND_POSES[pose].turn, key = `${pose}|${use.join(',')}`;
+  const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...use));
+  let geo = BARE_GEOS.get(key);
+  if (!geo) BARE_GEOS.set(key, (geo = merge(handParts(pose).map(g => g.applyMatrix4(m)))));
+  return { mesh: new THREE.Mesh(geo, SKIN_MAT), wrist: new THREE.Vector3(0, -0.002, 0.05).applyMatrix4(m) };
+}
+let SLEEVE_GEO: THREE.BufferGeometry | undefined;
+/** Alleen de mouw: hij begint op (0, 0, 0) bij de pols en loopt langs y de arm af. */
+export function makeSleeve(): THREE.Mesh {
+  return new THREE.Mesh((SLEEVE_GEO ??= merge(sleeveParts())), SKIN_MAT);
+}
 /** Huid en stof glimmen niet, maar zijn ook niet helemaal dof. */
 const SKIN_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 

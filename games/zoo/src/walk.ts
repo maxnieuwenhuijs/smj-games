@@ -103,6 +103,26 @@ function resolve(p: { x: number; y: number }, g: WalkGround, r: number): void {
   }
 }
 
+/** Iets ronds waar je omheen loopt (een dier): het midden op het raster en hoe dik het is. */
+export type Body = readonly [gx: number, gy: number, r: number];
+
+/**
+ * Om een dier loop je heen in plaats van erdoorheen: sta je op (x, y) dichter bij een dier dan zijn dikte plus
+ * `margin`, dan geeft dit het stukje (dx, dy) dat je van hem af moet om er net naast te staan. Bij meer dieren tegelijk
+ * telt het dier waar je het diepst in staat. Sta je precies in het midden, dan ga je naar het zuiden. Niets in de weg:
+ * [0, 0].
+ */
+export function stepAside(x: number, y: number, bodies: readonly Body[], margin = WALK.radius): [number, number] {
+  let out: [number, number] = [0, 0], deep = 0;
+  for (const [bx, by, r] of bodies) {
+    const d = Math.hypot(x - bx, y - by), need = r + margin - d;
+    if (need <= deep) continue;
+    deep = need;
+    out = d > 1e-6 ? [((x - bx) / d) * need, ((y - by) / d) * need] : [0, need];
+  }
+  return out;
+}
+
 /**
  * Eén stukje lopen: van (x, y) zo ver als (dx, dy), in kleine stapjes, zodat je nooit door een dun hek glipt. Loop je
  * schuin tegen een hek of muur, dan glijd je er langs in plaats van vast te zitten. Geeft de nieuwe plek.

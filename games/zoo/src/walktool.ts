@@ -5,9 +5,10 @@
 // voer valt uit de emmer in de bak. De regels en de bewegingen als getallen staan in tooluse.ts; wat er in het park
 // gebeurt (het poepje is weg, de bak is vol, het dier is schoon) staat in game.ts.
 import * as THREE from 'three';
+import { Arm } from './arms';
 import type { FoodId } from './data';
 import { POUR, SWEEP_TOUCH, TOOL, TOOL_SHOW, jabPose, pourPose, reachOut, sprayPose, sweepPose, type ToolKind } from './tooluse';
-import { foodPiece, toWorldX, toWorldZ, type View } from './view';
+import { MATTE_MAT, PAINT_MAT, boxAt, foodPiece, painted, pipe, roundBox, toWorldX, toWorldZ, turned, type View } from './view';
 
 type V3 = [number, number, number];
 
@@ -46,13 +47,19 @@ const HOLD = {
 /** De bezem: zo ver veegt hij opzij (tegels), zo hoog tilt hij op, en zo hoog is de borstel met het blok erop. */
 const SWEEP = { wide: 0.17, lift: 0.09, bow: 0.04, head: 0.1 };
 /** De prikker: zo hoog hangt de punt boven het afval voor hij prikt; waar je het afval laat zien; en waar je zak is. */
-const JAB = { hover: 0.2, show: [0.02, -0.15, -0.8] as V3, bag: [0.3, -0.45, -0.42] as V3 };
+const JAB = { hover: 0.2, show: [0.02, -0.15, -0.8] as V3, bag: [0.25, -0.2, -0.47] as V3 };
+/** De vuilniszak aan je zij (bij de prikker): waar hij hangt als hij in beeld is, en hoe ver hij daaronder wacht. */
+const BAG = { at: [0.25, -0.5, -0.47] as V3, down: 0.4 };
+/** Even bukken bij het werk: zo ver zakken je ogen en buig je naar voren (tegels). Met de slang sta je rechtop. */
+const BOW: Record<ToolKind, [dip: number, lean: number]> = { broom: [0.07, 0.06], picker: [0.09, 0.07], bucket: [0.06, 0.07], hose: [0, 0] };
+/** Zo hoog zijn de haren van de bezem (tot onder het blok). */
+const HAIR = 0.072;
 /**
  * De emmer: zo ver kantelt hij opzij (radialen; de opening naar links, zodat je het voer eruit ziet vallen) en een
  * beetje voorover, zo vaak valt er een stukje voer uit (per tel) en zo lang valt het.
  */
 const PAIL = { tilt: 1.9, forward: 0.35, rate: 13, fall: 0.42, gravity: 6 };
-const SKIN = 0xf2c49b;
+const WOOD = 0xc9975b, WOOD_DARK = 0xa87a43, STEEL = 0xaab3bd;
 
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 /**
@@ -66,18 +73,18 @@ function mat(color: number, roughness = 0.8, side: THREE.Side = THREE.FrontSide)
   return m;
 }
 /** Het voer in de emmer heeft zijn eigen geverfde materiaal: daar een kopie van die ook als laatste getekend wordt. */
-const painted = new Map<THREE.Material, THREE.Material>();
-function inHand(obj: THREE.Object3D): THREE.Object3D {
+const ownMats = new Map<THREE.Material, THREE.Material>();
+export function inHand(obj: THREE.Object3D): THREE.Object3D {
   obj.traverse(o => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     const own = (x: THREE.Material): THREE.Material => {
       if (x.transparent) return x;
-      let c = painted.get(x);
+      let c = ownMats.get(x);
       if (!c) {
         c = x.clone();
         c.transparent = true;
-        painted.set(x, c);
+        ownMats.set(x, c);
       }
       return c;
     };
@@ -91,118 +98,172 @@ const part = (geo: THREE.BufferGeometry, color: number, roughness = 0.8, side: T
 /** Een staaf langs z: van z = `from` (naar je toe) tot z = `to` (van je af). */
 const rod = (r0: number, r1: number, from: number, to: number, seg = 8): THREE.BufferGeometry =>
   new THREE.CylinderGeometry(r0, r1, Math.abs(from - to), seg).rotateX(Math.PI / 2).translate(0, 0, (from + to) / 2);
-/** Een vuistje om een steel: iets onder het midden, zodat de steel er bovenin doorheen loopt. */
-const fist = (z: number, turn = 0): THREE.Mesh => {
-  const m = part(new THREE.BoxGeometry(0.05, 0.046, 0.056).translate(0, -0.006, 0), SKIN, 0.9);
-  m.position.z = z;
-  m.rotation.z = turn;
-  return m;
-};
+/** Een ring om een steel langs z, op `z`. */
+const ring = (r: number, thick: number, z: number): THREE.BufferGeometry => new THREE.TorusGeometry(r, thick, 5, 12).translate(0, 0, z);
 
 interface Rig {
   group: THREE.Group;
-  /** De steel met de vuistjes (bezem en prikker), de emmer of de spuitkop: het deel dat je vasthoudt. */
+  /** De steel (bezem en prikker), de emmer of de spuit: het deel dat je vasthoudt. */
   body: THREE.Group;
-  /** De borstel van de bezem (staat altijd recht op de grond). */
+  /** Je armen: de hand zit aan het gereedschap, de mouw komt uit de hoek van het beeld (zie arms.ts). */
+  arms: Arm[];
+  /** De borstel van de bezem (staat altijd recht op de grond), en de haren daarvan: die buigen mee met de haal. */
   head?: THREE.Group;
+  bristles?: THREE.Mesh;
   /** De prikker: hier hangt het afval aan. De emmer: hier valt het voer uit. De slang: hier komt het water uit. */
   tip: THREE.Object3D;
   /** De emmer: het voer dat erin ligt. */
   food?: THREE.Group;
+  /** De prikker: de vuilniszak aan je zij. */
+  bag?: THREE.Mesh;
+  /** De spuit: de hendel die je inknijpt. */
+  trigger?: THREE.Mesh;
 }
 
-/** De bezem: een houten steel met twee vuistjes, en los daarvan de borstel (rood blok, strogele haren). */
+/**
+ * De bezem: een houten steel met een lusje aan het eind en twee handen eromheen, en los daarvan de borstel: een rood
+ * blok met ronde hoeken en strogele haren die onderaan uitlopen (en meebuigen met de haal).
+ */
 function makeBroom(): Rig {
   const L = TOOL.broom.length, group = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group();
-  body.add(part(rod(0.0105, 0.0105, 0.16, -L), 0xc9975b), part(new THREE.SphereGeometry(0.013, 8, 6).translate(0, 0, 0.16), 0xc9975b));
-  // een metalen kraag waar de steel in het blok zit
-  body.add(part(rod(0.015, 0.013, -L + 0.06, -L + 0.005), 0xaab3bd, 0.4));
-  body.add(fist(0, 0.15), fist(-0.2, -0.1));
-  // de borstel: de haren lopen onderaan een beetje uit
-  const hair = new THREE.BoxGeometry(0.2, 0.072, 0.05, 6, 1, 1).translate(0, 0.036, 0), pos = hair.attributes.position;
-  for (let i = 0; i < pos.count; i++)
-    if (pos.getY(i) < 0.01) {
-      pos.setX(i, pos.getX(i) * 1.1);
-      pos.setZ(i, pos.getZ(i) * 1.7);
-    }
+  body.add(new THREE.Mesh(painted(
+    [WOOD, rod(0.0105, 0.0105, 0.16, -L), new THREE.SphereGeometry(0.0125, 8, 6).translate(0, 0, 0.16)],
+    [WOOD_DARK, rod(0.0112, 0.0112, 0.118, 0.11), rod(0.0112, 0.0112, -0.32, -0.328)],
+    // een metalen kraag waar de steel in het blok zit, en een rood lusje om hem aan op te hangen
+    [STEEL, rod(0.015, 0.013, -L + 0.06, -L + 0.005)],
+    [0xd84a3a, new THREE.TorusGeometry(0.016, 0.0032, 5, 12).rotateY(Math.PI / 2).translate(0, -0.014, 0.172)],
+  ), MATTE_MAT));
+  // de haren: een bos die onderaan uitloopt, met donkere groeven en een lichte rij vooraan
+  const hair = new THREE.BoxGeometry(0.2, HAIR, 0.05, 6, 2, 1).translate(0, HAIR / 2, 0), pos = hair.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const low = 1 - pos.getY(i) / HAIR;
+    pos.setX(i, pos.getX(i) * (1 + 0.1 * low));
+    pos.setZ(i, pos.getZ(i) * (1 + 0.75 * low * low));
+  }
   hair.computeVertexNormals();
-  head.add(part(hair, 0xe8c46a, 1));
-  // donkere groeven: zo zie je dat het haren zijn
-  for (let i = -3; i <= 3; i++) head.add(part(new THREE.BoxGeometry(0.005, 0.058, 0.004).translate(i * 0.028, 0.034, 0.034), 0xb8923f, 1), part(new THREE.BoxGeometry(0.005, 0.058, 0.004).translate(i * 0.028 + 0.014, 0.034, -0.034), 0xb8923f, 1));
-  head.add(part(new THREE.BoxGeometry(0.215, 0.034, 0.062).translate(0, 0.088, 0), 0xd84a3a, 0.6));
-  head.add(part(new THREE.BoxGeometry(0.215, 0.008, 0.066).translate(0, 0.072, 0), 0xa8362a, 0.6));
+  const grooves: THREE.BufferGeometry[] = [];
+  for (let i = -3; i <= 3; i++) grooves.push(boxAt(0.005, 0.058, 0.004, i * 0.028, 0.034, 0.034), boxAt(0.005, 0.058, 0.004, i * 0.028 + 0.014, 0.034, -0.034));
+  const bristles = new THREE.Mesh(painted([0xe8c46a, hair], [0xb8923f, ...grooves], [0xf6e3a0, boxAt(0.19, 0.012, 0.052, 0, HAIR - 0.006, 0)]), MATTE_MAT);
+  bristles.matrixAutoUpdate = false;
+  head.add(bristles);
+  head.add(new THREE.Mesh(painted([0xd84a3a, roundBox(0.22, 0.036, 0.064, 0.014, 0, 0.09, 0, 0.008)], [0xa8362a, boxAt(0.212, 0.008, 0.066, 0, 0.071, 0)], [0xf08a7e, boxAt(0.17, 0.004, 0.02, 0, 0.1085, -0.012)]), PAINT_MAT));
   group.add(body, head);
   const tip = new THREE.Object3D();
   body.add(tip);
-  return { group, body, head, tip };
+  // je rechterhand bovenaan de steel, je linkerhand een stuk verder
+  const arms = [new Arm('fist').attach(body, group).onStick(0.02), new Arm('fist', true).attach(body, group).onStick(-0.2)];
+  return { group, body, head, bristles, tip, arms };
 }
 
-/** De prikker: een stok met een groen handvat, een metalen punt en een rondje erboven; het afval komt aan de punt. */
+/**
+ * De prikker: een stok met een groen handvat met ribbels en een polsbandje, een metalen punt en een rondje erboven;
+ * het afval komt aan de punt. Aan je zij hangt de vuilniszak waar het in gaat.
+ */
 function makePicker(): Rig {
   const L = TOOL.picker.length, group = new THREE.Group(), body = new THREE.Group();
-  body.add(part(rod(0.008, 0.008, 0.05, -L + 0.1), 0xc9975b));
-  body.add(part(rod(0.0145, 0.0145, 0.13, -0.1), 0x3f9f4a, 0.7), part(new THREE.SphereGeometry(0.0165, 8, 6).translate(0, 0, 0.13), 0x3f9f4a, 0.7));
-  body.add(part(rod(0.019, 0.019, -L + 0.11, -L + 0.098, 12), 0xaab3bd, 0.4));
-  // de punt: naar voren toe spits
-  body.add(part(new THREE.ConeGeometry(0.0075, 0.1, 8).rotateX(-Math.PI / 2).translate(0, 0, -L + 0.05), 0xc5ccd4, 0.3));
-  body.add(fist(0, 0.1));
+  body.add(new THREE.Mesh(painted(
+    [WOOD, rod(0.008, 0.008, 0.05, -L + 0.1)],
+    [0x3f9f4a, rod(0.0145, 0.0145, 0.13, -0.1), new THREE.SphereGeometry(0.0165, 8, 6).translate(0, 0, 0.13)],
+    [0x2f7a38, ...[0.09, 0.06, -0.04, -0.07].map(z => ring(0.0148, 0.0022, z))],
+    [0xd84a3a, new THREE.TorusGeometry(0.02, 0.003, 5, 12).rotateY(Math.PI / 2).translate(0, -0.016, 0.142)],
+    [STEEL, rod(0.019, 0.019, -L + 0.11, -L + 0.098, 12), rod(0.011, 0.009, -L + 0.1, -L + 0.07, 10)],
+    // de punt: naar voren toe spits
+    [0xc5ccd4, new THREE.ConeGeometry(0.0075, 0.1, 8).rotateX(-Math.PI / 2).translate(0, 0, -L + 0.05)],
+  ), PAINT_MAT));
   const tip = new THREE.Object3D();
   tip.position.z = -L + 0.03;
   body.add(tip);
-  group.add(body);
-  return { group, body, tip };
+  // de vuilniszak: een groene zak met een opgerolde rand; je kijkt er van boven in
+  const bag = new THREE.Mesh(painted(
+    [0x4a9a68, turned([[0, 0], [0.07, 0.006], [0.1, 0.07], [0.104, 0.17], [0.09, 0.235], [0.082, 0.25]], 0, 0, 12)],
+    [0x6cba86, turned([[0.082, 0.248], [0.092, 0.256], [0.092, 0.266], [0.08, 0.272], [0.074, 0.26]], 0, 0, 12)],
+    [0x24523a, new THREE.CylinderGeometry(0.075, 0.075, 0.004, 12).translate(0, 0.245, 0)],
+    [0x3f8a5c, boxAt(0.004, 0.16, 0.004, 0.1, 0.12, 0.02), boxAt(0.004, 0.14, 0.004, -0.06, 0.12, 0.082)],
+  ), MATTE_MAT);
+  group.add(body, bag);
+  return { group, body, tip, bag, arms: [new Arm('fist').attach(body, group).onStick(0.02)] };
 }
 
-/** De voeremmer: een blauwe emmer met een witte rand, twee lichte banden en een hengsel, met het voer erin. */
+/**
+ * De voeremmer: een ronde blauwe emmer met een omgekrulde witte rand, een voetring, een lichte band en een hengsel met
+ * een houten greep, met het voer erin. Hij staat op je open hand; kantelen is dan een draai van je pols.
+ */
 function makeBucket(): Rig {
   const group = new THREE.Group(), body = new THREE.Group(), food = new THREE.Group();
-  const h = 0.115, top = 0.074, bottom = 0.056;
-  body.add(part(new THREE.CylinderGeometry(top, bottom, h, 18, 1, true), 0x3f8fd6, 0.6));
+  const h = 0.115, top = 0.074, bottom = 0.056, at = (y: number): number => bottom + ((y + h / 2) / h) * (top - bottom);
+  body.add(new THREE.Mesh(painted(
+    [0x3f8fd6, turned([[0, -h / 2], [bottom - 0.005, -h / 2], [bottom, -h / 2 + 0.006], [top, h / 2 - 0.004]], 0, 0, 18)],
+    [0xf4f6f8, turned([[top, h / 2 - 0.006], [top + 0.007, h / 2 - 0.002], [top + 0.007, h / 2 + 0.005], [top, h / 2 + 0.008], [top - 0.005, h / 2 + 0.002]], 0, 0, 18), turned([[bottom - 0.002, -h / 2], [bottom + 0.004, -h / 2 + 0.003], [bottom + 0.005, -h / 2 + 0.014], [bottom + 0.001, -h / 2 + 0.016]], 0, 0, 18)],
+    [0x9ccbf2, turned([[at(-0.012) + 0.0015, -0.012], [at(0.004) + 0.0015, 0.004]], 0, 0, 18)],
+  ), PAINT_MAT));
   // de binnenkant en de bodem: donkerder
-  body.add(part(new THREE.CylinderGeometry(top - 0.004, bottom - 0.004, h, 18, 1, true), 0x2c6aa6, 0.9, THREE.BackSide));
-  body.add(part(new THREE.CircleGeometry(bottom - 0.002, 18).rotateX(-Math.PI / 2).translate(0, -h / 2 + 0.004, 0), 0x2c6aa6, 0.9, THREE.DoubleSide));
-  body.add(part(new THREE.TorusGeometry(top, 0.0065, 6, 20).rotateX(Math.PI / 2).translate(0, h / 2, 0), 0xf4f6f8, 0.5));
-  for (const y of [-0.022, 0.018]) {
-    const r = bottom + ((y + h / 2) / h) * (top - bottom) + 0.0012;
-    body.add(part(new THREE.CylinderGeometry(r + 0.0003, r - 0.0003, 0.011, 18, 1, true).translate(0, y, 0), 0x9ccbf2, 0.6));
-  }
-  // het hengsel: een beugel die naar achteren hangt, met een houten greepje
-  const handle = new THREE.Group();
-  handle.add(part(new THREE.TorusGeometry(top + 0.004, 0.0038, 5, 16, Math.PI), 0x8a8f98, 0.4), part(rod(0.0085, 0.0085, 0.022, -0.022).rotateY(Math.PI / 2).translate(0, top + 0.004, 0), 0xc9975b));
+  body.add(part(new THREE.CylinderGeometry(top - 0.004, bottom - 0.004, h - 0.004, 18, 1, true), 0x2c6aa6, 0.9, THREE.BackSide));
+  body.add(part(new THREE.CircleGeometry(bottom - 0.004, 18).rotateX(-Math.PI / 2).translate(0, -h / 2 + 0.008, 0), 0x2c6aa6, 0.9));
+  // het hengsel: een beugel die van je af hangt, met een oogje aan elke kant en een houten greepje
+  const handle = new THREE.Mesh(painted(
+    [0x8a8f98, new THREE.TorusGeometry(top + 0.006, 0.0036, 5, 16, Math.PI), ...[-1, 1].map(sx => new THREE.SphereGeometry(0.0075, 6, 5).translate(sx * (top + 0.006), 0, 0))],
+    [WOOD, rod(0.0085, 0.0085, 0.024, -0.024).rotateY(Math.PI / 2).translate(0, top + 0.006, 0)],
+  ), PAINT_MAT);
   handle.position.y = h / 2 - 0.004;
-  handle.rotation.x = 1.15;
+  handle.rotation.x = -1.2;
   body.add(handle);
   food.position.y = h / 2 - 0.03;
   body.add(food);
-  // je hand houdt de emmer aan de kant naar je toe vast
-  const hand = part(new THREE.BoxGeometry(0.056, 0.05, 0.04), SKIN, 0.9);
-  hand.position.set(0.012, -0.012, bottom + 0.022);
-  body.add(hand);
   // hier valt het voer eruit: de linkerrand, want daar kantelt de emmer overheen
   const tip = new THREE.Object3D();
   tip.position.set(-top * 0.85, h / 2 + 0.004, 0);
   body.add(tip);
   group.add(body);
-  return { group, body, tip, food };
+  // de emmer staat op je open hand, je pols naar je toe. Kantel je hem naar links, dan komt je hand aan de rechterkant
+  // tegen de bodem te liggen: zo hangt je arm nooit voor het voer dat eruit valt
+  const arm = new Arm('open').attach(body, group);
+  arm.hand.position.set(0.002, -h / 2 - 0.017, 0.014);
+  return { group, body, tip, food, arms: [arm] };
 }
 
-/** De tuinslang: een gele spuitkop met een rode ring en een groen handvat, en de slang die omlaag uit beeld hangt. */
+/**
+ * De tuinslang: een spuitpistool. Een groen handvat in je vuist met een hendel ervoor (die knijp je in als je spuit),
+ * daarbovenop een gele loop met een rode ring en een koperen mond, en onderaan de slang die omlaag uit beeld hangt.
+ */
 function makeHose(): Rig {
   const group = new THREE.Group(), body = new THREE.Group();
-  body.add(part(rod(0.0165, 0.0165, 0.06, -0.06, 10), 0x3f9f4a, 0.7));
-  body.add(part(rod(0.024, 0.0125, -0.06, -0.135, 12), 0xffd23f, 0.5));
-  body.add(part(new THREE.TorusGeometry(0.0235, 0.0065, 6, 14).translate(0, 0, -0.062), 0xe0584f, 0.6));
-  body.add(part(rod(0.014, 0.014, -0.135, -0.142, 12), 0xd9a520, 0.5));
-  // de knijper onder het handvat
-  body.add(part(new THREE.BoxGeometry(0.012, 0.03, 0.05).translate(0, -0.028, -0.03), 0x2f7a38, 0.7));
-  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0.05), new THREE.Vector3(0, -0.02, 0.15), new THREE.Vector3(0.02, -0.15, 0.23), new THREE.Vector3(0.05, -0.55, 0.25)]);
-  body.add(part(new THREE.TubeGeometry(curve, 14, 0.0135, 7), 0x3f9f4a, 0.7));
-  body.add(fist(0.005, 0.08));
+  const grip = new THREE.CapsuleGeometry(0.0165, 0.07, 4, 10).rotateX(0.2).translate(0, -0.035, 0.006);
+  body.add(new THREE.Mesh(painted(
+    [0x3f9f4a, grip, rod(0.02, 0.02, 0.045, 0.0, 12).translate(0, 0.02, 0)],
+    [0x2f7a38, ...[-0.05, -0.035, -0.02].map(y => new THREE.TorusGeometry(0.0168, 0.002, 4, 12).rotateX(Math.PI / 2 + 0.2).translate(0, y, 0.006 - (y + 0.035) * 0.2))],
+    // de loop: geel, naar voren toe smaller, met een rode ring en een koperen mond
+    [0xffd23f, rod(0.021, 0.014, 0.0, -0.1, 12).translate(0, 0.02, 0)],
+    [0xe0584f, new THREE.TorusGeometry(0.0205, 0.006, 6, 14).translate(0, 0.02, -0.012)],
+    [0xd9a520, rod(0.0155, 0.0155, -0.1, -0.11, 12).translate(0, 0.02, 0), rod(0.011, 0.011, -0.11, -0.118, 10).translate(0, 0.02, 0)],
+    // de slang, onder uit het handvat
+    [0x3f9f4a, pipe(0.0125, [[0, -0.075, 0.014], [0, -0.13, 0.03], [0.02, -0.26, 0.08], [0.05, -0.62, 0.12]], 14, 7)],
+    [0x8a8f98, rod(0.0145, 0.0145, 0.008, -0.008, 10).rotateX(Math.PI / 2 + 0.2).translate(0, -0.078, 0.014)],
+  ), PAINT_MAT));
+  // de hendel: scharniert bovenaan, voor het handvat
+  const trigger = new THREE.Mesh(painted([0x2f7a38, roundBox(0.011, 0.05, 0.012, 0.004, 0, -0.027, -0.004, 0.003)]), PAINT_MAT);
+  trigger.position.set(0, 0.002, -0.022);
+  body.add(trigger);
   const tip = new THREE.Object3D();
-  tip.position.z = -0.145;
+  tip.position.set(0, 0.02, -0.12);
   body.add(tip);
   group.add(body);
-  return { group, body, tip };
+  // je vuist om het handvat, de duim boven: het handvat loopt door de kromming van je vingers
+  const arm = new Arm('wand').attach(body, group);
+  arm.hand.position.set(0.021, -0.036, 0.041);
+  return { group, body, tip, trigger, arms: [arm] };
+}
+
+/**
+ * Het regenboogje in de nevel van de tuinslang: een halve boog in zes kleuren. Het staat in de wereld (boven het dier)
+ * en draait naar je toe; hoe goed je het ziet, regelt `WalkTool.stepRainbow`.
+ */
+const RAINBOW = [0xe0584f, 0xf08a24, 0xffd23f, 0x6cc04a, 0x4a90e2, 0xa06ad9];
+const RAINBOW_MAT = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+function makeRainbow(): THREE.Mesh {
+  const m = new THREE.Mesh(painted(...RAINBOW.map((c, i): [number, THREE.BufferGeometry] => [c, new THREE.RingGeometry(0.4 - i * 0.022 - 0.022, 0.4 - i * 0.022, 20, 1, 0, Math.PI)])), RAINBOW_MAT);
+  m.visible = false;
+  m.renderOrder = 3;
+  return m;
 }
 
 const MAKE: Record<ToolKind, () => Rig> = { broom: makeBroom, picker: makePicker, bucket: makeBucket, hose: makeHose };
@@ -223,7 +284,7 @@ function pieceSize(food: FoodId): number {
  * daarna staat het gereedschap altijd vooraan (je steekt nooit met je bezem in een hek), en de delen van het
  * gereedschap zelf zitten wel goed voor en achter elkaar.
  */
-function clearer(): THREE.Mesh {
+export function clearer(): THREE.Mesh {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, transparent: true }));
@@ -261,6 +322,16 @@ export class WalkTool {
   private pieces: { mesh: THREE.Object3D; from: THREE.Vector3; v: THREE.Vector3; t: number; spin: THREE.Vector3 }[] = [];
   private pourDue = 0;
   private bucketFood: FoodId | null = null;
+  /** De bezem: waar de borstel het vorige beeldje was (van rechts naar links), en hoe ver de haren nu gebogen zijn. */
+  private lastSide = 0;
+  private bend = 0;
+  /** Hoe ver je nu aan het werk bent (0 tot 1): zo ver buk je, en zo ver is de hendel van de spuit ingeknepen. */
+  private work = 0;
+  private squeeze = 0;
+  /** Het regenboogje bij de tuinslang: het ding zelf (pas gemaakt als je voor het eerst spuit), hoe goed je het ziet en waar het staat. */
+  private rainbow: THREE.Mesh | null = null;
+  private rainbowK = 0;
+  private rainbowOn = false;
   // rekenhulpjes: het ding in het beeld van de camera, omhoog en vooruit over de grond (ook in het beeld van de camera)
   private at = new THREE.Vector3();
   private up = new THREE.Vector3();
@@ -341,6 +412,7 @@ export class WalkTool {
   update(dt: number, down: boolean): void {
     this.clock += dt;
     this.fall(dt);
+    this.stepRainbow(dt, down);
     if (!down) {
       if (this.root.visible || this.job) this.clear();
       return;
@@ -353,6 +425,7 @@ export class WalkTool {
       this.root.visible = false;
       this.hideRigs();
       this.kind = null;
+      this.host.view.eyeDip = this.host.view.eyeLean = 0;
       return;
     }
     const kind = this.kind;
@@ -373,10 +446,16 @@ export class WalkTool {
       k = Math.min(1, job.t / TOOL[kind].seconds);
     }
     this.frame(job);
-    if (kind === 'broom') this.poseBroom(rig, k, !!job);
+    this.work = 0;
+    if (kind === 'broom') this.poseBroom(rig, k, !!job, dt);
     else if (kind === 'picker') this.posePicker(rig, k, !!job);
     else if (kind === 'bucket') this.poseBucket(rig, k, !!job, dt);
     else this.poseHose(rig, k, !!job, dt);
+    for (const arm of rig.arms) arm.aim();
+    // even bukken naar het werk (volgend beeldje staat de camera daar)
+    const [dip, lean] = BOW[kind], bow = smooth(this.work);
+    this.host.view.eyeDip = -dip * bow;
+    this.host.view.eyeLean = lean * bow;
     if (!job) return;
     if (kind === 'broom' && !job.touched && k >= SWEEP_TOUCH) {
       job.touched = true;
@@ -425,8 +504,15 @@ export class WalkTool {
   }
 
   /** De bezem: de borstel veegt twee keer van rechts naar links over het ding, en staat altijd recht op de grond. */
-  private poseBroom(rig: Rig, k: number, working: boolean): void {
+  private poseBroom(rig: Rig, k: number, working: boolean, dt: number): void {
     const p = working ? sweepPose(k) : { side: 0, lift: 0, work: 0 }, grip = this.grip(!working);
+    this.work = p.work;
+    // de haren buigen mee: op de grond blijven de punten achter bij de haal (het blok gaat naar links, de punten later)
+    const haul = working && dt > 0 ? (p.side - this.lastSide) / dt : 0;
+    this.lastSide = p.side;
+    const want = p.lift < 0.3 ? Math.max(-0.55, Math.min(0.55, -haul * 0.085)) * p.work : 0;
+    this.bend += (want - this.bend) * Math.min(1, dt * 14);
+    rig.bristles!.matrix.set(1, this.bend, 0, -this.bend * HAIR, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
     // waar de haren de grond raken: bij het ding, opzij voor de haal, met een flauwe boog naar je toe
     const work = this.a.copy(this.at).addScaledVector(this.fwd, -SWEEP.bow * (1 - p.side * p.side)).addScaledVector(this.up, p.lift * SWEEP.lift);
     work.x += p.side * SWEEP.wide;
@@ -451,6 +537,12 @@ export class WalkTool {
   /** De prikker: boven het afval hangen, prikken, optillen tot voor je neus en in je zak stoppen. */
   private posePicker(rig: Rig, k: number, working: boolean): void {
     const p = working ? jabPose(k) : { down: 0, up: 0, stow: 0, work: 0 }, grip = this.grip(!working);
+    this.work = p.work * (1 - p.up);
+    // de vuilniszak komt aan je zij omhoog als je het afval optilt, en zakt weer weg als het erin zit
+    const bag = rig.bag!, shown = smooth(p.up * 2.5) * (1 - smooth((k - 0.93) / 0.07));
+    bag.visible = shown > 0.001;
+    bag.position.set(BAG.at[0], BAG.at[1] - BAG.down * (1 - shown), BAG.at[2]);
+    bag.rotation.z = -0.18;
     const work = this.a.copy(this.at).addScaledVector(this.up, JAB.hover * (1 - p.down));
     work.lerp(this.b.set(JAB.show[0], JAB.show[1], JAB.show[2]), p.up).lerp(this.b.set(JAB.bag[0], JAB.bag[1], JAB.bag[2]), p.stow);
     const [phase, speed] = this.host.gait();
@@ -460,7 +552,12 @@ export class WalkTool {
     const [hand, end] = reachOut(grip, [tip.x, tip.y, tip.z], TOOL.picker.length - 0.03);
     this.aim(rig.body, hand, end);
     // (van dichtbij lijkt het groter: het krimpt een beetje bij het optillen, en verdwijnt in je zak)
-    if (this.carried) this.carried.scale.setScalar(Math.max(0.001, this.carriedSize * (1 - 0.3 * p.up) * (1 - p.stow)));
+    if (this.carried) {
+      this.carried.scale.setScalar(Math.max(0.001, this.carriedSize * (1 - 0.3 * p.up) * (1 - p.stow)));
+      // het bungelt aan de punt: een schommeltje dat uitdooft
+      const since = Math.max(0, k - TOOL.picker.hit) * TOOL.picker.seconds;
+      this.carried.rotation.set(-1.1 + Math.sin(since * 13) * 0.3 * Math.exp(-since * 2.2), 0, 0.3 + Math.sin(since * 9 + 1) * 0.45 * Math.exp(-since * 1.8));
+    }
   }
 
   /** Het afval hangt aan de punt van de prikker. */
@@ -478,6 +575,7 @@ export class WalkTool {
   /** De voeremmer: voor je houden, opzij kantelen en gieten. Het voer valt in de wereld, van de rand van de emmer in de bak. */
   private poseBucket(rig: Rig, k: number, working: boolean, dt: number): void {
     const p = working ? pourPose(k) : { tilt: 0, pouring: false, work: 0 }, grip = this.grip(!working);
+    this.work = p.work;
     const rest = this.a.set(HOLD.bucket.rest[0] + grip[0] - GRIP[0], HOLD.bucket.rest[1] + grip[1] - GRIP[1], HOLD.bucket.rest[2]);
     const pos = rest.lerp(this.b.set(HOLD.bucket.work[0], HOLD.bucket.work[1], HOLD.bucket.work[2]), p.work);
     rig.body.position.copy(pos);
@@ -525,6 +623,9 @@ export class WalkTool {
   /** De tuinslang: de spuitkop richt een stukje boven het dier (het water maakt een boog) en trilt mee met de straal. */
   private poseHose(rig: Rig, k: number, working: boolean, dt: number): void {
     const p = working ? sprayPose(k) : { spraying: false, work: 0 }, grip = this.grip(!working);
+    // de hendel: ingeknepen zolang je spuit
+    this.squeeze += ((p.spraying ? 1 : 0) - this.squeeze) * Math.min(1, dt * 18);
+    rig.trigger!.rotation.x = -0.42 * this.squeeze;
     const rest = this.a.set(HOLD.hose.rest[0] + grip[0] - GRIP[0], HOLD.hose.rest[1] + grip[1] - GRIP[1], HOLD.hose.rest[2]);
     const pos = rest.lerp(this.b.set(HOLD.hose.work[0], HOLD.hose.work[1], HOLD.hose.work[2]), p.work);
     if (p.spraying) pos.add(this.b.set(Math.sin(this.clock * 47) * 0.0025, Math.sin(this.clock * 61) * 0.0025, 0));
@@ -536,9 +637,27 @@ export class WalkTool {
     const dir = this.c.set(-0.05, -0.12, -1).normalize().lerp(to, p.work).normalize();
     rig.body.quaternion.setFromUnitVectors(this.b.set(0, 0, -1), dir);
     const job = this.job;
+    this.rainbowOn = p.spraying && !!job?.spray;
     if (!p.spraying || !job?.spray) return;
     const w = rig.tip.getWorldPosition(this.a);
     job.spray([w.x - toWorldX(0), w.z - toWorldZ(0), w.y], dt);
+    // het regenboogje staat boven het dier, een stukje erachter
+    const [gx, gy, h] = job.at(), cam = this.host.view.eyeCam;
+    if (!this.rainbow) this.host.view.scene.add((this.rainbow = makeRainbow()));
+    this.rainbow.position.set(toWorldX(gx), h + 0.05, toWorldZ(gy)).addScaledVector(cam.getWorldDirection(this.b), 0.25);
+  }
+
+  /** Het regenboogje komt op na een tel spuiten en dooft daarna weer uit; het kijkt altijd naar je toe. */
+  private stepRainbow(dt: number, down: boolean): void {
+    const r = this.rainbow;
+    if (!this.job || this.job.kind !== 'hose') this.rainbowOn = false;
+    this.rainbowK += ((this.rainbowOn && down ? 1 : 0) - this.rainbowK) * Math.min(1, dt * (this.rainbowOn ? 1.6 : 2.5));
+    if (!r) return;
+    r.visible = this.rainbowK > 0.02;
+    if (!r.visible) return;
+    RAINBOW_MAT.opacity = 0.5 * this.rainbowK;
+    r.quaternion.copy(this.host.view.eyeCam.quaternion);
+    r.scale.setScalar(0.85 + 0.25 * this.rainbowK);
   }
 
   /** Klaar met de klus: je houdt het gereedschap nog even vast. */
@@ -559,6 +678,7 @@ export class WalkTool {
     this.keep = 0;
     this.shown = 0;
     this.kind = null;
+    this.host.view.eyeDip = this.host.view.eyeLean = 0;
     this.root.visible = false;
     this.hideRigs();
     for (const p of this.pieces) this.host.view.scene.remove(p.mesh);

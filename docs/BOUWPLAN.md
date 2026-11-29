@@ -1356,6 +1356,36 @@ De vijfde ronde van de werklijst in `docs/NIEUW-GEMODELLEERD.md`: drie dingen in
 - **Nagekeken in de browser:** het hekje van dichtbij in de loopstand (de poortpaal met zijn lantaarntje, de lichtjes, de bloemen, een scheef plankje), van boven in het gewone beeld, bij echte nacht in het spel (de kringetjes licht langs de weg) en in de winter (de bloemen zijn dan weg); de voeremmer van buiten door het glas en van binnen uit de bak, met vis erin; het naambord met een korte naam (met pootjes) en met een lange naam (zonder), en de vlaggetjes op twee momenten (ze staan dan anders).
 - **Niet nagekeken:** een echte tablet.
 
+## Mooier maken: de loopstand en het gereedschap in je handen (29 november 2026)
+
+De zesde en laatste ronde van de werklijst in `docs/NIEUW-GEMODELLEERD.md`: wat je in de loopstand ziet gebeuren (deel 4) en het gereedschap in je handen (deel 7). De regels zijn gelijk gebleven: `tooluse.ts` (hoe lang een klus duurt, wanneer het gebeurt) is niet aangeraakt, en in `walk.ts` is er alleen een regel bijgekomen.
+
+### Je eigen arm (`arms.ts`)
+
+Het gereedschap had blokjes als handen. Nu is het overal de hand van het spelen met een dier (`playtoys.ts`), met een arm erbij die geen botten nodig heeft: de hand hangt aan het ding dat je vasthoudt en beweegt daarmee mee, en de mouw is een los onderdeel dat elk beeldje van je pols naar je elleboog wijst (rechts- of linksonder, net buiten beeld). Zo buigt je pols vanzelf als de bezem zwaait of de emmer kantelt. Om een steel draait de hand ook nog zelf naar je elleboog toe (`onStick`). Je linkerhand is dezelfde hand in spiegelbeeld. Dezelfde arm houdt nu ook vast wat je van een kraam krijgt (`walkhand.ts`); dat wordt daarom nu op dezelfde manier vooraan getekend als het gereedschap (eerst de diepte wissen, dan gewoon met diepte tekenen), zodat vingers en ijsje goed voor en achter elkaar zitten.
+
+### Het gereedschap (`walktool.ts`, `carefx.ts`)
+
+- **Bezem:** een steel met een lusje, een rood blok met ronde hoeken, en haren die meebuigen met de haal: de punten blijven achter bij het blok (een scheve matrix op de haren, er verandert geen vorm).
+- **Prikker:** het afval bungelt aan de punt en verdwijnt in een groene vuilniszak die aan je zij omhoogkomt.
+- **Voeremmer:** dezelfde ronde emmer als aan het aquarium. Hij staat op je open hand. Eerst lag je hand over de rand, maar dan hing je arm bij het kantelen precies voor het voer dat eruit valt; nu komt je hand bij het kantelen rechts tegen de bodem te liggen.
+- **Tuinslang:** een spuitpistool met een hendel. De druppels zijn nu één tekenopdracht en worden hergebruikt (eerder kwam er per druppel een nieuw ding bij); elke druppel rekt uit langs zijn vaart, zodat het één straal lijkt. Waar het water uit je hand neerkomt hangt nevel, en na een tel spuiten staat er een regenboogje boven het dier.
+- **Bukken:** bij vegen, prikken en voeren zakken je ogen een stukje en buig je naar voren (`eyeDip` en `eyeLean` in `view.ts`).
+
+### Wat je ziet gebeuren (`walkfx.ts`)
+
+- **De fontein:** een gouden muntje tolt met een boog uit je hand in het water, tussen jou en het midden, met een plons en drie kringen die uitlopen.
+- **Bloemen:** je buigt voorover, en er dwarrelen vlinders met klappende vleugels en bloemblaadjes op.
+- **De prullenbak:** wat je vasthoudt vliegt tollend in de bak, en de bak veert ervan.
+- **Het bankje:** je eigen benen in beeld, met voeten die om en om wiebelen; je leunt een beetje achterover.
+- **De wc:** in plaats van een zwart beeld een houten deur met een hartje die voor je dichtzwaait en weer opengaat, met een lampje binnen. Het is een plaatje over het beeld heen: de wc heeft geen vaste deur, je gaat naar binnen aan de kant waar je staat.
+- **Poorten:** het deurtje van een poort is een eigen onderdeel geworden (`GATE_DOOR_GEO`) en zwaait van je af open als je er vlak voor staat. Het valt dicht als je erdoor bent.
+- **Dieren:** je glijdt zacht om een dier heen in plaats van erdoorheen (`stepAside` in `walk.ts`, vier tests). Een hek houdt je daarbij gewoon tegen.
+- **Verstoppertje:** het donkere vlak daarvoor werd pas gemaakt als je een keer naar de wc was geweest; het is er nu altijd.
+
+- **Nagekeken in de browser:** de bezem (alle fasen, de haren die buigen, de rusthouding met twee handen), de prikker met de zak, de emmer bij een voerbak, de tuinslang met nevel en regenboogje bij het varken; een echte tik op een poepje (de bezem komt, veegt en het poepje is weg); een ijsje, een beker, een ballon en friet in je hand, en een hap nemen; het muntje, de plons en de kringen; ruiken aan de bloemen; iets in de prullenbak gooien; op het bankje zitten; de deur van de wc dicht en open; een poort van voren (op een liggende en op een staande rand) en weer dicht.
+- **Niet nagekeken:** het geluid; een echte tablet; om een dier heen glijden is alleen met de tests gecontroleerd en niet met de hand gelopen (het venster waarin getest is, loopt niet op echte tijd); en je eigen hand die omhoogkomt bij een high five van een gast is niet gemaakt.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

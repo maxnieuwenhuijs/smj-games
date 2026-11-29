@@ -253,6 +253,19 @@ const GATE_GEO = mergeGeometries([
   boxAt(0.2, 0.05, 0.19, 0, 0.825, 0),
   boxAt(0.2, 0.05, 0.19, 1, 0.825, 0),
 ])!;
+/**
+ * Dezelfde poort in twee stukken, voor in het park: de palen met de balk erboven blijven staan, en het deurtje kan
+ * open zwaaien als je er in de loopstand doorheen loopt (zie `swingGate`). Het deurtje is zo verschoven dat het om
+ * zijn scharnier draait, tegen de linkerpaal.
+ */
+const GATE_HINGE = 0.09;
+const GATE_FRAME_GEO = mergeGeometries([
+  boxAt(0.15, 0.72, 0.15, 0, 0.36, 0), boxAt(0.15, 0.72, 0.15, 1, 0.36, 0), boxAt(1.15, 0.1, 0.15, 0.5, 0.75, 0), boxAt(0.2, 0.05, 0.19, 0, 0.825, 0), boxAt(0.2, 0.05, 0.19, 1, 0.825, 0),
+])!;
+const GATE_DOOR_GEO = mergeGeometries([
+  boxAt(0.82, 0.07, 0.06, 0.5, 0.12, 0), boxAt(0.82, 0.07, 0.06, 0.5, 0.42, 0), boxAt(0.07, 0.36, 0.06, 0.2, 0.27, 0), boxAt(0.07, 0.36, 0.06, 0.5, 0.27, 0), boxAt(0.07, 0.36, 0.06, 0.8, 0.27, 0),
+  beam(0.045, [0.12, 0.13, 0.035], [0.88, 0.41, 0.035]), boxAt(0.1, 0.05, 0.1, 0.86, 0.3, 0),
+])!.translate(-GATE_HINGE, 0, 0);
 // Stenen muur voor sterke dieren: laag en smal genoeg om eroverheen het verblijf in te kijken.
 const WALL_GEO = mergeGeometries([
   boxAt(1.06, 0.3, 0.13, 0.5, 0.15, 0),
@@ -6616,6 +6629,12 @@ export class View {
 
   /** Een knikje van het hoofd van de loper, boven op waar hij naar kijkt (radialen; min is omlaag): bij het eten en kauwen (zie walkhand.ts). */
   eyeNod = 0;
+  /**
+   * Even bukken in de loopstand (bij het werken met gereedschap, of om aan bloemen te ruiken): zo ver zakken je ogen
+   * (tegels, min is omlaag) en zo ver buig je naar voren (tegels, de kant op waar je naar kijkt).
+   */
+  eyeDip = 0;
+  eyeLean = 0;
 
   /** Waar de loper is en waar hij naar kijkt (rastercoördinaten, hoogte in tegels, richting in radialen). */
   setEye(gx: number, gy: number, h: number, yaw: number, pitch: number): void {
@@ -6664,8 +6683,8 @@ export class View {
     const back = this.zoom / (2 * Math.tan(THREE.MathUtils.degToRad(WALK.fov) / 2));
     this.eyeFrom.set(Math.sin(phi) * far, 30, Math.cos(phi) * far).normalize().multiplyScalar(back).add(this.target);
     // beneden: op de ogen van de loper
-    const { gx, gy, h, yaw } = this.eyeAt, pitch = this.eyeAt.pitch + this.eyeNod;
-    const ex = toWorldX(gx), ez = toWorldZ(gy), cp = Math.cos(pitch);
+    const { gx, gy, yaw } = this.eyeAt, pitch = this.eyeAt.pitch + this.eyeNod, h = this.eyeAt.h + this.eyeDip;
+    const ex = toWorldX(gx) + Math.sin(yaw) * this.eyeLean, ez = toWorldZ(gy) + Math.cos(yaw) * this.eyeLean, cp = Math.cos(pitch);
     const cam = this.eyeCam;
     cam.position.lerpVectors(this.eyeFrom, this.tmp.set(ex, h, ez), e);
     this.eyeLook.copy(this.target).lerp(this.tmp.set(ex + Math.sin(yaw) * cp * 3, h + Math.sin(pitch) * 3, ez + Math.cos(yaw) * cp * 3), e);
@@ -6967,6 +6986,42 @@ export class View {
       if (old && !(old.kind === 'bend' && kind === 'rattle')) Object.assign(old, { kind, tip, amount, t: 0 });
       else if (!old) this.wobbles.push({ obj, kind, tip, amount, t: 0 });
     }
+  }
+
+  /** De deurtjes van poorten die nu open zwaaien: welk deurtje, hoe ver open (0 tot 1), welke kant op en hoe lang hij nog open blijft. */
+  private swings: { door: THREE.Object3D; k: number; dir: number; hold: number }[] = [];
+
+  /**
+   * In de loopstand: de poort op deze rand zwaait voor je open, van je af (`away`: 1 als je naar het zuiden of oosten
+   * loopt, anders -1), en valt weer dicht als je erdoor bent. Roep dit elk beeldje aan zolang je er vlakbij staat.
+   * Geeft terug of hij nu net begint open te gaan (voor het geluid).
+   */
+  swingGate(e: Edge, away: 1 | -1): boolean {
+    const prefix = `${edgeKey(e)}:`;
+    let started = false;
+    for (const [key, obj] of this.fences) {
+      const door = obj.userData.door as THREE.Object3D | undefined;
+      if (!door || !key.startsWith(prefix)) continue;
+      const old = this.swings.find(s => s.door === door);
+      if (old) old.hold = 0.3;
+      else {
+        // (bij een staand hek wijst de eigen z-as de andere kant op, net als bij wobbleFence)
+        this.swings.push({ door, k: 0, dir: e.o === 'h' ? -away : away, hold: 0.3 });
+        started = true;
+      }
+    }
+    return started;
+  }
+
+  /** De deurtjes die open staan: open zwaaien, blijven staan zolang je er bent, en weer dichtvallen. */
+  private stepGateSwings(dt: number): void {
+    if (!this.swings.length) return;
+    for (const s of this.swings) {
+      s.hold -= dt;
+      s.k = s.hold > 0 ? Math.min(1, s.k + dt * 4.5) : Math.max(0, s.k - dt * 2.4);
+      s.door.rotation.y = s.dir * 1.4 * s.k * s.k * (3 - 2 * s.k);
+    }
+    this.swings = this.swings.filter(s => s.k > 0 || s.hold > 0);
   }
 
   /** Stofwolkjes, veertjes en hekken die meebewegen, elk beeldje. */
@@ -7692,6 +7747,14 @@ export class View {
         const sign = new THREE.Mesh(PETSIGN_GEO, PAINT_MAT);
         sign.castShadow = true;
         mesh = new THREE.Group().add(frame, sign);
+      } else if (geo === GATE_GEO) {
+        // de poort: het deurtje is een eigen onderdeel, zodat het open kan zwaaien (zie swingGate)
+        frame.geometry = GATE_FRAME_GEO;
+        const door = new THREE.Mesh(GATE_DOOR_GEO, frame.material);
+        door.castShadow = true;
+        door.position.x = GATE_HINGE;
+        mesh = new THREE.Group().add(frame, door);
+        mesh.userData.door = door;
       }
       // een versleten muur, net, glas of wit hekje (zie WORN_LOOK): een eigen vorm per fase, zo nodig met de scheuren erbij
       const look = worn ? WORN_LOOK[kind] : undefined;
@@ -8882,6 +8945,7 @@ export class View {
     }
     if (this.falls.length) this.falls = this.falls.filter(f => f.t <= 2.2);
     this.stepEscapeFx(dt);
+    this.stepGateSwings(dt);
     this.poofs?.update(dt, this.eye);
     if (this.fly) {
       const k = Math.min(1, dt * 5);

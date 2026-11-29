@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Grid, type Edge } from './grid';
-import { APPROACH, WALK, angleDiff, ahead, approachStep, bobHeight, clampPitch, lookPitch, pickLook, rightOf, standsFree, stepWalker, stickInput, type Box, type WalkGround } from './walk';
+import { APPROACH, WALK, angleDiff, ahead, approachStep, bobHeight, clampPitch, lookPitch, pickLook, stepAside, rightOf, standsFree, stepWalker, stickInput, type Box, type WalkGround } from './walk';
 
 /** Een stukje park om in te lopen: hekken uit het raster, en blokken op de tegels die je opgeeft. */
 function ground(grid: Grid, solid: [number, number][] = []): WalkGround {
@@ -213,5 +213,27 @@ describe('vanzelf ergens naartoe lopen (om er iets te doen)', () => {
     // nooit verder dan je hoofd kan
     expect(lookPitch(0, 0.01)).toBeGreaterThanOrEqual(-WALK.pitchDown);
     expect(lookPitch(5, 0.5)).toBeLessThanOrEqual(WALK.pitchUp);
+  });
+});
+
+describe('om een dier heen lopen', () => {
+  it('ver van elk dier gebeurt er niets', () => {
+    expect(stepAside(5, 5, [[8, 8, 0.4]])).toEqual([0, 0]);
+    expect(stepAside(5, 5, [])).toEqual([0, 0]);
+  });
+  it('te dicht bij een dier: je schuift recht van hem af, tot net naast hem', () => {
+    const [dx, dy] = stepAside(5.2, 5, [[5, 5, 0.4]], 0.2);
+    expect(dy).toBeCloseTo(0);
+    // je stond op 0,2 van het midden en moet op 0,6 komen
+    expect(dx).toBeCloseTo(0.4);
+  });
+  it('bij twee dieren telt het dier waar je het diepst in staat', () => {
+    const [dx, dy] = stepAside(5, 5, [[5.5, 5, 0.4], [5, 5.1, 0.4]], 0.2);
+    expect(dx).toBeCloseTo(0);
+    expect(dy).toBeCloseTo(-0.5);
+  });
+  it('precies in het midden van een dier kom je er toch uit', () => {
+    const [dx, dy] = stepAside(5, 5, [[5, 5, 0.3]], 0.2);
+    expect(Math.hypot(dx, dy)).toBeCloseTo(0.5);
   });
 });

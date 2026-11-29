@@ -4,7 +4,7 @@
 import { t } from '@smj/shared';
 import { sfx } from './audio';
 import type { View } from './view';
-import { APPROACH, WALK, ahead, approachStep, bobHeight, clampPitch, lookPitch, pickLook, rightOf, stepWalker, stickInput, type LookTarget, type WalkGround } from './walk';
+import { APPROACH, WALK, ahead, approachStep, bobHeight, clampPitch, lookPitch, pickLook, stepAside, rightOf, stepWalker, stickInput, type Body, type LookTarget, type WalkGround } from './walk';
 
 /** Iets waar je in de loopstand naar kunt kijken: een dier, een gast of een kraam. */
 export interface WalkTarget extends LookTarget {
@@ -54,6 +54,8 @@ export interface WalkHost {
   key?(code: string): boolean;
   /** Het plaatje op de knop om uit te stappen. */
   outIcon?(): string;
+  /** De dieren vlak bij je: daar loop je zacht omheen in plaats van erdoorheen (zie `stepAside` in walk.ts). */
+  bodies?(): Body[];
 }
 
 /** Toetsen om te lopen. Spatie, Enter en E zijn om iets aan te tikken, Escape om weer omhoog te gaan. */
@@ -387,6 +389,12 @@ export class WalkMode {
       moved = Math.hypot(nx - this.gx, ny - this.gy);
       this.gx = nx;
       this.gy = ny;
+    }
+    // om een dier glijd je zacht heen (ook als het dier naar jou toe loopt); een hek houdt je daarbij gewoon tegen
+    const bodies = this.ground && this.host.bodies?.();
+    if (bodies && bodies.length) {
+      const [px, py] = stepAside(this.gx, this.gy, bodies), soft = Math.min(1, dt * 9);
+      if (px || py) [this.gx, this.gy] = stepWalker(this.gx, this.gy, px * soft, py * soft, this.ground!);
     }
     this.stepped(moved, dt);
   }

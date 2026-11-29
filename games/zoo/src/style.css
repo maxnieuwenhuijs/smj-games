@@ -157,6 +157,24 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 #walktag .sub .ic { font-size: 22px; }
 #walktag .sub i { font-style: normal; }
 #walktag::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: #fff; }
+/* de wc in de loopstand: een houten deur met een hartje zwaait voor je dicht (je staat binnen) en gaat daarna weer open */
+#walkdoor { position: fixed; inset: 0; z-index: 5; pointer-events: none; perspective: 1100px; overflow: hidden; --shut: 0; }
+.wd-leaf {
+  position: absolute; inset: -3% -3% -3% 0; transform-origin: 0 50%; transform: rotateY(calc((1 - var(--shut)) * -100deg)); backface-visibility: hidden;
+  background: repeating-linear-gradient(90deg, #96642f 0 calc(20% - 5px), #6f4622 calc(20% - 5px) 20%);
+  box-shadow: inset 0 0 0 16px #5d3a1a, inset 0 0 140px rgba(0, 0, 0, 0.5);
+}
+/* het hartje: een kijkgaatje waar het licht van buiten doorheen valt */
+.wd-heart {
+  position: absolute; left: 50%; top: 24%; width: min(22vw, 150px); aspect-ratio: 1; transform: translate(-50%, -50%); filter: drop-shadow(0 0 22px rgba(255, 226, 150, 0.9));
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 41 C6 28 6 11 16 9 C21 8 24 12 24 15 C24 12 27 8 32 9 C42 11 42 28 24 41Z' fill='%23fff1c2' stroke='%235d3a1a' stroke-width='2.5'/%3E%3C/svg%3E");
+}
+.wd-knob { position: absolute; right: 10%; top: 54%; width: 38px; height: 38px; border-radius: 50%; background: #e5b520; box-shadow: 0 5px 0 #a8791e, inset 0 -6px 0 rgba(0, 0, 0, 0.12); }
+/* binnen is het schemerig, met een lampje boven je */
+.wd-glow {
+  position: absolute; inset: 0; opacity: calc((var(--shut) - 0.75) * 4);
+  background: radial-gradient(circle at 50% -6%, rgba(255, 220, 130, 0.6) 0, rgba(255, 190, 90, 0.2) 30%, transparent 58%), rgba(24, 14, 6, 0.45);
+}
 /* de grote ronde knop op een tablet, linksonder: duw de knop de kant op waar je heen wilt */
 #walkpad { position: absolute; left: 24px; bottom: 24px; width: 150px; height: 150px; border-radius: 50%; pointer-events: auto; touch-action: none;
   background: rgba(255, 255, 255, 0.35); border: 4px solid rgba(255, 255, 255, 0.8); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12); }
