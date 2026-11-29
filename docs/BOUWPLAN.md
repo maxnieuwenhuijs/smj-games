@@ -1139,6 +1139,20 @@ Een blij paar krijgt eens in de vijf minuten een jong in plaats van om de anderh
 
 Is een hek helemaal kapot, dan ontsnapt er binnen ongeveer een minuut een dier uit dat verblijf (`ESCAPE_BROKEN`), ook als het verder blij is, en het loopt door het gat naar buiten. Een dier dat niet blij is (bijvoorbeeld in een te klein verblijf) laat de volgende ontsnapping ook wat eerder komen: eens in de drie tot vier minuten in plaats van vijf tot zeven (`ESCAPE_SAD`). Zie ook de regel bij 'Rust' bovenaan.
 
+## Het treintje en de kabelbaan mooier (29 november 2026)
+
+De modellen van het treintje, de treinhalte en de kabelbaan zijn opnieuw gemaakt, met ronde hoeken en zachte randen in plaats van kale blokken. De maten die het spel gebruikt zijn gelijk gebleven: de assen en de wielen (`LOCO_AXLES`, `WAGON_AXLES`, `LOCO_WHEEL`), de plek van de schoorsteen (`CHIMNEY`), de bankjes in de wagons (om de 0,26 en op 0,22 hoog), de zitting van een stoeltje (`CABLE.hang`), het perron (0,12 hoog) en de plek van de palen. De nummers van de onderdelen die het spel aanwijst zijn ook gelijk (het bord van de halte op 8 en 9, het bord van het huisje op 8 tot 10, de hoekpalen vanaf 11).
+
+- **Nieuwe hulpjes in view.ts:** `shell` (een vorm met ronde hoeken uit een doorsnede: een blok met zachte randen, een bak met een bodem of een rand rondom), `roundBox`, `drum` (een trommel langs z), `turned` (een gedraaide vorm, zoals een schoorsteen of een koepel), `pipe` (een gebogen buis) en `orb` (een gladde bol).
+- **Locomotief:** een ronde ketel met gouden banden op een zadel, een donkere rookkast met een bolle deur met ring en knop, een schoorsteen met een kraag, een gouden stoomdom en een fluit, leuningen langs de ketel, een rode loopplank met een baanruimer voor en buffers achter, en een cabine met ronde hoeken, ramen in een lijst, een gouden band en een gewelfd geel dak. De koplamp zit nu boven op de rookkast (`LOCO_LAMP_GEO`). De baanruimer steekt niet verder uit dan het stootblok aan het eind van een lijn.
+- **Wagons:** een bak met ronde hoeken (hol, zodat je de gasten ziet zitten), een crème rand met vier gouden knoppen, een donkerdere sierstreep in de kleur van de wagon (`shadeOf`), bankjes met een zachte rand, een opstapje aan elke kant en buffers voor en achter.
+- **Wielen (`AXLE_GEO`):** een stalen band met een flens aan de binnenkant, een rode schijf, zes gouden spaken, een naaf en een donkere krukpen waaraan je het draaien ziet.
+- **Treinhalte:** een betegeld perron met een zachte rand, een zadeldak met naden, een donkere nok met twee gouden pieken en een crème rand met schulpen (`haltRoof`), palen met een voet en een schoor, twee spanten, een bankje van latten op ijzer, een groen schot erachter, een hanglamp en twee lantaarns aan de voorste palen, een ronde klok, een bloembak en een koffer met een tas.
+- **Huisje van de kabelbaan:** een perron van planken in twee tinten op een stenen rand, palen met een voet en twee schoren, in elke gevel een spant met een lantaarn, en een dak van vier rijen dakpannen met een crème rand, een donkere nok en twee gouden pieken (`cableRoof`). De sneeuw in de winter ligt er nog steeds op.
+- **Stoeltjes:** een zitting en een schuine rug met zachte randen, een gebogen stang naar de klem, twee wieltjes op de kabel, gebogen armleuningen, een beugel en een voetensteun.
+- **Tussenpalen:** een voet van twee treden steen, een slanke mast met een gele kraag onderaan en op 1,9 hoog, een ladder tot aan die kraag (daarboven hangen de stoeltjes) en een rood lichtje bovenop. Het grote wiel heeft een ronde rand, zes spaken met een ring ertussen en een naaf met een kraag. Het doorzichtige voorbeeld bij het neerzetten heeft dezelfde vorm.
+- **Niet aangepast:** de rails, de overweg en de spoorbomen, de jeep en het station van de safaritrein.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
