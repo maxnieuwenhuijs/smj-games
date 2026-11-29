@@ -58,6 +58,8 @@ import { WALK, type Box, type WalkGround } from './walk';
 import { AnimalPlay, type PlayHost } from './animalplay';
 import { WalkMode, tagHtml, type WalkTarget } from './walkmode';
 import { WalkHand } from './walkhand';
+import { WalkTool, type ToolJob } from './walktool';
+import { TOOL, litterTool, type ToolKind } from './tooluse';
 import { paintOf, walkOffer, walkPrice } from './held';
 import { BlobShadows } from './blobs';
 import { RIDE_GLOW, RIDE_TOP, isRide, newPose, newRide, planVisit, rideLocal, rideStep, rideWorld, visitPose, type Visit } from './rides';
@@ -796,6 +798,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** Wat de loper in zijn hand heeft (zie walkhand.ts), en wanneer hij voor het laatst iets kocht. */
   private hand!: WalkHand;
   private walkBoughtAt = -99;
+  /** Het gereedschap in je handen in de loopstand: de bezem, de prikker, de voeremmer en de tuinslang (walktool.ts). */
+  private walkTool!: WalkTool;
   /**
    * Het spoor (zie rails.ts). `crossLook`: per overweg welk soort pad eronder ligt. `railsKey`: het spoor en de haltes
    * van de laatste keer dat de routes zijn uitgezocht; `railsIn`: over zoveel tellen wordt er weer gekeken of er iets
@@ -869,6 +873,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       gait: () => this.walk.gait,
       pic: id => this.productIcon(id),
     });
+    this.walkTool = new WalkTool({ view: this.view, gait: () => this.walk.gait });
     addEventListener('pagehide', () => void this.save());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) void this.save();
@@ -7518,14 +7523,17 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (const a of this.animals) {
       if (!near(a.px, a.py)) continue;
       const kind = t(`species.${a.species}`);
+      // een vies dier wil eerst gewassen worden: dan pak je de tuinslang
+      const dirty = (): boolean => this.walkDirty(a);
       out.push({
         gx: a.px, gy: a.py, h: a.top * 0.5, r: Math.max(0.25, Math.min(1, a.info.length * MODEL_SCALE * 0.5)), top: a.top + 0.1, id: a,
         tag: () => {
+          if (dirty()) return tagHtml(a.name || kind, icon('hose', 'tiny'), t('walk.wash'));
           // na een kunstje: 'Speel met mij!' met een balletje, zolang je met nog een tik een spelletje kunt beginnen
           const offer = this.playOffer.get(a), play = offer !== undefined && this.clock - offer < PLAY_OFFER && !this.animalPlay.on;
           return play ? tagHtml(a.name || kind, icon('ball', 'tiny'), t('play.offer')) : tagHtml(a.name || kind, speciesIcon(a.species, 'tiny'), a.name ? kind : '');
         },
-        poke: () => this.walkPoke(a),
+        poke: () => (dirty() ? this.walkWash(a) : this.walkPoke(a)),
       });
     }
     for (const g of this.guests.guests) {
@@ -7563,7 +7571,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       out.push({
         gx: p.gx, gy: p.gy, h: 0.05, r: 0.22, top: 0.45, id: p,
         tag: () => tagHtml(t(poop ? 'walk.poop' : 'walk.litter'), icon(poop ? 'poop' : 'litter', 'tiny'), ''),
-        poke: () => (poop ? this.cleanPoop(p) : this.cleanLitter(p)),
+        poke: () => this.walkTidy(p),
       });
     }
     // een kraam: je ziet wat hij verkoopt, en een tik koopt het (de wc: even plassen)
@@ -7718,6 +7726,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       pose: () => (this.shops.includes(shop) ? [sx, sy, WALK_SIT_EYE, rot] : null),
       // opstaan: weer op de plek waar je stond voor je ging zitten
       exit: () => [wx, wy, rot],
+      // (tik je een poepje of een voerbak aan, dan sta je vanzelf op)
+      loose: true,
     });
     if (sat) sfx('guest.aah', { volume: 0.6 });
   }
@@ -7763,7 +7773,100 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const counts = new Map<FoodId, number>();
     for (const a of here) counts.set(SPECIES[a.species].food, (counts.get(SPECIES[a.species].food) ?? 0) + 1);
     const food = [...counts].sort((p, q) => q[1] - p[1])[0][0];
-    this.feed(tr, food);
+    // je ziet de voeremmer in je handen: het voer valt eruit, in de bak (of in de emmer aan het glas)
+    const [tx, ty] = tr.hang ?? [tr.x + 0.5, tr.y + 0.5];
+    this.walkWork('bucket', {
+      food,
+      at: () => [tx, ty, tr.hang ? 0.45 : 0.18],
+      hit: () => {
+        if (this.troughs.includes(tr)) this.feed(tr, food);
+      },
+    });
+  }
+
+  /**
+   * Werken met gereedschap in de loopstand: je loopt er vanzelf naartoe (tot TOOL[kind].reach tegels, of tot een hek
+   * je tegenhoudt), pakt het gereedschap en doet het werk. Je ziet het in je handen (walktool.ts). Tijdens een
+   * spelletje met een dier, of als je al bezig bent, gebeurt er niets.
+   */
+  private walkWork(kind: ToolKind, job: ToolJob): void {
+    if (this.animalPlay.on || this.walkTool.busy || this.walk.busy) return;
+    const [gx, gy, h] = job.at(), done = job.done;
+    this.walk.approach(gx, gy, h, TOOL[kind].reach, TOOL[kind].near, () => {
+      const mine: ToolJob = {
+        ...job,
+        done: () => {
+          done?.();
+          this.walk.settle();
+        },
+      };
+      if (!this.walkTool.use(kind, mine)) this.walk.settle();
+    });
+  }
+
+  /**
+   * Een poepje, afval of een vlek opruimen in de loopstand. Een poepje en een vlek (een gevallen ijsje) veeg je weg
+   * met de bezem: twee halen, stof, en bij de tweede haal is het weg. Ander afval prik je op met de prikker: het
+   * hangt aan de punt, je tilt het op en stopt het in je zak.
+   */
+  private walkTidy(p: PoopObj): void {
+    const poop = this.poops.includes(p);
+    const there = (): boolean => (poop ? this.poops : this.litter).includes(p);
+    if (!poop && litterTool(this.splats.has(p)) === 'picker') {
+      this.walkWork('picker', {
+        at: () => [p.gx, p.gy, 0.03],
+        hit: () => {
+          // (misschien was de schoonmaker je net voor)
+          if (!there()) return;
+          const mine = p.mesh.clone();
+          this.cleanLitter(p);
+          return mine;
+        },
+      });
+      return;
+    }
+    this.walkWork('broom', {
+      at: () => [p.gx, p.gy, 0.02],
+      touch: (dx, dy) => {
+        if (!there()) return;
+        // de eerste haal: stof, en het schuift een stukje mee met de borstel
+        sfx('sweep', { volume: 0.5, rate: 1.15, every: 0.1 });
+        this.view.dust(p.gx, p.gy, 3, 0.45);
+        p.mesh.position.x += dx * 0.07;
+        p.mesh.position.z += dy * 0.07;
+      },
+      hit: () => {
+        if (!there()) return;
+        this.view.dust(p.gx, p.gy, 5, 0.65);
+        if (poop) this.cleanPoop(p);
+        else this.cleanLitter(p);
+      },
+    });
+  }
+
+  /** Wil dit dier nu gewassen worden (en kan dat)? Dan pak je in de loopstand de tuinslang als je het aantikt. */
+  private walkDirty(a: Animal): boolean {
+    return this.has('hose') && dusty(a.dust) && a.careable && !a.sleeping && !this.animalPlay.on;
+  }
+
+  /**
+   * Een vies dier wassen met de tuinslang, in de loopstand: je gaat er een eindje vandaan staan, het water maakt een
+   * boog uit de spuitkop in je hand, het dier staat stil onder de straal en schudt zich daarna droog (zie `soak`).
+   */
+  private walkWash(a: Animal): void {
+    this.walkWork('hose', {
+      at: () => [a.px, a.py, a.top * 0.55],
+      spray: (from, dt) => {
+        if (!this.animals.includes(a)) return;
+        const to: [number, number, number] = [a.px, a.py, a.top * 0.55], was = dusty(a.dust);
+        this.fx.spray(from, to, dt, true);
+        sfx('pour', { volume: 0.3, every: 0.7, at: [to[0], to[1]] });
+        if (Math.random() < dt * 8) this.view.burst(to[0], to[1], to[2], 0xd6f1ff, 2);
+        this.soak(a, dt, { gx: from[0], gy: from[1] });
+        if (was && !dusty(a.dust)) this.floatAt(t('walk.washed'), a.px, a.py, a.top + 0.5, 'word');
+      },
+      done: () => this.careFx?.stopSpray(),
+    });
   }
 
   /**
@@ -8047,6 +8150,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     // weer omhoog: wat je vasthield of droeg, wordt opgeruimd, en een spelletje met een dier stopt
     if (!on) {
       this.animalPlay?.stop();
+      this.walkTool?.clear();
       return this.hand.clear();
     }
     this.hud.hideMenu();
@@ -9661,6 +9765,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.hud.setWalk(this.has('paths'), this.walk.on);
     if (this.walk.on) this.lastInput = this.clock;
     this.view.update(dt);
+    // het gereedschap in je handen: na de camera, zodat de punt precies op het ding in de wereld staat. Wat je van een
+    // kraam vasthoudt, zakt zolang uit beeld.
+    this.walkTool.update(dt, this.walk.on && this.view.walkDown);
+    this.hand.away = this.walkTool.shown;
     this.hand.update(dt, this.walk.on && this.view.walkDown, this.walk.at);
     this.updateNight();
     this.updateParty(dt);

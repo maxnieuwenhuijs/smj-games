@@ -61,6 +61,7 @@ Twaalf houdingen in `posePoke()` in `people.ts` als je een gast aantikt in de lo
 | Aan bloemen ruiken | `walkSmell()` in `game.ts` | Een hartje en een woord | Vooroverbuigen (het beeld zakt), vlindertjes of bloemblaadjes |
 | Weggooien in de prullenbak | `walkToss()` in `game.ts` | Wat je vasthoudt verdwijnt, met een sterretje | Het ding dat een boog maakt en in de bak valt, de klep die wipt |
 | Een verblijf in door de poort | `walkGround()` in `game.ts` | Je loopt dwars door de dichte poort heen | Een poort die voor je openzwaait en achter je dichtvalt |
+| Door de dieren heen | `walkGround()` in `game.ts` | Een dier houdt je niet tegen: je kunt er dwars doorheen lopen en kijkt dan van binnen tegen het model aan | Dieren die opzij stappen, of je die er zacht omheen glijdt |
 
 ## 5. Tekeningen (2D)
 
@@ -74,3 +75,16 @@ Twaalf houdingen in `posePoke()` in `people.ts` als je een gast aantikt in de lo
 ## 6. Eerder gemodelleerd (27 november), ter herinnering
 
 De voeremmer aan het glas van het aquarium, het klimkasteel, de negen toestellen van de grote speeltuin en het naambord boven de ingang. De speeltoestellen en attracties hebben op 29 november in een andere ronde al een laagje detail gekregen (zie 'Een laagje detail over de attracties en de speeltuin' in `BOUWPLAN.md`); de voeremmer en het naambord nog niet.
+
+## 7. Gereedschap in je handen in de loopstand (29 november, later op de dag)
+
+Alles staat in `walktool.ts` (de modellen en het bewegen) en `tooluse.ts` (de getallen). Het gereedschap hangt aan de loopcamera en wordt altijd vooraan getekend.
+
+| Wat | Waar | Hoe het er nu uitziet | Wat mooier kan |
+|---|---|---|---|
+| Bezem | `makeBroom()` en `poseBroom()` | Een houten steel met een metalen kraag, een rood blok en strogele haren die onderaan uitlopen, met donkere groeven. Twee vlakke halen van rechts naar links | De haren buigen mee met de haal, een bezem die schuin staat in rust, stof dat aan de haren blijft hangen, het poepje dat zichtbaar voor de borstel uit rolt |
+| Prikker | `makePicker()` en `posePicker()` | Een stok met een groen handvat, een metalen punt en een rondje erboven. Het afval hangt als een stijve kopie aan de punt | Een knijper die open en dicht gaat, afval dat bungelt, een vuilniszak aan je riem waar het echt in valt |
+| Voeremmer | `makeBucket()` en `poseBucket()` | Een blauwe emmer met een witte rand, twee lichte banden, een hengsel met een houten greep en zes stukjes voer erin. Hij kantelt opzij en het voer valt als losse stukjes in een boog in de bak | Een schep in plaats van de hele emmer omkeren, voer dat over de rand glijdt, korrels in plaats van hele balen hooi, de emmer die lichter wordt (minder zwaaien) |
+| Tuinslang | `makeHose()` en `poseHose()`; de straal in `CareFx.spray` | Een gele spuitkop met een rode ring en een groen handvat, en een slang die recht omlaag uit beeld hangt. De straal is een rij losse bolletjes | Een slang die over de grond achter je aan sleept, een echte straal met een nevel en een regenboogje, druppels die van het dier af lopen, een knijper die je indrukt |
+| Je handen | `fist()` in `walktool.ts` (en `FIST_GEO` in `walkhand.ts`) | Vierkante blokjes in huidskleur om de steel, zonder vingers, duim of arm | Een echte hand met een duim, een mouw of onderarm die uit de hoek van het beeld komt, dezelfde hand als bij wat je van een kraam vasthoudt |
+| Vanzelf erheen lopen | `approach()` in `walkmode.ts` | Je glijdt in een rechte lijn naar het ding en je hoofd knikt met de stapjes mee | Een klein bukje als je begint te werken, en uitkomen op een plek waar geen dier tussen jou en het ding staat |

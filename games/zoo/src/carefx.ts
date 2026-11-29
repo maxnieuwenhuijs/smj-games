@@ -107,19 +107,25 @@ export class CareFx {
     if (at) this.heldAt = at;
   }
 
-  /** De tuinslang spuit van `from` naar `to` (zolang je dit elke beurt opnieuw doet). */
-  spray(from: Spot, to: Spot, dt: number): void {
+  /**
+   * De tuinslang spuit van `from` naar `to` (zolang je dit elke beurt opnieuw doet). `hand`: in de loopstand heb je
+   * de spuitkop zelf in je hand (walktool.ts): dan komt er geen losse spuitkop in de wereld, en zijn de druppels
+   * kleiner, want je staat er met je neus bovenop.
+   */
+  spray(from: Spot, to: Spot, dt: number, hand = false): void {
     const n = this.nozzle;
-    n.visible = true;
-    this.placeAt(n, from);
-    n.lookAt(toWorldX(to[0]), to[2], toWorldZ(to[1]));
+    n.visible = !hand;
+    if (!hand) {
+      this.placeAt(n, from);
+      n.lookAt(toWorldX(to[0]), to[2], toWorldZ(to[1]));
+    }
     this.jetDue += dt * JET_RATE;
     const v = new THREE.Vector3((to[0] - from[0]) / JET_SECONDS, (to[2] - from[2]) / JET_SECONDS + 0.5 * GRAVITY * JET_SECONDS, (to[1] - from[1]) / JET_SECONDS);
     while (this.jetDue >= 1) {
       this.jetDue -= 1;
       if (this.drops.length >= MAX_DROPS) continue;
       const mesh = new THREE.Mesh(DROP_GEO, DROP_MAT);
-      mesh.scale.setScalar(0.7 + Math.random() * 0.7);
+      mesh.scale.setScalar((0.7 + Math.random() * 0.7) * (hand ? 0.6 : 1));
       const p = new THREE.Vector3(toWorldX(from[0]), from[2], toWorldZ(from[1]));
       const jitter = new THREE.Vector3((Math.random() - 0.5) * 0.35, (Math.random() - 0.5) * 0.35, (Math.random() - 0.5) * 0.35);
       mesh.position.copy(p);
