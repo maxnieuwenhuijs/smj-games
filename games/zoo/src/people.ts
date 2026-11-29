@@ -781,6 +781,22 @@ type MoreAct = 'join' | 'hush' | 'pity' | 'tiptoe' | 'scope' | 'stink' | 'feed' 
 type Shot = 'startle' | 'slump' | 'rub' | 'hug' | 'don' | 'relief' | 'shake' | 'alarm' | 'yuck' | 'dizzy' | 'five' | 'fan' | 'lookup' | 'stomp';
 /** Wat een gast in zijn hand heeft om van te eten of te drinken: zo beweegt de hand naar de mond. */
 type Bite = 'lick' | 'sip' | 'bite';
+/**
+ * Wat een gast doet als je hem in de loopstand aantikt (zie `poked`): dansen, springen, een pirouette, lachen, een
+ * high five, klappen, buigen, met twee handen zwaaien, een selfie, duim omhoog, spierballen laten zien of kletsen.
+ */
+export type GuestPoke = 'dance' | 'jump' | 'spin' | 'laugh' | 'five' | 'clap' | 'bow' | 'wave' | 'selfie' | 'thumbs' | 'flex' | 'talk';
+export const GUEST_POKES: GuestPoke[] = ['dance', 'jump', 'spin', 'laugh', 'five', 'clap', 'bow', 'wave', 'selfie', 'thumbs', 'flex', 'talk'];
+/** Wat ook kan in een rolstoel of achter de kinderwagen: alleen dingen met de armen. */
+export const POKE_ARMS: GuestPoke[] = ['laugh', 'five', 'clap', 'wave', 'selfie', 'thumbs', 'talk'];
+/** Hoe lang elke reactie duurt (tellen); zo lang blijft de gast er ook voor staan. */
+export const POKE_TIME: Record<GuestPoke, number> = { dance: 3, jump: 1.6, spin: 1.6, laugh: 2, five: 1.4, clap: 2, bow: 1.6, wave: 2, selfie: 2.4, thumbs: 1.6, flex: 1.8, talk: 2.6 };
+/** Een reactie uit de lijst, maar niet dezelfde als de vorige keer. */
+export function pickGuestPoke(list: readonly GuestPoke[], last: GuestPoke | null, rnd: () => number = Math.random): GuestPoke {
+  const other = list.filter(k => k !== last);
+  const from = other.length ? other : list;
+  return from[Math.floor(rnd() * from.length)];
+}
 /** Kleine dingen tussendoor: om je heen kijken, op je horloge kijken, je uitrekken, kletsen, een dansje. */
 type Idle = 'look' | 'scratch' | 'watch' | 'stretch' | 'talk' | 'selfie' | 'dance' | 'tap' | 'nod' | 'shiver' | 'sway' | MoreIdle;
 /** Kleine dingen die erbij zijn gekomen: gapen, zuchten, op de tenen kijken hoe lang de rij is, naar de regenboog wijzen, trappelen. */
@@ -1305,6 +1321,9 @@ export class Guest implements Leader {
   private actT = 0;
   /** Iets kleins tussendoor (om je heen kijken, je uitrekken, een dansje), en hoe lang het duurt tot het volgende. */
   private idle: { kind: Idle; t: number; dur: number } | null = null;
+  /** De loopstand: wat de gast doet omdat de speler hem aantikte, en vanaf waar (fx, fy); en wat hij de vorige keer deed. */
+  private poke: { kind: GuestPoke; t: number; dur: number; fx: number; fy: number } | null = null;
+  private lastPoke: GuestPoke | null = null;
   private idleIn = 1.5 + Math.random() * 4;
   /** Zoveel tellen eet of drinkt de gast nog van wat hij net kocht; het zit in zijn hand. */
   private eating = 0;
@@ -1936,6 +1955,143 @@ export class Guest implements Leader {
     this.wavedAt = this.age;
     this.fun = Math.min(1, this.fun + WAVE.bonus);
     return true;
+  }
+
+  /**
+   * De loopstand: de speler (op fx, fy) tikt de gast aan. Hij blijft even staan, kijkt de speler aan en doet elke keer
+   * iets anders (zie GuestPoke). Geeft terug wat, of null als hij nu niet kan (in een attractie, op de wc, weg).
+   */
+  poked(fx: number, fy: number): GuestPoke | null {
+    if (this.gone || this.riding || !this.afoot) return null;
+    const kind = pickGuestPoke(this.wheels ? POKE_ARMS : GUEST_POKES, this.lastPoke);
+    this.lastPoke = kind;
+    this.calm();
+    this.idle = null;
+    this.poke = { kind, t: 0, dur: POKE_TIME[kind], fx, fy };
+    this.stall = Math.max(this.stall, POKE_TIME[kind]);
+    this.waved = true;
+    const cue: GuestCue | null = kind === 'laugh' ? 'guest.laugh' : kind === 'five' ? 'guest.five' : kind === 'talk' ? 'guest.chat' : (kind === 'jump' || kind === 'spin') && this.child ? 'guest.whee' : null;
+    if (cue) this.cue = cue;
+    if (waveFresh(this.age, this.wavedAt)) {
+      this.wavedAt = this.age;
+      this.fun = Math.min(1, this.fun + WAVE.bonus);
+    }
+    return kind;
+  }
+
+  /** De houding bij een aantikken in de loopstand (zie `poked`): over alles heen, en de gast kijkt de speler aan. */
+  private posePoke(dt: number, right: THREE.Object3D, left: THREE.Object3D, head: THREE.Object3D): void {
+    const pk = this.poke!;
+    pk.t += dt;
+    if (pk.t >= pk.dur || !this.afoot) {
+      this.poke = null;
+      return;
+    }
+    const t = pk.t, u = t / pk.dur, ease = Math.min(1, t * 4, (pk.dur - t) * 4);
+    const face = Math.atan2(pk.fx - this.gx, pk.fy - this.gy), d = Math.atan2(Math.sin(face - this.heading), Math.cos(face - this.heading));
+    this.twist = d * ease;
+    right.rotation.z = left.rotation.z = 0;
+    switch (pk.kind) {
+      case 'dance': {
+        // armen om de beurt omhoog, heupen heen en weer, een draaitje en kleine sprongetjes
+        const b = Math.sin(t * 8);
+        right.rotation.x = -2.5 + b * 0.5;
+        left.rotation.x = -2.5 - b * 0.5;
+        right.rotation.z = -0.3;
+        left.rotation.z = 0.3;
+        this.tilt = b * 0.12;
+        this.hop = Math.abs(b) * 0.04;
+        this.twist += Math.sin(t * 4) * 0.4;
+        head.rotation.z = b * 0.15;
+        this.limbs[0].rotation.x = Math.max(0, b) * -0.5;
+        this.limbs[1].rotation.x = Math.max(0, -b) * -0.5;
+        break;
+      }
+      case 'jump':
+        // twee keer hoog springen met de armen in de lucht
+        this.hop = Math.abs(Math.sin(u * Math.PI * 2)) * 0.16;
+        right.rotation.x = left.rotation.x = -2.9;
+        break;
+      case 'spin': {
+        // een pirouette met de armen wijd
+        const p = Math.min(1, u * 1.25);
+        this.twist += p * p * (3 - 2 * p) * Math.PI * 2;
+        right.rotation.x = left.rotation.x = -1.5;
+        right.rotation.z = -1.1;
+        left.rotation.z = 1.1;
+        this.hop = Math.sin(p * Math.PI) * 0.03;
+        break;
+      }
+      case 'laugh':
+        // lachen: schuddende schouders, handen op de buik
+        this.hop = Math.abs(Math.sin(t * 12)) * 0.025;
+        head.rotation.x = -0.2 + Math.sin(t * 12) * 0.1;
+        right.rotation.x = left.rotation.x = -0.9;
+        right.rotation.z = 0.5;
+        left.rotation.z = -0.5;
+        break;
+      case 'five': {
+        // de hand omhoog naar de speler, klap, en dan blij
+        const slap = u > 0.4 && u < 0.55 ? Math.sin(((u - 0.4) / 0.15) * Math.PI) : 0;
+        right.rotation.x = -2.35 + slap * 0.35;
+        right.rotation.z = -0.15;
+        this.lean = 0.12 * slap;
+        if (u > 0.6) this.hop = Math.abs(Math.sin(t * 10)) * 0.05;
+        break;
+      }
+      case 'clap': {
+        const c = Math.abs(Math.sin(t * 10)) * 0.5;
+        right.rotation.x = left.rotation.x = -1.25;
+        right.rotation.z = -c;
+        left.rotation.z = c;
+        head.rotation.x = -0.1;
+        break;
+      }
+      case 'bow': {
+        // diep buigen, een hand op de buik
+        const b = Math.sin(u * Math.PI);
+        this.lean = 0.5 * b;
+        right.rotation.x = -0.9 * b;
+        right.rotation.z = 0.7 * b;
+        head.rotation.x = 0.25 * b;
+        break;
+      }
+      case 'wave':
+        // met twee handen zwaaien
+        right.rotation.x = left.rotation.x = -2.7;
+        right.rotation.z = Math.sin(t * 9) * 0.45;
+        left.rotation.z = -Math.sin(t * 9) * 0.45;
+        break;
+      case 'selfie':
+        // de telefoon voor je uit, een beetje schuin, en lachen naar de camera
+        right.rotation.x = -2.0;
+        right.rotation.z = 0.55;
+        head.rotation.y = 0.3;
+        head.rotation.z = -0.15;
+        this.tilt = -0.06;
+        break;
+      case 'thumbs':
+        // duim omhoog en knikken
+        right.rotation.x = -1.6;
+        right.rotation.z = -0.25;
+        head.rotation.x = Math.sin(t * 6) * 0.12;
+        break;
+      case 'flex':
+        // spierballen: allebei de armen opzij en gebogen, en een beetje stoer wiebelen
+        right.rotation.x = left.rotation.x = -1.6;
+        right.rotation.z = -1.0 - Math.sin(t * 7) * 0.12;
+        left.rotation.z = 1.0 + Math.sin(t * 7) * 0.12;
+        this.lean = -0.06;
+        this.hop = Math.abs(Math.sin(t * 7)) * 0.015;
+        break;
+      case 'talk':
+        // kletsen: met een hand gebaren, het hoofd beweegt mee
+        right.rotation.x = -1.0 + Math.sin(t * 5) * 0.3;
+        right.rotation.z = Math.sin(t * 3) * 0.2;
+        head.rotation.x = Math.sin(t * 7) * 0.08;
+        head.rotation.z = Math.sin(t * 3) * 0.1;
+        break;
+    }
   }
 
   /** Instappen in het treintje, op plek `seat`: met een stapje van het perron de wagon in. */
@@ -4739,8 +4895,10 @@ export class Guest implements Leader {
       right.rotation.x = left.rotation.x = -2.9;
       this.hop = Math.abs(Math.sin(this.joy * 9)) * 0.13;
     } else if (this.child && this.state === 'walk' && this.fun > 0.6 && this.stall <= 0 && !(this.sky & 1)) this.hop = Math.abs(Math.sin(this.phase * 0.5)) * 0.05; // een blij kind huppelt
+    // aangetikt in de loopstand: dat gaat voor alles
+    if (this.poke) this.posePoke(dt, right, left, head);
     // het avondfeest: onder het lopen af en toe zwaaien, de een wat vaker dan de ander
-    if (this.partyRound && this.state === 'walk' && this.joy <= 0 && !this.wheels && Math.sin(this.phase * 0.06 + this.seat * 1.7) > -0.1) {
+    if (!this.poke && this.partyRound && this.state === 'walk' && this.joy <= 0 && !this.wheels && Math.sin(this.phase * 0.06 + this.seat * 1.7) > -0.1) {
       right.rotation.x = -2.7;
       right.rotation.z = Math.sin(this.phase * 0.8) * 0.45;
     }

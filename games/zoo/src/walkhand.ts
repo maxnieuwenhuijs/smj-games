@@ -183,6 +183,13 @@ export class WalkHand {
     this.useBtn.innerHTML = this.host.pic(product);
   }
 
+  /** Gooi weg wat je vasthoudt (bij een prullenbak). Geeft terug of je iets had. */
+  toss(): boolean {
+    if (!this.held) return false;
+    this.drop();
+    return true;
+  }
+
   /** Tik op het scherm (niet op een dier, gast of kraam): gebruik wat je vasthoudt. Geeft terug of er iets gebeurde. */
   use(): boolean {
     if (this.choosing) {

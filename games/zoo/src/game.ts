@@ -35,7 +35,7 @@ import { CHEERS, EVENT_SAYS, NAMED, PRAISE, callText, goalLine, say, textOf, voi
 import { TEACHERS, type TeacherId } from './figures';
 import { MODEL_SCALE, hasSpecies, loadSpecies, modelReady, spawnModel, spawnStatic, speciesIcon } from './models';
 import { ENTRANCE, GuestManager, Vendor, Worker, edgePose, edgeSides, shopCenter, shopTiles, type Guest, type GuestSave, type GuestWorld, type KeeperPoop, type KeeperTrough, type PetSpot, type ShopSpot, type VetJob, type WorkerRole, type WorkerWorld, type FixJob, type GuardJob } from './people';
-import { Jeep, SIGHT, setSink, type GuestCue, type GuestWish, type JeepRoute, type Sight } from './people';
+import { Jeep, SIGHT, setSink, type GuestCue, type GuestPoke, type GuestWish, type JeepRoute, type Sight } from './people';
 import { PEN } from './people';
 import { CableCar, type TrainSeat } from './people';
 import { Clown } from './people';
@@ -142,6 +142,10 @@ const PEN_CLOSED_SECONDS = 45;
 const BIRTH_SECONDS = 200;
 const BIRTH_REST = 100;
 const BIRTH_FOR_GOAL: [number, number] = [50, 40];
+/** De loopstand: zo hoog zijn je ogen als je op een bankje zit. */
+const WALK_SIT_EYE = 0.42;
+/** Hoeveel zinnetjes er zijn bij elke reactie van een gast in de loopstand (walk.guest.<soort>.<n>). */
+const WALK_GUEST_LINES: Record<GuestPoke, number> = { dance: 2, jump: 2, spin: 2, laugh: 2, five: 2, clap: 2, bow: 2, wave: 2, selfie: 2, thumbs: 2, flex: 2, talk: 3 };
 /** Om de zoveel seconden wordt er een dier ziek of ontsnapt er een; vaker als het level erom vraagt. */
 const SICK_EVERY: [number, number] = [200, 320];
 const SICK_FOR_GOAL: [number, number] = [35, 55];
@@ -7518,14 +7522,44 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       out.push({
         gx: g.gx, gy: g.gy, h: g.height * 0.7, r: 0.2, top: g.height + 0.25, id: g,
         tag: () => tagHtml(this.guestName(g), icon('guest', 'tiny'), ''),
-        poke: () => this.waveTo(g),
+        poke: () => this.walkGuest(g),
+      });
+    }
+    // op de rand: een bankje (zitten), bloemen (ruiken) en een prullenbak (als je iets vasthoudt)
+    for (const shop of this.shops) {
+      if (!shop.edge || (shop.kind !== 'bench' && shop.kind !== 'flowers' && !(shop.kind === 'bin' && this.hand.held))) continue;
+      const [bx, by] = edgePose(shop);
+      if (!near(bx, by)) continue;
+      out.push({
+        gx: bx, gy: by, h: 0.3, r: 0.4, top: 0.9, id: shop,
+        tag: () => tagHtml(t(`shop.${shop.kind}`), icon(shop.kind as IconId, 'tiny'), ''),
+        poke: () => (shop.kind === 'bench' ? this.walkBench(shop) : shop.kind === 'flowers' ? this.walkSmell(shop) : this.walkToss(shop)),
+      });
+    }
+    // in een verblijf: de voerbakken (bijvullen) en de poepjes en het afval (opruimen)
+    for (const tr of this.troughs) {
+      const [tx, ty] = tr.hang ?? [tr.x + 0.5, tr.y + 0.5];
+      if (!near(tx, ty)) continue;
+      out.push({
+        gx: tx, gy: ty, h: 0.15, r: 0.35, top: 0.7, id: tr,
+        tag: () => tagHtml(t(`trough.${tr.kind}`), icon(tr.food ?? 'feed', 'tiny'), tr.food ? `${tr.amount}/${TROUGH[tr.kind].portions}` : ''),
+        poke: () => this.walkFeed(tr),
+      });
+    }
+    for (const p of [...this.poops, ...this.litter]) {
+      if (!near(p.gx, p.gy)) continue;
+      const poop = this.poops.includes(p);
+      out.push({
+        gx: p.gx, gy: p.gy, h: 0.05, r: 0.22, top: 0.45, id: p,
+        tag: () => tagHtml(t(poop ? 'walk.poop' : 'walk.litter'), icon(poop ? 'poop' : 'litter', 'tiny'), ''),
+        poke: () => (poop ? this.cleanPoop(p) : this.cleanLitter(p)),
       });
     }
     // een kraam: je ziet wat hij verkoopt, en een tik koopt het (de wc: even plassen)
     for (const shop of this.shops) {
       if (shop.edge) continue;
       const offer = walkOffer(shop.kind, shop.sells, this.level), ride = this.walkRide(shop);
-      if (!shop.sells.length && !offer.length && shop.kind !== 'toilet' && !ride) continue;
+      if (!shop.sells.length && !offer.length && shop.kind !== 'toilet' && shop.kind !== 'fountain' && !ride) continue;
       const [cx, cy] = blockCenter(shop);
       if (!near(cx, cy)) continue;
       const pics = (offer.length ? offer : shop.sells).slice(0, 5);
@@ -7558,9 +7592,148 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const [gx, gy] = this.walk.at;
     const move = a.poked(this, gx, gy);
     animalSound(a.species, a.young, 0.8, [a.gx, a.gy]);
+    // een licht pof-wolkje met sterretjes: je ziet meteen dat je het dier hebt aangetikt
+    this.view.poof(a.px, a.py, a.top * 0.6, Math.max(0.7, Math.min(1.6, a.top * 1.6)));
     if (!move) return;
     this.floatAt(icon('heart'), a.px, a.py, a.top + 0.15);
     if (move !== 'come') this.floatAt(icon('sparkle'), a.px + 0.2, a.py, a.top + 0.35);
+  }
+
+  /**
+   * Je tikt in de loopstand een gast aan: hij blijft staan, kijkt je aan en doet elke keer iets anders (dansen,
+   * springen, een pirouette, een high five, een selfie; zie `Guest.poked`), met een zinnetje dat erbij past en een
+   * licht pof-wolkje. Kan hij nu niet (in een attractie, op de wc), dan zwaait hij alleen terug.
+   */
+  private walkGuest(guest: Guest): void {
+    const [px, py] = this.walk.at;
+    const kind = guest.poked(px, py);
+    if (!kind) return this.waveTo(guest);
+    this.view.poof(guest.gx, guest.gy, guest.height * 0.7, 0.8);
+    const n = WALK_GUEST_LINES[kind], line = t(`walk.guest.${kind}.${1 + Math.floor(Math.random() * n)}`);
+    this.floatAt(line, guest.gx, guest.gy, guest.height + 0.45, 'word');
+    this.floatAt(icon('heart'), guest.gx, guest.gy, guest.height + 0.15);
+  }
+
+  /**
+   * Op een bankje gaan zitten: je ogen zakken naar zithoogte en kijken dezelfde kant op als het bankje. Je zit aan de
+   * kant die het dichtst bij je is. Opstaan met de knop onderin (of even duwen), net als uit een attractie.
+   */
+  private walkBench(shop: ShopObj): void {
+    if (this.walk.seated) return;
+    const [bx, by, rot] = edgePose(shop), [wx, wy] = this.walk.at;
+    const sides = [-0.2, 0.2].map(lx => [bx + lx * Math.cos(rot) - 0.02 * Math.sin(rot), by - lx * Math.sin(rot) - 0.02 * Math.cos(rot)] as const);
+    const [sx, sy] = sides.sort((a, b) => Math.hypot(a[0] - wx, a[1] - wy) - Math.hypot(b[0] - wx, b[1] - wy))[0];
+    const sat = this.walk.sit({
+      pose: () => (this.shops.includes(shop) ? [sx, sy, WALK_SIT_EYE, rot] : null),
+      // opstaan: weer op de plek waar je stond voor je ging zitten
+      exit: () => [wx, wy, rot],
+    });
+    if (sat) sfx('guest.aah', { volume: 0.6 });
+  }
+
+  /** Aan de bloemen ruiken: een snuifje, een hartje en "mmm". */
+  private walkSmell(shop: ShopObj): void {
+    const [bx, by] = edgePose(shop);
+    if (this.clock - this.walkBoughtAt < 1.5) return;
+    this.walkBoughtAt = this.clock;
+    sfx('guest.sniff', { volume: 0.7 });
+    this.floatAt(t('walk.smell'), bx, by, 0.9, 'word');
+    this.floatAt(icon('heart'), bx, by, 0.6);
+  }
+
+  /** In de prullenbak gooien wat je vasthoudt. */
+  private walkToss(shop: ShopObj): void {
+    const [bx, by] = edgePose(shop);
+    if (!this.hand.toss()) return;
+    sfx('place', { volume: 0.6, rate: 0.8 });
+    this.floatAt(icon('sparkle'), bx, by, 0.7);
+    this.floatAt(t('walk.toss'), bx, by, 1, 'word');
+  }
+
+  /** Een muntje in de fontein gooien en een wens doen: een plons, een glinster en sterretjes. */
+  private walkWish(shop: ShopObj): void {
+    const [cx, cy] = blockCenter(shop);
+    if (this.clock - this.walkBoughtAt < 2) return;
+    this.walkBoughtAt = this.clock;
+    sfx('coin', { volume: 0.5 });
+    setTimeout(() => sfx('park.splash', { volume: 0.6 }), 450);
+    this.view.poof(cx, cy, 0.5, 1);
+    this.floatAt(icon('coin'), cx, cy, 0.9);
+    this.floatAt(t('walk.wish'), cx, cy, 1.4, 'word');
+  }
+
+  /**
+   * Een voerbak bijvullen vanuit de loopstand: met het voer dat de dieren in dat verblijf lusten (in de kinderboerderij
+   * wat er al in zat, of hooi). Zonder dieren valt er niets te voeren.
+   */
+  private walkFeed(tr: TroughObj): void {
+    const here = this.animalsIn(this.grid.regionOf[tileIndex(tr.x, tr.y)]);
+    if (!here.length) return this.floatAt(t('walk.empty'), tr.x + 0.5, tr.y + 0.5, 0.8, 'word');
+    const counts = new Map<FoodId, number>();
+    for (const a of here) counts.set(SPECIES[a.species].food, (counts.get(SPECIES[a.species].food) ?? 0) + 1);
+    const food = [...counts].sort((p, q) => q[1] - p[1])[0][0];
+    this.feed(tr, food);
+  }
+
+  /**
+   * Naar de wc: je loopt naar de deur, het wordt even donker (je bent binnen), je hoort plassen en doortrekken, en dan
+   * stap je opgelucht weer naar buiten, met je rug naar de deur. Met de knop onderin ben je eerder klaar.
+   */
+  private walkToilet(shop: ShopObj): void {
+    if (this.walk.seated) return;
+    const [w, h] = shopTiles(shop), [wx, wy] = this.walk.at;
+    // de deur: het punt op de rand van de wc dat het dichtst bij je is
+    const dx = Math.max(shop.x, Math.min(shop.x + w, wx)), dy = Math.max(shop.y, Math.min(shop.y + h, wy));
+    let ox = wx - dx, oy = wy - dy;
+    // sta je er al bijna tegenaan, dan is het de kant van de wc waar je staat
+    if (Math.hypot(ox, oy) < 0.05) [ox, oy] = [wx - (shop.x + w / 2), wy - (shop.y + h / 2)];
+    const len = Math.hypot(ox, oy) || 1;
+    ox /= len;
+    oy /= len;
+    const inYaw = Math.atan2(-ox, -oy), outYaw = Math.atan2(ox, oy), start = performance.now() / 1000;
+    const fade = this.walkFade();
+    let peed = false, flushed = false;
+    const sat = this.walk.sit({
+      pose: () => {
+        if (!this.shops.includes(shop)) return null;
+        const t = performance.now() / 1000 - start;
+        // naar de deur lopen, binnen (donker), en weer naar buiten
+        fade.style.opacity = String(t < 0.6 ? 0 : t < 1 ? (t - 0.6) / 0.4 : t < 3.4 ? 1 : t < 3.8 ? 1 - (t - 3.4) / 0.4 : 0);
+        if (t > 1.2 && !peed) {
+          peed = true;
+          sfx('toilet.pee', { volume: 0.6 });
+        }
+        if (t > 2.5 && !flushed) {
+          flushed = true;
+          sfx('flush', { volume: 0.6 });
+        }
+        if (t > 4.1) return null;
+        if (t < 1) {
+          const k = Math.min(1, t / 0.9), e = k * k * (3 - 2 * k);
+          return [wx + (dx + ox * 0.12 - wx) * e, wy + (dy + oy * 0.12 - wy) * e, WALK.eye, inYaw];
+        }
+        return [dx + ox * 0.35, dy + oy * 0.35, WALK.eye, t < 3.4 ? inYaw : outYaw];
+      },
+      exit: () => [dx + ox * 0.45, dy + oy * 0.45, outYaw],
+      left: () => {
+        fade.style.opacity = '0';
+        sfx('guest.phew', { volume: 0.7 });
+        this.floatAt(t('walk.phew'), dx + ox * 0.6, dy + oy * 0.6, 1, 'word');
+      },
+    });
+    if (!sat) fade.style.opacity = '0';
+  }
+
+  /** Een zwart vlak over het beeld, om even 'binnen' te zijn (de wc). Maakt het één keer aan. */
+  private walkFade(): HTMLElement {
+    let el = document.getElementById('walkfade');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'walkfade';
+      Object.assign(el.style, { position: 'fixed', inset: '0', background: '#1a1410', opacity: '0', pointerEvents: 'none', zIndex: '5', transition: 'opacity 0.08s linear' });
+      document.body.append(el);
+    }
+    return el;
   }
 
   /**
@@ -7571,14 +7744,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const [cx, cy] = blockCenter(shop);
     const ride = this.walkRide(shop);
     if (ride) return ride();
-    if (shop.kind === 'toilet') {
-      if (this.clock - this.walkBoughtAt < 2) return;
-      this.walkBoughtAt = this.clock;
-      sfx('flush', { volume: 0.6 });
-      setTimeout(() => sfx('guest.phew', { volume: 0.7 }), 900);
-      this.floatAt(t('walk.phew'), cx, cy, 1.4, 'word');
-      return;
-    }
+    if (shop.kind === 'toilet') return this.walkToilet(shop);
+    if (shop.kind === 'fountain') return this.walkWish(shop);
     const offer = walkOffer(shop.kind, shop.sells, this.level);
     if (!offer.length) return;
     if (offer.length === 1) return this.walkBuy(shop, offer[0]);
