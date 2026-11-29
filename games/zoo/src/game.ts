@@ -55,6 +55,7 @@ import { DAY_HOUR, EDGE_SHIFT, FENCE_TOP, View, toWorldX, toWorldZ, type FenceWo
 import { CARE_ACTIONS, CATCH, DIRTY, DUST, HOSE, TREAT, dirtyMost, dustAfter, dustPace, dustSpecks, flightTime, isCare, muddyAfter, treatFor, treatReady, type CareAction, dusty } from './care';
 import { CareFx } from './carefx';
 import { WALK, type Box, type WalkGround } from './walk';
+import { AnimalPlay, type PlayHost } from './animalplay';
 import { WalkMode, tagHtml, type WalkTarget } from './walkmode';
 import { WalkHand } from './walkhand';
 import { paintOf, walkOffer, walkPrice } from './held';
@@ -142,6 +143,8 @@ const PEN_CLOSED_SECONDS = 45;
 const BIRTH_SECONDS = 200;
 const BIRTH_REST = 100;
 const BIRTH_FOR_GOAL: [number, number] = [50, 40];
+/** Na een kunstje kun je zo lang (tellen) met nog een tik een spelletje met het dier beginnen. */
+const PLAY_OFFER = 10;
 /** De loopstand: zo hoog zijn je ogen als je op een bankje zit. */
 const WALK_SIT_EYE = 0.42;
 /** Hoeveel zinnetjes er zijn bij elke reactie van een gast in de loopstand (walk.guest.<soort>.<n>). */
@@ -787,6 +790,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private walk!: WalkMode;
   /** Wanneer een dier voor het laatst iets deed voor de loper. */
   private walkPoked = new WeakMap<Animal, number>();
+  /** Spelen met een dier in de loopstand (animalplay.ts), en wanneer een dier na een kunstje 'Speel met mij!' zei. */
+  private animalPlay!: AnimalPlay;
+  private playOffer = new WeakMap<Animal, number>();
   /** Wat de loper in zijn hand heeft (zie walkhand.ts), en wanneer hij voor het laatst iets kocht. */
   private hand!: WalkHand;
   private walkBoughtAt = -99;
@@ -856,6 +862,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.refreshTools();
     this.attachInput(this.view.renderer.domElement);
     this.walk = new WalkMode(this.walkHost());
+    this.animalPlay = new AnimalPlay(this.playHost());
     this.hand = new WalkHand({
       view: this.view,
       float: (html, x, y, cls) => this.hud.float(html, x, y, cls),
@@ -7513,7 +7520,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const kind = t(`species.${a.species}`);
       out.push({
         gx: a.px, gy: a.py, h: a.top * 0.5, r: Math.max(0.25, Math.min(1, a.info.length * MODEL_SCALE * 0.5)), top: a.top + 0.1, id: a,
-        tag: () => tagHtml(a.name || kind, speciesIcon(a.species, 'tiny'), a.name ? kind : ''),
+        tag: () => {
+          // na een kunstje: 'Speel met mij!' met een balletje, zolang je met nog een tik een spelletje kunt beginnen
+          const offer = this.playOffer.get(a), play = offer !== undefined && this.clock - offer < PLAY_OFFER && !this.animalPlay.on;
+          return play ? tagHtml(a.name || kind, icon('ball', 'tiny'), t('play.offer')) : tagHtml(a.name || kind, speciesIcon(a.species, 'tiny'), a.name ? kind : '');
+        },
         poke: () => this.walkPoke(a),
       });
     }
@@ -7586,6 +7597,18 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    * hartje en sterretjes. Een slapend dier slaapt gewoon door. Hooguit eens per WALK.again tellen.
    */
   private walkPoke(a: Animal): void {
+    // tijdens een spelletje doet aantikken niets (het spelletje vangt de tikken zelf op)
+    if (this.animalPlay.on) return;
+    // het dier zei net 'Speel met mij!': nu begint een spelletje, elke keer een ander
+    const offer = this.playOffer.get(a);
+    if (offer !== undefined && this.clock - offer > 0.5 && this.clock - offer < PLAY_OFFER) {
+      this.playOffer.delete(a);
+      if (this.animalPlay.start(a)) {
+        this.view.poof(a.px, a.py, a.top * 0.6, Math.max(0.7, Math.min(1.6, a.top * 1.6)));
+        sfx('chime', { volume: 0.4 });
+        return;
+      }
+    }
     if (this.clock - (this.walkPoked.get(a) ?? -99) < WALK.again) return;
     this.walkPoked.set(a, this.clock);
     if (a.sleeping) return this.floatAt(icon('sleep', 'tiny'), a.px, a.py, a.top);
@@ -7597,6 +7620,54 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (!move) return;
     this.floatAt(icon('heart'), a.px, a.py, a.top + 0.15);
     if (move !== 'come') this.floatAt(icon('sparkle'), a.px + 0.2, a.py, a.top + 0.35);
+    // daarna wil het spelen: in het wolkje staat 'Speel met mij!', en nog een tik begint een spelletje
+    if (this.animalPlay.next(a)) this.playOffer.set(a, this.clock);
+  }
+
+  /** Wat een spelletje met een dier (animalplay.ts) van het park nodig heeft. */
+  private playHost(): PlayHost {
+    return {
+      scene: this.view.scene,
+      world: this,
+      walker: () => [...this.walk.at, this.walk.facing] as [number, number, number],
+      turn: (dx, dy) => this.walk.look(dx, dy),
+      toScreen: (gx, gy, h) => this.view.toScreen(gx, gy, h),
+      groundPoint: (x, y) => this.view.groundPoint(x, y),
+      poof: (gx, gy, h, size) => this.view.poof(gx, gy, h, size),
+      dust: (gx, gy, n, size, color) => this.view.dust(gx, gy, n, size, color),
+      float: (text, gx, gy, h, cls) => this.floatAt(text, gx, gy, h, cls),
+      toss: (a, from) => {
+        const seconds = flightTime(Math.hypot(a.px - from[0], a.py - from[1]));
+        const height = a.awaitTreat(from[0], from[1], seconds - CATCH.up / 2);
+        sfx('tap', { rate: 1.3 });
+        this.fx.throwTreat(treatFor(a.species), from, () => [a.px, a.py, height], seconds, () => {
+          sfx('guest.bite', { volume: 0.5, every: 0.3, at: [a.gx, a.gy] });
+          this.floatAt(icon('heart'), a.px, a.py, a.top + 0.15);
+        });
+      },
+      sound: a => animalSound(a.species, a.young, 0.9, [a.gx, a.gy]),
+      pen: a => this.grid.enclosureAt(...tileXY(a.tile))?.tiles ?? [],
+      hideSpots: a => {
+        const region = this.grid.enclosureAt(...tileXY(a.tile));
+        if (!region) return [];
+        const inside = new Set(region.tiles), out: [number, number][] = [];
+        const add = (x: number, y: number): void => {
+          if (inside.has(tileIndex(x, y)) && !out.some(([ox, oy]) => Math.floor(ox) === x && Math.floor(oy) === y)) out.push([x + 0.5, y + 0.5]);
+        };
+        for (const b of this.beds) add(b.x, b.y);
+        for (const tr of this.troughs) if (!tr.hang) add(tr.x, tr.y);
+        for (const toy of this.toys) add(toy.x, toy.y);
+        for (const i of this.solid) add(...tileXY(i));
+        return out;
+      },
+      won: a => {
+        a.glee = Math.max(a.glee, TREAT.glee);
+        a.neglect = Math.max(0, a.neglect - TREAT.neglect);
+        this.react(a, 'good', true);
+        for (let i = 0; i < 3; i++) this.floatAt(icon('heart'), a.px + (i - 1) * 0.25, a.py, a.top + 0.2 + i * 0.1);
+      },
+      say: text => void playVoice(voiceId('keeper', text)),
+    };
   }
 
   /**
@@ -7953,8 +8024,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** De loopstand gaat aan (menu's en wat je aan het slepen was gaan weg) of uit. De eerste keer legt de gastvrouw het uit. */
   private walkChanged(on: boolean): void {
-    // weer omhoog: wat je vasthield of droeg, wordt opgeruimd
-    if (!on) return this.hand.clear();
+    // weer omhoog: wat je vasthield of droeg, wordt opgeruimd, en een spelletje met een dier stopt
+    if (!on) {
+      this.animalPlay?.stop();
+      return this.hand.clear();
+    }
     this.hud.hideMenu();
     this.menuPen = null;
     this.hoverPen = null;
@@ -9557,6 +9631,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.clock += dt;
     // de loopstand: lopen en kijken, voor de camera beweegt; zolang je loopt komt het hulphandje niet
     this.walk.update(dt);
+    if (this.walk.on) this.animalPlay.update(dt);
+    else if (this.animalPlay.on) this.animalPlay.stop();
     this.hud.setWalk(this.has('paths'), this.walk.on);
     if (this.walk.on) this.lastInput = this.clock;
     this.view.update(dt);

@@ -162,6 +162,17 @@ export class WalkMode {
     this.set(!this.on);
   }
 
+  /** Rondkijken van buitenaf (een spelletje vangt het slepen zelf op): zoveel pixels opzij en omhoog. */
+  look(dx: number, dy: number): void {
+    this.yaw -= dx * WALK.drag;
+    this.pitch = clampPitch(this.pitch - dy * WALK.drag);
+  }
+
+  /** De kant waar je naar kijkt (zie `ahead` in walk.ts). */
+  get facing(): number {
+    return this.yaw;
+  }
+
   /** Zit je ergens in of op? */
   get seated(): boolean {
     return !!this.seat;

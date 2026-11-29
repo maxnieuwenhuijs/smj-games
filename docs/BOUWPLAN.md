@@ -788,6 +788,7 @@ Vanaf het level met paden staat er een knop met een lopend kindje. Daarmee zak j
   - **Restaurant:** zoals al gebouwd: aan tafel, en je krijgt iets te eten.
   - **Fontein:** een muntje erin, een plons en een wens (`walkWish`). **Bloemen:** ruiken (`walkSmell`). **Prullenbak:** gooi weg wat je vasthoudt (`walkToss`; alleen aan te tikken als je iets vasthoudt).
   - **Voeren en opruimen:** een voerbak vul je met het voer dat de dieren daar het meest lusten (`walkFeed`), en een poepje of afval ruim je op met een tik, ook over het hek heen.
+  - **Spelen met een dier:** na een kunstje staat er 'Speel met mij!' in het wolkje; nog een tik en er begint een spelletje, elke keer een ander (zie 'Spelen met een dier in de loopstand').
 - Tijdens het lopen verdwijnen de bouwknoppen; munten, sterren en de klok blijven. Dag en nacht, regen en sneeuw lopen gewoon door.
 - **Kopen bij een kraam:** tik op een kraam en je krijgt iets van wat hij verkoopt (verkoopt hij meer dingen, dan kies je met grote plaatjes). Het kost 1 munt; zonder munten krijg je het toch. Je houdt het rechtsonder in beeld vast en het wiebelt mee met je stappen. Eten en drinken ga je vanzelf, hapje voor hapje (zie de ronde van 27 november); tik op het scherm (als je nergens naar kijkt) of Spatie om het meteen te gebruiken: drie hapjes of slokjes, een hoedje opzetten (je ziet de rand bovenin en een hoedje bij je munten), aan de ballon trekken, de knuffel knuffelen, of je schmink zien. De wc spoelt door. Wat je vasthoudt wordt altijd vooraan getekend (`held.ts`, `walkhand.ts`).
 
@@ -1168,6 +1169,25 @@ Kies je onderin een knop (Voerbak, Dier, Winkels), dan hoor je een heel klein kl
 ### Een laag hekje langs de weg (29 november)
 
 Langs de voorkant van het park, tussen het park en de stoep, staat een laag wit hekje als erfgrens: palen met een bolletje, twee latten en spitse planken, op kniehoogte van een gast. Bij de poort is het open. Koop je er grond naast bij, dan loopt het hekje mee tot de nieuwe hoek (`setBoundary` in `view.ts`, vanuit `setLand`).
+
+### Spelen met een dier in de loopstand (29 november)
+
+In de loopstand kun je met elk dier een spelletje spelen, in het echte verblijf en met het echte dier (`animalplay.ts`; welk dier wat kent en de getallen staan in `playplan.ts`, met tests). Wat in een verblijf niet kan (vissen uit een beek, dingen die uit de lucht vallen) zit er niet bij.
+
+- **Beginnen:** tik een dier aan en het doet eerst een kunstje. Daarna staat er tien tellen 'Speel met mij!' met een balletje in het wolkje; nog een tik en het spelletje begint (`playOffer` en `walkPoke` in `game.ts`). Het dier komt naar je toe en blijft een stapje voor je staan (of aan het hek, als jij buiten staat).
+- **Elke keer een ander:** elk dier kent twee tot vier spelletjes (`PLAY_OF`), en speelt nooit twee keer achter elkaar hetzelfde. Zo is het bij de geit de ene keer touwtrekken en de andere keer nadoen of snoepjes vangen.
+- **De zeven spelletjes:**
+  - **Snoepjes vangen** (`treats`): tik, en je gooit een snoepje dat het dier in de lucht vangt. Drie keer.
+  - **Gooien en halen** (`fetch`): tik waar de bal of de stok heen moet (altijd in het verblijf). Het dier rent erheen en brengt hem terug; een groot of zwemmend dier (neushoorn, nijlpaard, bizon, walrus, dolfijn, orka) duwt een grote bal terug. Drie keer.
+  - **Touwtrekken** (`tug`): het dier pakt het touw. Tik snel: het touw komt naar je toe, en het dier trekt rustig terug. Met twee tikken per tel win je in ongeveer acht tellen; dan rolt het dier lachend om.
+  - **Nadoen** (`simon`): het dier doet twee, drie en dan vier bewegingen voor (elk dier heeft er drie, zoals springen, draaien, buigen); tik ze na op de knoppen. Fout: het dier doet het nog een keer voor.
+  - **Borstelen of kriebelen** (`brush`): veeg over het dier tot de balk vol is (ongeveer tweeënhalve tel vegen, hoe hard je ook veegt).
+  - **Ritme** (`rhythm`): het dier stampt, klapt, knikt, brult of huilt een paar keer; tik net zo vaak op de trommel. Je moet zelf tellen: het aantal wisselt (eerst 2 tot 4, dan 3 tot 5, dan 4 tot 6, nooit twee rondes hetzelfde, zie `beatCount`) en gaat elke ronde iets vlotter (`beatGap`). Onder de trommel komt er pas een stip bij als je zelf tikt; vooraf staat er niets. Te vaak tikken is meteen fout ('Te vaak!'), en of het genoeg was blijkt als je `BEAT.wait` tellen niet meer tikt ('Te weinig!'). Bij een fout doet het dier hetzelfde nog een keer voor. Bij elke tel stijgt er een nootje op boven het dier, zodat tellen ook met het geluid uit kan.
+  - **Verstoppertje** (`hide`): ogen dicht (het beeld wordt even donker), het dier verstopt zich achter een voerbak, slaapplek, speelgoed, boom of steen in zijn verblijf, en jij tikt op de goede plek. Alleen als er minstens twee van zulke plekken zijn. Na zes tellen komt er een hint.
+- **De balk onderin** laat zien wat je moet doen, met een ster per ronde en een kruisje om te stoppen. De verzorger leest de uitleg voor (`PLAY_SAYS` in `lines.ts`). Slepen kijkt rond; bij borstelen is slepen het borstelen zelf. De knoppen bovenin blijven werken.
+- **Aflopen:** na de laatste ster danst het dier, is het een poos extra blij en loopt het verwaarlozen terug (net als bij een snoepje). Wordt het dier ziek of bang, valt het in slaap, of loop je meer dan een paar tegels weg, dan stopt het spelletje vanzelf. 's Nachts slapen de dieren en speel je dus niet.
+- **Wat het dier daarvoor kan** (`animal.ts`): `playGo` (ergens naartoe lopen of rennen), `playMove` (een kunstje, touwtrekken, dansen), `playFace`, `playDone`, en `playing`: zolang dat aan staat, gaat het dier niet uit zichzelf iets anders doen.
+- **Wat nieuw gemodelleerd is** (de bal, de stok, het touw en alle nieuwe bewegingen) staat met wat er nog mooier kan in `docs/NIEUW-GEMODELLEERD.md`.
 
 ## Het treintje en de kabelbaan mooier (29 november 2026)
 

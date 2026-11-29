@@ -185,7 +185,9 @@ type Solo = 'hop' | 'spin' | 'roll' | 'shake' | 'wiggle' | 'stretch' | 'sniff' |
   | 'roar' | 'howl' | 'stomp' | 'wave' | 'hoof' | 'beg' | 'prance' | 'bob' | 'fan' | 'lean' | 'spray' | 'clap' | 'snap'
   // als je in de loopstand een dier aantikt (zie `poked`): een salto, springend ronddraaien, rondjes rennen,
   // heupwiegen en dood spelen
-  | 'flip' | 'twirl' | 'zoom' | 'shimmy' | 'playdead';
+  | 'flip' | 'twirl' | 'zoom' | 'shimmy' | 'playdead'
+  // touwtrekken met de speler (zie animalplay.ts)
+  | 'tug';
 type Trick = Solo | 'nuzzle' | 'greet' | 'dance' | 'leap' | 'look' | 'tunnel' | 'peekin' | 'fetch'
   // bij het speelgoed dat zelf beweegt: schommelen, wippen, stootjes geven, klimmen en ergens onderdoor lopen
   | 'swing' | 'rock' | 'punch' | 'climb' | 'under'
@@ -224,6 +226,7 @@ const SHOW: Record<Solo, [number, string]> = {
   roar: [2.2, 'Idle'], howl: [3, 'Sit'], stomp: [2.6, 'Idle'], wave: [2.6, 'Idle'], hoof: [3, 'Idle'], beg: [2.2, 'Idle'], prance: [2.6, 'Run'],
   bob: [2.2, 'Idle'], fan: [3.4, 'Idle'], lean: [3.6, 'Idle'], spray: [2.8, 'Idle'], clap: [2.4, 'Idle'], snap: [2.07, 'Idle'],
   flip: [1.6, 'Happy'], twirl: [2.4, 'Happy'], zoom: [3, 'Run'], shimmy: [2.6, 'Idle'], playdead: [3.6, 'Lie'],
+  tug: [60, 'Idle'],
 };
 /**
  * Wat een dier kan doen als je het in de loopstand aantikt (zie `poked`): elke keer iets anders. 'own' is het kunstje
@@ -431,7 +434,11 @@ export class Animal {
    * Waar het dier naartoe loopt om te rollen ('roll') of om iemand te begroeten ('come'); en naar een gast bij het
    * hek om hem aan te kijken ('look'), zijn kunstje te laten zien ('show') of te bedelen ('beg').
    */
-  private goal: 'roll' | 'come' | 'look' | 'show' | 'beg' | 'rub' | 'nibble' | 'gaze' | null = null;
+  private goal: 'roll' | 'come' | 'look' | 'show' | 'beg' | 'rub' | 'nibble' | 'gaze' | 'play' | null = null;
+  /** Spelen met de speler (zie animalplay.ts): zolang dit aan staat, gaat het dier niet uit zichzelf iets anders doen. */
+  playing = false;
+  /** Touwtrekken: hoe ver de speler het touw al naar zich toe heeft (0 tot 1); zo leunt het dier minder achterover. */
+  tugPull = 0;
   /** De loopstand: bij het hek (of bij de speler in het verblijf) aangekomen doet het dier iets verrassends, en wat het de vorige keer deed. */
   private surprise = false;
   private lastPoke: PokeMove | null = null;
@@ -904,6 +911,14 @@ export class Animal {
         const fall = clamp(u / 0.5, 0, 1), up = clamp((u - 2.7) / 0.4, 0, 1);
         roll = 1.45 * (fall * fall * (3 - 2 * fall)) * (1 - up) + (u > 1.2 && u < 2.6 ? Math.sin(u * 30) * 0.015 : 0);
         y += Math.sin(up * Math.PI) * tall * 0.6;
+      } else if (k.kind === 'tug') {
+        // touwtrekken: achterover leunen en zich schrap zetten; hoe harder de speler trekt, hoe verder het dier naar
+        // voren wordt getrokken, met kleine rukjes terug
+        const pull = this.tugPull, jerk = Math.sin(u * 13) * 0.5 + 0.5;
+        pitch = -0.1 - 0.12 * (1 - pull) * jerk;
+        along = 0.05 * pull - 0.05 * (1 - pull) * jerk;
+        roll = Math.sin(u * 17) * 0.035;
+        sy = 1 - 0.04 * jerk;
       } else if (k.kind === 'spin') yaw += u * 7.5;
       else if (k.kind === 'roll') roll = Math.sin(u * 2.4) * 1.25;
       else if (k.kind === 'shake') roll = Math.sin(u * 40) * 0.16;
@@ -1271,6 +1286,69 @@ export class Animal {
     if (move !== 'zoom' && move !== 'breach') this.face(gx, gy);
     w.showOff(this);
     return move;
+  }
+
+  // ------------------------------------------------------------ spelen met de speler (zie animalplay.ts)
+  /** Kan het dier nu spelen (niet ziek, bang, weggelopen, in slaap of bezig met ontsnappen of een snoepje)? */
+  get canPlay(): boolean {
+    const k = this.trick?.kind;
+    return !this.sick && !this.escaped && !this.sleeping && !this.drugged && !this.leash && !this.scaredOf && k !== 'bolt' && k !== 'treat' && k !== 'wash';
+  }
+
+  /** Kan het dier niet meer verder spelen (ziek geworden, bang, weggelopen, in slaap gevallen)? Een snoepje vangen mag wel. */
+  get playGone(): boolean {
+    return this.sick || this.escaped || this.sleeping || this.drugged || !!this.leash || !!this.scaredOf || this.trick?.kind === 'bolt';
+  }
+
+  /** Naar dit punt lopen (of rennen) in het eigen verblijf, zo dichtbij als kan. Lukt dat (is er een weg)? */
+  playGo(w: AnimalWorld, gx: number, gy: number, run = false): boolean {
+    const [x, y] = tileXY(this.tile);
+    const region = w.grid.enclosureAt(x, y);
+    if (!region) return false;
+    this.stop();
+    this.state = 'idle';
+    if (!this.goNear(w, region.tiles, gx, gy, i => isTroughTile(w, i) || this.dry(w, i), 'play')) return false;
+    if (run) {
+      this.fast = true;
+      this.play('Run', this.young ? 2 : 1.5);
+    }
+    return true;
+  }
+
+  /** Staat het dier stil, zonder kunstje of iets waar het naartoe loopt? */
+  get playIdle(): boolean {
+    return this.state !== 'walk' && !this.trick && !this.goal;
+  }
+
+  /** Een beweging bij het spelen: een kunstje (nadoen, ritme), touwtrekken, dansen van blijdschap of even kijken. */
+  playMove(w: AnimalWorld, kind: Solo | 'dance' | 'look' | 'breach', seconds?: number): void {
+    this.stop();
+    this.state = 'idle';
+    if (kind === 'breach') {
+      if (this.sink) this.breach(w);
+      else this.show('jumpturn');
+      return;
+    }
+    if (kind === 'dance') return this.doTrick('dance', seconds ?? 2.4, 'Happy');
+    if (kind === 'look') return this.doTrick('look', seconds ?? 1.5, 'Idle');
+    this.doTrick(kind, seconds ?? SHOW[kind][0], SHOW[kind][1]);
+  }
+
+  /** Rustig naar dit punt draaien (naar de speler, of de bal). */
+  playFace(gx: number, gy: number): void {
+    this.face(gx, gy);
+  }
+
+  /** Het spelletje is voorbij: niets meer vasthouden, en weer gewoon zelf bepalen wat het doet. */
+  playDone(): void {
+    this.playing = false;
+    this.tugPull = 0;
+    if (this.trick?.kind === 'tug' || this.trick?.kind === 'look') {
+      this.trick = null;
+      this.timeLeft = 0;
+    }
+    if (this.goal === 'play') this.goal = null;
+    this.model.root.visible = true;
   }
 
   visitor(w: AnimalWorld, gx: number, gy: number): boolean {
@@ -2109,7 +2187,7 @@ export class Animal {
    * Naar de tegel het dichtst bij dit punt lopen. `goal`: wat het dier daar doet. `most`: hooguit zoveel tegels ver;
    * is het verder, dan loopt het dier een eind die kant op en draaft het (anders is de gast al weg).
    */
-  private goNear(w: AnimalWorld, tiles: number[], gx: number, gy: number, blocked: (i: number) => boolean, goal: 'come' | 'look' | 'show' | 'beg' = 'come', most = 0): boolean {
+  private goNear(w: AnimalWorld, tiles: number[], gx: number, gy: number, blocked: (i: number) => boolean, goal: 'come' | 'look' | 'show' | 'beg' | 'play' = 'come', most = 0): boolean {
     const best = this.nearest(tiles, gx, gy, blocked);
     const route = best < 0 ? null : w.grid.path(this.tile, best, blocked);
     if (!route) return false;
@@ -2497,6 +2575,13 @@ export class Animal {
     const region = w.grid.enclosureAt(x, y);
     const nature = this.nature;
     if (this.sick) return this.rest(Math.random() < 0.5 ? 'Lie' : 'Sad', 4);
+    // aan het spelen met de speler: rustig blijven staan tot het spelletje zegt wat er moet gebeuren
+    if (this.playing) {
+      this.state = 'idle';
+      this.timeLeft = 0.4;
+      this.play('Idle');
+      return;
+    }
     if (encore && region) {
       // het kunstje dat nog moest komen: uitrekken na de nacht, een sprong na het eten, droogschudden na de waterval
       if (encore === 'shake') w.splash(this.gx, this.gy);
@@ -2914,6 +2999,14 @@ export class Animal {
           w.heart(this.gx, this.gy, this.top);
           this.show('roll');
           this.mud = true;
+        } else if (this.goal === 'play') {
+          // spelen: aangekomen, en de speler (of de bal) aankijken
+          this.goal = null;
+          this.state = 'idle';
+          this.timeLeft = 0.3;
+          this.fast = false;
+          this.play('Idle');
+          this.face(this.spotX, this.spotY);
         } else if (this.goal === 'come') {
           // bij de gast: ernaartoe draaien en hem begroeten (een verlegen dier snuffelt alleen)
           this.goal = null;

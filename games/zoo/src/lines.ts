@@ -342,6 +342,12 @@ export const VET_SAYS = VET_GAMES.map(game => `vet.${game}.how`);
 /** De uitleg bij het maken van een hek (fixgame.ts): de bouwer leest hem voor. */
 export const FIX_SAYS = ['fix.wood.how', 'fix.stone.how', 'fix.stone.how2', 'fix.net.how', 'fix.net.how2', 'fix.glass.how', 'fix.glass.how2', 'fix.done'];
 
+/** De uitleg bij het spelen met een dier in de loopstand (animalplay.ts): de verzorger leest hem voor. */
+export const PLAY_SAYS = [
+  'play.treats', 'play.fetch', 'play.fetch.stick', 'play.tug', 'play.simon.watch', 'play.simon.you', 'play.brush', 'play.tickle', 'play.rhythm.watch', 'play.rhythm.you',
+  'play.hide.close', 'play.hide.find', 'play.done',
+];
+
 /** De tekst van een zin, zoals hij op het scherm komt en wordt uitgesproken. */
 export const textOf = (tr: Tr, line: Line): string => tr(line.key, line.vars);
 
@@ -472,6 +478,8 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
     for (const key of MINI_SAYS) add({ who, mood: 'happy', key });
   // de uitleg bij de spelletjes van de dokter, in de stem van de verzorger
   for (const key of VET_SAYS) add({ who: 'keeper', mood: 'happy', key });
+  // de uitleg bij het spelen met een dier in de loopstand, ook in de stem van de verzorger
+  for (const key of PLAY_SAYS) add({ who: 'keeper', mood: 'happy', key });
   // de optocht, de schminktent, de weg wijzen, en de uitleg bij raden (in de stem van de gastvrouw)
   for (const line of [say.paradeNew(), say.paradeGo(), say.paradeRest(), say.paintNew(), say.wayTip(), say.busy('facepaint'), say.walkNew(), say.walkBuy(), say.walkRide()]) add(line);
   for (const key of ['mini.guess', 'mini.guess.no']) add({ who: 'host', mood: 'happy', key });
