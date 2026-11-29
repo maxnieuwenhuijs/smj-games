@@ -1226,7 +1226,25 @@ const TREE_LOOK: Partial<Record<DecorKind, { leaf: number[]; crown: number[] }>>
 
 // ------------------------------------------------------------ de nieuwere gebouwen
 /** De vloer onder een gebouw van `wide` bij `deep` tegels: net iets kleiner dan zijn tegels. */
-const floorOf = (color = 0xd8c7ab, wide = 2, deep = wide): Part => [boxAt(wide - 0.16, 0.05, deep - 0.16, 0, 0.025, 0), std(color, 1), false];
+/** Een tint lichter of donkerder van een kleur: `k` keer zo licht. */
+const tintOf = (hex: number, k: number): number => new THREE.Color(hex).multiplyScalar(k).getHex();
+/**
+ * De stenen vloer onder een winkel of attractie van `wide` bij `deep` tegels: een plaat met een zachte rand, een
+ * donkerdere band langs die rand en tegels om en om in twee tinten.
+ */
+const floorOf = (color = 0xd8c7ab, wide = 2, deep = wide): Part => {
+  const w = wide - 0.16, d = deep - 0.16, nx = Math.round(w / 0.46), nz = Math.round(d / 0.46), tw = (w - 0.14) / nx, td = (d - 0.14) / nz;
+  const tiles: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < nx; i++)
+    for (let j = 0; j < nz; j++)
+      if ((i + j) % 2 === 0) tiles.push(boxAt(tw - 0.012, 0.004, td - 0.012, -w / 2 + 0.07 + (i + 0.5) * tw, 0.051, -d / 2 + 0.07 + (j + 0.5) * td));
+  return [painted(
+    // (iets lichter dan de kleur zelf: de schaduw vlak bij de grond maakt hem weer donkerder)
+    [tintOf(color, 1.1), shell(w, d, 0.04, [[0, 0], [0.036, 0], [0.05, 0.014]], 'last')],
+    [tintOf(color, 1.03), ...tiles],
+    [tintOf(color, 0.92), shell(w - 0.028, d - 0.028, 0.03, [[0.0508, 0], [0.0508, 0.045]], 'none')],
+  ), MATTE_MAT, false];
+};
 const CORNERS: [number, number][] = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
 const P_GREEN = std(0x6cc04a);
 /** Een lantaarn op een paal van `h` hoog: [de paal, het lampje]. */
@@ -1760,12 +1778,25 @@ SHOP_PARTS.tower = [
 ];
 
 // ------------------------------------------------------------ de speeltoestellen, elk in zijn eigen maat
-/** De zachte vloer onder een speeltoestel van `wide` bij `deep` tegels: een oranje mat met een donkere rand. */
+/**
+ * De zachte vloer onder een speeltoestel van `wide` bij `deep` tegels: een bed van houtsnippers in drie tinten, met
+ * een rand van ronde balken en een paaltje op elke hoek.
+ */
 const playFloor = (wide: number, deep: number): Part => {
-  const w = wide - 0.16, d = deep - 0.16;
+  const w = wide - 0.16, d = deep - 0.16, chips: THREE.BufferGeometry[][] = [[], []];
+  for (let i = 0, n = Math.round(wide * deep * 14); i < n; i++)
+    chips[i % 2].push(new THREE.BoxGeometry(0.06, 0.004, 0.025).rotateY(hash(i, wide + deep, 5) * Math.PI)
+      .translate((hash(i, wide, 1) - 0.5) * (w - 0.34), 0.0415, (hash(i, deep, 2) - 0.5) * (d - 0.34)));
   return [painted(
-    [0xe9b66b, boxAt(w, 0.04, d, 0, 0.02, 0)],
-    [0xd39b4e, boxAt(w, 0.05, 0.06, 0, 0.025, -d / 2 + 0.03), boxAt(w, 0.05, 0.06, 0, 0.025, d / 2 - 0.03), boxAt(0.06, 0.05, d - 0.12, -w / 2 + 0.03, 0.025, 0), boxAt(0.06, 0.05, d - 0.12, w / 2 - 0.03, 0.025, 0)],
+    [0xe9b66b, shell(w, d, 0.05, [[0, 0], [0.03, 0], [0.04, 0.01]], 'last')],
+    [0xd9a459, ...chips[0]],
+    [0xf3ca88, ...chips[1]],
+    [0xb9814a,
+      roundBox(w - 0.1, 0.07, 0.08, 0.03, 0, 0.045, -d / 2 + 0.04, 0.012), roundBox(w - 0.1, 0.07, 0.08, 0.03, 0, 0.045, d / 2 - 0.04, 0.012),
+      roundBox(0.08, 0.07, d - 0.1, 0.03, -w / 2 + 0.04, 0.045, 0, 0.012), roundBox(0.08, 0.07, d - 0.1, 0.03, w / 2 - 0.04, 0.045, 0, 0.012),
+    ],
+    [0x9c6a38, ...CORNERS.map(([x, z]) => new THREE.CylinderGeometry(0.058, 0.064, 0.11, 10).translate(x * (w / 2 - 0.04), 0.055, z * (d / 2 - 0.04)))],
+    [0xdcb886, ...CORNERS.map(([x, z]) => new THREE.CylinderGeometry(0.044, 0.044, 0.006, 10).translate(x * (w / 2 - 0.04), 0.112, z * (d / 2 - 0.04)))],
   ), MATTE_MAT, false];
 };
 
@@ -3308,6 +3339,149 @@ RIDE_BUILD.coaster = (group, mat) => {
     return car;
   });
 };
+
+// ---- Een laagje detail over de attracties en de speeltoestellen (29 november 2026). Elk toestel krijgt er één
+// onderdeel bij, achteraan in zijn lijst: zo blijven de nummers van de onderdelen die het spel aanwijst gelijk.
+// Alles hier staat stil; wat beweegt (zitjes, plank, wiel, auto's) staat in RIDE_BUILD en is niet aangeraakt.
+const TUB_FLOWERS = [0xe0584f, 0xffd23f, 0xf06aa6, 0xffffff, 0xa06ad9];
+/** Een ronde bloembak van aardewerk met een bol groen en drie bloemen, op (x, z); `base`: de hoogte van de vloer, `tint`: welke kleur bloemen. */
+const tub = (x: number, z: number, base = 0.05, tint = 0, s = 1): THREE.BufferGeometry[] => {
+  const c = TUB_FLOWERS[tint % TUB_FLOWERS.length], y = base;
+  return [
+    paint(turned([[0.08 * s, y], [0.1 * s, y + 0.015], [0.125 * s, y + 0.19 * s], [0.135 * s, y + 0.19 * s], [0.135 * s, y + 0.215 * s], [0.105 * s, y + 0.215 * s], [0.105 * s, y + 0.18 * s], [0, y + 0.18 * s]], x, z, 12), 0xc0703f),
+    paint(orb(0.115 * s, x, y + 0.25 * s, z, 1, 0.62, 1), 0x5fa544),
+    ...posy(x + 0.055 * s, y + 0.315 * s, z + 0.04 * s, c, 0.04 * s), ...posy(x - 0.06 * s, y + 0.31 * s, z - 0.01 * s, c, 0.04 * s),
+    ...posy(x + 0.005 * s, y + 0.325 * s, z - 0.065 * s, TUB_FLOWERS[(tint + 3) % TUB_FLOWERS.length], 0.036 * s),
+  ];
+};
+/** Een perkje rond de voet van een lantaarn op (x, z): een bolletje groen met drie bloemen eromheen. */
+const lampBed = (x: number, z: number, base = 0.05, tint = 0): THREE.BufferGeometry[] => [
+  paint(orb(0.15, x, base + 0.01, z, 1, 0.42, 1), 0x5fa544),
+  ...[0, 1, 2].flatMap(k => posy(x + Math.cos(k * 2.094 + tint) * 0.09, base + 0.066, z + Math.sin(k * 2.094 + tint) * 0.09, TUB_FLOWERS[(tint + k) % TUB_FLOWERS.length], 0.036)),
+];
+/** Een rij vlaggetjes aan een lijn van (x0, y, z) naar (x1, y, z), om en om in vier kleuren. */
+const pennants = (x0: number, x1: number, y: number, z: number, n: number): THREE.BufferGeometry[] => [
+  paint(boxAt(x1 - x0, 0.012, 0.012, (x0 + x1) / 2, y, z), 0x8a8f98),
+  ...Array.from({ length: n }, (_, i) => paint(
+    new THREE.ConeGeometry(0.07, 0.17, 3).rotateX(Math.PI).scale(1, 1, 0.14).translate(x0 + ((i + 0.5) * (x1 - x0)) / n, y - 0.09, z),
+    [0xe0584f, 0xffd23f, 0x4a90e2, 0x6cc04a][i % 4])),
+];
+
+// Glijbaan: schoren achter het torentje, een crème rand met schulpen onder het dak, gele panelen met een blauw
+// rondje in het hek, knoppen op de trappalen, een blauwe mat waar je onderaan uitkomt en een wimpel op het dak.
+{
+  const zc = (SL.chuteTop + SL.back - 0.36) / 2 + 0.01, back = SL.back - 0.36;
+  SHOP_PARTS.slide.push([painted(
+    [0x8a5a2e, beam(0.04, [-0.84, 0.1, back], [0.84, SL.top - 0.12, back]), beam(0.04, [0.84, 0.1, back], [-0.84, SL.top - 0.12, back])],
+    [0xf7f4ec,
+      boxAt(1.92, 0.06, 0.025, 0, SLIDE_ROOF - 0.04, zc + 0.545), boxAt(1.92, 0.06, 0.025, 0, SLIDE_ROOF - 0.04, zc - 0.545),
+      boxAt(0.025, 0.06, 1.09, -0.955, SLIDE_ROOF - 0.04, zc), boxAt(0.025, 0.06, 1.09, 0.955, SLIDE_ROOF - 0.04, zc),
+      ...Array.from({ length: 17 }, (_, i) => drum(0.05, 0.02, (i - 8) * 0.112, SLIDE_ROOF - 0.07, zc + 0.545, 10)),
+    ],
+    [0xffd23f,
+      boxAt(0.52, 0.16, 0.02, -0.42, SL.top + 0.3, back), boxAt(0.52, 0.16, 0.02, 0.42, SL.top + 0.3, back),
+      ...[-0.21, 0.21].map(x => orb(0.04, SL.stairX + x, 0.47, SL.stairFoot - 0.08)),
+    ],
+    [0x4a90e2,
+      drum(0.055, 0.03, -0.42, SL.top + 0.3, back, 12), drum(0.055, 0.03, 0.42, SL.top + 0.3, back, 12),
+      roundBox(0.62, 0.026, 0.22, 0.06, SL.chuteX, 0.053, SL.chuteEnd + 0.04, 0.008),
+    ],
+    [0x8a8f98, tube(0.012, 0.012, 0.34, 0, SLIDE_ROOF + 0.74, zc)],
+    [0xe0584f, new THREE.ConeGeometry(0.08, 0.26, 3).rotateZ(-Math.PI / 2).scale(1, 1, 0.12).translate(0.14, SLIDE_ROOF + 0.83, zc)],
+  ), PAINT_MAT]);
+}
+// Schommel: een voetplaat onder elke poot, gele ogen waar de kettingen aan hangen en gele kragen op de balk, en onder
+// elk zitje een uitgesleten plek in de houtsnippers.
+SHOP_PARTS.swing.push([painted(
+  [0x6c7078, ...[-0.9, 0.9].flatMap(x => [-0.4, 0.4].map(z => roundBox(0.17, 0.034, 0.17, 0.04, x, 0.056, z, 0.008)))],
+  [0xffd23f,
+    ...[-1, 1].flatMap(s => [-0.15, 0.15].map(dx => new THREE.CylinderGeometry(0.062, 0.062, 0.05, 12).rotateZ(Math.PI / 2).translate(s * SW.side + dx, SW.top, 0))),
+    ...[-0.82, 0.82].map(x => new THREE.CylinderGeometry(0.07, 0.07, 0.07, 12).rotateZ(Math.PI / 2).translate(x, SW.top, 0)),
+  ],
+  [0xf6dcae, ...[-1, 1].map(s => new THREE.CylinderGeometry(0.2, 0.2, 0.006, 14).scale(1, 1, 1.45).translate(s * SW.side, 0.044, 0))],
+), PAINT_MAT, false]);
+// Wipwap: een rubberen mat onder elke band, blauwe doppen op de as en bouten in de voet.
+SHOP_PARTS.seesaw.push([painted(
+  [0x4a525c, ...[-0.8, 0.8].map(x => roundBox(0.3, 0.02, 0.38, 0.06, x, 0.05, 0, 0.006))],
+  [0x4a90e2, orb(0.055, 0, SS.pivot - 0.03, 0.18), orb(0.055, 0, SS.pivot - 0.03, -0.18)],
+  [0xaab0b8, ...CORNERS.map(([x, z]) => orb(0.02, x * 0.13, 0.058, z * 0.17))],
+  [0xffd23f, boxAt(0.4, 0.012, 0.48, 0, 0.046, 0)],
+), PAINT_MAT, false]);
+// Wipkip: een ronde blauwe mat met een gele rand eronder, en bouten in de voetplaat.
+SHOP_PARTS.springer.push([painted(
+  [0x4a90e2, new THREE.CylinderGeometry(0.36, 0.36, 0.012, 24).translate(0, 0.046, 0)],
+  [0xffd23f, new THREE.TorusGeometry(0.33, 0.014, 4, 28).rotateX(Math.PI / 2).translate(0, 0.052, 0)],
+  [0x5a6470, ...around(4, 0.135, (x, z) => orb(0.018, x, 0.063, z))],
+), PAINT_MAT, false]);
+// Trampoline: een witte bies langs de kussens, voetjes onder de poten, twee rode leuningen aan het trapje en twee
+// paar schoenen ernaast.
+SHOP_PARTS.trampoline.push([painted(
+  [0xf7f4ec,
+    new THREE.TorusGeometry(TR.frame, 0.012, 4, 32).rotateX(Math.PI / 2).translate(0, TR.mat + 0.02, 0),
+    new THREE.TorusGeometry(TR.r - 0.02, 0.01, 4, 32).rotateX(Math.PI / 2).translate(0, TR.mat + 0.02, 0),
+  ],
+  [0x5a6470, ...around(6, TR.frame - 0.06, (x, z) => new THREE.CylinderGeometry(0.045, 0.06, 0.025, 8).translate(x, 0.052, z))],
+  [0xe0584f, ...[-0.17, 0.17].map(x => pipe(0.013, [[x, 0.04, TR.frame + TR.step + 0.03], [x, TR.mat + 0.2, TR.frame + 0.12], [x, TR.mat + 0.26, TR.frame + 0.02], [x, TR.mat + 0.03, TR.frame - 0.05]], 10, 5))],
+  [0xe0584f, orb(0.034, 0.42, 0.062, 0.76, 0.75, 0.6, 1.4), orb(0.034, 0.5, 0.062, 0.74, 0.75, 0.6, 1.4)],
+  [0x4a90e2, orb(0.03, -0.44, 0.06, 0.75, 0.75, 0.6, 1.4), orb(0.03, -0.52, 0.06, 0.78, 0.75, 0.6, 1.4)],
+), PAINT_MAT]);
+
+// Reuzenrad: een rode schijf met een witte ster op de lagers van de as, bouten in de voeten, een bloembak aan
+// weerskanten van het trapje en twee achter, en een perkje rond elke lantaarn.
+SHOP_PARTS.ferris.push([merge([
+  painted(
+    [0xe0584f, drum(0.17, 0.03, 0, F.hub, F.legZ + 0.115, 20), drum(0.17, 0.03, 0, F.hub, -F.legZ - 0.115, 20)],
+    [0xf7f4ec, drum(0.1, 0.04, 0, F.hub, F.legZ + 0.118, 5), drum(0.1, 0.04, 0, F.hub, -F.legZ - 0.118, 5)],
+    [0xaab0b8, ...[-1, 1].flatMap(sz => [-1, 1].flatMap(sx => CORNERS.map(([x, z]) => orb(0.024, sx * F.legX + x * 0.2, 0.145, sz * F.legZ + z * 0.14))))],
+  ),
+  ...tub(-1.12, 0.82, 0.05, 0), ...tub(1.12, 0.82, 0.05, 1), ...tub(-3.1, 0.66, 0.05, 2), ...tub(3.12, -0.66, 0.05, 4),
+  ...[[-3.72, 0.74], [3.72, -0.74], [-3.72, -0.74], [1.72, 0.84], [-1.72, 0.84]].flatMap(([x, z], i) => lampBed(x, z, 0.05, i)),
+]), PAINT_MAT]);
+// Draaimolen: een bloembak op elke hoek.
+SHOP_PARTS.carousel.push([merge(CORNERS.flatMap(([x, z], i) => tub(x * 1.25, z * 1.25, 0.05, i))), PAINT_MAT]);
+// Botsauto's: een rij vlaggetjes boven de nok tussen twee stokken, en een stapel banden op de hoek rechts voor.
+SHOP_PARTS.bumper.push([merge([
+  ...pennants(-HALL.x + 0.1, HALL.x - 0.1, HALL.ridge + 0.36, HALL_MID, 13),
+  painted(
+    [0x8a8f98, tube(0.016, 0.02, 0.42, -HALL.x + 0.1, HALL.ridge + 0.19, HALL_MID), tube(0.016, 0.02, 0.42, HALL.x - 0.1, HALL.ridge + 0.19, HALL_MID)],
+    [0xffd23f, orb(0.03, -HALL.x + 0.1, HALL.ridge + 0.42, HALL_MID), orb(0.03, HALL.x - 0.1, HALL.ridge + 0.42, HALL_MID)],
+    [0x3d4148, ...[0.1, 0.19, 0.28].map((y, i) => new THREE.TorusGeometry(0.1, 0.046, 6, 14).rotateX(Math.PI / 2).translate(1.68 + (i % 2) * 0.015, y, 1.27))],
+    [0xffd23f, new THREE.TorusGeometry(0.1, 0.012, 4, 14).rotateX(Math.PI / 2).translate(1.695, 0.2, 1.27)],
+  ),
+]), PAINT_MAT]);
+// Fontein: een bloembak op elke hoek van het plein.
+SHOP_PARTS.fountain.push([merge(CORNERS.flatMap(([x, z], i) => tub(x * 1.27, z * 1.27, 0.05, i + 1))), PAINT_MAT]);
+// Uitkijktoren: een stenen voet onder elke paal, met een gouden ring erboven.
+SHOP_PARTS.tower.push([painted(
+  [0xb9b2a6, ...CORNERS.map(([x, z]) => roundBox(0.26, 0.12, 0.26, 0.05, x * TOWER_POST, 0.11, z * TOWER_POST, 0.015))],
+  [0xffd23f, ...CORNERS.map(([x, z]) => roundBox(0.2, 0.035, 0.2, 0.04, x * TOWER_POST, 0.19, z * TOWER_POST, 0.008))],
+), PAINT_MAT]);
+// Dierenshow: een reddingsboei op elke zijkant, en bij het podium een emmer met vis.
+SHOP_PARTS.show.push([merge([
+  ...[-1, 1].map(s => striped(new THREE.TorusGeometry(0.1, 0.032, 6, 16).rotateX(Math.PI / 2), [0xe0584f, 0xf7f4ec], 8).rotateZ(Math.PI / 2).translate(s * 0.925, 0.36, 0.6)),
+  painted(
+    [0x8a8f98, turned([[0.065, 0.05], [0.085, 0.21], [0.09, 0.21], [0.09, 0.222], [0.074, 0.222], [0.074, 0.19], [0, 0.19]], 0.4, -0.84, 12)],
+    [0xb8c4cc, orb(0.028, 0.385, 0.215, -0.85, 0.7, 1.9, 0.7), orb(0.026, 0.425, 0.2, -0.825, 0.7, 1.8, 0.7)],
+    [0x3d4f5a, new THREE.TorusGeometry(0.085, 0.007, 4, 12, Math.PI).translate(0.4, 0.222, -0.84)],
+  ),
+]), PAINT_MAT]);
+
+// De grote attracties: een perkje rond elke lantaarn, en bij de zweefmolen en het schommelschip bloembakken achter.
+SHOP_PARTS.swinger.push([merge([
+  ...SWINGER_LAMPS.flatMap(([x, z], i) => lampBed(x, z, 0.05, i)),
+  ...tub(-0.6, -1.78, 0.05, 0), ...tub(0.6, -1.78, 0.05, 2),
+]), PAINT_MAT]);
+SHOP_PARTS.ship.push([merge([
+  ...SHIP_LAMPS.flatMap(([x, z], i) => lampBed(x, z, 0.05, i + 1)),
+  ...tub(-2.3, -0.8, 0.05, 1), ...tub(2.3, -0.8, 0.05, 3),
+]), PAINT_MAT]);
+SHOP_PARTS.airballoon.push([merge(CORNERS.flatMap(([x, z], i) => lampBed(x * 1.3, z * 1.3, 0.05, i + 2))), PAINT_MAT]);
+SHOP_PARTS.flume.push([merge([[3.75, 1.3], [-3.75, -1.3], [3.75, -1.3], [0.3, 1.38]].flatMap(([x, z], i) => lampBed(x, z, 0.05, i))), PAINT_MAT]);
+SHOP_PARTS.coaster.push([merge([[-3.75, 1.75], [3.75, 1.75], [-3.75, -1.75], [2.2, 1.85]].flatMap(([x, z], i) => lampBed(x, z, 0.05, i + 3))), PAINT_MAT]);
+// De grote speeltuin: een bloembak op de achterste hoeken van het klimkasteel, de draaimolen en de ballenbak.
+SHOP_PARTS.climber.push([merge([-1, 1].flatMap((s, i) => tub(s * 4.7, -1.2, 0.04, i * 2))), PAINT_MAT]);
+SHOP_PARTS.roundabout.push([merge([-1, 1].flatMap((s, i) => tub(s * 0.7, -0.7, 0.04, i + 1))), PAINT_MAT]);
+SHOP_PARTS.ballpit.push([merge([-1, 1].flatMap((s, i) => tub(s * 0.7, -0.7, 0.04, i + 3))), PAINT_MAT]);
 
 // Bij het wc-gebouw: een bordje met een mannetje en een vrouwtje tussen de deuren, twee deurmatten, een rand
 // onder het dak en een luchtpijp erop. Achteraan in de lijst, zodat de nummers van de andere onderdelen blijven.
