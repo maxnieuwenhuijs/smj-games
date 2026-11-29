@@ -1,6 +1,7 @@
 // Gasten en verzorgers. Gasten komen binnen bij de ingang, lopen over de paden, kijken bij de dieren,
 // kopen iets als ze het naar hun zin hebben en laten met een wolkje zien wat ze willen.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLUSH, PRODUCTS, SEEK_REACH, STALLS, type FoodId, type ShopKind } from './data';
 import { Grid, H, W, tileIndex, tileXY } from './grid';
 import { DARK_FUN, LOOKS, PETTING_GUESTS, PLAY, RIDES, SAFARI, SUIT_COLORS, TRAIN, isPath } from './data';
@@ -447,11 +448,16 @@ const HAIR_BACK_GEO = loft([[0, 0.105, 0.049, 0.03], [-0.1, 0.105, 0.049, 0.03]]
 const SKIRT_GEO = loft([[0, 0.092, 0.062, 0.024], [-0.13, 0.118, 0.088, 0.03]], false, true);
 /** Een streep om de romp: bij een werker laat hij zien wat zijn werk is, bij een gast is het een streep op het shirt. */
 const STRIPE_GEO = loft([[0.025, 0.1005, 0.0665, 0.0275], [-0.025, 0.098, 0.065, 0.026]], false, false);
-const CAP_GEO = new THREE.BoxGeometry(0.2, 0.06, 0.26).translate(0, 0, 0.035);
+/** Het petje (van het personeel en uit de hoedenkraam): een bolle kap met een klep naar voren en een knoopje bovenop. */
+const CAP_GEO = mergeGeometries([
+  new THREE.SphereGeometry(0.105, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.07, 0.78, 1.06).translate(0, -0.03, 0),
+  new THREE.CylinderGeometry(0.088, 0.088, 0.012, 12, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 0.92).translate(0, -0.024, 0.075),
+  new THREE.SphereGeometry(0.014, 6, 4).translate(0, 0.053, 0),
+])!;
 const APRON_GEO = new THREE.BoxGeometry(0.16, 0.17, 0.02);
-const BALLOON_GEO = new THREE.IcosahedronGeometry(0.11, 1);
+/** De ballon: een gladde, iets langwerpige bol met het knoopje eronder. */
+const BALLOON_GEO = mergeGeometries([new THREE.SphereGeometry(0.11, 14, 10).scale(1, 1.16, 1), new THREE.ConeGeometry(0.022, 0.036, 6).translate(0, -0.138, 0)])!;
 const BRIM_GEO = new THREE.CylinderGeometry(0.17, 0.17, 0.02, 10);
-const CROWN_GEO = new THREE.CylinderGeometry(0.095, 0.1, 0.08, 10);
 const PARTY_GEO = new THREE.ConeGeometry(0.075, 0.2, 8);
 const POM_GEO = new THREE.IcosahedronGeometry(0.03, 0);
 const SPIKE_GEO = new THREE.BoxGeometry(0.035, 0.05, 0.035);
@@ -868,14 +874,129 @@ const NEED_SHOP: Record<Need, ShopKind> = {
   food: 'foodstall', drink: 'drinkstall', toilet: 'toilet', icecream: 'icecream', balloon: 'balloon', hat: 'hats', souvenir: 'souvenir', play: 'playground', sit: 'bench', look: 'fountain', ride: 'carousel',
   umbrella: 'umbrellas', shelter: 'shelter', pet: 'bench', paint: 'facepaint', candy: 'candy',
 };
-// rolstoel, kinderwagen, paraplu en zonnebril: van blokjes, net als de gasten zelf
-const WHEEL_GEO = new THREE.CylinderGeometry(0.15, 0.15, 0.03, 12).rotateZ(Math.PI / 2);
-const SMALL_WHEEL_GEO = new THREE.CylinderGeometry(0.05, 0.05, 0.03, 8).rotateZ(Math.PI / 2);
-const CHAIR_BACK_GEO = new THREE.BoxGeometry(0.26, 0.3, 0.04);
-const CHAIR_SEAT_GEO = new THREE.BoxGeometry(0.26, 0.04, 0.24);
-const PRAM_GEO = new THREE.BoxGeometry(0.22, 0.14, 0.32);
-const PRAM_HOOD_GEO = new THREE.BoxGeometry(0.22, 0.16, 0.14);
-const PRAM_BAR_GEO = new THREE.BoxGeometry(0.2, 0.025, 0.025);
+// rolstoel, kinderwagen, paraplu en zonnebril
+// ---- Mooiere vormen voor wat gasten dragen en kopen: elk ding is één onderdeel met zijn kleuren in de vorm zelf
+// (ITEM_MAT), en elke vorm wordt één keer gemaakt en gedeeld (zie `item`). Zo kost een ijsje of een hoed maar één
+// tekenopdracht, waar het er eerst twee tot vier waren.
+const ITEM_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+/** Geeft een vorm één kleur per hoekpunt (voor ITEM_MAT). */
+const hue = (geo: THREE.BufferGeometry, hex: number): THREE.BufferGeometry => {
+  const g = geo.index ? geo.toNonIndexed() : geo, n = g.getAttribute('position').count, c = new THREE.Color(hex), a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  g.deleteAttribute('uv');
+  return g;
+};
+/** Voegt vormen in verschillende kleuren samen tot één onderdeel: elk rijtje begint met zijn kleur. */
+const tinted = (...groups: [number, ...THREE.BufferGeometry[]][]): THREE.BufferGeometry =>
+  mergeGeometries(groups.flatMap(([hex, ...geos]) => geos.map(g => hue(g, hex))))!;
+/** Een lichtere of donkerdere tint van een kleur. */
+const shade = (hex: number, k: number): number => new THREE.Color(hex).multiplyScalar(k).getHex();
+const itemGeos = new Map<string, THREE.BufferGeometry>();
+/** Een onderdeel met deze vorm; de vorm wordt de eerste keer gemaakt en daarna gedeeld. */
+const item = (key: string, make: () => THREE.BufferGeometry): THREE.Mesh => {
+  let geo = itemGeos.get(key);
+  if (!geo) itemGeos.set(key, (geo = make()));
+  return new THREE.Mesh(geo, ITEM_MAT);
+};
+const orbAt = (r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry =>
+  new THREE.SphereGeometry(r, 10, 8).scale(sx, sy, sz).translate(x, y, z);
+const canAt = (rTop: number, rBottom: number, h: number, x: number, y: number, z: number, sides = 10): THREE.BufferGeometry =>
+  new THREE.CylinderGeometry(rTop, rBottom, h, sides).translate(x, y, z);
+const slabAt = (w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+/** Een staafje van punt a naar punt b, `t` dik. */
+const barAt = (t: number, a: [number, number, number], b: [number, number, number]): THREE.BufferGeometry => {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = d.length();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return new THREE.BoxGeometry(t, len, t).applyQuaternion(q).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+};
+/** Een blok met zachte randen: `w` bij `h` bij `d`, met zijn midden op (x, y, z). */
+const softAt = (w: number, h: number, d: number, r: number, x: number, y: number, z: number): THREE.BufferGeometry => {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2 + r, -h / 2 + r);
+  s.lineTo(w / 2 - r, -h / 2 + r);
+  s.lineTo(w / 2 - r, h / 2 - r);
+  s.lineTo(-w / 2 + r, h / 2 - r);
+  s.closePath();
+  return new THREE.ExtrudeGeometry(s, { depth: d - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 2 }).translate(x, y, z - d / 2 + r);
+};
+/** Kleurt een ronde vorm in banen rond de staande as: om en om deze kleuren. */
+const banded = (geo: THREE.BufferGeometry, colors: number[], bands: number): THREE.BufferGeometry => {
+  const g = geo.index ? geo.toNonIndexed() : geo, pos = g.getAttribute('position'), a = new Float32Array(pos.count * 3), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i += 3) {
+    const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, z = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
+    c.setHex(colors[(Math.floor(((Math.atan2(x, z) / (Math.PI * 2) + 1) % 1) * bands) % bands) % colors.length]);
+    for (let k = 0; k < 3; k++) a.set([c.r, c.g, c.b], (i + k) * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  g.deleteAttribute('uv');
+  return g;
+};
+
+// De rolstoel: een zitting en een rugleuning met zachte randen, armleuningen, duwhandvatten en voetsteunen aan een
+// grijs frame. De wielen zijn los, zodat ze draaien: een groot wiel met een band, een hoepel en spaken, en een
+// zwenkwieltje voor.
+const CHAIR_GEO = tinted(
+  [0x3d4f7a, softAt(0.26, 0.05, 0.24, 0.015, 0, 0.175, 0.02), softAt(0.26, 0.3, 0.045, 0.015, 0, 0.34, -0.1)],
+  [0x2c3a5c, ...[-0.135, 0.135].map(x => softAt(0.035, 0.022, 0.17, 0.008, x, 0.305, 0.005))],
+  [0x9aa0a8,
+    ...[-0.13, 0.13].flatMap(x => [
+      slabAt(0.02, 0.38, 0.02, x, 0.33, -0.125), slabAt(0.02, 0.02, 0.1, x, 0.5, -0.165), slabAt(0.02, 0.02, 0.32, x, 0.145, 0.03),
+      slabAt(0.016, 0.13, 0.016, x, 0.235, 0.07), barAt(0.016, [x * 0.8, 0.145, 0.17], [x * 0.75, 0.085, 0.27]), slabAt(0.016, 0.1, 0.016, x * 0.78, 0.09, 0.2),
+    ]),
+    slabAt(0.26, 0.016, 0.016, 0, 0.145, -0.02),
+  ],
+  [0x38343c, ...[-0.13, 0.13].map(x => softAt(0.028, 0.028, 0.06, 0.008, x, 0.5, -0.2)), ...[-0.07, 0.07].map(x => slabAt(0.075, 0.012, 0.07, x, 0.082, 0.29))],
+);
+const WHEEL_GEO = tinted(
+  [0x38343c, new THREE.TorusGeometry(0.134, 0.017, 6, 22).rotateY(Math.PI / 2)],
+  [0xd8dce2, new THREE.TorusGeometry(0.112, 0.006, 4, 22).rotateY(Math.PI / 2).translate(0.022, 0, 0), new THREE.TorusGeometry(0.112, 0.006, 4, 22).rotateY(Math.PI / 2).translate(-0.022, 0, 0)],
+  [0xaab0b8, ...[0, 1, 2, 3].map(k => new THREE.BoxGeometry(0.006, 0.262, 0.012).rotateX((k * Math.PI) / 4)), new THREE.CylinderGeometry(0.024, 0.024, 0.045, 10).rotateZ(Math.PI / 2)],
+);
+/** Een klein wieltje (voor de rolstoel) en een iets groter (voor de kinderwagen): een band, een lichte velg en een streep waaraan je het draaien ziet. */
+const smallWheel = (r: number): THREE.BufferGeometry => tinted(
+  [0x38343c, new THREE.CylinderGeometry(r, r, 0.026, 12).rotateZ(Math.PI / 2)],
+  [0xe6e9ed, new THREE.CylinderGeometry(r * 0.56, r * 0.56, 0.03, 10).rotateZ(Math.PI / 2)],
+  [0x8a8f98, slabAt(0.032, r * 0.24, r * 1.6, 0, 0, 0)],
+);
+const SMALL_WHEEL_GEO = smallWheel(0.05), PRAM_WHEEL_GEO = smallWheel(0.06);
+/** De wielen van de rolstoel en van de kinderwagen: [de vorm, x, y, z, de straal]. */
+type WheelAt = [THREE.BufferGeometry, number, number, number, number];
+const CHAIR_WHEELS: WheelAt[] = [[WHEEL_GEO, 0.165, 0.15, -0.02, 0.15], [WHEEL_GEO, -0.165, 0.15, -0.02, 0.15], [SMALL_WHEEL_GEO, 0.1, 0.05, 0.2, 0.05], [SMALL_WHEEL_GEO, -0.1, 0.05, 0.2, 0.05]];
+const PRAM_WHEELS: WheelAt[] = [[0.125, 0.3], [-0.125, 0.3], [0.125, 0.54], [-0.125, 0.54]].map(([x, z]): WheelAt => [PRAM_WHEEL_GEO, x, 0.06, z, 0.06]);
+/**
+ * De kinderwagen in deze kleur: een bak met zachte randen op een kruisframe, een halve kap met een witte bies, een
+ * dekentje met een baby eronder en een duwstang met een handvat. De vier wieltjes zijn los.
+ */
+const pramGeo = (color: number): THREE.BufferGeometry => tinted(
+  [color,
+    softAt(0.22, 0.13, 0.32, 0.035, 0, 0.3, 0.42),
+    new THREE.SphereGeometry(0.118, 12, 6, Math.PI, Math.PI, 0, Math.PI / 2).scale(0.94, 1, 1).translate(0, 0.355, 0.375),
+  ],
+  [shade(color, 0.55), new THREE.CircleGeometry(0.112, 12, 0, Math.PI).scale(0.94, 1, 1).translate(0, 0.356, 0.374)],
+  [0xf7f4ec,
+    new THREE.TorusGeometry(0.118, 0.008, 4, 12, Math.PI).scale(0.94, 1, 1).translate(0, 0.355, 0.377),
+    softAt(0.19, 0.03, 0.17, 0.012, 0, 0.365, 0.485),
+  ],
+  [0xf2c49b, orbAt(0.04, 0, 0.385, 0.4)],
+  [0x22201c, orbAt(0.006, -0.014, 0.392, 0.437), orbAt(0.006, 0.014, 0.392, 0.437)],
+  [0x9aa0a8,
+    ...[-0.1, 0.1].flatMap(x => [
+      barAt(0.018, [x, 0.33, 0.27], [x, 0.44, 0.2]), barAt(0.016, [x, 0.25, 0.33], [x * 1.1, 0.07, 0.54]), barAt(0.016, [x, 0.25, 0.51], [x * 1.1, 0.07, 0.3]),
+    ]),
+    slabAt(0.22, 0.014, 0.014, 0, 0.06, 0.3), slabAt(0.22, 0.014, 0.014, 0, 0.06, 0.54),
+  ],
+  [0x38343c, softAt(0.22, 0.03, 0.03, 0.01, 0, 0.44, 0.2)],
+);
+/** De ballon in de vorm van een hart, met het knoopje eronder. */
+const HEART_GEO = ((): THREE.BufferGeometry => {
+  const s = new THREE.Shape();
+  s.moveTo(0, -0.125);
+  s.bezierCurveTo(-0.21, 0.02, -0.115, 0.175, 0, 0.065);
+  s.bezierCurveTo(0.115, 0.175, 0.21, 0.02, 0, -0.125);
+  const heart = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 4, curveSegments: 10 }).translate(0, 0.01, -0.025);
+  return mergeGeometries([heart, new THREE.ConeGeometry(0.022, 0.035, 6).translate(0, -0.155, 0).toNonIndexed()])!;
+})();
 const BROLLY_GEO = new THREE.ConeGeometry(0.34, 0.14, 8);
 const BROLLY_STICK_GEO = new THREE.BoxGeometry(0.02, 0.42, 0.02);
 const SHADES_GEO = new THREE.BoxGeometry(0.19, 0.05, 0.03);
@@ -965,62 +1086,125 @@ function makeTreat(kind: ShopKind, product: string | undefined): THREE.Group {
   const g = new THREE.Group();
   g.position.set(0, -0.19, 0.03);
   g.rotation.x = Math.PI / 2;
-  if (kind === 'candy') {
-    // een suikerspin: een grote wolk op een stokje, met een kleinere bol erbovenop
-    const color = product === 'floss_blue' ? 0x9fd8f5 : 0xf9a8c9;
-    g.add(bit(STRING_GEO, 0xf3e7cf, 0, 0.02, 0, 1.4, 0.3, 1.4), bit(POM_GEO, color, 0, 0.125, 0, 2.5, 2.9, 2.5), bit(POM_GEO, color, 0.012, 0.185, 0.008, 1.7));
-  } else if (kind === 'icecream' && product === 'lolly') {
-    g.add(bit(STRING_GEO, 0xe9d5a8, 0, 0.03, 0, 1.6, 0.2, 1.6), bit(SPIKE_GEO, pick([0xe0584f, 0xf5a623, 0x4a90e2]), 0, 0.1, 0, 1.3, 1.8, 0.8));
-  } else if (kind === 'icecream') {
-    const cone = bit(PARTY_GEO, 0xe3b06a, 0, 0.042, 0, 0.42);
-    cone.rotation.z = Math.PI; // de punt naar beneden
-    g.add(cone, bit(POM_GEO, pick(SCOOPS), 0, 0.105, 0, 1.5));
-  } else if (kind === 'drinkstall') {
-    const straw = bit(STRING_GEO, 0xe0584f, 0.012, 0.11, 0, 1.6, 0.2, 1.6);
-    straw.rotation.z = -0.3;
-    g.add(bit(CROWN_GEO, product === 'milk' ? 0xf7f4ec : product === 'juice' ? 0xff9a3c : 0xffe45c, 0, 0.045, 0, 0.36, 1.1, 0.36), straw);
-  } else if (product === 'pancake') {
-    g.add(bit(BRIM_GEO, 0xe9b872, 0, 0.02, 0, 0.3, 1.5, 0.3), bit(BRIM_GEO, 0xe9b872, 0, 0.052, 0, 0.28, 1.5, 0.28), bit(BRIM_GEO, 0x8a5637, 0, 0.074, 0, 0.16, 0.8, 0.16));
-  } else if (product === 'hotdog') {
-    g.add(bit(SPIKE_GEO, 0xd9a05b, 0, 0.03, 0, 2.6, 0.9, 1.1), bit(SPIKE_GEO, 0xb5483a, 0, 0.052, 0, 3, 0.45, 0.6));
-  } else {
-    // een puntzak friet
-    g.add(bit(SPIKE_GEO, 0xe0584f, 0, 0.04, 0, 1.7, 1.5, 1.1), bit(SPIKE_GEO, 0xffd23f, -0.014, 0.088, 0, 0.6, 0.9, 0.7), bit(SPIKE_GEO, 0xffd23f, 0.014, 0.08, 0, 0.6, 0.6, 0.7));
-  }
+  g.add(treatMesh(kind, product));
   return g;
 }
 
-/** De knuffel uit de knuffelkraam: een lijfje, een kop en twee oortjes. Elke soort heeft zijn eigen kleur. */
+/** Het lekkers zelf, rechtop met de onderkant (waar je het vasthoudt) op 0. */
+function treatMesh(kind: ShopKind, product: string | undefined): THREE.Mesh {
+  if (kind === 'candy') {
+    // een suikerspin: een wolk van bolletjes op een stokje
+    const color = product === 'floss_blue' ? 0x9fd8f5 : 0xf9a8c9;
+    return item(`floss${color}`, () => tinted(
+      [0xf3e7cf, canAt(0.006, 0.006, 0.12, 0, 0.03, 0, 6)],
+      [color, orbAt(0.07, 0, 0.13, 0, 1, 1.12, 1), orbAt(0.046, 0.016, 0.19, 0.008), orbAt(0.04, -0.046, 0.115, 0.02), orbAt(0.04, 0.042, 0.1, -0.028), orbAt(0.036, 0, 0.085, 0.045)],
+      [shade(color, 1.12), orbAt(0.03, -0.02, 0.17, 0.036), orbAt(0.026, 0.04, 0.15, 0.03)],
+    ));
+  }
+  if (kind === 'icecream' && product === 'lolly') {
+    // een waterijsje: een afgeronde staaf op een plat stokje, met een lichte streep
+    const color = pick([0xe0584f, 0xf5a623, 0x4a90e2]);
+    return item(`lolly${color}`, () => tinted(
+      [0xe9d5a8, slabAt(0.014, 0.075, 0.006, 0, 0.03, 0)],
+      [color, new THREE.CapsuleGeometry(0.024, 0.055, 4, 10).scale(1, 1, 0.62).translate(0, 0.105, 0)],
+      [shade(color, 1.25), slabAt(0.006, 0.045, 0.003, -0.011, 0.11, 0.0145)],
+    ));
+  }
+  if (kind === 'icecream') {
+    // een hoorntje met een bol, een randje waar het ijs overheen loopt en een kers
+    const scoop = pick(SCOOPS);
+    return item(`scoop${scoop}`, () => tinted(
+      [0xe3b06a, new THREE.ConeGeometry(0.034, 0.09, 10).rotateX(Math.PI).translate(0, 0.045, 0)],
+      [0xc9924e, new THREE.TorusGeometry(0.033, 0.006, 4, 12).rotateX(Math.PI / 2).translate(0, 0.088, 0)],
+      [scoop, orbAt(0.042, 0, 0.116, 0), orbAt(0.04, 0, 0.094, 0, 1.08, 0.35, 1.08)],
+      [0xe0584f, orbAt(0.012, 0.008, 0.158, 0.004)],
+    ));
+  }
+  if (kind === 'drinkstall') {
+    // een witte beker met een band in de kleur van het drinken, een deksel en een rietje
+    const color = product === 'milk' ? 0x9fd8f5 : product === 'juice' ? 0xff9a3c : 0xffe45c;
+    return item(`drink${color}`, () => tinted(
+      [0xf7f4ec, canAt(0.036, 0.028, 0.09, 0, 0.045, 0, 12), canAt(0.039, 0.039, 0.01, 0, 0.093, 0, 12)],
+      [color, canAt(0.0352, 0.0317, 0.04, 0, 0.05, 0, 12)],
+      [0xe0584f, new THREE.CylinderGeometry(0.005, 0.005, 0.085, 6).rotateZ(-0.3).translate(0.014, 0.128, 0)],
+    ));
+  }
+  if (product === 'pancake')
+    // een stapel van drie pannenkoeken op een bordje, met stroop en een klontje boter
+    return item('pancake', () => tinted(
+      [0xf7f4ec, canAt(0.06, 0.05, 0.008, 0, 0.012, 0, 14)],
+      [0xe9b872, canAt(0.046, 0.046, 0.014, 0, 0.024, 0, 14), canAt(0.044, 0.044, 0.014, 0.004, 0.04, 0.002, 14), canAt(0.042, 0.042, 0.014, -0.003, 0.056, -0.002, 14)],
+      [0x8a5637, orbAt(0.034, -0.002, 0.064, 0, 1, 0.14, 1), orbAt(0.01, 0.038, 0.05, 0.012, 1, 1.6, 1), orbAt(0.009, -0.03, 0.046, -0.03, 1, 1.8, 1)],
+      [0xffe45c, slabAt(0.016, 0.01, 0.016, 0.004, 0.072, 0)],
+    ));
+  if (product === 'hotdog')
+    // een broodje van twee helften met een worstje ertussen en een sliertje mosterd
+    return item('hotdog', () => tinted(
+      [0xd9a05b, ...[-0.012, 0.012].map(z => new THREE.CapsuleGeometry(0.02, 0.06, 4, 8).rotateZ(Math.PI / 2).scale(1, 0.8, 1).translate(0, 0.03, z))],
+      [0xb5483a, new THREE.CapsuleGeometry(0.013, 0.085, 4, 8).rotateZ(Math.PI / 2).translate(0, 0.046, 0)],
+      [0xffd23f, ...[-2, -1, 0, 1, 2].map(i => slabAt(0.012, 0.006, 0.012, i * 0.018, 0.06, i % 2 ? 0.005 : -0.005))],
+    ));
+  // een puntzak friet: een rode zak met een witte band, en de frietjes steken er schots en scheef uit
+  return item('fries', () => tinted(
+    [0xe0584f, new THREE.CylinderGeometry(0.04, 0.026, 0.075, 4).rotateY(Math.PI / 4).scale(1, 1, 0.6).translate(0, 0.04, 0)],
+    [0xf7f4ec, new THREE.CylinderGeometry(0.0375, 0.0345, 0.014, 4).rotateY(Math.PI / 4).scale(1, 1, 0.62).translate(0, 0.052, 0)],
+    [0xffd23f, ...[[-0.02, 0.092, 0.006, 0.1], [-0.007, 0.1, -0.006, -0.05], [0.006, 0.096, 0.007, 0.08], [0.019, 0.09, -0.004, -0.14], [0, 0.088, 0, 0.02], [0.012, 0.084, 0.008, 0.2]]
+      .map(([x, y, z, tilt]) => new THREE.BoxGeometry(0.011, 0.05, 0.011).rotateZ(tilt).translate(x, y, z))],
+  ));
+}
+
+/** De knuffel uit de knuffelkraam: een beertje met een lijfje, een kop met een lichte snuit, oortjes, armpjes en pootjes. Elke soort heeft zijn eigen kleur. */
 function makePlush(product: string | undefined): THREE.Group {
   let n = 0;
   for (let i = 0; product && i < product.length; i++) n += product.charCodeAt(i);
-  const color = PLUSH_COLORS[n % PLUSH_COLORS.length];
+  const color = PLUSH_COLORS[n % PLUSH_COLORS.length], light = shade(color, color === 0xf4f1e8 ? 0.86 : 1.28);
   const g = new THREE.Group();
-  g.add(bit(BALLOON_GEO, color, 0, 0, 0, 0.5, 0.58, 0.45), bit(POM_GEO, color, 0, 0.075, 0.025, 1.5), bit(SPIKE_GEO, color, 0.03, 0.115, 0.02, 0.5), bit(SPIKE_GEO, color, -0.03, 0.115, 0.02, 0.5));
+  g.add(item(`plush${color}`, () => tinted(
+    [color,
+      orbAt(0.055, 0, 0, 0, 1, 1.15, 0.9), orbAt(0.046, 0, 0.078, 0.02),
+      ...[-1, 1].flatMap(s => [orbAt(0.02, s * 0.034, 0.118, 0.015), orbAt(0.022, s * 0.058, 0.012, 0.012, 0.9, 1.5, 0.9), orbAt(0.024, s * 0.03, -0.055, 0.02, 1, 1, 1.4)]),
+    ],
+    [light, orbAt(0.024, 0, 0.068, 0.058, 1, 0.8, 0.7), orbAt(0.034, 0, -0.004, 0.036, 1, 1.1, 0.5), orbAt(0.011, -0.034, 0.118, 0.028), orbAt(0.011, 0.034, 0.118, 0.028)],
+    [0x22201c, orbAt(0.007, -0.017, 0.09, 0.059), orbAt(0.007, 0.017, 0.09, 0.059), orbAt(0.008, 0, 0.072, 0.074)],
+  )));
   g.position.set(PLUSH_REST[0], PLUSH_REST[1], PLUSH_REST[2]);
   return g;
 }
 
 /** Een hoedje uit de hoedenkraam: een petje, een strohoed, een feestmuts of een kroon. Het zit op het haar: vanaf 0,62 hoog. */
 function makeHat(product: string): THREE.Group {
-  const color = mat(COLOR_OF[product] ?? 0xe0584f);
+  const hex = COLOR_OF[product] ?? 0xe0584f;
   const hat = new THREE.Group();
-  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z = 0): void => {
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.position.set(x, y, z);
+  const add = (mesh: THREE.Mesh, y: number): void => {
+    mesh.position.set(0, y, 0);
     mesh.castShadow = true;
     hat.add(mesh);
   };
-  if (product === 'hat_straw') {
-    add(BRIM_GEO, color, 0, 0.65);
-    add(CROWN_GEO, color, 0, 0.7);
-  } else if (product === 'hat_party') {
-    add(PARTY_GEO, color, 0, 0.74);
-    add(POM_GEO, mat(0xffd23f), 0, 0.85);
-  } else if (product === 'hat_crown') {
-    add(CROWN_GEO, color, 0, 0.68);
-    for (const [x, z] of [[0.07, 0], [-0.07, 0], [0, 0.07], [0, -0.07]]) add(SPIKE_GEO, color, x, 0.74, z);
-  } else add(CAP_GEO, color, 0, 0.65);
+  if (product === 'hat_straw')
+    // een strohoed: een brede rand die opkrult, een ronde bol en een rood lint met een strikje
+    add(item(`straw${hex}`, () => tinted(
+      [hex, new THREE.LatheGeometry([[0.06, 0], [0.17, 0.004], [0.178, 0.012], [0.17, 0.02], [0.1, 0.016], [0.097, 0.07], [0.08, 0.09], [0.04, 0.098], [0, 0.1]].map(([r, y]) => new THREE.Vector2(r, y)), 16)],
+      [0xe0584f, canAt(0.1, 0.1015, 0.022, 0, 0.03, 0, 16), orbAt(0.016, 0.102, 0.03, 0.012, 0.6, 1, 1.3), orbAt(0.016, 0.102, 0.03, -0.012, 0.6, 1, 1.3)],
+    )), 0.635);
+  else if (product === 'hat_party')
+    // een feestmuts: een punt in banen, met een pompon bovenop en een ruche onderaan
+    add(item(`party${hex}`, () => mergeGeometries([
+      banded(new THREE.ConeGeometry(0.075, 0.2, 12, 1, true), [hex, 0xf7f4ec], 12),
+      tinted([0xffd23f, orbAt(0.028, 0, 0.108, 0), new THREE.TorusGeometry(0.072, 0.012, 5, 14).rotateX(Math.PI / 2).translate(0, -0.096, 0)]),
+    ])!), 0.74);
+  else if (product === 'hat_crown')
+    // een kroon: een gouden band met zes punten met een bolletje erop, edelstenen rondom en rood fluweel erin
+    add(item(`crown${hex}`, () => tinted(
+      [hex,
+        new THREE.LatheGeometry([[0.088, -0.025], [0.099, -0.025], [0.102, 0.025], [0.091, 0.025], [0.088, -0.025]].map(([r, y]) => new THREE.Vector2(r, y)), 16),
+        ...[0, 1, 2, 3, 4, 5].map(k => new THREE.ConeGeometry(0.024, 0.055, 4).translate(Math.sin((k * Math.PI) / 3) * 0.096, 0.05, Math.cos((k * Math.PI) / 3) * 0.096)),
+      ],
+      [0xfff1a8, ...[0, 1, 2, 3, 4, 5].map(k => orbAt(0.011, Math.sin((k * Math.PI) / 3) * 0.096, 0.082, Math.cos((k * Math.PI) / 3) * 0.096))],
+      [0xe0584f, ...[0, 2, 4].map(k => orbAt(0.012, Math.sin(((k + 0.5) * Math.PI) / 3) * 0.103, 0, Math.cos(((k + 0.5) * Math.PI) / 3) * 0.103))],
+      [0x4a90e2, ...[1, 3, 5].map(k => orbAt(0.012, Math.sin(((k + 0.5) * Math.PI) / 3) * 0.103, 0, Math.cos(((k + 0.5) * Math.PI) / 3) * 0.103))],
+      [0xb8433b, orbAt(0.088, 0, 0, 0, 1, 0.45, 1)],
+    )), 0.665);
+  else add(new THREE.Mesh(CAP_GEO, mat(hex)), 0.65);
   return hat;
 }
 
@@ -1034,8 +1218,7 @@ export function makeHeld(kind: ShopKind, product: string): THREE.Group {
   if (kind === 'balloon') {
     // de ballon zweeft boven je hand, het touwtje hangt eronder
     thing = new THREE.Group();
-    const balloon = new THREE.Mesh(BALLOON_GEO, mat(COLOR_OF[product] ?? 0xe0584f));
-    if (product === 'balloon_heart') balloon.scale.set(1.5, 1.25, 0.8);
+    const balloon = new THREE.Mesh(product === 'balloon_heart' ? HEART_GEO : BALLOON_GEO, mat(COLOR_OF[product] ?? 0xe0584f));
     balloon.position.set(0, 0.68, 0);
     const string = new THREE.Mesh(STRING_GEO, mat(0xf4f1e8));
     string.position.set(0, 0.31, 0);
@@ -1471,35 +1654,23 @@ export class Guest implements Leader {
       mesh.position.set(x, y, z);
       this.mesh.add(mesh);
     };
-    // een wiel heeft spaken, zodat je het ziet draaien (zie `extras`): een groot wiel twee, een klein wieltje één
-    const wheel = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, r: number): void => {
-      const mesh = new THREE.Mesh(geo, mat(color)), spoke = color === 0x38343c ? 0xd8dce2 : 0x38343c;
+    // een wiel is een los onderdeel met spaken of een streep erin, zodat je het ziet draaien (zie `extras`)
+    const wheel = (geo: THREE.BufferGeometry, x: number, y: number, z: number, r: number): void => {
+      const mesh = new THREE.Mesh(geo, ITEM_MAT);
       mesh.position.set(x, y, z);
-      mesh.add(bit(STRING_GEO, spoke, 0, 0, 0, 3.4, (r * 1.8) / 0.34, 2.5));
-      if (r > 0.1) {
-        const cross = bit(STRING_GEO, spoke, 0, 0, 0, 3.4, (r * 1.8) / 0.34, 2.5);
-        cross.rotation.x = Math.PI / 2;
-        mesh.add(cross);
-      }
       this.mesh.add(mesh);
       this.rims.push(mesh);
       this.rimR.push(r);
     };
     if (this.wheels === 'chair') {
-      // de rolstoel: een zitting met een rugleuning en twee grote wielen
-      add(CHAIR_BACK_GEO, 0x3d4f7a, 0, 0.34, -0.1);
-      add(CHAIR_SEAT_GEO, 0x3d4f7a, 0, 0.17, 0.02);
-      wheel(WHEEL_GEO, 0x38343c, 0.16, 0.15, -0.02, 0.15);
-      wheel(WHEEL_GEO, 0x38343c, -0.16, 0.15, -0.02, 0.15);
-      wheel(SMALL_WHEEL_GEO, 0x8a8f98, 0.1, 0.05, 0.2, 0.05);
-      wheel(SMALL_WHEEL_GEO, 0x8a8f98, -0.1, 0.05, 0.2, 0.05);
+      // de rolstoel: het frame met de zitting, twee grote wielen en twee zwenkwieltjes voor
+      this.mesh.add(new THREE.Mesh(CHAIR_GEO, ITEM_MAT));
+      for (const w of CHAIR_WHEELS) wheel(...w);
     } else if (this.wheels === 'pram') {
       // de kinderwagen rijdt voor de gast uit
       const color = pick([0xe0584f, 0x4a90e2, 0x6cc04a, 0xf06aa6]);
-      add(PRAM_GEO, color, 0, 0.3, 0.42);
-      add(PRAM_HOOD_GEO, color, 0, 0.42, 0.33);
-      add(PRAM_BAR_GEO, 0x8a8f98, 0, 0.42, 0.2);
-      for (const [x, z] of [[0.11, 0.3], [-0.11, 0.3], [0.11, 0.54], [-0.11, 0.54]]) wheel(SMALL_WHEEL_GEO, 0x38343c, x, 0.07, z, 0.05);
+      this.mesh.add(item(`pram${color}`, () => pramGeo(color)));
+      for (const w of PRAM_WHEELS) wheel(...w);
     }
     if (this.star) {
       add(SHADES_GEO, 0x1d1d24, 0, 0.52, 0.09);
@@ -4235,8 +4406,7 @@ export class Guest implements Leader {
     this.wornBalloon = product ?? '';
     const colors = [0xe0584f, 0x4a90e2, 0xffd23f, 0x6cc04a, 0xf06aa6];
     const color = (product && COLOR_OF[product]) || pick(colors);
-    const balloon = new THREE.Mesh(BALLOON_GEO, mat(color));
-    if (product === 'balloon_heart') balloon.scale.set(1.5, 1.25, 0.8);
+    const balloon = new THREE.Mesh(product === 'balloon_heart' ? HEART_GEO : BALLOON_GEO, mat(color));
     const string = new THREE.Mesh(STRING_GEO, mat(0xf4f1e8));
     // de ballon en zijn touwtje hangen samen aan de hand: daar draaien ze omheen als de ballon wiebelt (zie `overlay`)
     balloon.position.set(0, 0.68, 0);
@@ -7814,6 +7984,37 @@ const SAMPLES: [string, PersonLook, boolean?, string?][] = [
 ];
 /** De namen van de poppetjes op de modellenpagina; de laatste twee zijn een werker en een verkoper. */
 export const SAMPLE_PEOPLE = [...SAMPLES.map(s => s[0]), 'werker', 'verkoper'];
+
+/** Wat een gast kan dragen, kopen of rijden, voor de modellenpagina: [de naam, de kraam (of rolstoel of kinderwagen), het product]. */
+const THINGS: [string, ShopKind | 'chair' | 'pram', string][] = [
+  ['friet', 'foodstall', 'fries'], ['pannenkoeken', 'foodstall', 'pancake'], ['broodje', 'foodstall', 'hotdog'],
+  ['limonade', 'drinkstall', 'lemonade'], ['melk', 'drinkstall', 'milk'], ['sap', 'drinkstall', 'juice'],
+  ['ijsje', 'icecream', 'scoop'], ['waterijsje', 'icecream', 'lolly'], ['suikerspin roze', 'candy', 'floss_pink'], ['suikerspin blauw', 'candy', 'floss_blue'],
+  ['petje', 'hats', 'cap_red'], ['strohoed', 'hats', 'hat_straw'], ['feestmuts', 'hats', 'hat_party'], ['kroon', 'hats', 'hat_crown'],
+  ['knuffel', 'souvenir', 'plush_pig'], ['ballon', 'balloon', 'balloon_red'], ['hartballon', 'balloon', 'balloon_heart'],
+  ['rolstoel', 'chair', ''], ['kinderwagen', 'pram', ''],
+];
+export const SAMPLE_THINGS = THINGS.map(thing => thing[0]);
+
+/** Ding nummer `n` van de modellenpagina: los getekend, een stukje gedraaid en drie keer zo groot als in het spel. */
+export function sampleThing(n: number): THREE.Group {
+  const [, kind, product] = THINGS[n], holder = new THREE.Group();
+  let thing: THREE.Object3D;
+  if (kind === 'chair' || kind === 'pram') {
+    thing = new THREE.Group();
+    thing.add(kind === 'chair' ? new THREE.Mesh(CHAIR_GEO, ITEM_MAT) : item('pram4886754', () => pramGeo(0x4a90e2)));
+    for (const [geo, x, y, z] of kind === 'chair' ? CHAIR_WHEELS : PRAM_WHEELS) {
+      const wheel = new THREE.Mesh(geo, ITEM_MAT);
+      wheel.position.set(x, y, z);
+      thing.add(wheel);
+    }
+    if (kind === 'pram') thing.position.z = -0.4;
+  } else thing = makeHeld(kind, product);
+  holder.add(thing);
+  holder.rotation.y = Math.PI / 5;
+  holder.scale.setScalar(3);
+  return holder;
+}
 
 /** Poppetje nummer `n` van de modellenpagina: los getekend, naar de camera gedraaid en anderhalf keer zo groot als in het spel. */
 export function samplePerson(n: number): THREE.Group {
