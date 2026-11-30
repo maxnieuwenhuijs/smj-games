@@ -161,6 +161,26 @@ Ook wachten hoort bij rust: vraagt een level om iets te verkopen (bijvoorbeeld v
 
 Gemeten met `tools/playtest/berichten.js` in een park met 80 dieren zonder verzorgers waar de speler vijf minuten niets doet: eerst 121 berichten, nu 10. (In die meting kost praten geen tijd; in het echte spel waren het er eerst hooguit ongeveer 35.) De getallen staan bovenaan `games/zoo/src/game.ts` (`ALERT_GAP`, `ALERT_AFTER`, `REPEAT_AFTER`, `NEGLECT_WARN`, `NEGLECT_GONE`).
 
+### De drukte: pauzes die meegroeien (30 november 2026)
+
+De regels hierboven gaan elk over één soort melding. Samen kon het toch druk worden: alles wat in de rij stond (uitleg, een nieuw doel, een jong, het seizoen) werd zonder adempauze achter elkaar gezegd, en een antwoord op wat je doet kon vier keer achter elkaar klinken. Daarom houdt het spel nu één getal bij voor alles wat gezegd wordt: de **drukte** (`games/zoo/src/calm.ts`, met tests in `calm.test.ts`).
+
+- **De drukte** gaat bij elk bericht omhoog (een lange zin telt zwaarder dan een korte) en zakt met één bericht per dertig tellen. Het is dus ongeveer het aantal berichten van het laatste halve minuutje.
+- **Een adempauze na elk bericht.** Het volgende bericht uit de rij komt pas als het een poosje stil is geweest, en die stilte is langer naarmate de drukte hoger is. Elk bericht heeft een gewicht:
+  - `soon`: hoort bij iets wat nu op het scherm gebeurt (het kaartje van een gebeurtenis, het begin en het einde van het feest, een verdwaald kind). Anderhalve tel stilte, en het gaat voor de rest.
+  - `must`: uitleg die je maar één keer hoort, en het volgende doel. Drie tellen stilte, twee erbij per bericht drukte, hoogstens tien. Dit valt nooit weg.
+  - `news`: een jong geboren, een dier volwassen, het seizoen, het vuurwerk, een verblijf weer open, een ster erbij. Zes tellen, zes erbij per bericht drukte, hoogstens dertig.
+  - `extra`: "het park is open" en de regenboog. Tien tellen, tien erbij per bericht drukte, hoogstens vijfenveertig.
+- **Te lang gewacht? Dan stil naar het meldingenvenster.** Een nieuwtje dat anderhalve minuut in de rij staat (een praatje: vijfenveertig tellen) wordt niet meer gezegd. Het staat wel in het venster met de meldingen, met het cijfertje op de knop, en je kunt het daar aantikken om het alsnog te horen. Staan er meer dan vier berichten in de rij, dan gaan eerst de praatjes en daarna de nieuwtjes meteen die kant op. Uitleg blijft altijd staan.
+- **Niet twee keer dezelfde zin.** Klonk precies deze zin net nog (binnen twaalf tellen, en langer naarmate het drukker is, hoogstens vijfenveertig), dan klinkt hij niet nog een keer. Vier dieren achter elkaar terug in hun hok is één keer "Gelukkig, weer veilig thuis!". Vraag je er zelf om (tik op een doel), dan hoor je de zin wel.
+- **Meldingen uit zichzelf wachten op rust.** "De gasten hebben honger" en de wensen van dieren komen alleen nog als de drukte onder de twee zit en het lang genoeg stil is, en de minuut tot de volgende wordt twintig tellen langer per bericht drukte. Een dringende melding (een ontsnapt dier) wacht daar niet op.
+- **Gebeurtenissen wachten ook.** Een nieuw kaartje komt niet terwijl er nog gepraat wordt, de rij niet leeg is of de drukte op anderhalf of hoger staat; het spel kijkt dan tien tellen later opnieuw. Het weetje bij een dier komt alleen als de drukte onder de één zit, en de wijzende hand wacht tot de rij leeg is.
+- **Wat niet verandert:** een antwoord op wat je zelf doet komt nog steeds meteen, ook midden in een pauze.
+
+Gemeten in een park van level 31 waar tien minuten speltijd verstrijkt, met af en toe vier dieren tegelijk terug in hun hok en twee nieuwtjes tegelijk: eerst 58 berichten, nu 29 (en 4 stil in het venster). In de drukste minuut eerst 13, nu 6. Berichten die binnen zes tellen na het vorige begonnen: eerst 33, nu 3. In die meting duurt elke zin drieënhalve tel; het park en het toeval verschillen per keer, dus de getallen zijn een indruk en geen maat.
+
+Alle getallen staan in `CALM` bovenaan `calm.ts`. Wil je het nog rustiger: maak `fade` groter (de drukte zakt dan trager) of zet de middelste getallen bij `pause` hoger.
+
 ## Gebeurtenissen
 
 - **Personeel (vanaf level 12):** met de knop Personeel zet je een voerder of een schoonmaker neer in het park, buiten de verblijven, net zoals je een dier plaatst. Ze lopen echt door het hele park:

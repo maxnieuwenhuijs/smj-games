@@ -51,6 +51,7 @@ import { ParkPlay, type ParkHost, type SnowSave } from './parkplay';
 import { isLamp } from './parkfun';
 import { STAR_EVERY, STAR_FACTORS, STAR_GOOD, STAR_TIP_GAP, nextStars, parkScore, scoreOf, smoothScore, starFactors, starGuests, weakest, type StarFactor, type StarInput } from './stars';
 import { guestCard } from './traits';
+import { CALM, Calm, alertGap, sizeOf, type Weight } from './calm';
 import { BOOK_HEART, KID_MOMENT, KID_MOMENTS, SPLAT_MELT, momentReady, type KidMoment } from './kids';
 import { DAY_HOUR, EDGE_SHIFT, FENCE_TOP, View, toWorldX, toWorldZ, type FenceWobble, type ParkLight, type TroughMesh } from './view';
 import { CARE_ACTIONS, CATCH, DIRTY, DUST, HOSE, TREAT, dirtyMost, dustAfter, dustPace, dustSpecks, flightTime, isCare, muddyAfter, treatFor, treatReady, type CareAction, dusty } from './care';
@@ -767,7 +768,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private handOn: { gx: number; gy: number; h: number } | null = null;
 
   // figuren
-  private lines: Line[] = [];
+  /** Wat de figuren nog te zeggen hebben, met de rust ertussen (zie calm.ts). */
+  private lines = new Calm<Line>();
   private said = new Map<string, number>();
   private quietUntil = 0;
   /** Tot dit moment komt er uit zichzelf geen nieuwe melding. */
@@ -2074,10 +2076,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return say.praise((this.level * 3 + 1) % PRAISE.length);
   }
 
-  private sayNow(line: Line): void {
+  /** Een figuur zegt dit nu. `again`: de speler vraagt er zelf om, dus het mag ook als het net nog klonk. */
+  private sayNow(line: Line, again = false): void {
+    const text = textOf(t, line);
+    // precies deze zin klonk net nog: niet nog een keer (zie calm.ts)
+    if (!again && this.lines.echo(text, this.clock)) return;
     this.said.set(line.id ?? line.key, this.clock);
     this.quietUntil = this.clock + 9;
-    const text = textOf(t, line);
+    this.lines.spoke(this.clock, sizeOf(text), text);
     const id = voiceId(line.who, text);
     const at = line.at, tap = at && at() ? () => this.showSpot(at) : null;
     // af en toe noemt het figuur de speler eerst bij zijn naam: "Senna, de gasten hebben honger."
@@ -2112,16 +2118,28 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** Een melding die mag wachten: alleen als het stil is en hij niet net al gezegd is. */
   private alert(line: Line, cooldown = REPEAT_AFTER): void {
     if (this.hud.speaking || this.lines.length || this.clock < Math.max(this.quietUntil, this.calmUntil) || this.celebrating) return;
+    // was het net druk, of is het nog maar kort stil? Dan wacht dit, behalve als het dringend is
+    const busy = this.lines.busy(this.clock);
+    if (line.mood !== 'urgent' && (busy >= CALM.alertBelow || !this.lines.rested('news', this.clock))) return;
     const last = this.said.get(line.id ?? line.key);
     if (last !== undefined && this.clock - last < cooldown) return;
-    this.calmUntil = this.clock + ALERT_GAP;
+    this.calmUntil = this.clock + alertGap(ALERT_GAP, busy);
     this.sayNow(line);
   }
 
-  /** Leuk nieuws dat in de rij mag: hooguit eens in de zoveel seconden, anders hoor je bij elk jong een stem. */
-  private mention(line: Line, gap = 120): void {
-    if (this.clock - (this.said.get(line.id ?? line.key) ?? -999) < gap || this.lines.some(l => l.key === line.key)) return;
-    this.lines.push(line);
+  /**
+   * Leuk nieuws dat in de rij mag: hooguit eens in de zoveel seconden, anders hoor je bij elk jong een stem. Het is
+   * een nieuwtje: wacht het te lang omdat het druk is, dan gaat het stil naar het meldingenvenster (zie calm.ts).
+   */
+  private mention(line: Line, gap = 120, weight: Weight = 'news'): void {
+    if (this.clock - (this.said.get(line.id ?? line.key) ?? -999) < gap || this.lines.has(l => l.key === line.key)) return;
+    this.lines.push(line, weight);
+  }
+
+  /** Een bericht dat niet gezegd is omdat het te druk was: het staat wel in het meldingenvenster, zonder geluid. */
+  private noteQuietly(line: Line): void {
+    const text = textOf(t, line), id = voiceId(line.who, text), at = line.at;
+    this.hud.note(line.who, line.mood, text, at && at() ? () => this.showSpot(at) : null, () => playVoice(id));
   }
 
   private introduceLevel(): void {
@@ -2167,7 +2185,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   private explainGoal(i: number): void {
     const g = this.levelDef()?.goals[i];
-    if (g) this.sayNow(goalLine(t, g));
+    if (g) this.sayNow(goalLine(t, g), true);
   }
 
   // ------------------------------------------------------------ verblijven
@@ -2250,7 +2268,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       { icon: icon('gate'), text: t('guide.staff.3') },
       { icon: icon('coin'), text: t('guide.staff.4') },
     ], t('guide.ok'));
-    this.sayNow(say.staffHow());
+    this.sayNow(say.staffHow(), true);
   }
 
   /** De naam van het park op het bord boven de ingang: met de naam van de speler, als die is ingevuld. */
@@ -3991,7 +4009,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (shut !== this.wasShut) {
       this.wasShut = shut;
       // (niet meteen bij het openen van het spel)
-      if (this.clock > 3) this.mention({ who: 'director', mood: 'happy', key: shut ? 'say.park.closed' : 'say.park.open' }, 30);
+      if (this.clock > 3) this.mention({ who: 'director', mood: 'happy', key: shut ? 'say.park.closed' : 'say.park.open' }, 30, 'extra');
     }
     // het licht en de lucht kleuren mee met de klok; voor de nacht in het spel is het altijd middag
     this.view.setDayTime(this.has('night') ? this.hourNow() : DAY_HOUR);
@@ -5034,7 +5052,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const species = a.species;
     this.removeAnimal(a);
     if (pen) pen.closedUntil = this.clock + PEN_CLOSED_SECONDS;
-    this.lines = [];
+    this.lines.clear();
     sfx('sad');
     this.sayNow(say.taken(t, species));
     // wie het niet meer bijhoudt, krijgt de tip om hulp aan te nemen
@@ -6455,7 +6473,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const early = phase === 'wait' || phase === 'gong' || (phase === 'start' && this.clock < 3);
     if (due && early && this.partyToldDay !== day) {
       this.partyToldDay = day;
-      this.lines.push(say.partyToday());
+      this.lines.push(say.partyToday(), 'news');
     }
     const gong = (phase === 'gong' || phase === 'start') && this.partyToldDay === day;
     this.placeGong(gong, gong);
@@ -6590,7 +6608,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   private startParty(due: number): void {
     // wat nog over de gong gezegd zou worden, hoeft niet meer
-    this.lines = this.lines.filter(l => l.key !== 'say.party.today' && l.key !== 'say.party.gong');
+    this.lines.drop(l => l.key === 'say.party.today' || l.key === 'say.party.gong');
     const fronts = this.partyFronts(), [ex, ey] = tileXY(ENTRANCE);
     // het rondje: langs alle verblijven en langs de poort, met de klok mee
     const loop = partyLoop([{ tile: ENTRANCE, x: ex + 0.5, y: ey + 0.5 }, ...fronts.values()]);
@@ -6619,7 +6637,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     };
     this.view.fireworks(seconds);
     for (const g of this.guests.guests) this.cheer(g);
-    this.lines.push(seconds >= FIREWORK.finale ? say.fireworkFinale() : say.fireworkWorld());
+    this.lines.push(seconds >= FIREWORK.finale ? say.fireworkFinale() : say.fireworkWorld(), 'news');
   }
 
   /** Tijdens het feest: de klok loopt langzamer, de lampen kleuren, de dieren komen naar het hek en aan het eind confetti. */
@@ -7279,7 +7297,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.season = season;
       this.view.setSeason(season);
       // een nieuw seizoen: de directeur zegt het (niet bij het laden van een spel)
-      if (this.seasonTold) this.lines.push(say.season(season));
+      if (this.seasonTold) this.lines.push(say.season(season), 'news');
       this.view.paintTerrain(this.grid);
     }
     this.seasonTold = true;
@@ -7290,7 +7308,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         if (this.rainLeft <= 0 && this.season !== 'winter' && this.night < 0.3 && Math.random() < 0.55) {
           // de bui is voorbij en de zon schijnt: een regenboog, en de gasten kijken ernaar
           this.rainbow = RAINBOW_SECONDS;
-          this.mention(say.rainbow(), 300);
+          this.mention(say.rainbow(), 300, 'extra');
           for (const g of this.guests.guests) {
             g.fun = Math.min(1, g.fun + 0.08);
             if (Math.random() < 0.5) g.greet();
@@ -8996,6 +9014,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (!this.guests.open || crowd < 4 || this.celebrating || this.offer || this.guideAsk || this.classDue) return;
     this.eventIn -= dt;
     if (this.eventIn > 0) return;
+    // er wordt nog gepraat of het was net druk: de gebeurtenis komt zo, als het weer rustig is
+    if (this.hud.speaking || this.lines.length || this.lines.busy(this.clock) >= CALM.eventBelow) {
+      this.eventIn = CALM.eventRetry;
+      return;
+    }
     this.eventIn = 150 + Math.random() * 130;
     const busyPens = this.pens.filter(p => this.animalsIn(p.region.id).length).length;
     // de verzorger telt de dieren alleen als het donker wordt
@@ -9011,7 +9034,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (kind === 'lost') {
       const pair = this.guests.spawnLost();
       if (!pair) return;
-      this.mention(this.lineAbout(say.lost(), pair.child), 60);
+      this.mention(this.lineAbout(say.lost(), pair.child), 60, 'soon');
       this.marked = null;
       this.view.flyTo(pair.child.gx, pair.child.gy);
       return;
@@ -9076,7 +9099,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     // gaat het over gasten in het park, dan brengt een tik op de vraag je naar ze toe
     const ask = who ? this.lineAbout(line, who) : line;
     sfx(def.sound, { volume: 0.5 });
-    this.lines.push(ask);
+    // de vraag hoort bij het kaartje dat nu in beeld komt
+    this.lines.push(ask, 'soon');
     if (!this.told.has('event')) {
       this.told.add('event');
       this.lines.push(say.eventNew());
@@ -9129,7 +9153,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const ask = this.offer?.ask;
     // de vrachtwagen met voer hoeft niet langer te wachten (wie het kaartje aantikt, houdt hem weer vast: zie offerEvent)
     if (this.offer?.kind === 'delivery') this.road.releaseTruck();
-    this.lines = this.lines.filter(l => l !== ask);
+    this.lines.drop(l => l === ask);
     this.offer = null;
     this.hud.hideOffer();
   }
@@ -9298,7 +9322,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const [first] = group;
     if (first) this.floatAt(icon('heart'), first.gx, first.gy, first.height + 0.3);
     const sp = view.species[Math.floor(Math.random() * view.species.length)] as SpeciesId | undefined;
-    if (sp && !this.hud.speaking && !this.lines.length && Math.random() < 0.5) this.sayNow(say.fact(sp));
+    // een weetje, maar alleen als het rustig is
+    if (sp && !this.hud.speaking && !this.lines.length && this.lines.busy(this.clock) < 1 && Math.random() < 0.5) this.sayNow(say.fact(sp));
   }
 
   // ------------------------------------------------------------ dokter, weetjes, vieze kramen en dingen aantikken
@@ -9390,7 +9415,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       }
       return;
     }
-    if (this.celebrating || this.hud.menuOpen || this.hud.speaking || this.moving || this.clock - this.lastInput < HAND_AFTER || this.clock - this.handAt < HAND_GAP) return;
+    // de hand wacht ook tot de rij met berichten leeg is: hij praat er niet doorheen
+    if (this.celebrating || this.hud.menuOpen || this.hud.speaking || this.lines.length || this.moving || this.clock - this.lastInput < HAND_AFTER || this.clock - this.handAt < HAND_GAP) return;
     // nog nooit op een dier getikt? Dan wijst het handje een dier aan dat iets mist, en de verzorger legt het uit
     if (!this.told.has('tapAnimal') && this.tool === 'hand') {
       const sad = this.animals.find(x => !x.happy && !x.escaped && !x.sick && x.unmet && this.grid.enclosureAt(...tileXY(x.tile)));
@@ -9703,7 +9729,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (this.celebrating) return;
     if (levelDone(level, stats)) {
       this.celebrating = true;
-      this.lines = [];
+      this.lines.clear();
       // feest: de dieren van het verblijf waar het om ging dansen, en de gasten er vlak omheen juichen mee
       for (const pen of this.partyPens(level)) {
         for (const a of this.animalsIn(pen.region.id)) a.cheer();
@@ -9986,7 +10012,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.evaluate();
     }
 
-    if (this.lines.length && !this.hud.speaking && !this.celebrating) this.sayNow(this.lines.shift()!);
+    // de rij: na elk bericht een adempauze, die langer is naarmate er net meer gezegd is (zie calm.ts)
+    const turn = this.lines.next(this.clock, this.hud.speaking, this.celebrating);
+    for (const line of turn.missed) this.noteQuietly(line);
+    if (turn.say) this.sayNow(turn.say);
 
     this.zzzIn -= dt;
     if (this.zzzIn <= 0) {
@@ -10046,7 +10075,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (const pen of this.pens) {
       if (pen.closedUntil && pen.closedUntil <= this.clock) {
         pen.closedUntil = 0;
-        this.lines.push(say.reopen(pen.name));
+        this.lines.push(say.reopen(pen.name), 'news');
       }
       pen.sign.hidden = !pen.closedUntil;
       if (!pen.closedUntil) continue;

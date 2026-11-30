@@ -733,7 +733,7 @@ export class Hud {
    */
   say(who: FigureId, mood: Mood, text: string, voice: Voice | null = null, onTap: (() => void) | null = null, again: (() => Voice | null) | null = null, remember = true): void {
     this.hush();
-    if (remember) this.remember(who, mood, text, onTap, again);
+    if (remember) this.note(who, mood, text, onTap, again);
     // `onTap`: de melding gaat over een plek in het park; tik erop en het beeld gaat erheen
     this.speechTap = onTap;
     this.speech.querySelector<HTMLElement>('.goto')!.hidden = !onTap;
@@ -775,9 +775,10 @@ export class Hud {
 
   /**
    * Bewaart een melding voor het venster. Dezelfde zin vlak achter elkaar staat er maar één keer in (alleen de tijd
-   * schuift op), en er blijven er hooguit dertig staan.
+   * schuift op), en er blijven er hooguit dertig staan. Het spel roept dit ook zelf aan voor een bericht dat niet
+   * gezegd is omdat het te druk was: dat staat dan stil in het venster.
    */
-  private remember(who: FigureId, mood: Mood, text: string, tap: (() => void) | null, again: (() => Voice | null) | null): void {
+  note(who: FigureId, mood: Mood, text: string, tap: (() => void) | null, again: (() => Voice | null) | null): void {
     const same = this.log.findIndex(m => m.text === text);
     if (same >= 0 && same < 3) this.log.splice(same, 1);
     this.log.unshift({ who, mood, text, tap, again, at: performance.now() });
