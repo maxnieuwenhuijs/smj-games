@@ -4,9 +4,10 @@ import en from './en.json';
 import { EVENT_SAYS, MINI_SAYS } from './lines';
 import { VARY, stepFor, wordLength } from './miniask';
 import {
-  COUNT_MAX, EAT_CLEAR, MEMORY, MORE_GRID, MORE_MAX, PATTERNS, PATTERN_SHOWN, SHADOW_CLEAR, SOUND_CLEAR, answersNear, askPool, bedChoices, dealPairs, eatChoices, freshOf, makeCount,
+  COUNT_MAX, EAT_CLEAR, MEMORY, MORE_GRID, MORE_MAX, PATTERNS, SHADOW_CLEAR, SOUND_CLEAR, answersNear, askPool, bedChoices, dealPairs, eatChoices, freshOf, makeCount,
   makeMore, makeOdd, makePattern, makeSum, memoryClean, memoryPairs, pickOther, pickSetup, scatter, shadowChoices, soundChoices, sumKey, unseen,
   BINS, CLIMATE_CLEAR, CLIMATE_COUNT, PAY, SCOOPS, SORT_COUNT, TANK, TICKETS, TICKET_ROW, TOPPINGS, WASTE, coinFits, makeClimate, makePay, makeScoops, makeTank, makeTickets, makeWaste, purseFor, queuePer, scrub,
+  BEADS, PATTERN_LEN, beadColors, countLook, makeFewest, moreLook, oddLook, orderNumbers, patternLook, ring, tidy, turnAround,
 } from './miniask';
 import { bedSpots, choiceCount, climatePick, eaterChoices, sortBins, tankJob, turnPlan, wastePick } from './miniask';
 import nl from './nl.json';
@@ -117,24 +118,169 @@ describe('sommen en tellen', () => {
           expect(sorted[0] - sorted[1]).toBeGreaterThanOrEqual(gap);
         }
   });
+
+  it('waar zijn de minste: er is precies één kleinste groepje, met genoeg verschil', () => {
+    const rnd = seeded(21);
+    for (const groups of [2, 3])
+      for (const gap of [1, 2])
+        for (let i = 0; i < 200; i++) {
+          const counts = makeFewest(groups, gap, rnd);
+          expect(counts).toHaveLength(groups);
+          expect(new Set(counts).size).toBe(groups);
+          const sorted = [...counts].sort((a, b) => a - b);
+          expect(sorted[0]).toBeGreaterThanOrEqual(1);
+          expect(sorted[groups - 1]).toBeLessThanOrEqual(MORE_MAX);
+          expect(sorted[1] - sorted[0]).toBeGreaterThanOrEqual(gap);
+        }
+  });
+
+  it('andersom: de eerste en een heel makkelijke vraag nooit, daarna allebei, maar nooit drie keer hetzelfde achter elkaar', () => {
+    const rnd = seeded(22);
+    expect(turnAround([], 3, rnd)).toBe(false);
+    expect(turnAround([false, true], 0, rnd)).toBe(false);
+    let turned = 0;
+    for (let run = 0; run < 200; run++) {
+      const before: boolean[] = [];
+      for (let round = 0; round < 6; round++) before.push(turnAround(before, 1 + (round % 2), rnd));
+      expect(before[0]).toBe(false);
+      for (let i = 2; i < before.length; i++) expect(before[i] === before[i - 1] && before[i] === before[i - 2]).toBe(false);
+      turned += before.filter(Boolean).length;
+    }
+    // ongeveer de helft gaat andersom
+    expect(turned).toBeGreaterThan(400);
+    expect(turned).toBeLessThan(800);
+  });
+
+  it('tellen: elke vraag liggen de dingen anders, en de eerste vraag netjes', () => {
+    const rnd = seeded(23);
+    const all = new Set<string>();
+    let last: string | undefined;
+    for (let i = 0; i < 300; i++) {
+      const step = i % 3;
+      const look = countLook(step, last, rnd);
+      if (step === 0) expect(['line', 'frame']).toContain(look);
+      expect(look).not.toBe(last);
+      all.add(look);
+      last = look;
+    }
+    expect([...all].sort()).toEqual(['field', 'frame', 'line', 'ring']);
+    expect(tidy(7, 5, 2)).toHaveLength(7);
+    expect(tidy(7, 5, 2)[5]).toEqual({ x: 0.1, y: 0.75 });
+  });
+
+  it('een kring: de buren raken elkaar niet en niemand ligt over de rand van het bord', () => {
+    const rnd = seeded(24);
+    for (let n = 1; n <= COUNT_MAX; n++)
+      for (let i = 0; i < 20; i++) {
+        const { cols, rows, spots } = ring(n, rnd);
+        expect(cols).toBe(rows);
+        expect(spots).toHaveLength(n);
+        for (const p of spots) {
+          // een ding is vier vijfde hokje groot; het bord heeft een rand van een vijfde hokje
+          const d = Math.hypot(p.x - 0.5, p.y - 0.5) * cols;
+          expect(d + 0.4).toBeLessThanOrEqual(cols / 2 - 0.2);
+        }
+        for (let a = 0; a < n; a++)
+          for (let b = a + 1; b < n; b++) expect(Math.hypot(spots[a].x - spots[b].x, spots[a].y - spots[b].y) * cols).toBeGreaterThanOrEqual(1);
+      }
+  });
+
+  it('waar zijn de meeste: eerst netjes op een rij, later ook los, en vakjes alleen als ze passen', () => {
+    const rnd = seeded(25);
+    const all = new Set<string>();
+    let last: string | undefined;
+    for (let i = 0; i < 300; i++) {
+      const step = i % 3, boxes = i % 4 !== 0;
+      const look = moreLook(step, boxes, last, rnd);
+      if (step === 0) expect(look).toBe('line');
+      // anders dan de vorige, als er wat te kiezen valt (drie groepjes op een smal scherm: altijd los op een rij)
+      else if (boxes || step === 1) expect(look).not.toBe(last);
+      if (!boxes) expect(look).not.toBe('box');
+      all.add(look);
+      last = look;
+    }
+    expect([...all].sort()).toEqual(['box', 'line', 'strip']);
+  });
+
+  it('volgorde: eerst drie kleine getallen, later vier tot negen, nooit twee keer hetzelfde', () => {
+    const rnd = seeded(26);
+    for (let i = 0; i < 200; i++)
+      for (const [step, count, hi] of [[0, 3, 5], [1, 3, 7], [2, 4, COUNT_MAX], [4, 4, COUNT_MAX]]) {
+        const numbers = orderNumbers(step, rnd);
+        expect(numbers).toHaveLength(count);
+        expect(new Set(numbers).size).toBe(count);
+        for (const n of numbers) {
+          expect(n).toBeGreaterThanOrEqual(1);
+          expect(n).toBeLessThanOrEqual(hi);
+        }
+      }
+  });
 });
 
 describe('rijtje, wat hoort er niet bij en memory', () => {
   it('het rijtje herhaalt zich en het antwoord is het volgende plaatje', () => {
     const rnd = seeded(7);
-    expect(makePattern(0, rnd)).toEqual({ shown: [0, 1, 0, 1, 0], answer: 1 });
-    const units = new Set<string>();
-    for (let i = 0; i < 200; i++) {
-      const q = makePattern(1 + (i % 3), rnd);
-      expect(q.shown).toHaveLength(PATTERN_SHOWN);
-      const unit = PATTERNS.find(u => q.shown.every((k, at) => k === u[at % u.length]) && q.answer === u[PATTERN_SHOWN % u.length]);
-      expect(unit, q.shown.join('')).toBeTruthy();
-      units.add(unit!.join(''));
-      // elk plaatje van het antwoord is al in het rijtje te zien
-      expect(q.shown).toContain(q.answer);
+    // de eerste vraag is om en om
+    for (let i = 0; i < 20; i++) {
+      const q = makePattern(0, rnd);
+      expect(q.shown.every((k, at) => k === at % 2)).toBe(true);
+      expect(q.answer).toBe(q.shown.length % 2);
     }
-    // na de eerste vraag komen alle langere rijtjes voor, en nooit meer het makkelijkste
+    const units = new Set<string>(), lengths = new Set<number>();
+    for (const max of [6, 7])
+      for (let i = 0; i < 300; i++) {
+        const q = makePattern(1 + (i % 3), rnd, max);
+        const n = q.shown.length;
+        expect(n).toBeGreaterThanOrEqual(PATTERN_LEN.min);
+        expect(n).toBeLessThanOrEqual(max);
+        lengths.add(n);
+        const unit = PATTERNS.slice(1).find(u => q.shown.every((k, at) => k === u[at % u.length]) && q.answer === u[n % u.length]);
+        expect(unit, q.shown.join('')).toBeTruthy();
+        units.add(unit!.join(''));
+        // het stukje dat herhaalt, is minstens anderhalve keer te zien, en elk plaatje van het antwoord staat er al in
+        expect(n * 2).toBeGreaterThanOrEqual(unit!.length * 3);
+        expect(q.shown).toContain(q.answer);
+      }
+    // na de eerste vraag komen alle langere rijtjes voor, en niet altijd even lang
     expect([...units].sort()).toEqual(PATTERNS.slice(1).map(u => u.join('')).sort());
+    expect(lengths.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('een rijtje wordt steeds anders gelegd: plaatjes, kralen of maten', () => {
+    const rnd = seeded(31);
+    const all = new Set<string>();
+    let last: string | undefined;
+    for (let i = 0; i < 200; i++) {
+      const step = i % 3;
+      const look = patternLook(step, last, rnd);
+      if (step === 0) expect(look).not.toBe('sizes');
+      // nooit twee keer achter elkaar hetzelfde
+      expect(look).not.toBe(last);
+      all.add(look);
+      last = look;
+    }
+    expect([...all].sort()).toEqual(['beads', 'pics', 'sizes']);
+    for (let i = 0; i < 100; i++) {
+      const colors = beadColors(rnd).map(k => BEADS[k].id as string);
+      expect(new Set(colors).size).toBe(3);
+      expect(colors.includes('red') && colors.includes('green')).toBe(false);
+    }
+  });
+
+  it('wat hoort er niet bij: eerst makkelijk (hetzelfde of een andere kleur), later ook op zijn kop of uit een andere groep', () => {
+    const rnd = seeded(32);
+    const all = new Set<string>();
+    let last: string | undefined;
+    for (let i = 0; i < 300; i++) {
+      const step = i % 3;
+      const look = oddLook(step, last, rnd);
+      if (step === 0) expect(['same', 'colour']).toContain(look);
+      if (step >= 2) expect(['turn', 'family']).toContain(look);
+      expect(look).not.toBe(last);
+      all.add(look);
+      last = look;
+    }
+    expect([...all].sort()).toEqual(['colour', 'family', 'same', 'turn']);
   });
 
   it('wat hoort er niet bij: drie uit één groep en één uit een heel andere familie', () => {
