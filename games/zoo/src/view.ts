@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   FENCE_COLORS, BEDS, SHOPS, SHOP_SIZE, SHOP_DEEP, shopSpan, TERRAINS, type BedKind, type FoodId, type ShopKind, type WorldId, TOYS, type ToyKind, DECORS, type DecorKind, type TroughKind,
-  BUMPER_CARS, FERRIS, RESTAURANT_TABLES, SHOW_ROWS, STALLS, STRING_HEIGHT, STRING_REACH, TOWER_TOP, TOY_LIFT, TOY_PIVOT, SWING, TRAIN, bumperCar, isPath, type Season, type Sky, PROP, PROPS, type PropKind,
+  BUMPER_CARS, FERRIS, RESTAURANT_TABLES, SHOW_ROWS, STALLS, STRING_HEIGHT, TOWER_TOP, TOY_LIFT, TOY_PIVOT, SWING, TRAIN, bumperCar, isPath, type Season, type Sky, PROP, PROPS, type PropKind,
 } from './data';
 import { BASE_LAND, Grid, H, SIDES, W, edgeKey, tileXY, type Edge, type Land, type Side } from './grid';
 import { roadside } from './road';
 import { CABLE, cableHeight } from './cable';
 import { Ground, aroundTexture } from './ground';
 import { partyHue } from './party';
+import { stringLinks } from './strings';
 import { WALK } from './walk';
 import { SkyDome, useHaze } from './sky';
 import { dayLook, newLook } from './daylight';
@@ -2337,15 +2338,19 @@ function garland(a: THREE.Vector3, b: THREE.Vector3, kind: 'bunting' | 'lightstr
   const dist = a.distanceTo(b), sag = 0.05 + dist * 0.05, steps = Math.max(4, Math.round(dist * 4));
   const at = (s: number): P3 => [a.x + (b.x - a.x) * s, a.y + (b.y - a.y) * s - sag * 4 * s * (1 - s), a.z + (b.z - a.z) * s];
   for (let i = 0; i < steps; i++) rope.push(beam(0.014, at(i / steps), at((i + 1) / steps)));
-  const n = Math.max(2, Math.round(dist * 3)), turn = Math.atan2(-(b.z - a.z), b.x - a.x);
+  // lampjes hangen dichter op elkaar dan vlaggetjes, en zijn om en om rood, geel, blauw, groen en roze
+  const n = Math.max(2, Math.round(dist * (kind === 'bunting' ? 3 : 4))), turn = Math.atan2(-(b.z - a.z), b.x - a.x);
   for (let i = 0; i < n; i++) {
     const [x, y, z] = at((i + 0.5) / n);
     hang.push(kind === 'bunting'
       ? paint(new THREE.ConeGeometry(0.06, 0.14, 4).rotateX(Math.PI).scale(1, 1, 0.14).rotateY(turn).translate(x, y - 0.075, z), PENNANTS[i % PENNANTS.length])
-      : new THREE.IcosahedronGeometry(0.04, 0).translate(x, y - 0.04, z));
+      : paint(new THREE.IcosahedronGeometry(0.066, 0).scale(1, 1.25, 1).translate(x, y - 0.07, z), BULBS[i % BULBS.length]));
   }
 }
 const ROPE_MAT = std(0x5a4a3a, 1);
+/** De lampjes in een lichtsnoer: felle kleuren die altijd branden (geen licht of schaduw erop). */
+const BULBS = [0xff5a5a, 0xffd23f, 0x4fc3ff, 0x7be36a, 0xff7ad9];
+const BULB_MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
 
 // Verjaardag bij een gebouw: vier dunne palen met slingers ertussen, ballonnen aan de paal rechtsvoor en een taart
 // op een tafeltje. Eén keer gemaakt per diepte, door alle gebouwen gedeeld. Bij een marktkraam (één tegel diep)
@@ -4580,9 +4585,8 @@ export class View {
   }
 
   /**
-   * Slingers tussen de palen. Elke paal kijkt naar het oosten en naar het zuiden: staat daar binnen STRING_REACH
-   * tegels een paal van dezelfde soort, dan hangt er een slinger tussen, met vlaggetjes ('bunting') of lampjes
-   * ('lightstring', ze gloeien 's nachts vanzelf). Verandert er niets aan de palen, dan gebeurt er niets.
+   * Slingers tussen de palen (zie stringLinks: ook schuin, tot STRINGS.reach tegels ver, van paal naar paal), met
+   * vlaggetjes ('bunting') of gekleurde lampjes ('lightstring'). Verandert er niets aan de palen, dan gebeurt er niets.
    */
   syncStrings(poles: { x: number; y: number; kind: 'bunting' | 'lightstring'; off?: boolean }[]): void {
     const key = poles.map(p => `${p.x},${p.y}${p.kind[0]}${p.off ? '-' : ''}`).join(';');
@@ -4593,23 +4597,18 @@ export class View {
       for (const child of this.strings.children) (child as THREE.Mesh).geometry.dispose();
       this.strings = null;
     }
-    const at = new Map<string, 'bunting' | 'lightstring'>();
-    for (const p of poles) at.set(`${p.x},${p.y}`, p.kind);
     const rope: THREE.BufferGeometry[] = [], flags: THREE.BufferGeometry[] = [], bulbs: THREE.BufferGeometry[] = [], dim: THREE.BufferGeometry[] = [];
     const top = (x: number, y: number): THREE.Vector3 => new THREE.Vector3(toWorldX(x + 0.5), STRING_HEIGHT, toWorldZ(y + 0.5));
     // de slinger hoort bij de paal waar hij begint: is die lamp uitgetikt, dan zijn de lampjes erin ook uit
-    for (const p of poles)
-      for (const [dx, dy] of [[1, 0], [0, 1]])
-        for (let d = 1; d <= STRING_REACH; d++) {
-          if (at.get(`${p.x + dx * d},${p.y + dy * d}`) !== p.kind) continue;
-          garland(top(p.x, p.y), top(p.x + dx * d, p.y + dy * d), p.kind, rope, p.kind === 'bunting' ? flags : p.off ? dim : bulbs);
-          break;
-        }
+    for (const [i, j] of stringLinks(poles)) {
+      const p = poles[i], q = poles[j];
+      garland(top(p.x, p.y), top(q.x, q.y), p.kind, rope, p.kind === 'bunting' ? flags : p.off ? dim : bulbs);
+    }
     if (!rope.length) return;
     const group = new THREE.Group();
     if (rope.length) group.add(new THREE.Mesh(merge(rope), ROPE_MAT));
     if (flags.length) group.add(new THREE.Mesh(merge(flags), PAINT_MAT));
-    if (bulbs.length) group.add(new THREE.Mesh(merge(bulbs), LAMP_MAT));
+    if (bulbs.length) group.add(new THREE.Mesh(merge(bulbs), BULB_MAT));
     if (dim.length) group.add(new THREE.Mesh(merge(dim), LAMP_OFF_MAT));
     this.scene.add(group);
     this.strings = group;

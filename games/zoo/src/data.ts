@@ -290,7 +290,6 @@ export const parkShopGroup = (kind: ShopKind): ParkGroup | null =>
 /** Onder de knop Attracties staan de speeltoestellen (groep Speeltuin) en de grote attracties. */
 export const ATTRACTIONS: ShopKind[] = ['fountain', 'tower', 'show', 'carousel', 'station', 'bumper', 'ferris', 'cablecar'];
 /** Palen waar een slinger tussen komt: staan er twee in één lijn, hooguit zoveel tegels uit elkaar, dan hangt er vanzelf een slinger. */
-export const STRING_REACH = 5;
 export const STRING_HEIGHT = 1.25;
 export const DECORS = Object.keys(DECOR) as DecorKind[];
 /**

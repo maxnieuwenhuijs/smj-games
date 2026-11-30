@@ -33,6 +33,7 @@ import { CableCar } from './people';
 import { Clown } from './people';
 import { CLUES, FACE_PAINTS, PARADE, WAY, guessChoices, nearestTile, paintId, paradeLoop, paradeWait } from './guestfun';
 import { WayLine } from './guestui';
+import { STRINGS, glowSpots, stringLinks } from './strings';
 import { HISTORY, addSample, funBands, newHistory, tally, topCounts } from './parkstats';
 import { drum } from './audio';
 import { CABLE, cableChairs, cableFit, cableLength, cableOpen, cablePairs, cablePoles, cableSlot } from './cable';
@@ -3328,6 +3329,12 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const r = (LIGHT as Record<string, number>)[d.kind];
       // een lamp die je hebt uitgetikt, geeft geen licht (behalve op het avondfeest: dan doen alle lampen mee)
       if (r && (this.party || this.park.lit(d))) list.push({ gx, gy, r });
+    }
+    // langs een snoer met lampjes valt ook licht (niet als de paal waar het snoer begint is uitgetikt)
+    const poles = this.decors.filter(d => d.kind === 'lightstring').map(d => ({ d, x: this.decorPos(d)[0], y: this.decorPos(d)[1], kind: d.kind }));
+    for (const [i, j] of stringLinks(poles)) {
+      if (!this.party && !this.park.lit(poles[i].d)) continue;
+      for (const [gx, gy] of glowSpots(poles[i].x, poles[i].y, poles[j].x, poles[j].y)) list.push({ gx, gy, r: STRINGS.glowR });
     }
     for (const s of this.shops) if (!s.edge) list.push({ gx: blockCenter(s)[0], gy: blockCenter(s)[1], r: LIGHT.shop });
     this.road.lights(list);

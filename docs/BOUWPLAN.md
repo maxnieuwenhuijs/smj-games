@@ -590,7 +590,7 @@ Alles hieronder staat in `games/zoo/src`; de vaste getallen in `data.ts`. De vol
 - **Reuzenrad** (80, level 36) en **botsauto's** (45, level 31): ritjes, net als de draaimolen.
 - **Treinhalte** (20, level 28): met twee haltes aan hetzelfde pad rijdt het treintje van halte naar halte; gasten stappen in en bij de volgende halte weer uit.
 - **Schuilhut** (10) en **paraplu's** (6), beide vanaf level 11: voor als het regent.
-- **Slingers:** palen met vlaggetjes of lichtjes (knop Park); tussen twee palen in één lijn, hooguit vijf tegels uit elkaar, hangt vanzelf een slinger. Lichtjes geven 's nachts licht.
+- **Slingers:** palen met vlaggetjes of lichtjes (knop Park). Tussen palen van dezelfde soort hangt vanzelf een slinger, ook schuin en tot acht tegels ver: de kortste stukken eerst, van paal naar paal, zonder rondjes (`strings.ts`). Een lichtsnoer heeft felle gekleurde lampjes en geeft 's nachts licht langs het hele snoer.
 - **Paden:** kiezels (level 11), brug (14), planken (18), bloemenpad (25). Gasten lopen over allemaal (`isPath`). Een rivier maak je door water te verven en er een brug overheen te leggen.
 - **Vieze kramen** (vanaf level 18): na 50 keer verkopen is een kraam vies en koopt een derde van de gasten er niets. Vegen met de veger (1 munt) of een schoonmaker laten komen.
 
