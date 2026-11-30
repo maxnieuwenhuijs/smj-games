@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Grid, type Edge } from './grid';
-import { WALK, angleDiff, ahead, bobHeight, clampPitch, pickLook, rightOf, standsFree, stepWalker, stickInput, type Box, type WalkGround } from './walk';
+import { APPROACH, WALK, angleDiff, ahead, approachStep, bobHeight, clampPitch, lookPitch, pickLook, stepAside, rightOf, standsFree, stepWalker, stickInput, type Box, type WalkGround } from './walk';
 
 /** Een stukje park om in te lopen: hekken uit het raster, en blokken op de tegels die je opgeeft. */
 function ground(grid: Grid, solid: [number, number][] = []): WalkGround {
@@ -151,5 +151,89 @@ describe('de knoppen van de loopstand', () => {
     // je ogen zitten ongeveer zo hoog als die van een gast, net boven een hek
     expect(WALK.eye).toBeGreaterThan(0.45);
     expect(WALK.eye).toBeLessThan(0.7);
+  });
+});
+
+describe('vanzelf ergens naartoe lopen (om er iets te doen)', () => {
+  const grid = new Grid();
+  const { x0, y0, x1, y1 } = grid.land;
+  const mx = Math.floor((x0 + x1) / 2), my = Math.floor((y0 + y1) / 2);
+
+  /** Loop tot je er bent of vastzit; geeft de plek, de richting en hoe lang het duurde. */
+  function go(g: WalkGround, x: number, y: number, yaw: number, tx: number, ty: number, reach: number, near = 0): { x: number; y: number; yaw: number; t: number; there: boolean; facing: boolean } {
+    let p = { x, y, yaw, moved: 0, there: false, facing: false }, t = 0, stuck = 0;
+    for (; t < APPROACH.most; t += 1 / 60) {
+      p = approachStep(p.x, p.y, p.yaw, tx, ty, reach, 1 / 60, g, near);
+      stuck = !p.there && p.moved < 1e-4 ? stuck + 1 / 60 : 0;
+      if ((p.there && p.facing) || stuck > APPROACH.stuck) break;
+    }
+    return { ...p, t };
+  }
+
+  it('je loopt ernaartoe, stopt op een armlengte en kijkt ernaar', () => {
+    const tx = mx + 3.5, ty = my + 2.5;
+    const p = go(ground(grid), mx + 0.5, my + 0.5, Math.PI, tx, ty, 1);
+    expect(p.there).toBe(true);
+    expect(p.facing).toBe(true);
+    expect(Math.hypot(tx - p.x, ty - p.y)).toBeCloseTo(1, 2);
+    expect(Math.abs(angleDiff(Math.atan2(tx - p.x, ty - p.y), p.yaw))).toBeLessThan(APPROACH.facing);
+    // een drafje: sneller dan gewoon lopen, maar het duurt geen eeuwigheid
+    expect(p.t).toBeLessThan(2.5);
+  });
+
+  it('sta je al dichtbij, dan draai je alleen', () => {
+    const p = go(ground(grid), mx + 0.5, my + 0.5, 0, mx + 1.3, my + 0.5, 1, 0.6);
+    expect(p.x).toBeCloseTo(mx + 0.5, 6);
+    expect(p.y).toBeCloseTo(my + 0.5, 6);
+    expect(p.facing).toBe(true);
+  });
+
+  it('boven op het ding doe je een stapje terug', () => {
+    const tx = mx + 0.6, ty = my + 0.5;
+    const p = go(ground(grid), mx + 0.5, my + 0.5, 0, tx, ty, 1, 0.7);
+    expect(Math.hypot(tx - p.x, ty - p.y)).toBeGreaterThanOrEqual(0.7 - 1e-6);
+    expect(p.there).toBe(true);
+  });
+
+  it('een hek houdt je tegen: dan blijf je ervoor staan en kijk je ernaar', () => {
+    const g = new Grid();
+    for (let y = my - 3; y <= my + 3; y++) g.setEdge({ o: 'v', x: mx + 1, y }, 1);
+    const p = go(ground(g), mx + 0.5, my + 0.5, 0, mx + 3.5, my + 0.5, 1);
+    expect(p.x).toBeLessThanOrEqual(mx + 1 - WALK.radius + 1e-6);
+    expect(p.there).toBe(false);
+    expect(p.facing).toBe(true);
+    // je merkt snel dat het niet verder gaat
+    expect(p.t).toBeLessThan(1.5);
+  });
+
+  it('je kijkt omlaag naar iets op de grond, en bijna recht vooruit naar iets ver weg', () => {
+    expect(lookPitch(0, 1)).toBeLessThan(-0.3);
+    expect(lookPitch(0, 1)).toBeGreaterThan(-WALK.pitchDown);
+    expect(Math.abs(lookPitch(WALK.eye, 3))).toBeLessThan(0.1);
+    // nooit verder dan je hoofd kan
+    expect(lookPitch(0, 0.01)).toBeGreaterThanOrEqual(-WALK.pitchDown);
+    expect(lookPitch(5, 0.5)).toBeLessThanOrEqual(WALK.pitchUp);
+  });
+});
+
+describe('om een dier heen lopen', () => {
+  it('ver van elk dier gebeurt er niets', () => {
+    expect(stepAside(5, 5, [[8, 8, 0.4]])).toEqual([0, 0]);
+    expect(stepAside(5, 5, [])).toEqual([0, 0]);
+  });
+  it('te dicht bij een dier: je schuift recht van hem af, tot net naast hem', () => {
+    const [dx, dy] = stepAside(5.2, 5, [[5, 5, 0.4]], 0.2);
+    expect(dy).toBeCloseTo(0);
+    // je stond op 0,2 van het midden en moet op 0,6 komen
+    expect(dx).toBeCloseTo(0.4);
+  });
+  it('bij twee dieren telt het dier waar je het diepst in staat', () => {
+    const [dx, dy] = stepAside(5, 5, [[5.5, 5, 0.4], [5, 5.1, 0.4]], 0.2);
+    expect(dx).toBeCloseTo(0);
+    expect(dy).toBeCloseTo(-0.5);
+  });
+  it('precies in het midden van een dier kom je er toch uit', () => {
+    const [dx, dy] = stepAside(5, 5, [[5, 5, 0.3]], 0.2);
+    expect(Math.hypot(dx, dy)).toBeCloseTo(0.5);
   });
 });

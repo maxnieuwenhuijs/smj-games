@@ -4,7 +4,7 @@
 import { t } from '@smj/shared';
 import { sfx } from './audio';
 import type { View } from './view';
-import { WALK, ahead, bobHeight, clampPitch, pickLook, rightOf, stepWalker, stickInput, type LookTarget, type WalkGround } from './walk';
+import { APPROACH, WALK, ahead, approachStep, bobHeight, clampPitch, lookPitch, pickLook, stepAside, rightOf, stepWalker, stickInput, type Body, type LookTarget, type WalkGround } from './walk';
 
 /** Iets waar je in de loopstand naar kunt kijken: een dier, een gast of een kraam. */
 export interface WalkTarget extends LookTarget {
@@ -16,6 +16,24 @@ export interface WalkTarget extends LookTarget {
   tag(): string;
   /** Een tik of de spatiebalk: het dier of de gast doet iets voor je. */
   poke?(): void;
+}
+
+/**
+ * Ergens in of op zitten terwijl je rondloopt: een bankje van de tribune, een bakje van het reuzenrad, een paard van
+ * de draaimolen, een wagon van de trein. Je ogen volgen de stoel; rondkijken (slepen of de pijltjes) kan nog steeds.
+ */
+export interface WalkSeat {
+  /**
+   * Waar je ogen nu zijn en waar de stoel naartoe wijst: [gx, gy, hoogte, richting], en als de stoel zelf kantelt (de
+   * schommel, de glijbaan) hoe ver je daardoor omhoog (+) of omlaag (-) kijkt. Null: de rit is voorbij en je stapt uit.
+   */
+  pose(): [gx: number, gy: number, h: number, yaw: number, tilt?: number] | null;
+  /** Waar je staat als je uitstapt, en waar je dan naar kijkt (als dat ertoe doet). */
+  exit(): [gx: number, gy: number, yaw?: number];
+  /** Je bent uitgestapt: zelf, of omdat de rit voorbij was. */
+  left?(): void;
+  /** Een bankje: je staat vanzelf op als je iets gaat doen. In een attractie blijf je zitten tot je uitstapt. */
+  loose?: boolean;
 }
 
 /** Wat de loopstand van het spel nodig heeft. */
@@ -34,6 +52,10 @@ export interface WalkHost {
   use?(): void;
   /** Een toets die het spel zelf wil hebben (een plaatje kiezen bij een kraam). Geeft terug of hij gebruikt is. */
   key?(code: string): boolean;
+  /** Het plaatje op de knop om uit te stappen. */
+  outIcon?(): string;
+  /** De dieren vlak bij je: daar loop je zacht omheen in plaats van erdoorheen (zie `stepAside` in walk.ts). */
+  bodies?(): Body[];
 }
 
 /** Toetsen om te lopen. Spatie, Enter en E zijn om iets aan te tikken, Escape om weer omhoog te gaan. */
@@ -41,6 +63,8 @@ const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown
 const POKE_KEYS = new Set(['Space', 'Enter', 'KeyE', 'NumpadEnter']);
 /** Zoveel pixels mag je vinger bewegen en is het nog een tik. */
 const TAP_SLOP = 9;
+/** Zit je ergens in, dan stap je uit door zo lang (tellen) vooruit of achteruit te duwen: niet per ongeluk. */
+const OFF_HOLD = 0.4;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const div = (id: string, html = ''): HTMLDivElement => {
@@ -74,16 +98,40 @@ export class WalkMode {
   /** Waar je nu naar kijkt. */
   private seen: WalkTarget | null = null;
   private tagFor: object | null = null;
+  /** Wat er nu in het wolkje staat, en wanneer er weer gekeken wordt of dat nog klopt (een dier wil ineens spelen). */
+  private tagHtml = '';
+  private tagAge = 0;
+  /** De stoel waar je in zit (zie WalkSeat), waar die het laatst naartoe wees, en hoe lang je al duwt om uit te stappen. */
+  private seat: WalkSeat | null = null;
+  private seatYaw = 0;
+  private offT = 0;
+  /** Vanzelf ergens naartoe lopen om er iets te doen (zie `approach`): waarheen, hoe dichtbij, en wat er dan gebeurt. */
+  private auto: { gx: number; gy: number; h: number; reach: number; near: number; done: () => void; t: number; stuck: number } | null = null;
+  /** Zo keek je (omhoog of omlaag) voor je vanzelf naar iets ging kijken, en of je daar nu naar terug gaat (zie `settle`). */
+  private pitchWas: number | null = null;
+  private pitchBack = false;
 
   private dot = div('walkdot');
   private tag = div('walktag');
   private pad = div('walkpad', '<i class="knob"></i>');
   private knob: HTMLElement;
+  /** De knop om uit te stappen: alleen te zien als je ergens in zit. */
+  private out = document.createElement('button');
 
   constructor(private host: WalkHost) {
     const ui = document.getElementById('ui') ?? document.body;
     this.pad.setAttribute('aria-label', t('walk.stick'));
-    ui.append(this.dot, this.tag, this.pad);
+    this.out.id = 'walkout';
+    this.out.className = 'tool';
+    this.out.hidden = true;
+    this.out.innerHTML = host.outIcon?.() ?? '';
+    this.out.setAttribute('aria-label', t('walk.out'));
+    this.out.title = t('walk.out');
+    this.out.addEventListener('click', () => {
+      this.out.blur();
+      this.stand();
+    });
+    ui.append(this.dot, this.tag, this.pad, this.out);
     this.knob = this.pad.querySelector('.knob')!;
     this.listen();
   }
@@ -110,6 +158,11 @@ export class WalkMode {
       this.drag = null;
       this.release();
       this.seen = null;
+      this.auto = null;
+      this.pitchWas = null;
+      this.pitchBack = false;
+      // weer omhoog: je stapt eerst uit
+      this.stand();
     }
     v.setWalk(on);
     this.dot.hidden = !on;
@@ -122,6 +175,87 @@ export class WalkMode {
 
   toggle(): void {
     this.set(!this.on);
+  }
+
+  /** Rondkijken van buitenaf (een spelletje vangt het slepen zelf op): zoveel pixels opzij en omhoog. */
+  look(dx: number, dy: number): void {
+    this.yaw -= dx * WALK.drag;
+    this.pitch = clampPitch(this.pitch - dy * WALK.drag);
+    this.ownLook();
+  }
+
+  /** Je kijkt zelf ergens anders heen: dan gaat je hoofd niet meer vanzelf terug naar hoe je keek. */
+  private ownLook(): void {
+    this.pitchWas = null;
+    this.pitchBack = false;
+  }
+
+  /**
+   * Loop vanzelf naar (gx, gy) tot je er hooguit `reach` tegels vandaan staat (of niet verder kunt: een hek), en kijk
+   * naar het ding op hoogte `h`. Dan gebeurt `done`. Sta je er dichter op dan `near`, dan doe je eerst een stapje
+   * terug. Zelf lopen breekt het af. Van een bankje sta je eerst op; in een attractie blijf je zitten en gebeurt er
+   * niets.
+   */
+  approach(gx: number, gy: number, h: number, reach: number, near: number, done: () => void): void {
+    if (!this.on || !this.host.view.walkDown) return;
+    if (this.seat) {
+      if (!this.seat.loose) return;
+      this.stand();
+    }
+    if (this.pitchWas === null) this.pitchWas = this.pitch;
+    this.pitchBack = false;
+    this.auto = { gx, gy, h, reach, near, done, t: 0, stuck: 0 };
+  }
+
+  /** Ben je vanzelf ergens naartoe aan het lopen? */
+  get busy(): boolean {
+    return !!this.auto;
+  }
+
+  /** Klaar met het werk: je kijkt weer zoals je keek voor je ernaartoe liep. */
+  settle(): void {
+    if (this.pitchWas !== null && !this.auto) this.pitchBack = true;
+  }
+
+  /** De kant waar je naar kijkt (zie `ahead` in walk.ts). */
+  get facing(): number {
+    return this.yaw;
+  }
+
+  /** Zit je ergens in of op? */
+  get seated(): boolean {
+    return !!this.seat;
+  }
+
+  /** Ga hier zitten: je ogen volgen de stoel tot je uitstapt of de rit voorbij is. Lukt dat? */
+  sit(seat: WalkSeat): boolean {
+    const p = this.on ? seat.pose() : null;
+    if (!p) return false;
+    this.auto = null;
+    this.ownLook();
+    this.stand();
+    this.seat = seat;
+    this.seatYaw = this.yaw = p[3];
+    this.pitch = WALK.pitch;
+    this.offT = 0;
+    Object.assign(this, { gx: p[0], gy: p[1], vx: 0, vy: 0, spin: 0, moving: 0 });
+    this.out.hidden = false;
+    sfx('tap', { volume: 0.5 });
+    return true;
+  }
+
+  /** Uitstappen: je staat weer op de grond. */
+  stand(): void {
+    const seat = this.seat;
+    if (!seat) return;
+    this.seat = null;
+    this.out.hidden = true;
+    const [gx, gy, yaw] = seat.exit();
+    Object.assign(this, { gx, gy, vx: 0, vy: 0, spin: 0, moving: 0 });
+    if (yaw !== undefined) this.yaw = yaw;
+    // even opnieuw kijken wat er in de weg staat op de plek waar je uitstapt
+    this.groundAge = 99;
+    seat.left?.();
   }
 
   /** Waar de loper nu staat, op het raster. */
@@ -150,13 +284,88 @@ export class WalkMode {
       this.ground = this.host.ground();
       this.groundAge = 0;
     }
+    if (this.seat && this.ride(dt)) return;
     if (v.walkDown) this.walk(dt);
+    // na het werk: je hoofd gaat rustig terug naar hoe je keek
+    if (this.pitchBack && this.pitchWas !== null && !this.auto) {
+      this.pitch += (this.pitchWas - this.pitch) * Math.min(1, dt * 4);
+      if (Math.abs(this.pitchWas - this.pitch) < 0.01) this.ownLook();
+    }
     v.setEye(this.gx, this.gy, bobHeight(this.phase, this.moving), this.yaw, this.pitch);
     this.lookAround();
   }
 
+  /**
+   * Je zit ergens in: je ogen volgen de stoel. Draait de stoel (de draaimolen), dan draai je mee; met de pijltjes of
+   * de ronde knop kijk je opzij, en wie even vooruit of achteruit duwt, stapt uit. Geeft false als de rit voorbij is.
+   */
+  private ride(dt: number): boolean {
+    const p = this.seat!.pose();
+    if (!p) {
+      this.stand();
+      return false;
+    }
+    const k = this.keys;
+    const turn = clamp((k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) - (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - this.stick.turn, -1, 1);
+    const push = k.has('KeyW') || k.has('ArrowUp') || k.has('KeyS') || k.has('ArrowDown') || Math.abs(this.stick.forward) > 0.6;
+    this.offT = push ? this.offT + dt : 0;
+    if (this.offT > OFF_HOLD) {
+      this.stand();
+      return false;
+    }
+    this.yaw += p[3] - this.seatYaw + turn * WALK.turn * dt;
+    this.seatYaw = p[3];
+    this.gx = p[0];
+    this.gy = p[1];
+    this.moving = 0;
+    // zolang er een rijtje plaatjes openstaat (iets kopen), zit de knop om uit te stappen niet in de weg
+    this.out.hidden = !!document.querySelector('#walkpick:not([hidden])');
+    this.host.view.setEye(p[0], p[1], p[2], this.yaw, clampPitch(this.pitch + (p[4] ?? 0)));
+    this.lookAround();
+    return true;
+  }
+
+  /**
+   * Eén stukje vanzelf lopen naar waar je iets gaat doen (zie `approach`). Geeft false als je zelf weer loopt of
+   * draait: dan is het vanzelf lopen voorbij en loop je gewoon verder.
+   */
+  private autoWalk(dt: number): boolean {
+    const a = this.auto!, k = this.keys;
+    const own = [...k].some(code => MOVE_KEYS.has(code) && !code.startsWith('Shift')) || Math.hypot(this.stick.forward, this.stick.turn) > 0.3;
+    if (own || !this.ground) {
+      this.auto = null;
+      this.settle();
+      return false;
+    }
+    a.t += dt;
+    const s = approachStep(this.gx, this.gy, this.yaw, a.gx, a.gy, a.reach, dt, this.ground, a.near);
+    this.gx = s.x;
+    this.gy = s.y;
+    this.yaw = s.yaw;
+    this.vx = this.vy = this.spin = 0;
+    // kijk naar het ding: het gereedschap komt er van onderen bij in beeld
+    this.pitch += (lookPitch(a.h, Math.hypot(a.gx - s.x, a.gy - s.y)) - this.pitch) * Math.min(1, dt * 7);
+    this.stepped(s.moved, dt);
+    a.stuck = !s.there && s.moved < WALK.speed * dt * 0.15 ? a.stuck + dt : 0;
+    // er zijn (of niet verder kunnen) en ernaar kijken: dan begint het werk
+    if (((s.there || a.stuck > APPROACH.stuck) && s.facing) || a.t > APPROACH.most) {
+      this.auto = null;
+      a.done();
+    }
+    return true;
+  }
+
+  /** Je hebt een stukje gelopen: het knikje van je hoofd en bij elke stap een zacht tikje. */
+  private stepped(moved: number, dt: number): void {
+    this.moving += (clamp(moved / Math.max(dt, 1e-4) / WALK.speed, 0, 1) - this.moving) * Math.min(1, dt * 8);
+    const before = Math.floor(this.phase / Math.PI);
+    this.phase += (moved / WALK.stride) * Math.PI;
+    if (Math.floor(this.phase / Math.PI) !== before) sfx('walk.step', { volume: 0.35, rate: 0.9 + Math.random() * 0.2, every: 0.15 });
+  }
+
   /** Lopen en draaien met de pijltjes, WASD of de grote ronde knop. */
   private walk(dt: number): void {
+    if (this.auto && this.autoWalk(dt)) return;
     const k = this.keys, shift = k.has('ShiftLeft') || k.has('ShiftRight');
     const left = k.has('KeyA') || k.has('ArrowLeft'), right = k.has('KeyD') || k.has('ArrowRight');
     let forward = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
@@ -181,11 +390,13 @@ export class WalkMode {
       this.gx = nx;
       this.gy = ny;
     }
-    this.moving += (clamp(moved / Math.max(dt, 1e-4) / WALK.speed, 0, 1) - this.moving) * ease;
-    // bij elke stap een zacht tikje
-    const before = Math.floor(this.phase / Math.PI);
-    this.phase += (moved / WALK.stride) * Math.PI;
-    if (Math.floor(this.phase / Math.PI) !== before) sfx('walk.step', { volume: 0.35, rate: 0.9 + Math.random() * 0.2, every: 0.15 });
+    // om een dier glijd je zacht heen (ook als het dier naar jou toe loopt); een hek houdt je daarbij gewoon tegen
+    const bodies = this.ground && this.host.bodies?.();
+    if (bodies && bodies.length) {
+      const [px, py] = stepAside(this.gx, this.gy, bodies), soft = Math.min(1, dt * 9);
+      if (px || py) [this.gx, this.gy] = stepWalker(this.gx, this.gy, px * soft, py * soft, this.ground!);
+    }
+    this.stepped(moved, dt);
   }
 
   /** Wat recht voor je staat: dat krijgt een ring op de grond en een wolkje met zijn naam. */
@@ -207,9 +418,13 @@ export class WalkMode {
       this.tagFor = null;
       return;
     }
-    if (this.tagFor !== seen.id) {
+    this.tagAge += 1;
+    if (this.tagFor !== seen.id || this.tagAge >= 15) {
+      // een ander ding, of af en toe opnieuw: wat er in het wolkje staat kan veranderen ('Speel met mij!', 'Was mij!')
+      const html = seen.tag();
+      if (this.tagFor !== seen.id || html !== this.tagHtml) this.tag.innerHTML = this.tagHtml = html;
       this.tagFor = seen.id;
-      this.tag.innerHTML = seen.tag();
+      this.tagAge = 0;
     }
     const s = v.toScreen(seen.gx, seen.gy, seen.top);
     this.tag.hidden = s.x < -999;
@@ -285,7 +500,11 @@ export class WalkMode {
       this.pitch = clampPitch(this.pitch - (e.clientY - d.y) * WALK.drag);
       d.x = e.clientX;
       d.y = e.clientY;
-      if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > TAP_SLOP) d.moved = true;
+      if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > TAP_SLOP) {
+        d.moved = true;
+        // je kijkt zelf rond: dan gaat je hoofd na het werk niet vanzelf terug
+        this.ownLook();
+      }
     });
     const up = (e: PointerEvent): void => {
       const d = this.drag;

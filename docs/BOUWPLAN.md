@@ -99,7 +99,7 @@ Vanaf level 10 willen de meeste dieren iets leuks in hun verblijf, en elk dier h
 
 ### Ruimte en groepen
 
-- **Ruimte:** grote dieren willen een groot verblijf. Minstens 9 tegels: olifant, giraf, neushoorn, nijlpaard, ijsbeer, bizon, walrus. Minstens 8: leeuw, tijger, beer, gorilla, kameel, panter, cheeta, wolf, kangoeroe. Minstens 6: paard, koe, zebra, ezel, rendier, jak, krokodil, zeehond, panda, struisvogel. De rest past overal. Is het te klein, dan zie je een eigen plaatje (een klein hok met een dier erin en groene pijlen naar buiten) in het wolkje, en zegt de bouwer dat het verblijf groter moet. Zet je een dier in een te klein verblijf, dan zie en hoor je dat meteen. Het dier wordt er niet voor opgehaald.
+- **Ruimte:** grote dieren willen een groot verblijf, en elk groot dier telt apart (`SPACE` en `spaceNeed` in data.ts; een jong telt half). Per dier 12 tegels: olifant, giraf. 10: neushoorn, nijlpaard. 9: ijsbeer, bizon, walrus. 8: leeuw, tijger, beer, gorilla, kameel, panter, cheeta, wolf, kangoeroe. 6: paard, koe, zebra, ezel, rendier, jak, krokodil, zeehond, panda, struisvogel. Twee olifanten willen dus 24 tegels en drie olifanten 36; een giraf en twee zebra's samen 24. De rest neemt geen ruimte in en past overal. Is het te klein, dan zie je een eigen plaatje (een klein hok met een dier erin en groene pijlen naar buiten) in het wolkje, en zegt de bouwer dat het verblijf groter moet. Zet je een dier in een te klein verblijf, dan zie en hoor je dat meteen. Het dier wordt er niet voor opgehaald.
 - **Groepen:** groepsdieren willen met meer bij elkaar zijn (jongen tellen mee). Vijf: kip, pinguïn, flamingo. Vier: eend, konijn, gazelle, aap, maki. Drie: schaap, geit, alpaca, zebra, struisvogel, papegaai, toekan, rendier, wolf, otter, pelikaan, bizon. Alle andere dieren zijn tevreden met z'n tweeën. In het wolkje staat hoeveel er nog bij moeten (+3).
 
 ### Kunstjes en gebaren
@@ -154,17 +154,37 @@ Een kind mag zich niet opgejaagd voelen. Daarom:
 - Dezelfde melding komt pas na drie minuten terug; "de gasten vervelen zich" en "iemand vraagt om iets wat je niet verkoopt" na vijf.
 - "Er is een jong geboren" en "verhuist naar een andere dierentuin" hoor je hooguit eens in de twee minuten; het hartje en de naam boven het dier zie je elke keer.
 - Een dier wordt pas na zes minuten zonder zorg opgehaald (was tweeënhalve minuut); het wolkje kleurt na tweeënhalve minuut oranje.
-- Buiten de levels die erom vragen wordt een dier eens in de drie tot vijf minuten ziek en ontsnapt er eens in de vijf tot zeven minuten een.
+- Buiten de levels die erom vragen wordt een dier eens in de drie tot vijf minuten ziek en ontsnapt er eens in de vijf tot zeven minuten een. Dat ontsnappen gaat sneller als er iets mis is: is er een dier niet blij (bijvoorbeeld in een te klein verblijf), dan eens in de drie tot vier minuten; staat er een dier achter het verkeerde hek, dan eens in de anderhalve tot twee minuten; en is er een hek helemaal kapot, dan al binnen een minuut of anderhalf (`ESCAPE_SAD`, `ESCAPE_WRONG` en `ESCAPE_BROKEN` in game.ts). Een dier in een verblijf met een kapot hek is dan altijd aan de beurt (ook als het verder blij is) en loopt door het gat naar buiten. Een kapot hek dus snel maken, of een klusser aannemen.
 - Het praatvenster schudt niet meer bij een dringende melding en het rode wolkje pulseert langzaam.
 
 Ook wachten hoort bij rust: vraagt een level om iets te verkopen (bijvoorbeeld vier knuffels), dan krijgen gasten daar drie keer zo snel zin in. Het level met de knuffels duurde bij de proefspeler eerst tot bijna tien minuten, nu drie. En vraagt een level om een ziek of ontsnapt dier, dan hoef je daar hooguit een minuut op te wachten.
 
 Gemeten met `tools/playtest/berichten.js` in een park met 80 dieren zonder verzorgers waar de speler vijf minuten niets doet: eerst 121 berichten, nu 10. (In die meting kost praten geen tijd; in het echte spel waren het er eerst hooguit ongeveer 35.) De getallen staan bovenaan `games/zoo/src/game.ts` (`ALERT_GAP`, `ALERT_AFTER`, `REPEAT_AFTER`, `NEGLECT_WARN`, `NEGLECT_GONE`).
 
+### De drukte: pauzes die meegroeien (30 november 2026)
+
+De regels hierboven gaan elk over één soort melding. Samen kon het toch druk worden: alles wat in de rij stond (uitleg, een nieuw doel, een jong, het seizoen) werd zonder adempauze achter elkaar gezegd, en een antwoord op wat je doet kon vier keer achter elkaar klinken. Daarom houdt het spel nu één getal bij voor alles wat gezegd wordt: de **drukte** (`games/zoo/src/calm.ts`, met tests in `calm.test.ts`).
+
+- **De drukte** gaat bij elk bericht omhoog (een lange zin telt zwaarder dan een korte) en zakt met één bericht per dertig tellen. Het is dus ongeveer het aantal berichten van het laatste halve minuutje.
+- **Een adempauze na elk bericht.** Het volgende bericht uit de rij komt pas als het een poosje stil is geweest, en die stilte is langer naarmate de drukte hoger is. Elk bericht heeft een gewicht:
+  - `soon`: hoort bij iets wat nu op het scherm gebeurt (het kaartje van een gebeurtenis, het begin en het einde van het feest, een verdwaald kind). Anderhalve tel stilte, en het gaat voor de rest.
+  - `must`: uitleg die je maar één keer hoort, en het volgende doel. Drie tellen stilte, twee erbij per bericht drukte, hoogstens tien. Dit valt nooit weg.
+  - `news`: een jong geboren, een dier volwassen, het seizoen, het vuurwerk, een verblijf weer open, een ster erbij. Zes tellen, zes erbij per bericht drukte, hoogstens dertig.
+  - `extra`: "het park is open" en de regenboog. Tien tellen, tien erbij per bericht drukte, hoogstens vijfenveertig.
+- **Te lang gewacht? Dan stil naar het meldingenvenster.** Een nieuwtje dat anderhalve minuut in de rij staat (een praatje: vijfenveertig tellen) wordt niet meer gezegd. Het staat wel in het venster met de meldingen, met het cijfertje op de knop, en je kunt het daar aantikken om het alsnog te horen. Staan er meer dan vier berichten in de rij, dan gaan eerst de praatjes en daarna de nieuwtjes meteen die kant op. Uitleg blijft altijd staan.
+- **Niet twee keer dezelfde zin.** Klonk precies deze zin net nog (binnen twaalf tellen, en langer naarmate het drukker is, hoogstens vijfenveertig), dan klinkt hij niet nog een keer. Vier dieren achter elkaar terug in hun hok is één keer "Gelukkig, weer veilig thuis!". Vraag je er zelf om (tik op een doel), dan hoor je de zin wel.
+- **Meldingen uit zichzelf wachten op rust.** "De gasten hebben honger" en de wensen van dieren komen alleen nog als de drukte onder de twee zit en het lang genoeg stil is, en de minuut tot de volgende wordt twintig tellen langer per bericht drukte. Een dringende melding (een ontsnapt dier) wacht daar niet op.
+- **Gebeurtenissen wachten ook.** Een nieuw kaartje komt niet terwijl er nog gepraat wordt, de rij niet leeg is of de drukte op anderhalf of hoger staat; het spel kijkt dan tien tellen later opnieuw. Het weetje bij een dier komt alleen als de drukte onder de één zit, en de wijzende hand wacht tot de rij leeg is.
+- **Wat niet verandert:** een antwoord op wat je zelf doet komt nog steeds meteen, ook midden in een pauze.
+
+Gemeten in een park van level 31 waar tien minuten speltijd verstrijkt, met af en toe vier dieren tegelijk terug in hun hok en twee nieuwtjes tegelijk: eerst 58 berichten, nu 29 (en 4 stil in het venster). In de drukste minuut eerst 13, nu 6. Berichten die binnen zes tellen na het vorige begonnen: eerst 33, nu 3. In die meting duurt elke zin drieënhalve tel; het park en het toeval verschillen per keer, dus de getallen zijn een indruk en geen maat.
+
+Alle getallen staan in `CALM` bovenaan `calm.ts`. Wil je het nog rustiger: maak `fade` groter (de drukte zakt dan trager) of zet de middelste getallen bij `pause` hoger.
+
 ## Gebeurtenissen
 
 - **Personeel (vanaf level 12):** met de knop Personeel zet je een voerder of een schoonmaker neer in het park, buiten de verblijven, net zoals je een dier plaatst. Ze lopen echt door het hele park:
-  - de voerder vult voerbakken die bijna leeg zijn;
+  - de voerder vult voerbakken die bijna leeg zijn; een voeremmer in het aquarium vult hij van buiten, over het glas heen (zie 'De voeremmer van het aquarium');
   - de schoonmaker veegt poep (in de verblijven en op het pad) en raapt afval op.
   - Ze gaan een verblijf alleen in door een **poort**. Poorten kun je vanaf level 12 bouwen (knop Hek, keuze Poort). Kan een werker ergens niet in, dan verschijnt er een poortje boven die plek en zegt de bouwer dat er een poort moet komen.
   - Bij het neerzetten hangt er een doorzichtige werker boven de plek onder je vinger of muis: hij zweeft, trappelt met zijn benen en zwaait met zijn armen. Mag hij daar niet staan (in een verblijf of op iets anders), dan is hij bijna onzichtbaar en is de tegel rood. Tik je, dan ploft hij neer, veert even in en gaat aan het werk.
@@ -201,7 +221,7 @@ Een gast koopt per bezoek hooguit vier dingen.
 
 ### Winkels
 
-Gebouwen (wc, restaurant, speeltuin, attracties) zijn 2 bij 2 tegels. Een kraam is een marktkraam van 2 tegels breed en 1 tegel diep: vier palen, een schuin gestreept zeil, een tafel met spullen aan de lange voorkant en een doek achterlangs, zonder muren. Achter de tafel staat een verkoper die zwaait als hij iets verkoopt. Een marktkraam gaat bij het neerzetten vanzelf zo staan dat er het meeste pad voor zijn lange kant ligt; met de draaiknop draai je hem een kwartslag (dan staat hij 1 breed en 2 diep). Staat hij er eenmaal, dan draait hij uit zichzelf of via zijn menu alleen nog een halve slag, zodat hij op zijn eigen tegels blijft. In parken van voor deze verandering komt de kraam in de helft van zijn oude blok van 2 bij 2 waar zijn voorkant was. Bankje, bloembak en afvalbak staan op de rand van een tegel, net als een hek: ze nemen geen tegel in, staan langs de rand, een stukje van het pad af en met het gezicht naar het pad. Ze passen niet op een hek, niet tegen een verblijf of gebouw en niet twee op dezelfde rand. Uit een ouder opgeslagen spel verhuizen ze naar de rand van hun tegel die langs het pad ligt. Een tik met het handje draait zo'n ding om (het kijkt dan van het pad af); voor de andere richting zet je het op een andere rand.
+Gebouwen (wc, restaurant, speeltuin, attracties) zijn 2 bij 2 tegels (sinds 27 november heeft elke attractie en elk speeltoestel zijn eigen maat, zie 'Attracties in allerlei maten' verderop). Een kraam is een marktkraam van 2 tegels breed en 1 tegel diep: vier palen, een schuin gestreept zeil, een tafel met spullen aan de lange voorkant en een doek achterlangs, zonder muren. Achter de tafel staat een verkoper die zwaait als hij iets verkoopt. Een marktkraam gaat bij het neerzetten vanzelf zo staan dat er het meeste pad voor zijn lange kant ligt; met de draaiknop draai je hem een kwartslag (dan staat hij 1 breed en 2 diep). Staat hij er eenmaal, dan draait hij uit zichzelf of via zijn menu alleen nog een halve slag, zodat hij op zijn eigen tegels blijft. In parken van voor deze verandering komt de kraam in de helft van zijn oude blok van 2 bij 2 waar zijn voorkant was. Bankje, bloembak en afvalbak staan op de rand van een tegel, net als een hek: ze nemen geen tegel in, staan langs de rand, een stukje van het pad af en met het gezicht naar het pad. Ze passen niet op een hek, niet tegen een verblijf of gebouw en niet twee op dezelfde rand. Uit een ouder opgeslagen spel verhuizen ze naar de rand van hun tegel die langs het pad ligt. Een tik met het handje draait zo'n ding om (het kijkt dan van het pad af); voor de andere richting zet je het op een andere rand.
 
 Gasten gaan echt op een bankje zitten: twee naast elkaar, benen naar voren, en ze staan weer op als ze uitgerust zijn. Kinderen klimmen in de speeltuin de trap op en glijden twee keer van de glijbaan. In de draaimolen zitten ze op een paardje. Elke winkel heeft een eigen vorm: friet op het dak van de eetkraam, een beker op de drinkkraam, een reuzenijsje op de ijskraam, een tros ballonnen, een strohoed, een beer op de knuffelkraam. Het wc-gebouw heeft twee deuren en de speeltuin een glijbaan.
 
@@ -216,7 +236,7 @@ Staat een gebouw, bankje, bloembak of afvalbak niet aan een pad dat aan de ingan
 Twee dure dingen om voor te sparen. Ze leveren zelf geen munten op; gasten worden er blijer van, en blije gasten kopen meer.
 
 - **Fontein (30 munten, vanaf level 16):** een bassin met een waterstraal die op en neer gaat. Gasten komen ernaast staan kijken.
-- **Draaimolen (60 munten, vanaf level 26):** draait altijd. Gasten stappen op een paardje en draaien een rondje mee.
+- **Draaimolen (60 munten, vanaf level 26):** gasten stappen op een paardje en draaien een rondje mee. Leeg staat hij stil (zie 'Attracties bewegen alleen met gasten' onderaan).
 
 Dingen die gebruikt worden bewegen: een kraam veert op als er iets verkocht wordt, de voerbak als een dier eet, de afvalbak als je er iets in gooit. Vlaggen wapperen, bomen en bloemen wuiven, de waterval stroomt en de plompenbladen in de vijver dobberen.
 
@@ -231,6 +251,7 @@ Gasten vragen steeds vaker om iets bepaalds; hun wolkje laat zien wat. Tik op ee
 | Eetkraam | Friet (5), pannenkoek (17), hotdog (29) |
 | Drinkkraam | Limonade (6), melk (19), sap (33) |
 | IJskraam | Schepijs (12), waterijs (20) |
+| Suikerspin | Roze suikerspin (37), blauwe suikerspin (43). De gast loopt er daarna mee rond en doet er lang over. |
 | Ballonnen | Rood en blauw (22), geel (25), hartjesballon (35). De gast loopt daarna met die ballon rond. |
 | Hoedjes | Rood en blauw petje (23), strohoed (27), feestmuts (32), kroon (41). De gast draagt het hoedje daarna. |
 | Knuffels | Een knuffel van elke diersoort die in je park woont. Gasten vragen het liefst om hun lievelingsdier. |
@@ -261,7 +282,7 @@ Als vuistregel heb je per 10 gasten een eetkraam en een drinkkraam nodig, per 8 
 - Een voerbak of slaapplek kost 1; een bankje, bloembak of afvalbak 2. Een eetkraam of drinkkraam kost 4, een wc 5, een speeltuin 6, een ijskraam 8, een ballonnenkraam 12, een hoedjeskraam 14, een knuffelkraam 16, een fontein 30, een draaimolen 60. Speelgoed of een plant in een verblijf kost 2. Een voerder of schoonmaker kost 1 munt loon per uur (twee minuten). Hekken en ondergrond zijn gratis.
 - Dieren worden per wereld duurder, zodat je moet sparen: boerderij 2 tot 6, savanne 8 tot 28, jungle 14 tot 40, ijs en bergen 15 tot 45, verre landen 16 tot 50. Laat in het spel komen er tientallen munten per minuut binnen; voor twee dure dieren spaar je dan een minuut of twee.
 - Weghalen geeft de helft terug (naar beneden afgerond): een kraam met de gum, een dier dat je laat verhuizen. Een jong dat in het park geboren is, levert 1 munt op.
-- Een blij paar krijgt om de anderhalve minuut een jong. Zijn er al twee jongen, dan verhuist de oudste naar een andere dierentuin en krijg je 2 munten.
+- Een blij paar krijgt eens in de vijf minuten een jong (`BIRTH_SECONDS` en `BIRTH_REST` in game.ts). Vraagt het level om jongen (een aantal jongen, of een jong van een bepaalde soort), dan gaat het sneller: eens in de anderhalve minuut (`BIRTH_FOR_GOAL`), zodat dat doel niet lang duurt. Zijn er al twee jongen, dan verhuist de oudste naar een andere dierentuin en krijg je 2 munten.
 - Terugverdienen: heeft het park net veel uitgegeven, dan krijgen gasten wat sneller trek. Zo is een aankoop binnen een paar minuten terugverdiend, zolang de gasten tevreden zijn.
 
 ## De knoppenbalk in groepjes
@@ -318,6 +339,16 @@ Naast de speeltuin (level 10) zijn er vijf losse toestellen van 2 bij 2 tegels. 
 | Wipwap | 6 | 20 | 2 | De plank wipt, aan elke kant een kind |
 | Wipkip | 5 | 24 | 2 | Twee kippen op een veer die hobbelen |
 | Trampoline | 8 | 29 | 2 | Springen met de armen omhoog |
+| Klimkasteel | 20 | 27 | 10 | Een heel parcours over vier torentjes, en de glijbaan af (zie 'Het klimkasteel') |
+| Zandbak | 4 | 11 | 4 | Scheppen in het zand, en op de graafmachine (zie 'De grote speeltuin') |
+| Draaimolentje | 5 | 15 | 4 | Aan de stang op een draaiend plateau |
+| Nestschommel | 6 | 18 | 3 | Met zijn drieen half liggend in een groot nest dat zwaait |
+| Ballenbak | 8 | 22 | 4 | Tussen de ballen: ballen gooien en onderduiken |
+| Waterspeeltuin | 12 | 25 | 6 | Pompen, en door de fonteintjes springen |
+| Springkussen | 14 | 29 | 5 | Springen in een opgeblazen kasteel |
+| Kruipheuvel | 10 | 31 | 5 | De stapstenen op, de glijbaan af en door de tunnel kruipen |
+| Tokkelbaan | 16 | 34 | 2 | Aan een zitje langs de kabel zoeven, een tegelijk |
+| Piratenschip | 25 | 38 | 6 | De loopplank op, naar het stuurwiel, de boeg of het kraaiennest, en de glijbaan af |
 
 Zit er niemand op, dan wiegt het toestel zachtjes; met een kind erop gaat het flink heen en weer. Twee kinderen zitten nooit op hetzelfde zitje. Alle speeltoestellen tellen samen als plek om te spelen (de gastvrouw vraagt pas om meer als het bij allemaal te druk is).
 
@@ -335,7 +366,7 @@ Elke handeling heeft een eigen cursorplaatje; die zijn anderhalf keer zo groot a
 
 ## Hekken slijten
 
-Vanaf level 8 slijt een houten hek (stenen muren en netten niet). Ongeveer eens per minuut gaat er één hek een fase verder, meestal een hek dat al versleten is, en er zijn er nooit meer dan vier tegelijk:
+Vanaf level 8 slijt een houten hek (stenen muren en netten niet; sinds 27 november slijt elk soort hek en maak je een los of kapot hek met een spelletje, zie 'Hekken maken met een spelletje' verderop). Ongeveer eens per minuut gaat er één hek een fase verder, meestal een hek dat al versleten is, en er zijn er nooit meer dan vier tegelijk:
 
 1. De bovenste plank zakt scheef en het hout wordt donkerder.
 2. De plank hangt aan één kant los; nog donkerder.
@@ -352,12 +383,23 @@ Na level 20 komt er een zesde afdeling bij de knop Dier: het aquarium, met de **
 - **Zeedieren** leven alleen in water: ze zwemmen nooit over een droge tegel, ontsnappen niet en willen een bak van glas, vis, en koraal om bij te rusten (een nieuwe slaapplek). De dolfijn wil met zijn drieën zijn en negen tegels; de orka twaalf tegels.
 - **Hoepel:** nieuw speelgoed, het lievelingsding van de dolfijn. Hij springt er in een boog doorheen naar de andere kant, met spatters bij het opduiken en neerkomen. De orka speelt met de bal.
 - **Aantikken:** tik met het handje op speelgoed in een verblijf (ook de bal, de boomstam of de struik bij andere dieren) en een dier komt eraan en gaat ermee spelen; bij de hoepel springt het erdoor.
+- **Voeren:** met de voeremmer aan het glas (zie hieronder).
+
+### De voeremmer van het aquarium
+
+Een gewone voerbak in het water van een bak van glas zonk weg, en de voerder kon er niet bij: zonder poort riep de bouwer steeds dat er een poort moest komen, en met een poort waadde de voerder tot zijn kin door het water. Nu is er de **voeremmer**.
+
+- **Neerzetten:** kies Voerbak en tik op een watertegel tegen het glas. Het voorbeeld is dan een emmer aan het glas, en zo wordt hij ook neergezet (3 munten, 8 porties), welke voerbak er ook gekozen is. Hij hangt aan het glas waar de voerder buiten kan staan, het liefst aan de kant van het pad; in een hoek kies je de kant met de knop Draai. Midden in het water, of tegen glas waar buiten een ander verblijf of grond ligt die nog niet gekocht is, mag het niet: dan is het voorbeeld rood en zegt de bouwer: "In het water zinkt een voerbak. Zet hem tegen het glas, dan wordt het een voeremmer." Bij de eerste emmer legt de verzorger uit hoe hij werkt.
+- **Vullen:** de voerder loopt buiten om de bak heen naar de tegel tegen het glas, en schept het voer over het glas in de emmer. Hij komt niet meer in het water en hoeft geen poort. Met de hand gaat het zoals bij elke voerbak: tik op de emmer en kies het voer.
+- **Eten:** een emmer neemt geen tegel in. Een hongerig zeedier zwemt eronder, met zijn neus naar het glas, en eet daar (`hang` op `Trough` in `animal.ts`).
+- **Oudere spellen:** een voerbak die al in het water van een aquarium stond, wordt vanzelf een emmer; stond hij midden in het water, dan schuift hij naar de dichtstbijzijnde vrije plek aan het glas. Gaat het glas later weg, dan wordt de emmer weer een gewone bak (`fitBuckets` in `game.ts`).
+- **Code:** `bucketSides` en `hangAt` in `grid.ts` (welke kant glas heeft en waar de voerder staat), `fillSpots` voor de voerder, het model `BUCKET_GEO` in `view.ts`, het icoon `trough_bucket`. De getallen staan in `TROUGH.bucket` in `data.ts`.
 
 De getallen staan in `games/zoo/src/data.ts` (`BONUS`, `AQUATIC`, `TANK_WATER`). De modellen komen uit `tools/animals/packs/50_sea.py`.
 
 ## Dag en nacht
 
-Vanaf level 15 wordt het ook nacht. Een dag (7 tot 21 uur) duurt tien minuten en een nacht bijna vier minuten, met twintig tellen schemering ertussen. De nacht bestaat uit drie stukken (`NIGHT_PARTS`): de avond van 21 tot 24 uur (anderhalve minuut, het park is nog open), de slaapnacht van 0 tot 5 uur (anderhalve minuut) en de vroege ochtend van 5 tot 7 uur (40 tellen). Elke keer dat je het spel opent, begint het overdag. Rechtsboven staat een zon of een maan met het uur (de dag loopt van 7 tot 21 uur).
+Vanaf level 15 wordt het ook nacht. Een dag (7 tot 21 uur) duurt zeven en een halve minuut (tot 27 november tien: de nacht kwam te weinig langs) en een nacht bijna vier minuten, met twintig tellen schemering ertussen. De nacht bestaat uit drie stukken (`NIGHT_PARTS`): de avond van 21 tot 24 uur (anderhalve minuut, het park is nog open), de slaapnacht van 0 tot 5 uur (anderhalve minuut) en de vroege ochtend van 5 tot 7 uur (40 tellen). Elke keer dat je het spel opent, begint het overdag. Rechtsboven staat een zon of een maan met het uur (de dag loopt van 7 tot 21 uur).
 
 - **Donker:** 's nachts ligt er een donkerblauw waas over het park. Alleen bij licht zie je alles goed: rond een lantaarn (3,5 tegel), een kampvuur (3), elke winkel en elk speeltoestel (2,4) en de ingang (4,5). De lantaarns branden dan fel.
 - **Gasten:** staat een gast in het donker naar dieren te kijken, dan heeft hij er maar een kwart van het plezier van en ziet hij zijn lievelingsdier niet. Boven zijn hoofd staat een oranje wolkje met een lantaarn. Zijn er meer gasten in het donker, dan zegt de gastvrouw: "Het is te donker! Zet er lantaarns bij."
@@ -391,15 +433,16 @@ Veel dieren willen een mix: hun eigen grond, en daarnaast een stukje (minstens t
 
 Ontbreekt er iets, dan toont het wolkje boven het dier precies die grond, en de verzorger noemt de hele mix ("De leeuw wil zand met een stukje droog gras en rotsgrond in het verblijf."). Tik je op het dier, dan staat elk stukje van de mix apart, groen of rood. Klopt de eigen grond en ontbreekt alleen nog een stukje van de mix, dan is het dier niet blij, maar het wordt er nooit voor opgehaald. In een bestaand opgeslagen park zijn daardoor veel dieren eerst niet blij, tot je de stukjes erbij legt. De lijst staat in `games/zoo/src/data.ts` (`ALSO`, `MIX_TILES`).
 
-## Drie voerbakken
+## Drie voerbakken (en de voeremmer)
 
 | Voerbak | Prijs | Porties | Vanaf level | Hoe hij eruitziet |
 |---|---|---|---|---|
 | Houten bak | 1 | 4 | 1 | De gewone bak |
 | Grote bak | 4 | 8 | 7 | Van steen, breder en dieper, met twee rijen voer |
 | Voersilo | 10 | 16 | 17 | Een ronde toren met een rood dak en een bakje ervoor |
+| Voeremmer | 3 | 8 | met het aquarium | Een blauwe emmer aan haken over de rand van het glas, met een geel glijgootje naar het water |
 
-Hoe groter de bak, hoe minder vaak je hoeft te vullen. Zodra de grote bak er is, kies je de soort in de rij boven de knop Voerbak. Tik je op een grote bak of silo, dan staat er een getal bij het voer (zoveel porties zitten er nog in). Weghalen geeft de helft terug. De getallen staan in `games/zoo/src/data.ts` (`TROUGH`).
+De voeremmer staat niet in de rij: hij komt vanzelf als je een voerbak in het water van een aquarium zet (zie 'De voeremmer van het aquarium'). Hoe groter de bak, hoe minder vaak je hoeft te vullen. Zodra de grote bak er is, kies je de soort in de rij boven de knop Voerbak. Tik je op een grote bak of silo, dan staat er een getal bij het voer (zoveel porties zitten er nog in). Weghalen geeft de helft terug. De getallen staan in `games/zoo/src/data.ts` (`TROUGH`).
 
 ## De klusser
 
@@ -429,62 +472,62 @@ Een hek teken je door te slepen. De eerste beweging (een derde tegel) bepaalt de
 
 ## Levels
 
-Elk level speelt een dier vrij en vraagt om twee blije dieren van de soort die je net kreeg. De rest loopt per wereld op.
+Elk level speelt een dier vrij en vraagt om blije dieren van de soort die je net kreeg. Hoeveel dat er zijn wisselt (twee tot vijf, groepsdieren met meer), en vanaf de alpaca komen er andere doelen tussendoor: twee vriendjes samen blij in één verblijf, een jong bij een bepaalde soort, een aantal soorten speelgoed in je verblijven, of een aantal blije dieren uit één wereld. De rest loopt per wereld op.
 
 | Level | Doelen | Je krijgt |
 |---|---|---|
 | 1 | Verblijf, voerbak | Varken |
-| 2 | 2 varkens, slaapplek, 2 keer voeren, 2 blije varkens | Koe |
+| 2 | 2 varkens, slaapplek, 1 keer voeren, 2 blije varkens | Koe |
 | 3 | 2 koeien, 2 blije koeien, 3 poepjes | Schaap |
-| 4 | 6 tegels pad, 2 blije schapen, 3 blije gasten | Paard |
+| 4 | 6 tegels pad, 3 blije schapen, 3 blije gasten | Paard |
 | 5 | Eetkraam, 2 blije paarden, 8 munten | Ezel |
 | 6 | Drinkkraam, 2 blije ezels, 5 blije gasten | Geit |
-| 7 | 2 blije geiten, 1 jong, 12 munten | Alpaca |
-| 8 | Wc, 2 blije alpaca's, 6 blije gasten | Kip |
-| 9 | 2 blije kippen, 2 bankjes, 5 poepjes | Eend |
-| 10 | 2 blije eenden, 3 soorten blij, speeltuin | Konijn |
-| 11 | 2 blije konijnen, 2 jongen, 8 blije gasten | Zebra |
-| 12 | 2 blije zebra's, ijskraam, 18 munten | Giraf |
-| 13 | 2 blije giraffen, 1 werker, 9 blije gasten | Leeuw |
+| 7 | 3 blije geiten, 1 jong, 12 munten | Alpaca |
+| 8 | Wc, alpaca en geit samen blij in één verblijf, 6 blije gasten | Kip |
+| 9 | 5 blije kippen, 2 bankjes, 5 poepjes | Eend |
+| 10 | 4 blije eenden, 3 soorten blij, glijbaan | Konijn |
+| 11 | 4 blije konijnen, 2 jonge konijnen, 8 blije gasten | Zebra |
+| 12 | 3 blije zebra's, ijskraam, 18 munten | Giraf |
+| 13 | Giraf en zebra samen blij in één verblijf, 1 werker, 9 blije gasten | Leeuw |
 | 14 | 2 blije leeuwen, 4 soorten blij, 3 keer schepijs verkopen | Kameel |
-| 15 | 2 blije kamelen, 3 bloembakken, 10 blije gasten | Neushoorn |
+| 15 | 2 blije kamelen, 3 bloembakken, 10 blije dieren van de boerderij | Neushoorn |
 | 16 | 2 blije neushoorns, fontein, 12 blije dieren | Nijlpaard |
-| 17 | 2 blije nijlpaarden, 5 soorten blij, 3 pannenkoeken verkopen | Olifant |
+| 17 | 2 blije nijlpaarden, 4 soorten speelgoed in je verblijven, 3 pannenkoeken verkopen | Olifant |
 | 18 | 2 blije olifanten, 2 afvalbakken, 12 blije gasten | Struisvogel |
-| 19 | 2 blije struisvogels, 4 keer afval, 3 jongen | Cheeta |
+| 19 | 3 blije struisvogels, 4 keer afval, 3 jongen | Cheeta |
 | 20 | 2 blije cheeta's, 6 soorten blij, 13 blije gasten, 4 keer waterijs verkopen | Gazelle |
-| 21 | 2 blije gazellen, 1 ziek dier beter, 14 blije dieren | Aap |
-| 22 | 2 blije apen, ballonnenkraam, 14 blije gasten | Papegaai |
-| 23 | 2 blije papegaaien, 2 zieke dieren beter, hoedjeskraam | Tijger |
-| 24 | 2 blije tijgers, 3 werkers, 8 poepjes | Gorilla |
+| 21 | 4 blije gazellen, 1 ziek dier beter, 12 blije dieren van de savanne | Aap |
+| 22 | 4 blije apen, ballonnenkraam, 14 blije gasten | Papegaai |
+| 23 | 3 blije papegaaien, 2 zieke dieren beter, hoedjeskraam | Tijger |
+| 24 | 2 blije tijgers, 3 werkers, 6 soorten speelgoed in je verblijven | Gorilla |
 | 25 | 2 blije gorilla's, 15 blije gasten, 4 hoedjes verkopen | Krokodil |
 | 26 | 2 blije krokodillen, draaimolen, 6 keer afval | Panda |
-| 27 | 2 blije panda's, 16 blije dieren, knuffelkraam | Pauw |
+| 27 | 2 blije panda's, 1 jonge panda, knuffelkraam | Pauw |
 | 28 | 2 blije pauwen, 4 werkers, 2 zieke dieren beter | Toekan |
-| 29 | 2 blije toekans, 8 soorten blij, 4 knuffels verkopen | Luiaard |
-| 30 | 2 blije luiaards, 4 jongen, 18 blije dieren, 30 munten | Panter |
+| 29 | 3 blije toekans, 8 soorten blij, 4 knuffels verkopen | Luiaard |
+| 30 | 2 blije luiaards, 14 blije dieren uit de jungle, 18 blije dieren, 30 munten | Panter |
 | 31 | 2 blije panters, 1 dier gevangen, 16 blije gasten | Pinguïn |
-| 32 | 2 blije pinguïns, 2 zieke dieren beter, 18 blije dieren | Zeehond |
+| 32 | 5 blije pinguïns, 2 zieke dieren beter, 18 blije dieren | Zeehond |
 | 33 | 2 blije zeehonden, 2 dieren gevangen, 30 munten | IJsbeer |
 | 34 | 2 blije ijsberen, 9 soorten blij, 17 blije gasten | Rendier |
-| 35 | 2 blije rendieren, 4 jongen, 8 keer afval | Wolf |
-| 36 | 2 blije wolven, 6 werkers, 20 blije dieren | Poolvos |
-| 37 | 2 blije poolvossen, 3 zieke dieren beter, 2 dieren gevangen, 18 blije gasten | Beer |
-| 38 | 2 blije beren, 10 soorten blij, 5 bekers melk verkopen | Jak |
-| 39 | 2 blije jakken, 5 jongen, 22 blije dieren | Sneeuwuil |
-| 40 | 2 blije sneeuwuilen, 20 blije gasten, 3 zieke dieren beter, 10 poepjes | Walrus |
-| 41 | 2 blije walrussen, 10 soorten blij, 20 blije gasten | Flamingo |
-| 42 | 2 blije flamingo's, 5 jongen, 3 dieren gevangen | Schildpad |
-| 43 | 2 blije schildpadden, 24 blije dieren, 10 keer precies verkopen wat een gast vraagt | Otter |
-| 44 | 2 blije otters, 8 werkers, 4 zieke dieren beter | Bever |
-| 45 | 2 blije bevers, 11 soorten blij, 21 blije gasten | Pelikaan |
-| 46 | 2 blije pelikanen, 6 jongen, 10 keer afval | Koala |
-| 47 | 2 blije koala's, 26 blije dieren, 3 dieren gevangen, 15 keer precies verkopen wat een gast vraagt | Rode panda |
-| 48 | 2 blije rode panda's, 12 soorten blij, 22 blije gasten | Maki |
-| 49 | 2 blije maki's, 5 zieke dieren beter, 6 jongen, 28 blije dieren | Bizon |
-| 50 | 2 blije bizons, 12 soorten blij, 22 blije gasten, 30 blije dieren, 30 munten | Kangoeroe |
+| 35 | 3 blije rendieren, 1 jong rendier, 8 keer afval | Wolf |
+| 36 | 3 blije wolven, 6 werkers, 20 blije dieren | Poolvos |
+| 37 | 2 blije poolvossen, zweefmolen, 3 zieke dieren beter, 18 blije gasten | Beer |
+| 38 | 2 blije beren, 8 soorten speelgoed in je verblijven, 8 gasten in de zweefmolen, 4 roze suikerspinnen verkopen | Jak |
+| 39 | Jak en rendier samen blij in één verblijf, schommelschip, 5 jongen, 22 blije dieren | Sneeuwuil |
+| 40 | 2 blije sneeuwuilen, 8 gasten in het schommelschip, 20 blije gasten, 16 blije dieren van ijs en bergen | Walrus |
+| 41 | 2 blije walrussen, luchtballon, 10 soorten blij, 20 blije gasten | Flamingo |
+| 42 | 5 blije flamingo's, 8 gasten in de luchtballon, 5 jongen, 3 dieren gevangen | Schildpad |
+| 43 | 2 blije schildpadden, wildwaterbaan, 24 blije dieren, 10 keer precies verkopen wat een gast vraagt | Otter |
+| 44 | 3 blije otters, 10 gasten in de wildwaterbaan, 8 werkers, 4 zieke dieren beter | Bever |
+| 45 | 2 blije bevers, safaritrein, 11 soorten blij, 21 blije gasten | Pelikaan |
+| 46 | Pelikaan en flamingo samen blij in één verblijf, 8 gasten in de safaritrein, 6 jongen, 10 keer afval | Koala |
+| 47 | 2 blije koala's, 3 stukken glazen tunnel, 26 blije dieren, 15 keer precies verkopen wat een gast vraagt | Rode panda |
+| 48 | 2 blije rode panda's, 1 jonge rode panda, 12 soorten blij, 22 blije gasten | Maki |
+| 49 | 4 blije maki's, achtbaan, 6 jongen, 28 blije dieren | Bizon |
+| 50 | 3 blije bizons, 12 gasten in de achtbaan, 12 soorten blij, 22 blije gasten, 30 blije dieren | Kangoeroe |
 
-'Soorten blij' betekent: zoveel soorten waarvan er minstens twee blij zijn. Na level 50 is het vrij spelen.
+'Soorten blij' betekent: zoveel soorten waarvan er minstens twee blij zijn. 'Samen blij in één verblijf' gaat altijd om twee soorten die vriendjes zijn (`PALS`): van elk minstens één blij dier in hetzelfde verblijf. 'Soorten speelgoed' telt de verschillende dingen die in een verblijf met dieren staan. 'Dieren van de boerderij' (of een andere wereld) telt alle blije dieren van de soorten die je in die wereld kreeg. Na level 50 is het vrij spelen. De tabel staat in `games/zoo/src/data.ts` (`LEVELS`), het tellen in `levels.ts`.
 
 ## Stem en geluid
 
@@ -588,7 +631,7 @@ Alles hieronder staat in `games/zoo/src`; de vaste getallen in `data.ts`. De vol
 - **Uitkijktoren** (25 munten, level 21): hoe meer soorten in de buurt, hoe leuker.
 - **Restaurant** (30, level 25): zes plekken aan tafel; eten én drinken in één keer, twee munten.
 - **Reuzenrad** (80, level 36) en **botsauto's** (45, level 31): ritjes, net als de draaimolen.
-- **Treinhalte** (20, level 28): met twee haltes aan hetzelfde pad rijdt het treintje van halte naar halte; gasten stappen in en bij de volgende halte weer uit.
+- **Treinhalte** (20, level 28): met twee haltes aan hetzelfde pad rijdt het treintje van halte naar halte; gasten stappen in en bij de volgende halte weer uit. (Sinds 27 november rijdt het over rails die je zelf legt, zie 'Het treintje rijdt over rails' verderop.)
 - **Schuilhut** (10) en **paraplu's** (6), beide vanaf level 11: voor als het regent.
 - **Slingers:** palen met vlaggetjes of lichtjes (knop Park). Tussen palen van dezelfde soort hangt vanzelf een slinger, ook schuin en tot acht tegels ver: de kortste stukken eerst, van paal naar paal, zonder rondjes (`strings.ts`). Een lichtsnoer heeft felle gekleurde lampjes en geeft 's nachts licht langs het hele snoer.
 - **Paden:** kiezels (level 11), brug (14), planken (18), bloemenpad (25). Gasten lopen over allemaal (`isPath`). Een rivier maak je door water te verven en er een brug overheen te leggen.
@@ -603,7 +646,7 @@ Alles hieronder staat in `games/zoo/src`; de vaste getallen in `data.ts`. De vol
 - **Warmte en kou** (vanaf level 32): krokodil, schildpad en maki willen een warmtelamp; pinguïn, ijsbeer, walrus en poolvos een blok ijs. Een dier wordt er nooit voor opgehaald.
 - **In het verblijf:** heuvel, rotsen en klimrek (om op te klimmen), tunnel, drinkvijver en waterval.
 - **Kijkruit:** een stuk hek met glas dat in elk hek past; gasten zien er 40 procent meer door (net als door het glas van het aquarium).
-- **Dokterspel:** een ziek dier maak je beter in drie stappen: thermometer, pleister, drankje.
+- **Dokterspel:** een ziek dier maak je beter in drie stappen: thermometer, pleister, drankje. (Sinds 27 november zijn het zeven kleine spelletjes, zie 'De dokter: zeven spelletjes' verderop.)
 - **Weetjes:** bij het eerste dier van een soort hoor je een ingesproken weetje; later via het menu van het dier.
 - **Voeren:** het doel in level 2 is nu één keer voeren.
 - **Menu van een dier:** bovenin een levend plaatje van het dier (het park wordt van dichtbij nog eens getekend, `View.portrait`) met eronder in één of twee woorden wat het doet (`Animal.doing`, teksten `doing.*`).
@@ -621,7 +664,7 @@ Alles hieronder staat in `games/zoo/src`; de vaste getallen in `data.ts`. De vol
 ### Weer, seizoenen en tijd
 - **Tijd:** de klok van het park loopt door over opslaan heen (`time` in het opslagbestand).
 - **Regen** (vanaf level 11): om de zes tot negen minuten een bui van ongeveer een minuut. Gasten zonder paraplu worden minder blij en gaan eerder weg; ze halen een paraplu of schuilen. Dieren schuilen op hun slaapplek; modderliefhebbers rollen in een plas. Daarna een regenboog.
-- **Seizoenen** (vanaf level 17): lente, zomer, herfst, winter, elk één dag in het spel (een dag en een nacht, ongeveer dertien minuten). In de winter valt er sneeuw in plaats van regen.
+- **Seizoenen** (vanaf level 17): lente, zomer, herfst, winter. Sinds 27 november duurt elk seizoen drie dagen in het spel (`SEASON_DAYS`; een dag en een nacht is ruim elf minuten, dus een seizoen ruim een half uur). Eerst was dat één dag: dan wisselde het te snel. In de winter valt er sneeuw in plaats van regen.
 - **Zonsopgang:** de haan kraait en de dieren worden een voor een wakker.
 
 ### Hulp
@@ -728,8 +771,8 @@ Op verzoek van Max, als inspiratie uit het genre (niets overgenomen: geen namen,
 - **Bang voor een roofdier** (vanaf level 14, als de leeuw er is): zet je een roofdier bij een dier dat bang voor hem is (`PREY_OF` in `data.ts`), dan kruipen de bange dieren in het verste hoekje, trillen, rennen weg als hij dichtbij komt en hebben een oranje '!' boven hun kop. Er gebeurt nooit iets engs. Het is een nieuwe wens ('safe'), even zwaar als honger; de verzorger zegt welk dier bang is voor wie. Oplossing: zet ze elk in een eigen verblijf.
 - **Vies water in de bak** (vanaf level 21, met het aquarium): het water in een bak van glas wordt langzaam troebel, sneller met meer zeedieren (drie dolfijnen: ongeveer zes minuten). Je ziet het water groengrijs worden met vlokjes; zeedieren willen dan schoon water. Een tik met de veger maakt het schoon, een schoonmaker poetst het vanaf het glas, en een **waterfilter** (bij Speelgoed, 6 munten) houdt het vier keer zo lang schoon.
 - **Dierenshow** (vanaf level 23): een **showtribune** bij Attracties (30 munten) zet je met een kant tegen een bak van glas met dolfijnen of orka's. Om de tweeënhalve minuut klinkt de bel, komen gasten uit de buurt op de bankjes zitten en doen de dieren 18 tellen lang kunstjes: springen, draaien, door de hoepel en met hun vinnen klappen. Daarna applaus; elke kijker betaalt een munt. Rustende dolfijnen staan op voor de show; alleen als ze verdrietig of ziek zijn, of 's nachts slapen, gaat de show niet door. Tik op de tribune voor "Nu een show!". Ook **zeehonden** doen een show: hun verblijf heeft geen glas, dus bij zeehonden mag de tribune tegen elk hek staan (niet tegen een poort). Een zeehond klapt met zijn vinnen, maakt een koprol, haalt de bal als die er ligt en buigt voor het publiek.
-- **Kabelbaan** (vanaf level 33, bij Attracties, 25 munten per huisje): zet twee huisjes in een rechte lijn, 5 tot 14 tegels uit elkaar, elk tegen een pad. Tijdens het richten zie je een groene of rode lijn waar de kabel komt. De kabel hangt hoog en mag over verblijven, paden en hekken; ertussen staan palen. Gekleurde stoeltjes voor twee gaan steeds rond. Gasten die een ritje willen of iets moois willen zien stappen in, kijken naar beneden en worden blij van elke soort die ze onder zich zien (bij hun lievelingsdier juichen ze). Een ritje kost 2 munten. Vanaf sluitingstijd stapt niemand meer in en 's nachts staan de stoeltjes stil; in de winter ligt er sneeuw op dak en palen (`cable.ts`). **Verder bouwen:** zet je een nieuw huisje in een rechte lijn met een eindhuisje (rechtdoor of de hoek om, niet terug over de kabel), dan wordt dat eindhuisje een tussenstation en hangt er een nieuw stuk kabel. Zo maak je een lange kabelbaan door het hele park. Bij een tussenstation rijden de meeste gasten met het volgende stuk verder (hooguit vier stukken achter elkaar); de rest stapt uit.
-- **Ontsnappen op vijf manieren** (vanaf level 31, `ESCAPE_WAY`): springers springen over het hek, klimmers klimmen eroverheen, vogels vliegen eroverheen, sterke dieren duwen een houten hek om (dat stuk is dan kapot en moet gerepareerd worden) en de rest glipt erdoor. Achter het verkeerde hek ontsnapt een dier veel vaker en altijd op zijn eigen manier; met het goede hek en blij gebeurt het bijna nooit. De melding noemt het hek dat helpt.
+- **Kabelbaan** (vanaf level 33, bij Attracties, 25 munten per huisje; sinds 27 november mag de kabel alle kanten op en langs tussenpalen, zie 'De kabelbaan: alle kanten op' verderop): zet twee huisjes in een rechte lijn, 5 tot 14 tegels uit elkaar, elk tegen een pad. Tijdens het richten zie je een groene of rode lijn waar de kabel komt. De kabel hangt hoog en mag over verblijven, paden en hekken; ertussen staan palen. Gekleurde stoeltjes voor twee gaan steeds rond. Gasten die een ritje willen of iets moois willen zien stappen in, kijken naar beneden en worden blij van elke soort die ze onder zich zien (bij hun lievelingsdier juichen ze). Een ritje kost 2 munten. Vanaf sluitingstijd stapt niemand meer in en 's nachts staan de stoeltjes stil; in de winter ligt er sneeuw op dak en palen (`cable.ts`). **Verder bouwen:** zet je een nieuw huisje in een rechte lijn met een eindhuisje (rechtdoor of de hoek om, niet terug over de kabel), dan wordt dat eindhuisje een tussenstation en hangt er een nieuw stuk kabel. Zo maak je een lange kabelbaan door het hele park. Bij een tussenstation rijden de meeste gasten met het volgende stuk verder (hooguit vier stukken achter elkaar); de rest stapt uit.
+- **Ontsnappen op vijf manieren** (vanaf level 31, `ESCAPE_WAY`): springers springen over het hek, klimmers klimmen eroverheen, vogels vliegen eroverheen, sterke dieren duwen een houten hek om (dat stuk is dan kapot en moet gerepareerd worden) en de rest glipt erdoor. Achter het verkeerde hek ontsnapt een dier veel vaker en altijd op zijn eigen manier; met het goede hek en blij gebeurt het bijna nooit. De melding noemt het hek dat helpt. Je ziet het ook echt gebeuren (`BOLT_CUES` en de houding per manier in `animal.ts`, de effecten in `boltFx` in `game.ts`): eerst stiekem rondkijken, dan naar het hek rennen, en dan per manier een eigen beweging met stof, veertjes en een hek dat trilt, terugzwiept of opzij buigt (`wobbleFence`, `dust` en `feathers` in `view.ts`). Een stenen muur en glas bewegen niet mee.
 - **Bewaker** (vanaf level 32, bij Personeel): loopt naar een ontsnapt dier, fluit, en het dier loopt achter hem aan door de poort naar zijn eigen verblijf. Zonder poort zegt de bouwer dat er een poort moet komen.
 
 ### 26 november: zelf iets doen met dieren, bezoekers en het park
@@ -737,7 +780,7 @@ Op verzoek van Max, als inspiratie uit het genre (niets overgenomen: geen namen,
 Veertien ideeën uit `docs/IDEEEN-INTERACTIEF.md`, gekozen door Max en gebouwd door vijf agents tegelijk.
 
 - **Snoepje** (vanaf level 2, bij Actie): tik op een dier of sleep naar een dier. Een stukje van zijn eigen voer vliegt in een boogje naartoe; het dier springt en vangt het (zeedieren springen uit het water), smult en krijgt een hartje. Minder honger en een poosje extra blij. Gratis, maar per dier één keer per minuut. Een ziek dier eet het niet (`care.ts`).
-- **Tuinslang** (vanaf level 20, bij Actie en als snelknop rechtsboven): houd je vinger op een dier. Het staat stil onder de straal en schudt zich daarna droog met spetters en sterretjes. Dieren worden langzaam stoffig (je ziet stofjes op hun rug, modderliefhebbers sneller en bruin; in ongeveer 25 minuten helemaal). Regen spoelt het stof er langzaam af. Een heel stoffig dier wil gewassen worden: de wens 'schoon' is dan niet vervuld (plaatje: het dier met de slang, en de verzorger zegt het), maar het wordt er nooit voor opgehaald. Wassen maakt het schoon en een poosje extra blij. Een modderliefhebber rolt daarna gewoon weer in de modder, en de olifant spuit terug.
+- **Tuinslang** (vanaf level 20, bij Actie en als snelknop rechtsboven): houd je vinger op een dier. Het staat stil onder de straal en schudt zich daarna droog met spetters en sterretjes. Dieren worden langzaam stoffig (je ziet stofjes op hun rug; sinds 27 november elk dier in zijn eigen tempo, zie 'Vies worden en wassen' verderop). Regen spoelt het stof er langzaam af. Een heel stoffig dier wil gewassen worden: de wens 'schoon' is dan niet vervuld (plaatje: het dier met de slang, en de verzorger zegt het), maar het wordt er nooit voor opgehaald. Wassen maakt het schoon en een poosje extra blij. Een modderliefhebber rolt daarna gewoon weer in de modder, en de olifant spuit terug.
 - **Kinderen helpen** (`kids.ts`): zwaaien in het menu van een gast (de gast zwaait terug en een kind springt); een gevallen ijsje (vanaf level 13, tik op het bordje boven het huilende kind en het krijgt een nieuw); een muntje geven aan een kind zonder geld (vanaf level 14, het tekent bij het weggaan een hartje in het gastenboek); een wegvliegende ballon terugvangen (vanaf level 23, tik hem binnen zes tellen aan). Elk hooguit eens per paar minuten.
 - **De weg wijzen**: sleep met het handje vanaf een gast die de weg kwijt is. Een stippellijn volgt je vinger; een roze ring met hartje boven het verblijf met zijn lievelingsdier. Laat je los, dan loopt hij erheen.
 - **Raad het lievelingsdier** (vanaf level 7): een kaartje met drie hints (een kleur, het aantal poten en het geluid) en drie dieren uit het park om uit te kiezen. Goed: een munt en de gast loopt meteen naar zijn dier.
@@ -755,8 +798,19 @@ Vanaf het level met paden staat er een knop met een lopend kindje. Daarmee zak j
 - **Lopen:** pijltjes of WASD (links en rechts draaien, Shift erbij om opzij te stappen), rondkijken door te slepen; op een tablet een grote ronde knop linksonder. Rustig tempo, een zacht knikkend hoofd en voetstapjes (`walk.step`).
 - **Niet door** hekken, verblijven, water, gebouwen, kramen, versieringen, bomen en rotsen; tegen een muur glijd je erlangs.
 - **Kijken en aantikken:** een stipje in het midden. Kijk je binnen 5 tegels naar een dier, gast of kraam, dan wordt het stipje geel en zie je de naam. Tik (of Spatie/E): een dier laat zich horen, komt naar het hek en doet het kunstje van zijn soort, met een hartje; een gast zwaait terug en een kind springt.
+- **Een verblijf in** (29 november): door een poort (of het hekje van de kinderboerderij) loop je een verblijf in en sta je tussen de dieren. Een gewoon hek, water, voerbakken en slaapplekken houden je tegen (`walkGround` in `game.ts`).
+- **Een dier aantikken** (29 november): het komt naar je toe en doet elke keer iets anders, nooit twee keer hetzelfde achter elkaar: dansen, springend ronddraaien, een salto, rondjes rennen, heupwiegen, dood spelen (en daarna blij opspringen), springen, een draaisprong, een rondje om de eigen as, rollen, buigen, steigeren, op de achterpoten zwaaien, zich uitrekken, zich uitschudden, of het kunstje van zijn soort. In het water: uit het water springen, klappen met de vinnen, draaien of een salto (`poked`, `POKE_LAND` en `POKE_WATER` in `animal.ts`). Je ziet een hartje en een sterretje.
+- **Overal iets mee doen** (29 november, avond):
+  - **Pof-wolkje:** tik je een dier of gast aan, dan zie je een licht wolkje met gele sterretjes (`poof` in `view.ts`), zodat je weet dat je hebt geklikt.
+  - **Gasten:** een gast blijft staan, kijkt je aan en doet elke keer iets anders, met een zinnetje erboven: dansen, springen, een pirouette, lachen, een high five, klappen, buigen, met twee handen zwaaien, een selfie, duim omhoog, spierballen of kletsen (`Guest.poked` en `posePoke` in `people.ts`). In een rolstoel of achter de kinderwagen alleen dingen met de armen.
+  - **Bankje:** tik erop en je gaat zitten, met je ogen op zithoogte; opstaan met de knop onderin, en dan sta je weer waar je stond (`walkBench`).
+  - **Wc:** je loopt naar de deur, het wordt even donker, je hoort plassen en doortrekken, en je stapt opgelucht naar buiten (`walkToilet`).
+  - **Restaurant:** zoals al gebouwd: aan tafel, en je krijgt iets te eten.
+  - **Fontein:** een muntje erin, een plons en een wens (`walkWish`). **Bloemen:** ruiken (`walkSmell`). **Prullenbak:** gooi weg wat je vasthoudt (`walkToss`; alleen aan te tikken als je iets vasthoudt).
+  - **Voeren en opruimen:** een voerbak vul je met het voer dat de dieren daar het meest lusten (`walkFeed`), en een poepje of afval ruim je op met een tik, ook over het hek heen.
+  - **Spelen met een dier:** na een kunstje staat er 'Speel met mij!' in het wolkje; nog een tik en er begint een spelletje, elke keer een ander (zie 'Spelen met een dier in de loopstand').
 - Tijdens het lopen verdwijnen de bouwknoppen; munten, sterren en de klok blijven. Dag en nacht, regen en sneeuw lopen gewoon door.
-- **Kopen bij een kraam:** tik op een kraam en je krijgt iets van wat hij verkoopt (verkoopt hij meer dingen, dan kies je met grote plaatjes). Het kost 1 munt; zonder munten krijg je het toch. Je houdt het rechtsonder in beeld vast en het wiebelt mee met je stappen. Tik op het scherm (als je nergens naar kijkt) of Spatie om het te gebruiken: drie hapjes of slokjes, een hoedje opzetten (je ziet de rand bovenin en een hoedje bij je munten), aan de ballon trekken, de knuffel knuffelen, of je schmink zien. De wc spoelt door. Wat je vasthoudt wordt altijd vooraan getekend (`held.ts`, `walkhand.ts`).
+- **Kopen bij een kraam:** tik op een kraam en je krijgt iets van wat hij verkoopt (verkoopt hij meer dingen, dan kies je met grote plaatjes). Het kost 1 munt; zonder munten krijg je het toch. Je houdt het rechtsonder in beeld vast en het wiebelt mee met je stappen. Eten en drinken ga je vanzelf, hapje voor hapje (zie de ronde van 27 november); tik op het scherm (als je nergens naar kijkt) of Spatie om het meteen te gebruiken: drie hapjes of slokjes, een hoedje opzetten (je ziet de rand bovenin en een hoedje bij je munten), aan de ballon trekken, de knuffel knuffelen, of je schmink zien. De wc spoelt door. Wat je vasthoudt wordt altijd vooraan getekend (`held.ts`, `walkhand.ts`).
 
 **Knoppen en kas** (26 november): rechtsboven één rij, iets kleiner: draaien, draaien, rondlopen, geluid, huis. Daaronder de kas: sterren, munten, klok, gasten, seizoen en weer. Het snoepje en de tuinslang staan gewoon bij Actie.
 
@@ -784,6 +838,584 @@ Zonder dat het spel trager wordt (geen extra beeldbewerking, alles één keer be
 
 Vergelijken in de browser: `__zoo.view.setLook(false)` (oud licht, lucht en waas), `__zoo.blobs.on = false`, en `localStorage.zooNoShade = '1'` met herladen.
 
+## De ronde van 27 november 2026 (eenentwintig verbeterpunten van Max)
+
+Max speelde het spel en kwam met een lijst van eenentwintig punten. Hieronder per onderwerp wat er veranderd is. Nalopen kan zonder venster met `tools/playtest/kijk.mjs` (het spel openen in een onzichtbare browser, een park klaarzetten en foto's maken).
+
+### Vies worden en wassen
+
+Het waren steeds dezelfde dieren die vies werden, vooral de varkens. Dat kwam door vier dingen samen: het stof werd niet bewaard (na het laden begon iedereen op nul), een dier dat in de modder rolde kreeg er per tel veel stof bij, na het wassen ging het meteen weer rollen, en elke regenbui waste alle andere dieren helemaal schoon. Nu (`care.ts`):
+
+- **Elk dier zijn eigen tempo:** gemiddeld is een dier in een kwartier stoffig, maar het ene 0,55 en het andere 1,6 keer zo snel (`DUST.pace`, `dustPace`). Het tempo en het stof worden bewaard.
+- **Rollen in de modder** geeft alleen bruine vlekjes die na vier minuten weer weg zijn (`MUDDY`); gewassen hoeft het dier daar niet voor te worden.
+- **Regen** spoelt nog maar langzaam: pas na vijf minuten regen zou een dier schoon zijn (`DUST.rain`).
+- **Niet te veel tegelijk:** er zijn hooguit twee dieren tegelijk vies, en één erbij per twaalf dieren in het park, nooit meer dan zes (`DIRTY`). Tussen twee dieren die vies worden zit minstens twee minuten, en wie er aan de beurt is wordt geloot uit de dieren die stoffig genoeg zijn. In een proef met 20 dieren van vijf soorten (veertig minuten, waarbij een vies dier na een minuut gewassen werd) werden 6 geiten, 3 koeien, 3 schapen, 3 varkens en 3 paarden vies; eerst waren dat bijna alleen varkens.
+- **Het plaatje:** het kopje van het dier zelf met moddervlekken, stanklijntjes en twee vliegjes eroverheen (`dirt` en `stacked` in `icons.ts`), in het wolkje boven het dier en in zijn menu. De tuinslang alleen was niet duidelijk genoeg.
+- **Schoonmakers** wassen een dier dat anderhalve minuut vies is zelf (`WASH_AFTER`), en de meter 'schoon' van het park telt de vachten mee.
+
+### Lampen en vlaggen op hoeken en randen
+
+- **De rode punten:** een lantaarn, lamp, lichtjes of vlag (`POLE_DECOR`) zet je op de hoek van een tegel of midden op een rand (`Spot` in `grid.ts`: 'h', 'v' of 'c' voor een hoek), ook precies op een hek of op de hoekpaal van een verblijf. Het voorbeeld klikt naar het dichtstbijzijnde punt. Bankjes, afvalbakken, bloembakken, heggen en borden blijven midden op een rand.
+- **Op een hek** staat de paal op het hek (`FENCE_TOP` per soort hek); slingers hangen in stappen van een halve tegel.
+- **In de loopstand** is zo'n paal nog maar een dun blokje (`POLE_HALF`), en hij staat nooit meer midden op het pad: je loopt er gewoon langs. Lampen uit een ouder spel blijven staan waar ze stonden.
+- **Weghalen:** de gum pakt eerst het losse ding dat het dichtst bij je vinger staat (binnen een derde tegel, `ERASE_REACH`): de lamp, de vlag, de afvalbak of het bankje. Pas als er niets los staat, gaat het hek weg.
+
+### Poorten
+
+- **Een poort houdt het materiaal van zijn hek:** hout, steen, net of glas (`gateStyle` in `view.ts` kijkt naar de hekken ernaast, en anders naar de soort verblijf). Eerst werd een poort in een glazen verblijf grijs steen.
+- **In het aquarium** is de poort een glazen deur in een lijst, met aan de buitenkant een trapje omhoog naar een bordes (`STAIR_GEO`, `stairSide`).
+
+### De melding "host busy hats"
+
+Voor de drukte bij een kraam bestond niet voor elke soort kraam een zin. Nu is er een zin voor elke soort (`host.busy.*`) en een algemene zin voor wat er later nog bijkomt (`host.busy.any`). Een test (`lines.test.ts`) loopt alle zinnen na: elke sleutel moet in het Nederlands en het Engels bestaan.
+
+### Speelgoed: een lijstje per soort
+
+Dieren vroegen lang om hetzelfde ding, terwijl er veel meer te kiezen was. Nu heeft elke soort een lijstje van dingen die hij leuk vindt, het liefste eerst (`TOY_LIKES` in `data.ts`): bijna altijd vier of vijf, bij de zeedieren een of twee.
+
+- **Hoeveel:** het begint met één ding. Heb je drie of meer dingen van hun lijstje vrijgespeeld, dan willen ze er twee; bij vijf of meer drie. Een groep van vier of meer wil er nog een bij. Nooit meer dan er past: één ding per vijf tegels van het verblijf, en hooguit vier (`TOY_KEY`, `toyNeed`). Twee dezelfde dingen tellen als één.
+- **Welk:** het maakt niet uit welke dingen van het lijstje er staan. De verzorger vraagt eerst om het liefste ding, en daarna om 'nog iets anders om mee te spelen' (`alert.fun.more`).
+- **Zien wat een dier leuk vindt:** in het menu van een dier staat een rij met alles van zijn lijstje (wat er al staat is groen aangevinkt). Kies je bij Speelgoed een ding, dan staat er een hartje op de knoppen die de dieren in je park nog missen, verschijnt er boven de balk een strookje met de kopjes van de soorten die dat ding leuk vinden, en krijgt elk dier in het verblijf waar je boven hangt een gezichtje: blij (dit wil ik nog), gewoon (leuk, maar ik heb al genoeg) of een streepje (niets voor mij). Bij Natuur werkt het gezichtje net zo (`toyVerdict`, `propVerdict`, `showFaces`).
+- **Een ouder spel:** dieren zijn daar eerst niet blij tot er genoeg afwisseling staat; de verzorger zegt het één keer (`say.keys.new`). Een dier wordt er nooit voor opgehaald.
+
+### Natuur: een eigen smaak per soort
+
+Bomen, planten en stenen in een verblijf werden bijna niet gebruikt en elk dier op dezelfde grond wilde hetzelfde. Nu:
+
+- **Smaak per soort** in vier standen per soort natuur (liever niet, een beetje, flink wat, veel): de grond waar het dier van houdt geeft het begin (`WILD_BASE`) en de soort wijkt daarvan af (`WILD_TASTE`). Een giraf wil veel bomen, een konijn en een koe veel planten, een kameel veel stenen en geen groen, een pinguïn alleen stenen.
+- **Naar de grootte van het verblijf:** elke stand is een aantal stuks per tegel land, van minstens tot hooguit (`WILD_LEVEL`, `wildRange`). De standen overlappen een stukje, zodat vriendjes met een andere smaak samen kunnen wonen (een test loopt alle paren van `PALS` na).
+- **De dieren gebruiken het:** een blij dier loopt af en toe naar een boom en schurkt ertegen, snuffelt en knabbelt aan een plant (die wiebelt), of gaat op een steen staan uitkijken (`goWild` in `animal.ts`).
+- **Een ouder spel:** de tuinman past het groen en de stenen in elk verblijf één keer gratis aan de nieuwe smaak aan (`tuneWild`).
+
+### Wat een dier het eerst wil
+
+Elk dier liet zijn wensen in dezelfde volgorde zien: eerst eten, dan de slaapplek, dan de grond, dan spelen. Vanaf de savanne (level 11, `FEATURE.moods`) kiest elk dier zelf wat het vandaag het belangrijkst vindt: het heeft een eigen getal (`seed`, wordt bewaard) en schudt elke dag in het spel zijn lijstje opnieuw (`wishOrder`). Ziek zijn, een open hek en bang zijn gaan altijd voor. Twee dieren in hetzelfde verblijf vragen dus niet meer om hetzelfde, en het menu van een dier laat zijn wensen in zijn eigen volgorde zien. Op de boerderij blijft de volgorde vast, zodat de eerste levels uitleggen wat een dier nodig heeft.
+
+### Gevarieerdere levels
+
+Zie de tabel bij Levels. Nieuw zijn vier soorten doelen (`levels.ts`): twee vriendjes samen blij in één verblijf (`together`), een jong bij een bepaalde soort (`young`), zoveel soorten speelgoed in je verblijven (`toys`) en zoveel blije dieren uit één wereld (`happyworld`). Het aantal blije dieren van de nieuwe soort wisselt van twee tot vijf en volgt de groepsgrootte van de soort.
+
+### Tijd
+
+De dag duurt zeven en een halve minuut in plaats van tien, zodat de nacht vaker langskomt (`DAY_SECONDS`). Een seizoen duurt drie dagen in plaats van één (`SEASON_DAYS`).
+
+Een kortere dag betekent ook minder uren met gasten, en afval komt alleen van gasten die iets gekocht hebben. Vraagt een level om afval op te rapen, dan gaat het daarom nu sneller: de gasten krijgen drie keer zo snel trek in eten, drinken en ijs (`craving` in `game.ts`, net als bij een level dat om verkopen vraagt), ook een ballon, hoedje of knuffel geeft een papiertje, en driekwart van de gasten laat het vallen in plaats van bijna de helft (`SLOPPY` in `people.ts`). Zonder die aanpassing wachtte de proefspeler-als-kind bij level 46 soms langer dan een kwartier op tien stukjes afval: na een nacht duurt het lang voor de gasten weer trek hebben.
+
+### De dierenshow
+
+- **Meer sterren:** naast dolfijnen, orka's en zeehonden geven nu ook olifanten, apen, papegaaien, pinguïns en otters een show (`SHOW_STARS`). De tribune mag tegen elk soort hek staan; een bak van glas gaat voor.
+- **Een trainer** staat op een rond podium aan de kant van het verblijf (`showtime.ts`), zolang het park open is en er dieren voor een show zijn. Bij de bel zwaait hij naar het publiek; bij elk kunstje geeft hij een sein (armen omhoog, wijzen, een hapje gooien, buigen).
+- **Een programma** van tien kunstjes in 28 tellen (`SHOW_ROUTINE`): allemaal springen, één dier een rondje, één dier met het speelgoed (de hoepel, de bal of iets van zijn lijstje), klappen of het eigen kunstje van de soort (de olifant spuit, de aap springt en zwaait), een hapje vangen dat de trainer gooit, nog een rondje, een solosprong, nog een hapje, buigen, en een finale waarin iedereen springt met confetti. Wie niet aan de beurt is, kijkt naar het publiek.
+- **Na afloop** buigt de trainer en juichen de gasten.
+
+### De loopstand
+
+- **Eten en drinken gaat vanzelf en je ziet het:** wat je koopt, eet of drink je vanzelf op, hapje voor hapje (het eerste na ruim een tel, daarna om de drie en een halve tel; tikken mag ook nog). Je hand gaat naar je mond, je hapt twee keer met kruimels, likt aan het ijsje of kantelt het bekertje naar je toe, je hoofd knikt mee en je kauwt nog even na. Een hoed zet je vanzelf op (`held.ts`: `eatPose`, `usesItself`).
+- **Ergens in gaan zitten:** tik een tribune of attractie aan en je zit erin; je ogen volgen de stoel (`WalkSeat` in `walkmode.ts`). Rondkijken kan nog steeds. Uitstappen doe je met de ronde knop onderin (een deur met een pijl), door even vooruit of achteruit te duwen, of door terug naar boven te gaan.
+- **Naar de show kijken:** op de tribune zit je op het bovenste bankje, met je gezicht naar het verblijf. Is er geen show bezig, dan begint er zo een (als de dieren kunnen).
+- **Het treintje:** tik een halte aan. Je wacht op het pad bij de halte tot de trein er stilstaat (een klokje laat zien dat hij nog komt), stapt in en rijdt mee zolang je wilt; je zit iets hoger dan de gasten, zodat je over het dak van de locomotief kijkt. Uitstappen zet je bij de halte waar de trein het dichtst bij is (`Train.walkerOn`, `seatPos`, `nearestStation`).
+- **De kabelbaan:** tik een huisje aan. Je neemt het eerste vrije stoeltje dat langs het wiel komt, zweeft naar het andere huisje en stapt daar vanzelf uit (`CableCar.walker`). Is de kabelbaan dicht of rijdt er geen trein, dan zie je een kruisje.
+- **Attracties en speeltoestellen:** tik er een aan en je maakt hetzelfde bezoek als een gast, door je eigen ogen (`Game.walkVisit`, met `planVisit` en `visitPose` uit `rides.ts`): de trap van de glijbaan op en naar beneden, schommelen, wippen, de wipkip, springen op de trampoline, de trap van de uitkijktoren op, een rondje op een paard van de draaimolen, in een botsauto en in een bakje van het reuzenrad tot ruim zeven tegels boven het park. Je zitje is bezet voor de gasten en het toestel gaat voor jou ook voluit (`GuestManager.walker`). Draait de draaimolen al, rijden de botsauto's of zit alles vol, dan wacht je waar je staat op je beurt (een klokje). Na afloop sta je weer waar je instapte. In het restaurant ga je aan een tafel op het terras zitten en krijg je daar iets te eten of te drinken (één munt), dat je vanzelf opeet. Bij de fontein valt niets in te stappen.
+
+### De kabelbaan: alle kanten op, met tussenpalen
+
+De kabel hoeft niet meer langs het raster en mag zo lang worden als je wilt (`cable.ts`).
+
+- **Een rij punten:** een kabelbaan is een huisje, één of meer tussenpalen en weer een huisje (sinds 28 november hoort er altijd minstens één paal tussen; kabels zonder paal uit een ouder spel blijven hangen). Elk stuk is hooguit 14 tegels; twee palen staan minstens 2 tegels uit elkaar en een paal minstens 4 tegels van een huisje (de kabel moet eerst omhoog). Bij een paal of tussenstation draait de kabel hooguit 100 graden. De totale lengte is vrij; er hangen hooguit 24 stoeltjes aan een kabel.
+- **Bouwen:** zet het eerste huisje. Zodra er een huisje staat, staat naast Kabelbaan de knop Tussenpaal (3 munten; de bouwer legt hem één keer uit), en na een huisje dat op zijn maatje wacht staat die knop meteen aan. Zet je het tweede huisje zonder paal ertussen, dan past het nergens: de bouwer zegt dat er eerst een paal moet komen (`say.cable.needpole`) en zet de knop Tussenpaal aan. De paal komt midden op de tegel onder je vinger en de knop blijft aan. Je ziet een lijn vanaf het laatste punt naar je vinger: groen als het past, rood als het niet past. Palen in aanbouw staan er al, met een geel stippellijntje vanaf het huisje. Het eindhuisje maakt de kabel af. Een eerste paal binnen bereik van een eindhuisje maakt daar een tussenstation van; een nieuw huisje zonder paal begint een eigen kabelbaan.
+- **Waar een paal mag:** net als een lantaarn langs het pad: op een tegel naast een pad (ook schuin ernaast), niet op het pad zelf en nooit in een verblijf. Ook niet op een tegel waar iets staat, niet in het water, niet onder een boom of op een rots en niet in de ingang. Op de tegel van een paal mag daarna niets anders. Zet je hem toch in een verblijf of ver van een pad, dan zegt de bouwer dat (`say.cable.path`). Palen die al in een verblijf stonden (uit een ouder spel), blijven staan.
+- **Het beeld:** bij een tussenpaal gaat elke kabel met een boog om een eigen liggend rood wiel; de stoeltjes hangen er naar buiten. Er komen geen palen meer vanzelf onder de kabel (tot 28 november stonden ze er wel, ook midden op paden): alleen de tussenpalen die je zelf neerzet staan er. Een huisje laat de hoekpaal weg waar de stoeltjes schuin naar buiten gaan.
+- **Weghalen:** de gum op een paal haalt alleen die paal weg als de kabel dan nog klopt (anders een kruisje, en de bouwer zegt waarom). De laatste paal van een kabel die af is, blijft staan. Een huisje weghalen haalt zijn kabels en hun palen weg; van elke paal krijg je 1 munt terug.
+- **Bewaren:** naast `link` en `link2` van een huisje staan nu `via` en `via2`: de tegels van de palen ten opzichte van het huisje dat de kabel begon.
+- **Nog niet:** een paal invoegen in een kabel die af is, of twee bestaande huisjes alsnog verbinden. Kabels houden geen rekening met hoge dingen (een toren, het reuzenrad) of met elkaar.
+
+### Het treintje rijdt over rails
+
+- **Rails** zijn een nieuwe grondsoort bij Grond, tussen de paden, vanaf het level van de treinhalte (level 28). Je sleept ze zoals een pad en ze zijn gratis. Rails mogen niet in een verblijf, in het water, op een brug of waar iets staat, en op rails kun je niets bouwen of neerzetten; waar het niet kan, kleurt de tegel rood. De gum haalt een stuk spoor weg.
+- **Het spoor sluit vanzelf aan** (`rails.ts`, met tests): recht, bocht, wissel, kruising (twee rechte sporen over elkaar; afslaan kan daar niet, zodat een acht werkt) en een eindje met een rood-wit stootblok. Een hek of poort dwars over het spoor breekt het.
+- **Een overweg komt vanzelf:** rails over een pad, of een pad over rails, wordt een overweg. Het pad houdt zijn eigen soort (kiezels, klinkers, marmer). Er liggen planken tussen de rails, en aan elke kant waar het pad erop komt staat een paal met een andreaskruis, twee rode lampen en een rood-witte spoorboom. Gum je het spoor weg, dan ligt het oude pad er weer.
+- **Spoorbomen:** 3,5 tegel voor de trein uit, en vlak voor het vertrek uit een halte, gaat de overweg dicht: de bomen zakken, de lampen knipperen om de beurt en de bel rinkelt. Gasten, werkers en de clown van de optocht wachten voor de boom; wie al op de overweg loopt, loopt eerst door. Na de laatste wagon gaan de bomen omhoog. Niemand blijft op een overweg staan (geen kijkplek, geen rij, geen feestje, geen zoekende gast).
+- **Treinen:** elk spoor (alles wat aan elkaar vastzit) met minstens één halte ertegenaan krijgt één treintje, hooguit drie in het park, elk met eigen kleuren. Een rondje rijdt hij steeds rond; een lijn heen en weer, met een locomotief aan beide kanten. De route gaat langs de meeste haltes; zijtakken daarbuiten slaat hij over (een wissel neemt hij nooit zelf). Op een kort spoor rijdt een kortere trein: hooguit drie wagons met elk drie plekken; het kleinste rondje is 2 bij 2 tegels, de kortste lijn 5 tegels.
+- **Rijden:** de trein trekt rustig op, remt af voor een halte en volgt de bochten. Hij stopt met het midden van de wagons voor de halte, en als het kan niet op een overweg. Draaiende wielen, stoomwolkjes, een koplamp die 's avonds licht geeft.
+- **Haltes:** een halte werkt als er rails tegen een van zijn kanten liggen en er een pad bij ligt; hij draait zijn perron vanzelf naar het spoor. Zonder spoor hangt er een bordje met rails en een kruisje boven, en legt de bouwer het één keer uit. Gasten wachten op het perron, stappen in en bij de volgende halte waar ze het pad op kunnen weer uit; met één halte maken ze een ritje en stappen ze bij dezelfde halte uit.
+- **'s Nachts** (0 tot 7 uur, als het park dicht is) slaapt de trein bij de halte waar hij aankomt: geen stoom, de koplamp uit, de overwegen open. Een trein die je 's nachts aanlegt, rijdt eerst nog naar de volgende halte.
+- **Een ouder spel** met haltes maar zonder rails: er rijdt geen trein, de haltes krijgen het bordje en de bouwer zegt één keer dat het treintje nu over rails rijdt (`say.train.old`). Opslaan: twee nieuwe grondsoorten achteraan in `TERRAINS` en een veld `cross` (het soort pad onder elke overweg).
+- **Nog niet af of zwak:** de bel van de overweg en het geratel bij het vertrek zijn bestaande geluiden van de weg buiten het park (de fietsbel, langzamer, en een auto); een eigen bel en treingeluid zijn nog te maken. Een vierde spoor krijgt geen trein, zonder uitleg waarom. Haal je de tegel onder de trein weg, dan springt hij naar zijn eerste halte. Rails kunnen in een verblijf terechtkomen als je er later een hek omheen zet. Ontsnapte dieren en de loper in de loopstand letten niet op de trein. Een slapende trein laat geen zzz zien.
+
+### Attracties in allerlei maten
+
+Alle attracties en speeltoestellen zijn opnieuw gemodelleerd, en bijna geen is nog 2 bij 2. De maten, de zitjes en het hele bezoek van een gast (lopen, wachten, instappen, het ritje, uitstappen) staan in `rides.ts`, met tests; het beeld en de gasten rekenen met dezelfde getallen, dus de gasten zitten er precies op.
+
+| Wat | Maat | Prijs | Wat je ziet |
+|---|---|---|---|
+| Reuzenrad | 8 bij 2 | 90 | Een rad met een straal van 3,4 tegels (de top bijna acht tegels hoog), twaalf bakjes voor twee die rechtop blijven en licht slingeren, een perron met een trapje, een kaartjeshuisje en lampjes die rondlopen. Het draait altijd door; een gast wacht tot zijn bakje onderin is, maakt één rondje en stapt weer uit. |
+| Botsauto's | 4 bij 3 | 50 | Een hal met een glazen dak en zes auto's die echt sturen, botsen en terugstuiten. In ritjes: vijf en een halve tel stilstaan om in te stappen, dan elf tellen rijden; bij een harde klap springt er een vonk van de spriet. |
+| Draaimolen | 3 bij 3 | 60 | Negen paarden in twee ringen gaan op en neer onder een groot gestreept dak met looplicht. In ritjes: vijf tellen stilstaan om in te stappen, dan ruim elf tellen draaien; wie komt terwijl hij draait, wacht in de rij. |
+| Fontein | 3 bij 3 | 30 | Een groot bassin met twee schalen, acht stralen in een kring en één in het midden, in een waterballet van 24 tellen; 's nachts gloeit er een lampje onder elke straal. Acht gasten staan eromheen te kijken. |
+| Restaurant | 3 bij 2 | 30 | Een keuken met een kok achter het luik en een terras met vier tafels, parasols en lantaarns (acht gasten tegelijk). |
+| Uitkijktoren | 2 bij 2 | 25 | 2,7 tegels hoog, met een trap die je ziet: vier stukken langs de vier kanten. Gasten klimmen echt naar boven (vijf plekken aan het hek), kijken rond en lopen weer naar beneden. |
+| Glijbaan | 2 bij 3 | 6 | Een torentje met een dak, een trap met leuningen en een lange gele baan. |
+| Schommel | 2 bij 1 | 5 | Twee zitjes die los van elkaar zwaaien. |
+| Wipwap | 2 bij 1 | 4 | Een plank met zitjes en handvatten. |
+| Wipkip | 1 bij 1 | 3 | Een kip, een paardje of een kikker op een veer (welke hangt af van de plek). |
+| Trampoline | 2 bij 2 | 8 | Je klimt erop langs een trapje. |
+| Klimkasteel | 10 bij 3 | 20 | Vier torentjes met gekleurde daken, een wiebelbrug, een kruiptunnel, een evenwichtsbalk, een klimnet en een glijbaan (zie 'Het klimkasteel'). |
+
+De wc en de schuilhut zijn niet veranderd (2 bij 2). Leeg bewegen de toestellen een beetje, met gasten flink; 's nachts gloeien de lampjes, en het rad en de toren hebben een eigen gloed in de hoogte.
+
+- **Plaatsen:** een gebouw mag elke maat hebben (`SHOP_SIZE` is de breedte langs de voorkant, `SHOP_DEEP` de diepte) en draait met de draaiknop mee (`shopSpan`); een niet-vierkant gebouw draait uit zichzelf alleen een halve slag. Het past niet over een hek, bankje of paal op een rand binnen zijn blok. Op een hoog toestel kun je ook tikken waar het boven zijn eigen tegels uitsteekt (het rad zelf).
+- **Instappen:** gasten stappen kort na elkaar in en uit. Ligt het pad opzij of achter een groot toestel, dan lopen ze buitenom naar de ingang.
+- **Een ouder spel** (het opslagbestand is nu versie 5): een gebouw dat een andere maat kreeg, zoekt bij het laden de dichtstbijzijnde plek waar het past, het liefst aan het pad en met de voorkant ernaartoe: hooguit acht tegels verderop, of vier als die plek los van het pad ligt. Lukt dat niet, dan krijg je de volle prijs terug en zegt de bouwer één keer dat je het opnieuw kunt neerzetten (`say.rides.bigger`). Wat niet in de kas van 99 past, komt terug doordat de gasten een poos vaker kopen.
+- **Nog niet af of zwak:** de stand van een toestel wordt niet bewaard (na het laden begint elk toestel in rust). Bij een volle draaimolen of botsautohal is het bij de ingang nog druk als de ene groep eraf gaat en de volgende erop. Gasten wijken niet voor elkaar uit op de vloer en op de trap van de toren. Wie haast heeft, loopt twee keer zo snel met gewone stapjes. De plaatjes op de knoppen zijn nog de oude tekeningen.
+
+### Puzzeltjes met plaatjes
+
+De puzzeltjes bij de evenementen waren vooral cijfers. Nu zijn er dertien soorten (sinds 29 november negentien, zie verderop), bijna allemaal met plaatjes (`minigame.ts`, `miniask.ts`):
+
+- **Nieuw:** tellen (tik de dingen aan om mee te tellen), waar zijn de meeste, memory, wat hoort er niet bij, wat komt er daarna, van welk dier is deze schaduw, wat eet dit dier, wie slaapt hier, en welk dier maakt dit geluid.
+- **Vernieuwd:** een som staat er nu met stapeltjes dingen die je kunt tellen (appels, munten, kisten, dieren uit het park), en op volgorde zetten gaat met groepjes plaatjes.
+- **Afwisseling:** elk evenement en elke vraag van de klas kiest uit een paar puzzeltjes die erbij passen, en loopt die eerst allemaal langs voor er een terugkomt. De klas kan nu ook een dierenquiz of een spelletje vragen.
+- Uitproberen kan los van het spel op `minispel.html`.
+
+### De dokter: zeven spelletjes
+
+Een ziek dier beter maken is nu een bezoek van twee of drie kleine spelletjes, elke keer andere (`vetgame.ts`, `vetplan.ts`): koorts meten (je vinger op het dier houden tot de thermometer vol is), pleisters plakken op de zere plekken, het hart zoeken met de stethoscoop (hoe dichterbij, hoe harder het klopt), een doorn eruit trekken, de lepel kiezen met de kleur van het flesje, vieze plekjes wegvegen met een watje, en tanden poetsen. De patiënt is het plaatje van het dier zelf: grijs en sip, na elk spelletje met meer kleur, en aan het eind springt het op tussen de hartjes. Fout gaan kan niet; een handje doet voor wat je moet doen. Wegklikken laat het dier ziek. De dierenarts (personeel) maakt een dier nog steeds zonder spelletje beter.
+
+### Hekken maken met een spelletje
+
+- **Elk soort hek slijt nu:** naast hout ook het witte hekje, de stenen muur, het hoge net en het glas, elk in drie fases met een eigen uiterlijk (latjes die omvallen; scheuren en dan stenen eruit; een net dat doorhangt en dan scheurt; een barst die groeit tot een gat, met druppels als er water achter staat). Het tempo is hetzelfde gebleven: hooguit vier tegelijk, ongeveer één stap per minuut, alleen om verblijven met dieren (`wear.ts`). Poorten en de kijkruit slijten niet.
+- **Maken:** een tik met de hamer op een licht versleten hek (fase 1) maakt het meteen: zo blijft het klusje kort, en het spelletje bijzonder. Bij een los of kapot hek (fase 2 en 3) komt er een kaart met een spelletje dat bij het hek past (`fixgame.ts`), bij een kapot hek met meer werk: spijkers erin timmeren (hout en het witte hekje), stenen terugleggen en de voegen dichtsmeren (steen), het net strak omhoog trekken en de losse eindjes vastknopen (net), de barst dichtlijmen en het glas schoonvegen (glas, met water en een vis erachter als het een bak is). Wegklikken laat het hek zoals het was; slepen met de hamer opent hooguit één kaart. De grens staat in `WEAR.game` (`wear.ts`).
+- De klusser (personeel) maakt een hek nog steeds zonder spelletje; het gereedschap dat opzweeft past bij het hek (hamer, troffel, knoop, lijm). Een sterk dier duwt nu ook het witte hekje, een net en glas kapot (een stenen muur niet; terug te draaien in `pushable()` in `wear.ts`). Bouw je een ander soort hek of een poort op de plek van een versleten hek, dan is het weer heel.
+- **Eén kaart tegelijk:** zolang er een kaart open is (een puzzeltje, de dokter of een hek maken) staat het park stil, en er komt geen tweede kaart bij (`Game.playing()`, `playcard.ts`).
+- **Nog niet:** de hartslag bij de stethoscoop is een nagemaakte trommel (er is geen hartslaggeluid); het lekken van een gebarsten bak is alleen te zien (geen plas, geen invloed op het water).
+
+### Wat de proefspeler liet zien (27 november)
+
+De proefspeler speelt nu ook zonder venster (`node tools/playtest/speel.mjs`), en dan zonder te tekenen: vijftig levels duren zo een paar minuten. Dezelfde proefspeler is losgelaten op het spel van vóór deze ronde en op het spel erna (een paar keer, want de tijden wisselen per keer). In de proeven op de eindstand haalde hij alle 50 levels zonder een dier kwijt te raken.
+
+| Hoe | Vóór deze ronde | Na deze ronde |
+|---|---|---|
+| Snel en foutloos, de kas wordt bijgevuld als hij leeg is | 57 minuten speltijd, kas 31 keer bijgevuld | 63 minuten, kas 27 tot 32 keer bijgevuld |
+| Als een kind: één handeling per 8 tellen, de kas nooit bijgevuld | 72 minuten | 81 tot 86 minuten |
+| Als een kind op een trage tablet (daar komen hooguit 45 gasten) | 91 minuten | 87 tot 103 minuten |
+
+Het spel duurt dus een tiende tot een vijfde langer: de levels vragen meer dieren tegelijk en meer soorten doelen, en de dieren willen meer afwisseling in speelgoed en natuur. Aan munten kost het niet meer dan eerst.
+
+Eén ding kwam uit deze proeven: level 46 (tien keer afval oprapen) duurde na deze ronde vaak veel langer dan eerst (vijf tot tien minuten, en vier keer langer dan het kwartier waarna de proefspeler opgeeft), tegen twee minuten ervoor. Afval kwam alleen van gasten die iets gegeten of gedronken hadden, en met een kortere dag en een nacht ertussen kwam dat te weinig voor. Daarom komt afval nu sneller als een level erom vraagt (zie Tijd); in de acht proeven daarna duurde level 46 tussen de halve minuut en de vijf minuten. De tijden per level wisselen hoe dan ook flink per keer (een jong of de ochtend afwachten): level 35 duurde in de proeven tussen ruim een minuut en elf minuten, en vóór deze ronde ook al een keer vijf.
+
+Zonder beeldkaart meet het spel zichzelf als een traag apparaat; de proefspeler zet daarom zelf vast hoe snel het apparaat is (`speed` in `kijk.mjs`).
+
+## De grote attracties van het eind (28 november 2026)
+
+Na het reuzenrad (level 36) kwam er niets groots meer bij. Nu komt er van level 37 tot en met 50 om het level iets bij dat steeds groter is, en het level erna vraagt dat gasten er ook echt in gaan.
+
+| Level | Wat er vrijkomt | Maat | Prijs |
+|---|---|---|---|
+| 37 | Zweefmolen, en de suikerspinkraam | 4 bij 4 | 70 (kraam 14) |
+| 39 | Schommelschip | 6 bij 2 | 80 |
+| 41 | Luchtballon | 3 bij 3 | 75 |
+| 43 | Wildwaterbaan | 8 bij 3 | 95 |
+| 45 | Safaritrein, met de safaripoort bij Hek | 2 bij 2 | 90 |
+| 47 | Glazen tunnel (bij Grond, tussen de paden) | per tegel | gratis |
+| 49 | Achtbaan | 8 bij 4 | 99 |
+| 50 | Vuurwerk als slot | | |
+
+De kas kan niet voller dan 99 munten (`COIN_CAP`): voor de achtbaan moet hij dus helemaal vol zijn.
+
+### Ritjes met een eigen ronde (`rides.ts`, `LapKind`)
+
+De zweefmolen, het schommelschip, de luchtballon, de wildwaterbaan en de achtbaan werken allemaal hetzelfde. Het toestel staat stil met de deur open tot er iemand komt. Vanaf de eerste gast is er een vaste instaptijd (7 tot 9 tellen: wie later komt, sluit nog aan), dan duurt het ritje een vaste tijd en staat alles weer precies in rust. Zonder gasten begint er geen ritje. Het beeld en de gasten rekenen met dezelfde stand, dus iedereen zit precies op zijn plek.
+
+- **Zweefmolen:** de kap schuift langs de mast omhoog en draait; de acht stoeltjes zwaaien aan hun kettingen steeds verder naar buiten. Gasten laten de benen bungelen, zwaaien als ze vooraan langskomen en steken op volle snelheid de armen omhoog.
+- **Schommelschip:** een houten schip met een drakenkop tussen twee hoge poten. Het zwaait in zeven tellen steeds hoger, zes tellen voluit en komt dan uit. Vier banken die naar het midden kijken; wie bovenin komt, gooit de armen omhoog.
+- **Luchtballon:** een mand voor vier onder een ballon in zes kleuren. Hij stijgt aan een touw (de brander brandt), blijft negen tellen hangen terwijl hij wat drijft en draait, en zakt dan. Gasten kijken door hun handen, wijzen en zwaaien naar beneden.
+- **Wildwaterbaan:** een houten goot met water op palen. Drie boomstammen met elk twee gasten varen het station uit, gaan achterlangs aan de band omhoog, bovenlangs de bocht om en dan steil naar beneden het water in: daar spat het hoog op. De baan staat vast (`FLUME_TRACK`).
+- **Achtbaan:** rode rails op witte palen. Drie karretjes voor twee: aan de ketting omhoog, de grote afdaling, een hoge heuvel, een krappe bocht en drie hupjes terug naar het station. De karretjes hangen scheef in de bochten en de gasten gooien de armen omhoog in de afdaling. De baan staat vast (`COASTER_TRACK`); de snelheid op elk punt staat erbij.
+- Een baan is een rij punten met een snelheid; `makeTrack` maakt er vloeiende bochten van en rekent uit wanneer het treintje waar is. Een nieuwe baan is dus alleen een nieuw lijstje punten.
+- De tests in `rides.test.ts` lopen ook over deze vijf: geen sprongen, niemand buiten zijn tegels, iedereen terug op het pad.
+
+### De suikerspinkraam
+
+Een eigen kraam met een reuzensuikerspin op het dak. Gasten krijgen er apart zin in (kinderen sneller), kopen een roze of blauwe suikerspin en lopen er lang mee rond. In de loopstand kun je er zelf ook een kopen.
+
+### De glazen tunnel
+
+Een nieuw pad (`seatunnel`, achteraan in `TERRAINS`) dat alleen in een bak van glas kan liggen. Hij ligt verzonken: 0,8 tegel onder de grond, met een dak van glas. Het water van de bak staat erboven en de vissen zwemmen er gewoon overheen.
+
+- **Bouwen:** leg de tunnel met Grond dwars door een bak van glas. Waar hij tegen het glas van de bak aan komt en daarbuiten een pad ligt, wordt die padtegel vanzelf een trap naar beneden. Buiten een bak kan hij niet; dan zegt de bouwer waar hij hoort.
+- **Lopen:** gasten, werkers en de speler in de loopstand dalen de trap af en lopen onder het water door (`View.sink` geeft de diepte, `setSink` in people.ts). Boven de tunnel is het water helderder, en de tunnel is van binnen verlicht.
+- **Dieren:** voor een dier is de tunnel gewoon water. Door de ingang kan geen dier (`Grid.mouthBetween`), dus er ontsnapt niets, en de bak blijft één verblijf (`recompute` telt de ingang als dicht).
+- **Het beeld:** in de grond zit een gat (`GROUND_HOLE`); het grote vlak onder het park wordt als eerste getekend, zodat je de tunnel erdoorheen ziet.
+- **Nog niet:** een bocht of kruising in de tunnel krijgt wel wanden, maar het dak is per tegel een vlakke ruit. Het wolkje boven een gast in de tunnel hangt te hoog.
+
+### De safaritrein en de safaripoort
+
+- **Het station** (2 bij 2) moet tegen een gewoon verblijf aan staan, met een pad ervoor. Anders past het niet en zegt de bouwer waarom.
+- **De jeep** staat in het verblijf, vlak naast het station, met een ranger aan het stuur en drie plekken voor gasten. Na de eerste gast wacht hij nog vijf tellen op meer gasten. Dan rijdt hij een rondje: naar de verste hoek, naar een tweede hoek en terug, om voerbakken, slaapplekken, speelgoed, bomen en water heen, in ronde bochten. De wielen draaien, de bak hobbelt en de ranger stuurt. Dieren waar hij langskomt, kijken op.
+- **De safaripoort** (bij Hek, hekje 9) is een dubbele houten poort tussen twee verblijven, met een bord met zebrastrepen. Alleen de jeep kan erdoor. Komt hij eraan, dan zwaaien de twee deuren open, van de jeep af, en gaan de oranje zwaailichten op de palen om de beurt knipperen terwijl hun lichtbundels ronddraaien. Is hij voorbij, dan gaat de poort weer dicht. Zo rijdt hij bijvoorbeeld van de zebra's door naar de leeuwen: alle verblijven die zo aan elkaar zitten doen mee in het rondje. Voor de dieren is het een dicht hek.
+- **Niet door een bak van glas.** Het rondje wordt elke tel nagekeken; verandert het verblijf, dan stappen de gasten uit en begint hij opnieuw.
+- **Nog niet:** in de loopstand kun je zelf nog niet meerijden. Ontsnapte dieren en de jeep letten niet op elkaar.
+
+### Vuurwerk
+
+Als je een hele wereld af hebt (level 10, 20, 30 en 40) is er twaalf tellen vuurwerk; na level 50 een show van dertig tellen. Vanaf level 31 eindigt ook het avondfeest met vuurwerk. Pijlen stijgen op met een gouden staart en spatten uit elkaar in bollen, ringen, treurwilgen en dubbele bollen; aan het eind vijf tegelijk. Het wordt er even avond bij, ook midden op de dag. Het zijn lichtpuntjes in één wolk (`View.fireworks`), dus het kost weinig.
+
+### Een dubbel hek tussen twee verblijven
+
+Een stuk hek tussen twee verblijven kon maar één soort zijn: steen of hout, steen of net. Leeuwen (steen) naast apen (net) kon daardoor nooit voor allebei kloppen. Nu geldt:
+
+- **Elk verblijf telt zijn eigen buitenhek.** Het hek dat het deelt met een ander verblijf telt niet meer mee voor het soort (`Grid.penKind`). Een verblijf dat helemaal tussen andere verblijven in ligt, neemt wat er staat.
+- **Aan elke kant het eigen hek** (`Grid.sharedSide`): een verblijf met een bijzonder hek (steen, net, glas, wit hekje) heeft dat ook aan zijn kant van het gedeelde hek. Een verblijf met een gewoon houten hek neemt wat er gezet is. Zijn de twee kanten verschillend, dan tekent het beeld een dubbel hek: elk een stukje naar zijn eigen verblijf geschoven (`DOUBLE_FENCE`).
+- Een poort, kijkvenster of safaripoort in een gedeeld hek blijft enkel. Slijtage hoort bij het hek dat er echt gezet is.
+- **Nog niet:** een dier dat het gedeelde hek omduwt, gooit het hele stuk om, ook de kant van de buren.
+
+Het plaatje "het hok is te klein" heeft nu rode pijlen en een rode stippellijn in plaats van groene: groen leek op "goed zo".
+
+### Twee nieuwe soorten doelen
+
+- **`rode`:** zoveel gasten hebben in dit level een ritje gemaakt in een attractie. Het spel telt het als een gast uitstapt.
+- **`tunnel`:** zoveel tegels glazen tunnel.
+
+### Geluid
+
+De nieuwe geluiden staan in `tools/voice/sounds.json` en zijn in het spel aangesloten, maar nog niet gemaakt: een bel bij het vertrek van een ritje, het draaiorgeltje van de zweefmolen, het zoeven van het schip, de brander van de ballon, de ketting, het razen van de achtbaan, de grote plons, de toeter en de motor van de jeep, bubbels in de tunnel en drie geluiden voor het vuurwerk. Ook de nieuwe zinnen van de figuren zijn nog niet ingesproken. Zet de sleutel in `.env` en draai `node tools/voice/build.mjs all`. Zolang een geluid er niet is, blijft het stil; er gaat niets stuk.
+
+### De proefspeler
+
+De proefspeler bouwt vaste verblijven van 3 bij 3. Sinds grote dieren elk apart ruimte tellen, passen die daar niet meer blij in. Hij zet de ruimte-eis daarom laag (`data.SPACE`, bovenaan `autoplay.js`): of een speler genoeg ruimte kan maken, test hij dus niet. Voor de zweefmolen en de achtbaan koopt hij de strook achter het park, en voor de safaritrein en de tunnel de strook rechts.
+
+### Meldingen terugzien, twee rijen knoppen en meer (27 november, avond)
+
+- **Meldingen terugzien:** rechtsboven, naast de knop voor het geluid, staat een knop met een praatwolkje. Een rood tellertje zegt hoeveel meldingen er sinds de laatste keer kijken bij zijn gekomen. Een tik opent een venster met de laatste dertig meldingen, de nieuwste bovenaan: het figuur, wie het is, hoe lang geleden en de zin. Een zorgelijke melding is oranje, een dringende rood. Tik op een melding en je hoort hem opnieuw (met de stem als die er is); gaat hij over een plek, dan staat er een richtpuntje bij en schuift het beeld erheen. Dezelfde zin vlak achter elkaar staat er maar één keer in. Ernaast tikken of het kruisje doet het venster dicht (`hud.ts`, `remember`, `fillInbox`).
+- **Twee rijen:** heeft een keuzerij twaalf knoppen of meer (alle speelgoed, alle winkels), of past hij niet op het scherm, dan staan de knoppen in twee rijen onder elkaar: de eerste helft boven. Past ook dat niet, dan schuif je het geheel opzij (`setTools`, `#options .row.two`).
+- **Kabelbaanpalen langs het pad:** zie 'De kabelbaan: alle kanten op, met tussenpalen'.
+- **Grote dieren willen echt ruimte:** zie 'Ruimte en groepen'. Drie olifanten passen niet meer blij in een verblijf van 3 bij 3.
+- **Attracties bewegen alleen met gasten:** het reuzenrad draait zodra er een gast op of naartoe gaat (meteen op snelheid, want hij stapt in als zijn bakje langs het perron komt) en draait leeg in een paar tellen uit. De draaimolen draait alleen met iemand erop, lege botsauto's staan stil, lege schommels, wipwap, wipkip en trampoline bewegen niet, en de stoeltjes van de kabelbaan lopen alleen als er iemand in zit of in een huisje staat te wachten. Het treintje rijdt zijn rondjes zoals eerst. De fontein spuit overdag gewoon door: daar kijk je naar, je zit er niet in.
+- **'s Nachts stil:** als het park dicht is (0 tot 7 uur) en er niemand meer op zit, zakt de fontein in acht tellen helemaal in (`RIDE_WAKE`), en om zeven uur komt hij net zo rustig weer op. De andere attracties staan dan al stil omdat er niemand is, de kabelbaan en de trein slapen zoals eerst.
+- **Wat de gasten missen:** in het overzicht bij de poort staat een vak met wat de gasten die nu in het park zijn missen, het meest gemiste bovenaan (hooguit zes): het plaatje van wat ze willen, hoeveel gasten, en een label. Oranje "erbij bouwen": er is nog geen kraam of gebouw voor. Blauw "niet te koop": de kraam is er wel, maar verkoopt dit niet. Rood "te druk": er staat een rij, er moet er een bij.
+- **Nog niet:** de nieuwe zin van de bouwer over de paal (`say.cable.path`) is nog niet ingesproken; tot dan praat hij op het klokje. Draai `node tools/voice/build.mjs all`.
+
+### De knop Verzorging (27 november)
+
+De warmtelamp, het ijsblok en het waterfilter zijn geen speelgoed. Ze staan nu onder een eigen knop **Verzorging** (met de warmtelamp als plaatje), tussen Speelgoed en Natuur; de knop verschijnt zodra het eerste ervan vrijkomt (het waterfilter met het aquarium, de warmtelamp na level 25). Neerzetten, de smileys bij het neerzetten en het hartje op wat een dier mist werken net als bij Speelgoed. In het spel en in het opslagbestand blijven het dingen in een verblijf zoals speelgoed (`CARE_TOYS` in `data.ts`), zodat oudere spellen gewoon werken.
+
+### Het naambord boven de ingang (27 november)
+
+Boven het bord met de sterren staat nu een houten naambord met de naam van het park: "Dierentuin van Sam" als de speler zijn naam heeft ingevuld, anders "Dierentuin" (`park.sign`, `park.sign.named`; in het Engels "Sam's Zoo"). De naam staat aan beide kanten, zodat je hem ook leest als je het beeld draait, met een vlaggetje aan elke kant; de lantaarn van de ingang hangt eronder. Een lange naam wordt kleiner geschreven, zodat hij altijd op het bord past (`setParkName` in `view.ts`, `parkName` in `game.ts`).
+
+### De grote speeltuin (27 november)
+
+Negen nieuwe toestellen bij Attracties in de groep Speeltuin, allemaal met een eigen model, eigen bewegingen en eigen armen en benen voor de kinderen. Ze werken op dezelfde manier (`PLAYS` in `rides.ts`): een kind loopt naar zijn plekje (`to`), speelt daar een poosje (`spot`, dat beweegt met het toestel) en loopt via een eigen terugweg naar het pad (`from`). Op en van het plekje gaat het met een hupje, omdat het plekje zelf kan bewegen. Prijzen en levels staan in de tabel bij Speeltoestellen.
+
+- **Zandbak** (2 bij 2): een houten rand met zitplankjes, zand met hoopjes, een zandkasteel, een emmertje met een schep en een gele graafmachine. Drie kinderen zitten te scheppen; een vierde zit op de graafmachine en trekt aan de hendels, en de arm met de schep gaat dan op en neer.
+- **Waterspeeltuin** (3 bij 2): een blauwe tegelvloer met zes fonteintjes die om de beurt uit de grond spuiten, een groene pomp, een goot en een bassin. Een kind pompt (de zwengel gaat op en neer en er stromen druppels door de goot); de anderen springen van fonteintje naar fonteintje en spetteren met hun handen in het water.
+- **Tokkelbaan** (6 bij 2): een torentje met een ladder, een kabel die doorhangt, een paal met een veer en een zachte mat. Een kind gaat klaar zitten op het rode zitje, zoeft met de armen omhoog langs de kabel, landt op de mat en loopt terug. Er hangt er maar een tegelijk aan; de volgende wacht boven op het torentje. Het zitje hangt waar het kind is (`at` in de stand van het toestel) en rolt daarna vanzelf terug.
+- **Springkussen** (3 bij 3): een opgeblazen kasteel met vier torens, opgeblazen wanden en een blazer achterop. Vijf kinderen springen, elk in zijn eigen tempo, met de armen omhoog; het kussen deint mee en je hoort een boing.
+- **Piratenschip** (4 bij 3): een schip op een blauwe zee-mat met een loopplank, een reling, een mast met een kraaiennest en een touwladder, een zeil dat bolt, een vlag, een stuurwiel, een kanon en patrijspoorten. De kinderen gaan naar het stuurwiel (draaien), het kraaiennest (via de touwladder), de boeg (turen door de verrekijker), de reling (zwaaien naar het pad) of het kanon, en gaan daarna de glijbaan van het dek af.
+- **Draaimolentje** (2 bij 2): een rond plateau in vier kleuren met een paal en vier stangen. Het draait alleen met kinderen erop, komt rustig op gang en draait leeg langzaam uit; de kinderen hangen een beetje achterover als het hard gaat.
+- **Nestschommel** (2 bij 2): een A-frame met een groot rond nest aan vier touwen. Drie kinderen zitten half liggend in het nest, de handen aan de touwen, en zwaaien samen heen en weer.
+- **Ballenbak** (2 bij 2): een rond bad met een zachte gestreepte rand vol ballen in zes kleuren, een opstapje en een parasol achterin (zodat je de kinderen ziet). De kinderen gooien ballen omhoog (je ziet ze vliegen) en duiken af en toe onder.
+- **Kruipheuvel** (3 bij 3): een grasheuvel met bloemetjes, stapstenen omhoog, een vlag bovenop, een glijbaan eraf en een oranje tunnel dwars erdoorheen. De kinderen klimmen naar boven, kijken rond of zwaaien, gaan de glijbaan af, en de helft kruipt daarna nog door de tunnel naar de andere kant.
+- **Namen in de code:** `sandbox`, `splash`, `zipline`, `bouncy`, `pirate`, `roundabout`, `nestswing`, `ballpit` en `crawlhill` (de nestschommel en de heuvel heten niet `nest` en `hill`, want die namen hebben de nestslaapplek en het speelheuveltje al). Tests in `rides.test.ts` ('de grote speeltuin').
+
+### Het klimkasteel (27 november)
+
+Een groot klimtoestel voor de kleintjes, bij Attracties in de groep Speeltuin: 10 bij 3 tegels, 20 munten, vanaf level 27 (na 26 gehaalde levels, `FEATURE.climber`). Tien kinderen kunnen er tegelijk op.
+
+- **Hoe het eruitziet:** vier houten torentjes op een rij, elk met een eigen dak (rood, blauw, geel en groen; de gele toren in het midden is de grootste, met een vlag). Vooraan bij de eerste toren een ladder, tussen toren 1 en 2 een wiebelbrug van planken aan touwen, tussen toren 2 en 3 een kruiptunnel van groene ringen om een doorzichtige buis, tussen toren 3 en 4 een evenwichtsbalk met een touw, en aan toren 4 een gele glijbaan. Verder een rood klimnet tegen de grote toren, een klimmuur met gekleurde knoppen achter toren 2, een brandweerpaal, een stuurwiel en een verrekijker.
+- **Wat een kind doet:** de ladder op, over de wiebelbrug (de handen aan de touwen), door de tunnel kruipen, boven op de grote toren even rondkijken (aan het stuurwiel draaien, zwaaien naar de mensen op het pad, of door de handen kijken als een verrekijker), voorzichtig over de balk met de armen wijd opzij, en joehoe de glijbaan af. Daarna loopt het vooraan terug naar het pad.
+- **Om de beurt:** de kinderen beginnen anderhalve tel na elkaar aan de ladder. Wie moet wachten, staat in een rijtje vooraan rechts van de ladder en schuift op. Zo staan er nooit twee op dezelfde sport en lopen ze netjes achter elkaar het parcours af.
+- **Bewegen:** de wiebelbrug zwaait opzij (met kinderen erop flink, leeg een heel klein beetje), het stuurwiel draait heen en weer als er kinderen zijn, en de vlag wappert altijd.
+- **Code:** het bezoek staat in `rides.ts` (`CLIMBER`, `climberPlan`, `climberPose`, met eigen tests in `rides.test.ts`), het model in `view.ts` (`SHOP_PARTS.climber`, `RIDE_BUILD.climber`), armen en benen in `people.ts` (`CLIMB_DO`). Het icoon heet `climber`.
+- **Meer ideeën** voor de speeltuin staan onderaan `docs/IDEEEN.md`.
+
+### De voeremmer van het aquarium (27 november)
+
+In een aquarium kon de voerder niet bij de voerbak. Nu wordt een voerbak in het water een voeremmer aan het glas: de voerder vult hem van buiten en de zeedieren zwemmen eronder om te eten. Zie 'De voeremmer van het aquarium' bij het aquarium. De twee nieuwe zinnen (`say.bucket.glass`, `say.bucket.new`) zijn nog niet ingesproken.
+
+## De modellen onder Park mooier (28 november 2026)
+
+Alles onder de knop Park heeft een ronde gekregen: meer detail en vollere vormen, in dezelfde stijl. De onderdelen staan nog op hun oude plek in de rijtjes (`DECOR_PARTS`, `PROP_PARTS`, `SHOP_PARTS`), zodat wat beweegt (wieken, vlammen, zwengel, lampen, deksel, deuren) blijft werken; wat erbij kwam staat in een bestaand onderdeel of achteraan.
+
+- **Groen:** de loofboom heeft een vollere kruin (zes bollen per vorm), wortels en een derde tak. De den bestaat uit lagen met een rok (`pineTier`). De palm heeft acht gebogen bladeren uit dakjes van twee blaadjes (`palmFrond`) en ringen om de stam. De heg heeft bolle zijkanten en witte bloesem. Rozen, tulpen en zonnebloemen staan in een perkje met een houten rand (`flowerBed`); de rozen hebben open blaadjes, de tulpen een kelk van drie blaadjes, de zonnebloemen twee kransen. Paddenstoelen: een vierde, een manchet om de steel en gras. Cactus: ribbels, meer stekels en een bergje zand. Bamboe: zeven stengels met meer knopen, punten en keien aan de voet. Kersenboom: vollere kruin en gevallen blaadjes op de grond. Pompoenen: een vierde en een rank met een krul. Buxus: een pot met een rand en bollen met kleine bolletjes eromheen.
+- **Water:** de waterval is drie treden van rots (`fallRock`) waar het water in drie stappen af valt, met mos, een varentje en bloemetjes.
+- **Sier:** de vogelverschrikker heeft stro bij handen, kraag en middel, een touw, een gestikte lach, wangen en een bloem op zijn hoed. De sneeuwpop staat op een hoopje sneeuw, lacht en houdt een bezem vast. De totempaal heeft wenkbrauwen, veren aan de vleugels en keien om de voet. Het kampvuur heeft as, lichte kopse kanten, geblakerde punten en vlammen met meer tongen. De molen heeft losse stenen, een omloop met een leuning, kozijnen en bloemen bij de deur. De leeuw heeft manen en er groeit klimop tegen de sokkel. De klok heeft gouden krullen en ringen om de paal. De slingerpaal is wit met rode banden en een gouden bol. De kei heeft madeliefjes.
+- **Licht en borden:** de lantaarn heeft een dwarsstang, de straatlamp krullen onder de armen, de lampion ribbels en een kwastje. De wegwijzer heeft een derde, geel bord en keien aan de voet; de plattegrond een lijst.
+- **Handig:** het bankje heeft houten latten op een onderstel van donker ijzer (nu met `MATTE_MAT`, niet meer `FENCE_MAT`). De wc heeft een schilddak, kozijnen, een lampje en twee potten met een struikje. De schuilhut heeft schoren, een lantaarn aan de nok en een bloembak op de achterwand. De bloembak heeft hangend groen en kleine bloemetjes, de afvalbak hoekstijlen en een gele band.
+- **Klein spul:** de kabouter heeft armpjes en wangen, op het vogelhuisje zit een vogeltje.
+- **Tweede ronde voor groen en bloemen:** blad heeft nu drie tinten: naast `LEAF_MAT` en `LEAF2` een lichte `LEAF3` voor de plekken waar de zon op valt (kleurt ook mee met de seizoenen). De loofboom heeft twee onderdelen erbij: lichte plekken en plukjes blad (`TREE_LIGHTS`) en appels (`TREE_APPLES`); de helft van de bomen draagt appels (`varyTree`). De den heeft een tweede onderdeel met de lichtere bovenkant van elke laag (`PINE_TIERS`, `PINE_TIPS`). De kersenboom heeft bijna witte bloesems over de hele kruin (`CHERRY_BLOBS`, `CHERRY_C`). Heg en buxus hebben lichte plekken, de bloemenboog is voller met meer bloemen en donker blad erachter. Rozen: lichte blaadjes, knopjes en witte bloemetjes langs de rand. Tulpen: een derde rij (roze en wit), blauwe druifjes en groen ertussen. Zonnebloemen: goudsbloemen aan de voet. Paddenstoelen: madeliefjes. De nummers in `TREE_LOOK` zijn daarop aangepast. De boom en de den in de verblijven (natuur) delen deze modellen.
+- **Derde ronde, minder hoekig en bollerig:** de tweede ronde (drie tinten bollen, `LEAF3`, `TREE_LIGHTS`, `PINE_TIPS`) is hierdoor vervangen. Kruinen, struiken, de heg en de bloemenboog zijn geen losse bollen of blokken meer, maar één zachte vorm met bobbels van blad. Het licht en donker zit in de vorm zelf: de kleur per hoekpunt (`leafShade`), maal de kleur van een materiaal van `leafMat` (`CROWN_MAT`, `BUSH_MAT`, `PINE_MAT`, `CHERRY_MAT`), dat net als het andere blad meekleurt met de seizoenen. De bouwstenen: `canopyShape` en `canopy` (bollen die in elkaar overlopen, van buiten naar binnen afgetast), `lathe` (een omwentelingsvorm met bobbels), `leafVine` (een slinger van blad langs een rij punten) en `hedgeGeo`. De loofboom is nu stam, kruin en appels (`TREE_LOOK` aangepast; de helft van de bomen draagt appels); de den bestaat uit rokken met een golvende rand; de kersenboom heeft één roze kruin met bloesem erop; de buxus is een geknipte kegel met een spiraal; de heg is een lange rug die aansluit op de heg ernaast; de bloemenboog heeft een slinger met bloemen erop (`ARCH_VINE`). De perkjes zijn een ovaal bergje aarde met een rand van laag groen (`flowerBed`, `bedRim`) in plaats van planken, en de bloemen zijn rond: `flower`, `rose`, `tulip`, `petal`, `longLeaf`. Nog wel van bollen of hoekig: palm, bamboe, cactus, paddenstoelen, pompoenen, de bloembak en de struikjes bij de wc.
+- **Niet aangepast:** vijver, waterput, vogelbadje, pomp, vlag (alleen ringen), bloemenboog, tuinlampje, fakkel, lichtjespaal, gastenboek, picknicktafel, paraplubak en de rest van het kleine spul.
+
+## Zes nieuwe spelletjes, minder jongen en eerder ontsnappen (29 november 2026)
+
+### Zes nieuwe puzzeltjes
+
+Bij de kaartjes van de evenementen zijn zes spelletjes gekomen (`minigame.ts`; de regels en getallen staan in `miniask.ts`, met tests). Ze werken zoals de andere puzzeltjes: drie vragen, een ster per vraag die in één keer goed is, wegklikken mag altijd. Wie om hulp vroeg leest de uitleg voor, en elk spelletje heeft een eigen vraag, een eigen goed en fout (`EVENT_SAYS`) en een eigen naam op het kaartje (`label` bij het puzzeltje in `game.ts`). Los uitproberen kan op `minispel.html`.
+
+- **Betalen** (`pay`, bij de kassier): bovenaan wat een gast koopt met een prijskaartje (het getal en zoveel muntjes). Tik op de munt: hij valt in het bakje, dat meetelt. Te veel past niet (de munt stuitert terug), een munt in het bakje aantikken haalt hem eruit. Eerst 2 tot 4 munten, dan 3 tot 6, en bij de laatste vraag 5 tot 8 met een grote munt die twee telt (`PAY`).
+- **Kaartjes knippen** (`tickets`, bij de kassier en bij een klas die in de rij staat): bovenaan de attractie met haar kaartje, daaronder een rij gasten met kaartjes. Knip alleen die van dezelfde kleur. Elke kleur heeft ook een eigen vorm (hartje, ster, rondje, driehoek), zodat het ook zonder kleuren zien lukt (`TICKETS`).
+- **IJsje maken** (`scoops`, bij een feestje): links het ijsje dat de jarige wil, rechts een lege horen. Tik de bakken in de goede volgorde aan, van onder naar boven; bij een verkeerde bak knippert het bolletje dat je zoekt. Twee, drie en dan vier bolletjes (`SCOOPS`).
+- **Afval sorteren** (`sort`, bij de burgemeester en bij een klas): steeds één ding (krant, doos, papieren zak, fles, zak chips, bekertje, klokhuis, bananenschil, wortel) en drie bakken met een plaatje erop: papier, plastic en groente en fruit. Het ding vliegt in de bak en de klep gaat open (`WASTE`).
+- **Warm of koud** (`climate`, bij de verzorger, de beroemde gast, de burgemeester en de klas): steeds één dier, en de warmtelamp of het ijsblok. Dezelfde dieren als in het spel (`CLIMATE`), en er zit altijd minstens een van elk bij. Pas als je de warmtelamp en het ijsblok kent (`FEATURE.climate`).
+- **Aquarium poetsen** (`tank`, bij de verzorger): een bak met vissen die rondzwemmen, waterplanten en zand. Veeg de groene plekken alg van het glas (het doekje gaat met je vinger mee; drie tikjes op een plek kan ook) en tik op het afval in het water, dan vist het netje het eruit. Fout gaan kan niet. Alleen als er een aquarium met dieren is.
+- Een zevende spelletje, een jong bij zijn moeder brengen, is weer weggehaald: het jong is hetzelfde model als de moeder, alleen kleiner, en dan is het te makkelijk.
+- Welke puzzeltjes nu kunnen, staat in `miniFits` in `game.ts` (zonder geluid geen geluidspuzzel, warm of koud vanaf de warmtelamp, het aquarium alleen met een aquarium).
+- **Let op bij de opmaak:** de teller in het bakje van de kassa heette eerst `.mg-sum`, net als de som zelf. Daardoor was de som een tijdje een klein rondje en zag je bij 'Hoeveel is het samen?' alleen de antwoorden. De teller heet nu `.mg-total`, en een test in `miniask.test.ts` kijkt of elke naam in `minigame.css` maar één keer zijn opmaak krijgt.
+
+### Minder jongen
+
+Een blij paar krijgt eens in de vijf minuten een jong in plaats van om de anderhalve minuut (`BIRTH_SECONDS` en `BIRTH_REST`). Vraagt het level om jongen, dan gaat het zoals vroeger (`BIRTH_FOR_GOAL`, `birthPace`).
+
+### Eerder ontsnappen bij een kapot hek
+
+Is een hek helemaal kapot, dan ontsnapt er binnen ongeveer een minuut een dier uit dat verblijf (`ESCAPE_BROKEN`), ook als het verder blij is, en het loopt door het gat naar buiten. Een dier dat niet blij is (bijvoorbeeld in een te klein verblijf) laat de volgende ontsnapping ook wat eerder komen: eens in de drie tot vier minuten in plaats van vijf tot zeven (`ESCAPE_SAD`). Zie ook de regel bij 'Rust' bovenaan.
+
+### De hekspelletjes elke keer anders (29 november)
+
+Een spelletje om een hek te maken ziet er nu elke keer een beetje anders uit (`woodLayout`, `netLayout`, `crackLine` en `smudgeSpots` in `wear.ts`, met tests; de tekening in `fixgame.ts`):
+
+- **Hout:** twee of drie planken. Elke losse spijker zit in een andere plank, links of rechts, en een andere keer is het een andere plank. De eerste plank hangt het verst door, de andere een beetje, en een plank zakt nooit onder het gras. Soms zit een spijker er al een stukje in, en de nerven in het hout liggen steeds ergens anders.
+- **Steen:** een muur van drie of vier rijen, het verband begint met een hele of een halve steen, de gaten zitten steeds ergens anders en de gevallen stenen liggen steeds anders op het gras.
+- **Net:** het net hangt elke keer op een andere plek het diepst door, en daar zit ook de ring om aan te trekken. De geknapte draden zitten ergens op het net, nooit twee vlak naast elkaar.
+- **Glas:** de barst loopt van boven naar beneden, dwars van links of rechts, of schuin vanuit een hoek. De vlekken lijm liggen ergens op de ruit, niet op de barst.
+
+### Een klein klikje bij de knoppen onderin (29 november)
+
+Kies je onderin een knop (Voerbak, Dier, Winkels), dan hoor je een heel klein klikje (`ui.click`, gemaakt met ElevenLabs). Kies je daarna in de rij erboven wat je gaat neerzetten, dan klinkt hetzelfde klikje net iets hoger: nu kun je het plaatsen. Het geluid is een klik-klak; het spel laat alleen de eerste klik horen (`from` en `cut` bij `sfx` in `audio.ts`). Andere knoppen geven nog steeds `tap`, maar dat bestand is bijna stil (zie hieronder).
+
+- **Let op:** het geluid `tap` (gebruikt bij heel veel knoppen en tikken) is in het bestand vrijwel stil, met een piek rond -68 dB. Het is daardoor niet te horen.
+
+### Een laag hekje langs de weg (29 november)
+
+Langs de voorkant van het park, tussen het park en de stoep, staat een laag wit hekje als erfgrens: palen met een bolletje, twee latten en spitse planken, op kniehoogte van een gast. Bij de poort is het open. Koop je er grond naast bij, dan loopt het hekje mee tot de nieuwe hoek (`setBoundary` in `view.ts`, vanuit `setLand`).
+
+### Spelen met een dier in de loopstand (29 november)
+
+In de loopstand kun je met elk dier een spelletje spelen, in het echte verblijf en met het echte dier (`animalplay.ts`; welk dier wat kent en de getallen staan in `playplan.ts`, met tests). Wat in een verblijf niet kan (vissen uit een beek, dingen die uit de lucht vallen) zit er niet bij.
+
+- **Beginnen:** tik een dier aan en het doet eerst een kunstje. Daarna staat er tien tellen 'Speel met mij!' met een balletje in het wolkje; nog een tik en het spelletje begint (`playOffer` en `walkPoke` in `game.ts`). Het dier komt naar je toe en blijft een stapje voor je staan (of aan het hek, als jij buiten staat).
+- **Elke keer een ander:** elk dier kent twee tot vier spelletjes (`PLAY_OF`), en speelt nooit twee keer achter elkaar hetzelfde. Zo is het bij de geit de ene keer touwtrekken en de andere keer nadoen of snoepjes vangen.
+- **De zeven spelletjes:**
+  - **Snoepjes vangen** (`treats`): tik, en je gooit een snoepje dat het dier in de lucht vangt. Drie keer.
+  - **Gooien en halen** (`fetch`): tik waar de bal of de stok heen moet (altijd in het verblijf). Het dier rent erheen en brengt hem terug; een groot of zwemmend dier (neushoorn, nijlpaard, bizon, walrus, dolfijn, orka) duwt een grote bal terug. Drie keer.
+  - **Touwtrekken** (`tug`): het dier pakt het touw. Tik snel: het touw komt naar je toe, en het dier trekt rustig terug. Met twee tikken per tel win je in ongeveer acht tellen; dan rolt het dier lachend om.
+  - **Nadoen** (`simon`): het dier doet twee, drie en dan vier bewegingen voor (elk dier heeft er drie, zoals springen, draaien, buigen); tik ze na op de knoppen. Fout: het dier doet het nog een keer voor.
+  - **Borstelen of kriebelen** (`brush`): veeg over het dier tot de balk vol is (ongeveer tweeënhalve tel vegen, hoe hard je ook veegt).
+  - **Ritme** (`rhythm`): het dier stampt, klapt, knikt, brult of huilt een paar keer; tik net zo vaak op de trommel. Je moet zelf tellen: het aantal wisselt (eerst 2 tot 4, dan 3 tot 5, dan 4 tot 6, nooit twee rondes hetzelfde, zie `beatCount`) en gaat elke ronde iets vlotter (`beatGap`). Onder de trommel komt er pas een stip bij als je zelf tikt; vooraf staat er niets. Te vaak tikken is meteen fout ('Te vaak!'), en of het genoeg was blijkt als je `BEAT.wait` tellen niet meer tikt ('Te weinig!'). Bij een fout doet het dier hetzelfde nog een keer voor. Bij elke tel stijgt er een nootje op boven het dier, zodat tellen ook met het geluid uit kan.
+  - **Verstoppertje** (`hide`): ogen dicht (het beeld wordt even donker), het dier verstopt zich achter een voerbak, slaapplek, speelgoed, boom of steen in zijn verblijf, en jij tikt op de goede plek. Alleen als er minstens twee van zulke plekken zijn. Na zes tellen komt er een hint.
+- **De balk onderin** laat zien wat je moet doen, met een ster per ronde en een kruisje om te stoppen. De verzorger leest de uitleg voor (`PLAY_SAYS` in `lines.ts`). Slepen kijkt rond; bij borstelen is slepen het borstelen zelf. De knoppen bovenin blijven werken.
+- **Aflopen:** na de laatste ster danst het dier, is het een poos extra blij en loopt het verwaarlozen terug (net als bij een snoepje). Wordt het dier ziek of bang, valt het in slaap, of loop je meer dan een paar tegels weg, dan stopt het spelletje vanzelf. 's Nachts slapen de dieren en speel je dus niet.
+- **Wat het dier daarvoor kan** (`animal.ts`): `playGo` (ergens naartoe lopen of rennen), `playMove` (een kunstje, touwtrekken, dansen), `playFace`, `playDone`, en `playing`: zolang dat aan staat, gaat het dier niet uit zichzelf iets anders doen.
+- **Wat nieuw gemodelleerd is** (de bal, de stok, het touw en alle nieuwe bewegingen) staat met wat er nog mooier kan in `docs/NIEUW-GEMODELLEERD.md`.
+
+### Gereedschap in je handen in de loopstand (29 november)
+
+Opruimen, voeren en wassen in de loopstand deed je met een tik en dan was het klaar, zonder dat je iets zag. Nu zie je het gereedschap in je handen en doet het echt het werk (`walktool.ts`; de regels en de bewegingen als getallen staan in `tooluse.ts`, met tests).
+
+- **Eerst erheen:** tik je iets aan dat verderop ligt, dan loop je er vanzelf naartoe in een drafje, tot op een armlengte (`TOOL[kind].reach`), en kijk je ernaar (`approach` in `walkmode.ts`, de sommen in `approachStep` en `lookPitch` in `walk.ts`). Sta je er bovenop, dan doe je een stapje terug. Houdt een hek je tegen, dan blijf je ervoor staan en reik je eroverheen. Zelf lopen of draaien breekt het af. Na het werk kijk je weer zoals je keek; wie zelf rondkijkt (slepen), houdt zijn eigen blik. Van een bankje sta je eerst op; in een attractie blijf je zitten en gebeurt er niets.
+- **De bezem** (een poepje, of de vlek van een gevallen ijsje): twee halen van rechts naar links. Bij de eerste stuift er stof op en schuift het een stukje mee, bij de tweede is het weg en krijg je je munt (`walkTidy` in `game.ts`). De borstel staat altijd recht op de grond, hoe je ook kijkt.
+- **De prikker** (ander afval): hij hangt er even boven, prikt, tilt het afval op tot voor je neus en stopt het in je zak. Het afval hangt echt aan de punt.
+- **De voeremmer** (een voerbak, of de emmer aan het glas van een aquarium): een blauwe emmer met het voer van de dieren uit dat verblijf erin. Je houdt hem voor je, kantelt hem opzij en het voer valt eruit, in de bak (`walkFeed`). Het bergje in de emmer zakt terwijl je giet.
+- **De tuinslang** (een vies dier, vanaf het level waarop de slang er is): staat er 'Was mij!' in het wolkje, dan pak je met een tik de slang. Je gaat een eindje van het dier af staan, het water maakt een boog uit de spuitkop in je hand, het dier staat stil en schudt zich daarna droog (`walkWash`, met dezelfde `soak` als van boven). Daarna doet een tik weer gewoon een kunstje.
+- **Vasthouden:** na het werk houd je het gereedschap nog een paar tellen vast (`TOOL[kind].keep`), zodat je bij het volgende poepje niet opnieuw hoeft te pakken. Wat je van een kraam in je hand had, zakt zolang uit beeld en komt daarna terug (`WalkHand.away`); je neemt in die tijd geen hapje.
+- **Altijd vooraan:** het gereedschap wordt als allerlaatste getekend en wist eerst de diepte van het beeld (`clearer` in `walktool.ts`). Zo steek je nooit met je bezem in een hek of een dier, en zitten de delen van het gereedschap zelf wel goed voor en achter elkaar.
+- **Het wolkje ververst nu:** wat er in het wolkje boven een dier staat, wordt een paar keer per tel opnieuw bekeken. Eerder bleef 'Speel met mij!' soms uit tot je even wegkeek.
+- **Tijdens een spelletje met een dier** doet het gereedschap niets, en uit de loopstand gaan ruimt alles meteen op.
+- **Nog niet:** een vieze kraam of een bak met troebel water schoonmaken, en een kapot hek maken, kan in de loopstand nog niet. Je handen zijn blokjes zonder armen. Staat er een dier tussen jou en het poepje, dan zie je de bezem voor het dier langs.
+
+## Het treintje en de kabelbaan mooier (29 november 2026)
+
+De modellen van het treintje, de treinhalte en de kabelbaan zijn opnieuw gemaakt, met ronde hoeken en zachte randen in plaats van kale blokken. De maten die het spel gebruikt zijn gelijk gebleven: de assen en de wielen (`LOCO_AXLES`, `WAGON_AXLES`, `LOCO_WHEEL`), de plek van de schoorsteen (`CHIMNEY`), de bankjes in de wagons (om de 0,26 en op 0,22 hoog), de zitting van een stoeltje (`CABLE.hang`), het perron (0,12 hoog) en de plek van de palen. De nummers van de onderdelen die het spel aanwijst zijn ook gelijk (het bord van de halte op 8 en 9, het bord van het huisje op 8 tot 10, de hoekpalen vanaf 11).
+
+- **Nieuwe hulpjes in view.ts:** `shell` (een vorm met ronde hoeken uit een doorsnede: een blok met zachte randen, een bak met een bodem of een rand rondom), `roundBox`, `drum` (een trommel langs z), `turned` (een gedraaide vorm, zoals een schoorsteen of een koepel), `pipe` (een gebogen buis) en `orb` (een gladde bol).
+- **Locomotief:** een ronde ketel met gouden banden op een zadel, een donkere rookkast met een bolle deur met ring en knop, een schoorsteen met een kraag, een gouden stoomdom en een fluit, leuningen langs de ketel, een rode loopplank met een baanruimer voor en buffers achter, en een cabine met ronde hoeken, ramen in een lijst, een gouden band en een gewelfd geel dak. De koplamp zit nu boven op de rookkast (`LOCO_LAMP_GEO`). De baanruimer steekt niet verder uit dan het stootblok aan het eind van een lijn.
+- **Wagons:** een bak met ronde hoeken (hol, zodat je de gasten ziet zitten), een crème rand met vier gouden knoppen, een donkerdere sierstreep in de kleur van de wagon (`shadeOf`), bankjes met een zachte rand, een opstapje aan elke kant en buffers voor en achter.
+- **Wielen (`AXLE_GEO`):** een stalen band met een flens aan de binnenkant, een rode schijf, zes gouden spaken, een naaf en een donkere krukpen waaraan je het draaien ziet.
+- **Treinhalte:** een betegeld perron met een zachte rand, een zadeldak met naden, een donkere nok met twee gouden pieken en een crème rand met schulpen (`haltRoof`), palen met een voet en een schoor, twee spanten, een bankje van latten op ijzer, een groen schot erachter, een hanglamp en twee lantaarns aan de voorste palen, een ronde klok, een bloembak en een koffer met een tas.
+- **Huisje van de kabelbaan:** een perron van planken in twee tinten op een stenen rand, palen met een voet en twee schoren, in elke gevel een spant met een lantaarn, en een dak van vier rijen dakpannen met een crème rand, een donkere nok en twee gouden pieken (`cableRoof`). De sneeuw in de winter ligt er nog steeds op.
+- **Stoeltjes:** een zitting en een schuine rug met zachte randen, een gebogen stang naar de klem, twee wieltjes op de kabel, gebogen armleuningen, een beugel en een voetensteun.
+- **Tussenpalen:** een voet van twee treden steen, een slanke mast met een gele kraag onderaan en op 1,9 hoog, een ladder tot aan die kraag (daarboven hangen de stoeltjes) en een rood lichtje bovenop. Het grote wiel heeft een ronde rand, zes spaken met een ring ertussen en een naaf met een kraag. Het doorzichtige voorbeeld bij het neerzetten heeft dezelfde vorm.
+- **Niet aangepast:** de rails, de overweg en de spoorbomen, de jeep en het station van de safaritrein.
+
+## Een laagje detail over de attracties en de speeltuin (29 november 2026)
+
+Vooral de kale vloerplaten en de lege hoeken vielen op. Daarom twee dingen: mooiere vloeren voor iedereen, en per toestel één onderdeel met details erbij.
+
+- **De stenen vloer (`floorOf`):** een plaat met een zachte rand, een donkerdere band langs die rand en tegels om en om in twee tinten. Hij is nu geschilderd (`MATTE_MAT`) en krijgt dus ook de schaduw vlak bij de grond; daarom is de kleur zelf iets lichter gemaakt (`tintOf`). Alles wat `floorOf` gebruikt krijgt hem: reuzenrad, draaimolen, botsauto's, fontein, uitkijktoren, dierenshow, zweefmolen, schommelschip, luchtballon, wildwaterbaan, achtbaan, restaurant en schuilhut.
+- **De speelvloer (`playFloor`):** een bed van houtsnippers in drie tinten met een rand van ronde balken en een paaltje op elke hoek. Voor glijbaan, schommel, wipwap, wipkip, trampoline, klimkasteel, kabelbaantje, draaimolentje, nestschommel en ballenbak.
+- **Details per toestel:** staan in één blok in view.ts ('Een laagje detail'), vlak voor de extra's van het wc-gebouw. Elk toestel krijgt er één onderdeel bij, achteraan in zijn lijst (`SHOP_PARTS.x.push`), zodat de nummers van de onderdelen die het spel aanwijst gelijk blijven. Alles daarin staat stil; wat beweegt staat in `RIDE_BUILD` en is niet aangeraakt.
+- **Hulpjes:** `tub` (een bloembak van aardewerk met groen en drie bloemen), `lampBed` (een perkje rond de voet van een lantaarn) en `pennants` (een rij vlaggetjes aan een lijn).
+- **Glijbaan:** schoren achter het torentje, een crème rand met schulpen onder het dak, gele panelen met een blauw rondje in het hek, knoppen op de trappalen, een blauwe mat onderaan en een wimpel op het dak.
+- **Schommel, wipwap, wipkip, trampoline:** voetplaten, gele ogen en kragen op de balk en uitgesleten plekken onder de zitjes; rubberen matten onder de banden, blauwe doppen op de as en bouten; een ronde blauwe mat met een gele rand; een witte bies langs de kussens, voetjes, twee leuningen aan het trapje en twee paar schoenen ernaast.
+- **Reuzenrad:** een rode schijf met een witte ster op de lagers, bouten in de voeten, vier bloembakken en een perkje rond elke lantaarn. **Draaimolen en fontein:** een bloembak op elke hoek. **Botsauto's:** vlaggetjes boven de nok en een stapel banden op de hoek. **Uitkijktoren:** een stenen voet met een gouden ring onder elke paal. **Dierenshow:** een reddingsboei op elke zijkant en een emmer met vis bij het podium.
+- **Grote attracties:** een perkje rond elke lantaarn (zweefmolen, schommelschip, luchtballon, wildwaterbaan, achtbaan), en bij de zweefmolen en het schommelschip twee bloembakken achter. **Klimkasteel, draaimolentje, ballenbak:** een bloembak op de achterste hoeken.
+- **De rest, in een tweede ronde op dezelfde dag** (blok 'De rest van de speeltuin' in view.ts, met de hulpjes `toadstool` en `shoes`):
+  - **Tokkelbaan:** schoren onder het torentje, rode knoppen op de palen, een geel bord in het hek, een wimpel op de beginpaal, een schietschijf op de eindpaal, een gele rand om de mat en een bloembak in de hoek.
+  - **Nestschommel:** voetplaten, gele kragen op de balk en een uitgesleten plek onder het nest.
+  - **Zandbak:** zand dat over de rand op het gras ligt, een lichte bies op de rand, een vlaggetje op het zandkasteel, drie zandtaartjes, een bal en een harkje.
+  - **Waterspeeltuin:** een stoeprand om de tegels, plasjes bij de fonteintjes, een badeendje in het bassin, een strandbal en een emmertje bij de pomp.
+  - **Springkussen:** een blauw zeil eronder met haringen op de hoeken, een mat waar je opstapt met drie paar schoenen erop, en een oranje snoer van de blazer. Het kussen zelf beweegt en is niet aangeraakt.
+  - **Piratenschip:** op de zee-mat een eilandje met een schatkist, munten en een palmpje, een haaienvin, een boei en een ton naast de loopplank.
+  - **Kruipheuvel:** paddenstoelen aan de voet, een struikje met bloemen achter, twee stapstenen naar de eerste trede en een lieveheersbeestje op de helling.
+  - **Station van de safaritrein:** een tropenhelm en een verrekijker op de balie, een jerrycan en een reservewiel tegen de hut, en pollen hoog gras op de achterste hoeken.
+
+## Rolstoel, kinderwagen, vrachtwagen en wat gasten kopen (29 november 2026)
+
+De spullen van de gasten waren nog van blokjes: uitgerekte kopieën van een paar vaste vormen. Nu heeft elk ding een eigen, ronde vorm.
+
+- **Eén onderdeel per ding (people.ts):** elk ding is één vorm met zijn kleuren erin (`ITEM_MAT`, `tinted`), die één keer wordt gemaakt en daarna gedeeld (`item`). Een ijsje of een hoed kost zo één tekenopdracht, waar het er eerst twee tot vier waren. De plekken en de maten zijn gelijk gebleven, dus het eten, opzetten en knuffelen werkt zoals het deed.
+- **Rolstoel:** een zitting en een rugleuning met zachte randen, armleuningen, duwhandvatten en voetsteunen aan een grijs frame (`CHAIR_GEO`); grote wielen met een band, een hoepel en spaken, en zwenkwieltjes voor (`CHAIR_WHEELS`).
+- **Kinderwagen:** een bak met zachte randen op een kruisframe, een halve kap met een witte bies, een dekentje met een baby eronder en een duwstang (`pramGeo`, in vier kleuren).
+- **Eten en drinken (`treatMesh`):** friet in een rode zak met een witte band, drie pannenkoeken op een bordje met stroop en boter, een broodje met worst en mosterd, een witte beker met een gekleurde band, een deksel en een rietje, een hoorntje met een bol en een kers, een waterijsje en een suikerspin als een wolk.
+- **Hoeden (`makeHat`):** het petje is een bolle kap met een klep en een knoopje (`CAP_GEO`, ook voor het personeel), de strohoed heeft een opkrullende rand en een rood lint, de feestmuts banen, een pompon en een ruche, de kroon zes punten, edelstenen en rood fluweel.
+- **Knuffel en ballonnen:** de knuffel is een beertje met een lichte snuit, oortjes, armpjes en pootjes; de ballon is glad met een knoopje, en de hartballon is een echt hart (`HEART_GEO`).
+- **Vrachtwagen (road.ts):** dezelfde oranje laadbak en blauwe cabine als op het plaatje, nu met een wit bord met een wortel, hoekprofielen, deurhendels en spatlappen, en aan de cabine een dakspoiler, een zonneklep, spiegels, een grille met een nummerbord, een tank, een opstapje en een uitlaat.
+- **De vrachtwagen blijft staan:** hij reed na een kwartier tellen weer weg, ook als de opdracht nog open stond. Nu houdt het spel hem vast (`callTruck`) en laat het hem los als het kaartje weggaat of het tellen klaar is (`releaseTruck`); dan staat hij nog heel even en rijdt weg. Tik je het kaartje aan, dan blijft hij staan zolang je telt. Voor de zekerheid laat de weg hem na vier minuten zelf los. Auto's wachten achter hem.
+- **Modellenblad:** een nieuw blad 'spullen' met alles wat gasten dragen, kopen en rijden, en de vrachtwagen (`sampleThing`, `sampleTruck`).
+- **Niet aangepast:** de koopwaar die op de kramen zelf ligt, de paraplu, de zonnebril en het gereedschap van het personeel.
+
+## Mooier maken: spelen met een dier en de kunstjes (29 november 2026)
+
+De eerste twee rondes van de werklijst in `docs/NIEUW-GEMODELLEERD.md`: de spullen en momenten van het spelen in de loopstand, en de kunstjes van de dieren. De regels van de spelletjes zijn gelijk gebleven (`playplan.ts` en zijn tests zijn niet aangeraakt); alleen hoe het eruitziet en beweegt is anders.
+
+### Een eigen laag beweging over de botten (`rig.ts`)
+
+Elk van de 54 diermodellen heeft dezelfde tien botten: `root`, `body`, `head`, `lids`, vier poten en twee staartbotten. In rust staan ze allemaal recht (x is links, y omhoog, z vooruit), en elke clip stuurt elk bot aan. Daar ligt nu een eigen laag overheen, boven op de clip:
+
+- **`BonePose`:** wat er dit beeldje bij komt, in radialen: de kop (`nod`, `turn`, `tilt`), de staart (`wag`, `tailUp`, `whip`), elke poot (`fl`, `fr`, `hl`, `hr`, en `spread` en `splay` om ze naar buiten te zetten) en de oogleden (`shut`, van open tot dicht). `place()` in `animal.ts` vult hem per kunstje in en `Rig.apply` zet hem op de botten.
+- **Terugzetten:** de animatiespeler schrijft een bot alleen opnieuw als de clip het verandert. Daarom gaat de eigen draaiing er elk beeldje weer af voor de speler aan de beurt is (`Rig.restore`, aan het begin van `Animal.update`). Zonder dat draait een poot die in de clip stilstaat steeds verder door.
+- **Eén keer gemeten per model** (`measureRig`, bij het laden in `models.ts`): de punt van de snuit of snavel gezien vanuit het kopbot (daar draagt het dier een bal of stok), hoe ver de oogleden schuiven om de ogen te sluiten (uit de clip `Sleep`), de kleur van de vacht, de hoogte van de heup en de schouder, de maat van de romp, en of de voorpoten op de grond staan. Bij vogels zijn de voorpoten de vleugels, bij zeedieren de vinnen; dolfijn, rog en zeehond hebben geen achterpoten. Een kunstje vraagt dat na (`rig.info.frontLegs`) en doet dan iets wat past: in de salto trekt een koe zijn poten in en slaat een pinguïn zijn vleugels uit.
+- **Op de zij en op de rug** (`lieOver`): een dier draaide bij rollen en dood spelen om zijn poten en zakte daardoor half in de grond. Nu blijft het lijf boven de grond, op de halve breedte als het op zijn zij ligt en op de halve hoogte op zijn rug.
+- **Stof op het goede moment** (`TRICK_FX`): bij het afzetten en landen van de salto, het neerploffen bij dood spelen, de poten bij het rondjes rennen en het wegglijden bij het touwtrekken. Het gebruikt het stof van het ontsnappen (`boltFx`), dus op sneeuw is het wit en in de modder bruin.
+
+### De kunstjes
+
+- **Salto, ronddraaien, rondjes rennen, heupwiegen, dood spelen en touwtrekken** hebben elk een eigen beweging van kop, staart, poten en ogen gekregen; wat precies staat per kunstje in de werklijst. Rondjes rennen is nu twee hele rondjes (bij anderhalf sprong het dier aan het eind terug naar zijn plek), en daarna hijgt het dier uit.
+- **Nieuw voor het spelen:** `pickup` en `putdown` (bukken en happen, of neerleggen), `nudge` (een duw met de kop of de neus), `snuffle` (snuffelen aan je hand), `peekaboo` (kiekeboe van achter een schuilplek, met een knipoog), `tickled` (op de rug liggen trappelen van het kriebelen) en `tumble` (voorover struikelen en omrollen als het touw losschiet).
+- **De oudere kunstjes van het ritme en het nadoen** doen ook mee: bij stampen gaat om en om een voorpoot omhoog, bij zwaaien zwaait echt één poot, bij klappen slaan de vinnen of vleugels tegen elkaar, knikken zit in de kop zelf, bij huilen gaat de snuit omhoog met de ogen dicht.
+- **Dichterbij komen, maar niet in je gezicht:** een aangetikt dier bleef een tegel voor je staan, en een leeuw of olifant vulde dan je hele beeld. Het blijft nu met zijn neus een halve stap van je af (`room` in `poked` en `meet`). Bij het spelen liep een dier bovendien naar de tegel naast de bal in plaats van naar de bal zelf; nu loopt het het laatste stukje precies naar het punt (`exact` bij `playGo`).
+
+### De spullen (`playtoys.ts`) en je eigen hand (`playhand.ts`)
+
+Alles is in code gebouwd met de vormhulpjes uit `view.ts` (die daarvoor nu geëxporteerd worden), één onderdeel per ding.
+
+- **Bal, strandbal en takje:** zie de werklijst. De bal en de strandbal hebben een eigen glimmend materiaal; het takje en het touw zijn dof.
+- **Het touw (`Rope`):** een buis waarvan elk beeldje alleen de hoekpunten verschuiven, langs een boog die doorhangt (`ropeAt`). De lichte en donkere banen draaien om het touw heen: zo lijken het strengen. Hoe ver het doorhangt is een veer (`spring`): bij een ruk van het dier of een tik van jou springt het strak en trilt het na.
+- **Je hand:** een rechterhand met vier vingers en een duim (kootjes, knokkels, nagels), een pols en een blauwe mouw met een geribbelde boord en plooien, in vier houdingen (`HAND_POSES`): een vuist om het handvat of de stok, een open hand met de palm omhoog (voor de bal, en om aan te laten snuffelen), een vlakke hand onder de band van de borstel, en een vuist met de duim boven voor de veer. Hij hangt aan de camera van de loopstand en wordt gewoon met diepte getekend.
+- **De borstel en de veer** volgen je vinger zolang je veegt (`PlayHand.rub`).
+- **De trommel:** de ketel, het vel en twee stokken; het vel is een veer die indeukt en natrilt.
+
+### Het spelen zelf (`animalplay.ts`)
+
+- **Gooien en halen:** de bal ligt in je hand; een tik en je hand haalt uit en gooit. De worp is vooraf uitgerekend (`planToss`: de boog, de stuiten en het uitrollen, met tests in `playmotion.test.ts`) en komt altijd uit op de tegel die het spel koos. In het water stuitert niets: een plons, en de bal dobbert. Na de ster springt hij terug in je hand.
+- **Verstoppertje:** het spel verklapt nog steeds niets tot de hint; het scherm is nu echt donker terwijl het dier wegrent.
+- **Het pof-wolkje (`poof.ts`)** is ook voor de rest van het spel nieuw: `view.poof` heeft een kleur erbij gekregen (`starColor` maakt van de vachtkleur een felle sterrenkleur; een grijs of wit dier krijgt zilverblauw).
+
+### Nakijken (`tools/playtest/studio.js`)
+
+Een proefverblijf om bewegingen te bekijken: `S.row([...])` zet soorten op een rij voor de camera van de loopstand, `S.all('flip')` laat ze hetzelfde kunstje doen, en `S.play('lion', 'fetch')` begint een spelletje. Met `S.freeze()` staat het spel stil en loopt de tijd alleen nog met `S.step(tellen)` en `S.until(() => ...)`; ook de wekkers van het spel lopen dan mee. Zo maak je een foto van precies het goede moment, ook in een traag of verborgen venster.
+
+- **Nagekeken in de browser:** de zes kunstjes en het omrollen met koe, pinguïn, dolfijn en kip, en nog eens met olifant, kangoeroe, zeehond en flamingo; de oudere kunstjes met koe, aap, zeehond, kip en wolf; gooien en halen met leeuw (bal), wolf (stok), neushoorn (strandbal op het land) en dolfijn (strandbal in een bak van glas); touwtrekken met de geit, borstelen met de koe, kriebelen met het varken, het ritme met de koe en verstoppertje met het varken. Gooien en halen is ook met echte klikken gespeeld.
+- **Niet nagekeken:** het geluid (de proef draaide zonder), en hoe het op een echte tablet aanvoelt.
+
+## Mooier maken: de houdingen van gasten (29 november 2026)
+
+De derde ronde van de werklijst in `docs/NIEUW-GEMODELLEERD.md`: de twaalf houdingen van een gast die je aantikt in de loopstand (`posePoke()` in `people.ts`). Wie wat doet en hoe lang het duurt is gelijk gebleven (`pickGuestPoke`, `GUEST_POKES`, `POKE_ARMS` en `POKE_TIME`); alleen de beweging zelf is nieuw.
+
+- **Een arm die buigt.** Een gast heeft rechte armen uit één stuk. Tijdens een houding is de arm een bovenarm met een losse onderarm eraan (`UPPER_GEO` en `FORE_GEO`: samen even lang als de gewone arm, met dezelfde kleurvakken voor mouw en hand). `armTo(arm, omhoog, opzij, buigen, draaien)` zet hem neer: de schouder wijst een kant op, de elleboog buigt, en met `draaien` kies je waar de onderarm heen buigt. Na afloop zet `endPoke()` de gewone arm terug. Er komen geen nieuwe vormen per gast bij: de onderarmen en de spulletjes worden de eerste keer gemaakt en daarna bewaard (`pokeGear`, `pokeProp`).
+- **Een toneelstukje per houding.** Elke houding heeft een aanloop, het moment zelf en een uitloop (`ramp` voor een zachte overgang tussen twee momenten). Dansen bestaat uit drie stukjes (stappen, een draai, een discopasje met een tadaa), springen uit een stersprong en een hurksprong, de high five haalt eerst ver uit, de selfie eindigt met het bekijken van de foto. Wat elke houding precies doet staat in de werklijst.
+- **Spulletjes erbij:** een telefoon in een rood hoesje met een witte flits (selfie), een gele ster op het moment van de klap (high five), een echte duim op de vuist (duim omhoog) en een spierbal die opzwelt (spierballen). `inHand()` zet zo'n ding in de hand gezien vanuit het lijf en niet vanuit de arm: de duim staat dus altijd recht omhoog en het scherm van de telefoon kijkt altijd naar het gezicht, hoe de arm ook gebogen is.
+- **Wat de gast al vasthoudt** (een ijsje, een ballon, een zakje voer) gaat mee met zijn hand. Het blijft aan de arm zelf hangen, zodat de code die het weer weghaalt gewoon werkt, en krijgt elk beeldje de plek en de draaiing van de onderarm.
+- **Rolstoel en kinderwagen:** daar doen alleen de armen en het hoofd mee. Het lijf blijft recht en op de grond, anders kantelt de stoel of de wagen mee.
+- **Het praatwolkje bij kletsen** (`walkGuest()` in `game.ts`, `.float.talk` in `style.css`): een wolkje met een plaatje van waar hij het over heeft (zijn lievelingsdier, een ijsje of de zon) en het zinnetje eronder. Het blijft staan zolang hij praat; `Hud.float` heeft daarvoor een duur erbij gekregen. Het naamkaartje van de loopstand is zolang weg, want die twee staan op dezelfde plek.
+- **Gevonden en hersteld: witte spullen in de menigte.** De menigte tekent alle gasten samen, per vorm één tekenopdracht (`Crowd`). Een ding met zijn kleuren in de hoekpunten (een ijsje, een hoedje, alles uit `item()`) kwam daar helemaal wit uit, omdat het gedeelde materiaal niet naar die kleuren keek. Er is nu een eigen materiaal voor zulke vormen (`matItem`). Dat gold dus ook voor wat gasten kopen en dragen, niet alleen voor de nieuwe telefoon en ster.
+
+Het proefverblijf (`tools/playtest/studio.js`) kan nu ook gasten op een rij zetten: `S.guests(n)` neemt wie er rondloopt, `S.makePeople([{ wheels: 'chair' }, { treat: true }, ...])` maakt ze zelf (een rolstoel, een kinderwagen, een gast met een ijsje), en `S.pokeAll('selfie')` laat ze allemaal dezelfde houding doen.
+
+- **Nagekeken in de browser:** alle twaalf houdingen op meerdere momenten, bij een volwassene en een kind; de zeven houdingen voor rolstoel en kinderwagen; zwaaien, high five, lachen en kletsen bij een gast met een ijsje (het ijsje gaat mee en zit daarna weer bij de mond); het praatwolkje met alle drie de plaatjes.
+- **Niet nagekeken:** het geluid, en het praatwolkje op een echte tablet (het gebruikt `:has()` om het naamkaartje te verbergen; een oude browser die dat niet kent laat het kaartje gewoon staan).
+
+## Mooier maken: de tekeningen (29 november 2026)
+
+De vierde ronde van de werklijst in `docs/NIEUW-GEMODELLEERD.md`: alles wat plat getekend is bij het spelen met een dier, de zes nieuwe puzzeltjes en het net van de hekspelletjes. Aan de regels is niets veranderd (`playplan.ts`, `miniask.ts` en `wear.ts` en hun tests zijn niet aangeraakt); alleen wat je ziet is nieuw.
+
+### De balk bij het spelen (`animalplay.css`, `playicons.ts`)
+
+- **Een diertje dat de beweging voordoet.** De knoppen bij het nadoen hadden een dun lijntje als plaatje. Nu doet een oranje diertje elke beweging voor (`moveIcon`): het is één tekening (`pet`) met een houding erbij (waar het staat, hoe ver het gedraaid is, de poten, de kop en de staart), plus een pijl, streepjes of druppels. Zo zijn de veertien plaatjes samen maar een paar regels, en zien ze er als één familie uit.
+- **Een eigen plaatje per spelletje** (`gameIcon`): een geel rondje dat boven de linkerhoek van de balk uitsteekt, met de bal, het takje of de strandbal (wat dit dier krijgt), het touw, de borstel of de veer, de trommel, of twee oren boven een struik voor verstoppertje.
+- **Sterren:** een lege ster per ronde, en de gouden ster draait erin als je de ronde haalt (`.pp-pip.new`). Eerder waren het grijze sterren die bij elke nieuwe tekst opnieuw opsprongen.
+- **Touwtrekken:** links het dier zelf, rechts je hand, ertussen een touw met gedraaide strengen. Het rode lintje moet naar het groene stuk bij je hand.
+- **Borstelen en kriebelen:** de borstel of de veer schuift over de meter naar een hartje toe.
+- **Rustig:** de sterren staan altijd boven de tekst, zodat de balk niet verspringt als de tekst wisselt; de tekst wisselt met een klein veertje (`retitle`), en knoppen veren zacht in. Wie in zijn apparaat om minder beweging vraagt, krijgt een stilstaande balk.
+
+### De puzzeltjes (`minigame.ts`, `minigame.css`)
+
+- **IJsjes:** een wafel met ruitjes en een dikke rand, bolletjes met een glimmer, bakken met een band in de kleur van de smaak. Is het ijsje klaar, dan gaat er een hapje uit het bovenste bolletje (een rondje met twee tandjes in de kleur van de kaart; alleen opmaak, geen extra code).
+- **Kaartjes:** elke gast in de rij heeft een ander hoofd (`passenger`: huid, haar en kapsel). De trui is bij iedereen licht: zo heeft alleen het kaartje een kleur, en daar gaat de vraag over. Een schaartje knipt het goede kaartje en het stukje valt eraf.
+- **Afval sorteren:** de negen dingen zijn opnieuw getekend met een lichte en een donkere kant (een opgevouwen krant, een open doos, een tas met een hengsel, een schuine fles, een chipszak, een beker met een deksel, een klokhuis, een bananenschil, een wortel). De bakken zijn rolcontainers met een wiel; de klep scharniert links en zwaait open als er iets in valt, en het ding vliegt er met een draai heen.
+- **Warm of koud:** de warmtelamp gloeit zacht en bij het ijsblok dwarrelen sneeuwvlokjes.
+- **Het aquarium:** een vis bestaat uit drie lagen die elk iets anders doen: de buitenste zwemt naar de overkant en keert daar om, de middelste deint op en neer met de neus mee, en het plaatje zelf kwispelt. Elke vis heeft zijn eigen tempo, dus geen twee zwemmen dezelfde baan. Verder: wieren met blaadjes die meedeinen, een koraal, een steen, een zeester en een schelp, lichtbundels en opstijgende bellen. Alles is opmaak; er draait geen code per beeldje.
+
+### Het net van de hekspelletjes (`fixgame.ts`)
+
+De dwarsdraden liepen in rechte stukken van staande draad naar staande draad. Nu volgen ze in kleine stukjes dezelfde kromme als het touw erboven (`netDip`), krullen de geknapte eindjes omlaag, zit er een knoopje op elk kruispunt en hebben het touw en de onderrand gedraaide strengen. De palen hebben een kap.
+
+- **Nagekeken in de browser:** de balk bij nadoen (met echte tikken: de knop wordt groen en de ster goud), touwtrekken, borstelen, kriebelen en de trommel, ook op een smal scherm (390 en 320 breed); alle veertien bewegingen en de tien plaatjes van de spelletjes naast elkaar, groot en op knopgrootte; de ijsjes, de kaartjes, het afval, warm of koud, het aquarium en het net, elk met echte tikken en slepen tot en met de ster of 'Zo goed als nieuw'.
+- **Niet nagekeken:** het geluid, en een echte tablet.
+
+## Mooier maken: het hekje langs de weg, de voeremmer en het naambord (29 november 2026)
+
+De vijfde ronde van de werklijst in `docs/NIEUW-GEMODELLEERD.md`: drie dingen in de wereld, alle drie in `view.ts`.
+
+- **Het lage hekje langs de weg (`setBoundary`).** De palen zijn rond en gedraaid (`FENCE_POST`: een voet, een schacht, een kraag en een bolletje). Om en om is het bolletje een lichtje in het materiaal van de lantaarns: overdag zacht geel, 's avonds gloeit het. Bij de poort en op de hoek staat een dikke, hogere paal met een lantaarntje (een voetje, een lichtje en een dakje). De planken zijn niet meer allemaal gelijk: ze verschillen een haartje in hoogte, hier en daar staat er een scheef en af en toe is er een gezakt. Welke dat zijn hangt af van de plek en niet van het toeval, dus het hekje ziet er na het kopen van grond of het herladen hetzelfde uit. In het gras erachter staan plukjes bloemen in vijf kleuren; ze hebben een eigen materiaal en zijn in de winter weg (`FENCE_BLOOM_MAT` in `applySeason`). Het hekje is nu een groep van drie onderdelen: het hout, de lichtjes en de bloemen.
+- **Licht in de nacht.** De nacht is een donker vlak over het beeld met een gat bij elk licht (`drawNight`). De lichtjes van het hekje geven daar nu ook een kringetje in (`fenceLights`): klein bij een gewoon lichtje, groter bij een lantaarntje. Zonder dat zou je ze 's nachts niet zien.
+- **De voeremmer aan het glas (`BUCKET_GEO`).** De emmer was een tienhoek met rechte randen. Nu is hij gedraaid (zestien kanten) met een omgekrulde rand en een voetring, hangen de haken in een boog over het glas, heeft het hengsel een houten greep en staat er een wit visje op de kant van het glas. Het gootje is een plankje met opstaande randen en een dwarslatje onderaan. De maten zijn gelijk gebleven: het voer ligt op dezelfde plek en de voerder en de dieren hoeven niets anders te doen. Het is nog steeds één onderdeel met kleuren in de hoekpunten.
+- **Het naambord boven de ingang (`setParkName`).** Het bord heeft ronde hoeken (een plank met ronde hoeken, liggend gemaakt en rechtop gezet) en een boog erbovenop met een gouden pootafdruk. De naam wordt getekend met een lichte rand eronder, zodat de letters in het hout lijken te liggen, met een pootje ervoor en erachter als de naam kort genoeg is. De twee vlaggetjes zijn losse onderdelen en wapperen om hun stok (`stepNameFlags`): twee draaiingen per beeldje, verder niets.
+
+- **Nagekeken in de browser:** het hekje van dichtbij in de loopstand (de poortpaal met zijn lantaarntje, de lichtjes, de bloemen, een scheef plankje), van boven in het gewone beeld, bij echte nacht in het spel (de kringetjes licht langs de weg) en in de winter (de bloemen zijn dan weg); de voeremmer van buiten door het glas en van binnen uit de bak, met vis erin; het naambord met een korte naam (met pootjes) en met een lange naam (zonder), en de vlaggetjes op twee momenten (ze staan dan anders).
+- **Niet nagekeken:** een echte tablet.
+
+## Mooier maken: de loopstand en het gereedschap in je handen (29 november 2026)
+
+De zesde en laatste ronde van de werklijst in `docs/NIEUW-GEMODELLEERD.md`: wat je in de loopstand ziet gebeuren (deel 4) en het gereedschap in je handen (deel 7). De regels zijn gelijk gebleven: `tooluse.ts` (hoe lang een klus duurt, wanneer het gebeurt) is niet aangeraakt, en in `walk.ts` is er alleen een regel bijgekomen.
+
+### Je eigen arm (`arms.ts`)
+
+Het gereedschap had blokjes als handen. Nu is het overal de hand van het spelen met een dier (`playtoys.ts`), met een arm erbij die geen botten nodig heeft: de hand hangt aan het ding dat je vasthoudt en beweegt daarmee mee, en de mouw is een los onderdeel dat elk beeldje van je pols naar je elleboog wijst (rechts- of linksonder, net buiten beeld). Zo buigt je pols vanzelf als de bezem zwaait of de emmer kantelt. Om een steel draait de hand ook nog zelf naar je elleboog toe (`onStick`). Je linkerhand is dezelfde hand in spiegelbeeld. Dezelfde arm houdt nu ook vast wat je van een kraam krijgt (`walkhand.ts`); dat wordt daarom nu op dezelfde manier vooraan getekend als het gereedschap (eerst de diepte wissen, dan gewoon met diepte tekenen), zodat vingers en ijsje goed voor en achter elkaar zitten.
+
+### Het gereedschap (`walktool.ts`, `carefx.ts`)
+
+- **Bezem:** een steel met een lusje, een rood blok met ronde hoeken, en haren die meebuigen met de haal: de punten blijven achter bij het blok (een scheve matrix op de haren, er verandert geen vorm).
+- **Prikker:** het afval bungelt aan de punt en verdwijnt in een groene vuilniszak die aan je zij omhoogkomt.
+- **Voeremmer:** dezelfde ronde emmer als aan het aquarium. Hij staat op je open hand. Eerst lag je hand over de rand, maar dan hing je arm bij het kantelen precies voor het voer dat eruit valt; nu komt je hand bij het kantelen rechts tegen de bodem te liggen.
+- **Tuinslang:** een spuitpistool met een hendel. De druppels zijn nu één tekenopdracht en worden hergebruikt (eerder kwam er per druppel een nieuw ding bij); elke druppel rekt uit langs zijn vaart, zodat het één straal lijkt. Waar het water uit je hand neerkomt hangt nevel, en na een tel spuiten staat er een regenboogje boven het dier.
+- **Bukken:** bij vegen, prikken en voeren zakken je ogen een stukje en buig je naar voren (`eyeDip` en `eyeLean` in `view.ts`).
+
+### Wat je ziet gebeuren (`walkfx.ts`)
+
+- **De fontein:** een gouden muntje tolt met een boog uit je hand in het water, tussen jou en het midden, met een plons en drie kringen die uitlopen.
+- **Bloemen:** je buigt voorover, en er dwarrelen vlinders met klappende vleugels en bloemblaadjes op.
+- **De prullenbak:** wat je vasthoudt vliegt tollend in de bak, en de bak veert ervan.
+- **Het bankje:** je eigen benen in beeld, met voeten die om en om wiebelen; je leunt een beetje achterover.
+- **De wc:** in plaats van een zwart beeld een houten deur met een hartje die voor je dichtzwaait en weer opengaat, met een lampje binnen. Het is een plaatje over het beeld heen: de wc heeft geen vaste deur, je gaat naar binnen aan de kant waar je staat.
+- **Poorten:** het deurtje van een poort is een eigen onderdeel geworden (`GATE_DOOR_GEO`) en zwaait van je af open als je er vlak voor staat. Het valt dicht als je erdoor bent.
+- **Dieren:** je glijdt zacht om een dier heen in plaats van erdoorheen (`stepAside` in `walk.ts`, vier tests). Een hek houdt je daarbij gewoon tegen.
+- **Verstoppertje:** het donkere vlak daarvoor werd pas gemaakt als je een keer naar de wc was geweest; het is er nu altijd.
+
+- **Nagekeken in de browser:** de bezem (alle fasen, de haren die buigen, de rusthouding met twee handen), de prikker met de zak, de emmer bij een voerbak, de tuinslang met nevel en regenboogje bij het varken; een echte tik op een poepje (de bezem komt, veegt en het poepje is weg); een ijsje, een beker, een ballon en friet in je hand, en een hap nemen; het muntje, de plons en de kringen; ruiken aan de bloemen; iets in de prullenbak gooien; op het bankje zitten; de deur van de wc dicht en open; een poort van voren (op een liggende en op een staande rand) en weer dicht.
+- **Niet nagekeken:** het geluid; een echte tablet; om een dier heen glijden is alleen met de tests gecontroleerd en niet met de hand gelopen (het venster waarin getest is, loopt niet op echte tijd); en je eigen hand die omhoogkomt bij een high five van een gast is niet gemaakt.
+
+## Een harde scheet op de wc (30 november 2026)
+
+Een wens van Max: ga je in de loopstand naar de wc, dan laat je voor het doortrekken een harde scheet.
+
+- **Het geluid:** `toilet.fart` in `tools/voice/sounds.json`: drie opnames met elk een eigen omschrijving (een lange lage, een die hoog begint en zakt, en een die pruttelt), gemaakt met `node tools/voice/build.mjs sfx --only toilet.fart`. Hij klinkt ruim twee keer zo hard als de andere geluiden op de wc (`volume: 1.4`). De opnames worden bij het binnenlopen alvast opgehaald (`preload()` in `audio.ts`), zodat de scheet ook op een trage verbinding op tijd komt.
+- **Het beeld** (`toiletToot()` in `game.ts`, `.wd-toot` in `style.css`): je veert op van de klap, de deur rammelt en bolt in zijn scharnieren, het lampje zwaait en flakkert, er walmen zeven groene wolkjes van onderen omhoog en er plopt een woord in beeld ('Prrrt!'). Alles loopt op dezelfde klok als de deur, dus het klopt ook als het beeld hapert. Wie op zijn apparaat om weinig beweging vraagt, krijgt alleen de wolkjes en het woord.
+- **De volgorde** staat nu op één plek (`TOILET` in `game.ts`): de deur dicht, plassen, de scheet na 2,6 tellen, doortrekken na 4 tellen, de deur open, en na 5,6 tellen sta je weer buiten. Het bezoek duurt daardoor anderhalve tel langer dan eerst.
+- **Nagekeken in de browser:** het hele bezoek stap voor stap, met schermafdrukken van het begin, het midden en het eind van de scheet en van de deur die weer opengaat. Ook gemeten welke opnames wanneer en hoe hard beginnen: de scheet na 2,63 tellen op volume 0,56, het doortrekken na 4,03 tellen op 0,24. De drie opnames zijn doorgemeten: alle drie op volle sterkte, laag (het meeste geluid zit onder de 600 Hz, de toon schommelt tussen 50 en 170 Hz) en ruim een tel lang.
+- **Niet nagekeken:** er is niet naar geluisterd. Bevalt een opname niet, verander dan zijn omschrijving in `sounds.json` en draai het gereedschap opnieuw: alleen die opname wordt dan opnieuw gemaakt.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
@@ -805,7 +1437,7 @@ De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer 
 
 - Dier toevoegen of aanpassen: `tools/animals/packs/*.py`, exporteren met Blender, daarna `node tools/animals/optimize.mjs`.
 - Level, prijs of wens aanpassen: `games/zoo/src/data.ts`. Tekst: `games/zoo/src/nl.json` en `en.json`, daarna het stemmenscript.
-- Proefspeler: `tools/playtest/autoplay.js` speelt alle levels achter elkaar en meet de tijd per level.
+- Proefspeler: `tools/playtest/autoplay.js` speelt alle levels achter elkaar en meet de tijd per level. Zonder venster: `node tools/playtest/speel.mjs 50` (snel) of `node tools/playtest/speel.mjs 50 8` (als een kind). Iets nalopen of een foto maken zonder venster: `tools/playtest/kijk.mjs`.
 
 ## Nog te beslissen
 

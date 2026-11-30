@@ -56,6 +56,9 @@ button { font: inherit; color: inherit; }
 /* net vrijgespeeld: een sterretje linksboven */
 .tool .new { position: absolute; left: -7px; top: -9px; animation: needy 1.4s ease-in-out infinite; pointer-events: none; }
 .tool .new .ic { font-size: 24px; width: 24px; height: 24px; }
+/* een dier in je park vraagt om dit speelgoed of deze natuur: een hartje linksonder op de knop */
+.tool .want { position: absolute; left: -5px; bottom: 16px; pointer-events: none; animation: needy 1.8s ease-in-out infinite; }
+.tool .want .ic { font-size: 20px; width: 20px; height: 20px; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.25)); }
 .tool.on { background: var(--sun); box-shadow: 0 5px 0 var(--sun-shade); }
 /* de rij staat nog open, maar het handje is aan: de laatste keuze is alleen omlijnd */
 .tool.open, .tool.last { outline: 3px solid var(--sun); outline-offset: -3px; }
@@ -104,25 +107,27 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 #options .row .sep { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: min(64px, 12vw); height: min(70px, 13vw); border-radius: 18px; background: rgba(255, 255, 255, 0.55); color: var(--ink); }
 #options .row .sep .ic { font-size: min(34px, 6.4vw); }
 #options .row .sep b { font-size: clamp(7px, 1.4vw, 10px); font-weight: 800; text-align: center; line-height: 1.05; }
-/* een lange rij (alle winkels): iets smallere knoppen, zodat alles op een tablet in beeld past */
-#options .row:has(.tool:nth-child(12)) .tool { width: min(64px, 7.2vw); }
-#options .row:has(.tool:nth-child(12)) .tool b { font-size: clamp(7px, 1.5vw, 11px); }
+/* een lange rij (veel speelgoed, alle winkels): in twee rijen onder elkaar, de eerste helft boven (zie setTools).
+   Past ook dat niet, dan schuif je het geheel opzij. */
+#options .row.two { display: grid; grid-template-columns: repeat(var(--cols), max-content); grid-auto-flow: row; gap: 10px min(10px, 1vw); justify-content: safe center; }
 
 /* de knoppen rechtsboven, in één rij van rechts naar links: huis, geluid, rondlopen, draaien, draaien. Iets kleiner
    dan de knoppen onderin (--hb). Daaronder de kas: sterren, munten, klok, gasten, seizoen en weer. */
 #ui { --hb: min(58px, 11vw); }
-#home, #sound, #turnR, #walk, #turnL { width: var(--hb); height: var(--hb); border-radius: 16px; }
-#home .ic, #sound .ic, #turnR .ic, #walk .ic, #turnL .ic { font-size: calc(var(--hb) * 0.48); }
+#home, #sound, #inbox, #turnR, #walk, #turnL { width: var(--hb); height: var(--hb); border-radius: 16px; }
+#home .ic, #sound .ic, #inbox .ic, #turnR .ic, #walk .ic, #turnL .ic { font-size: calc(var(--hb) * 0.48); }
 #home { position: absolute; top: 12px; right: 12px; }
 #sound { position: absolute; top: 12px; right: calc(12px + 1 * (var(--hb) + 8px)); }
+/* de meldingen terugzien: naast het geluid, met een rood tellertje voor wat er nieuw is */
+#inbox { position: absolute; top: 12px; right: calc(12px + 2 * (var(--hb) + 8px)); }
 /* het beeld draaien: twee pijlen naast elkaar, links van de knop voor rondlopen; de linker pijl is gespiegeld */
-#turnR { position: absolute; top: 12px; right: calc(12px + 3 * (var(--hb) + 8px)); }
-#walk { position: absolute; top: 12px; right: calc(12px + 2 * (var(--hb) + 8px)); z-index: 2; }
-#turnL { position: absolute; top: 12px; right: calc(12px + 4 * (var(--hb) + 8px)); }
+#turnR { position: absolute; top: 12px; right: calc(12px + 4 * (var(--hb) + 8px)); }
+#walk { position: absolute; top: 12px; right: calc(12px + 3 * (var(--hb) + 8px)); z-index: 2; }
+#turnL { position: absolute; top: 12px; right: calc(12px + 5 * (var(--hb) + 8px)); }
 /* zolang rondlopen er nog niet is, schuiven de pijlen een plekje op */
 @media (min-width: 621px) {
-  #ui:has(#walk[hidden]) #turnR { right: calc(12px + 2 * (var(--hb) + 8px)); }
-  #ui:has(#walk[hidden]) #turnL { right: calc(12px + 3 * (var(--hb) + 8px)); }
+  #ui:has(#walk[hidden]) #turnR { right: calc(12px + 3 * (var(--hb) + 8px)); }
+  #ui:has(#walk[hidden]) #turnL { right: calc(12px + 4 * (var(--hb) + 8px)); }
 }
 #turnL .ic { transform: scaleX(-1); }
 #walk[hidden] { display: none; }
@@ -152,6 +157,34 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 #walktag .sub .ic { font-size: 22px; }
 #walktag .sub i { font-style: normal; }
 #walktag::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: #fff; }
+/* de wc in de loopstand: een houten deur met een hartje zwaait voor je dicht (je staat binnen) en gaat daarna weer open */
+#walkdoor { position: fixed; inset: 0; z-index: 5; pointer-events: none; perspective: 1100px; overflow: hidden; --shut: 0; }
+.wd-leaf {
+  position: absolute; inset: -3% -3% -3% 0; transform-origin: 0 50%; transform: rotateY(calc((1 - var(--shut)) * -100deg)); backface-visibility: hidden;
+  background: repeating-linear-gradient(90deg, #96642f 0 calc(20% - 5px), #6f4622 calc(20% - 5px) 20%);
+  box-shadow: inset 0 0 0 16px #5d3a1a, inset 0 0 140px rgba(0, 0, 0, 0.5);
+}
+/* het hartje: een kijkgaatje waar het licht van buiten doorheen valt */
+.wd-heart {
+  position: absolute; left: 50%; top: 24%; width: min(22vw, 150px); aspect-ratio: 1; transform: translate(-50%, -50%); filter: drop-shadow(0 0 22px rgba(255, 226, 150, 0.9));
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 41 C6 28 6 11 16 9 C21 8 24 12 24 15 C24 12 27 8 32 9 C42 11 42 28 24 41Z' fill='%23fff1c2' stroke='%235d3a1a' stroke-width='2.5'/%3E%3C/svg%3E");
+}
+.wd-knob { position: absolute; right: 10%; top: 54%; width: 38px; height: 38px; border-radius: 50%; background: #e5b520; box-shadow: 0 5px 0 #a8791e, inset 0 -6px 0 rgba(0, 0, 0, 0.12); }
+/* binnen is het schemerig, met een lampje boven je */
+.wd-glow {
+  position: absolute; inset: 0; opacity: calc((var(--shut) - 0.75) * 4);
+  background: radial-gradient(circle at calc(50% + var(--sway, 0) * 1%) -6%, rgba(255, 220, 130, 0.6) 0, rgba(255, 190, 90, 0.2) 30%, transparent 58%), rgba(24, 14, 6, 0.45);
+}
+/* de scheet op de wc: groene wolkjes die van onderen opwalmen, met een woord erbij (waar ze staan, zegt `toiletToot()` in game.ts) */
+.wd-toot { position: absolute; inset: 0; }
+.wd-toot i {
+  position: absolute; left: 50%; bottom: -9vmin; aspect-ratio: 5 / 4; opacity: 0; will-change: transform, opacity;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 80'%3E%3Cg fill='%239dbb3c'%3E%3Ccircle cx='28' cy='46' r='22'/%3E%3Ccircle cx='50' cy='32' r='26'/%3E%3Ccircle cx='74' cy='46' r='21'/%3E%3Ccircle cx='42' cy='56' r='19'/%3E%3Ccircle cx='62' cy='57' r='18'/%3E%3C/g%3E%3Cg fill='%23cfe272'%3E%3Ccircle cx='28' cy='46' r='19'/%3E%3Ccircle cx='50' cy='32' r='23'/%3E%3Ccircle cx='74' cy='46' r='18'/%3E%3Ccircle cx='42' cy='56' r='16'/%3E%3Ccircle cx='62' cy='57' r='15'/%3E%3C/g%3E%3Cg fill='%23e8f3a6'%3E%3Ccircle cx='44' cy='24' r='9'/%3E%3Ccircle cx='24' cy='40' r='6'/%3E%3C/g%3E%3C/svg%3E");
+}
+.wd-toot b {
+  position: absolute; left: 50%; top: 58%; opacity: 0; white-space: nowrap; font-size: min(17vw, 26vh); font-weight: 900; font-style: italic; letter-spacing: 0.02em; color: #f3fbb5;
+  text-shadow: 0.05em 0 0 #4e6a16, -0.05em 0 0 #4e6a16, 0 0.05em 0 #4e6a16, 0 -0.05em 0 #4e6a16, 0.035em 0.035em 0 #4e6a16, -0.035em 0.035em 0 #4e6a16, 0.035em -0.035em 0 #4e6a16, -0.035em -0.035em 0 #4e6a16, 0 0.12em 0 rgba(0, 0, 0, 0.25);
+}
 /* de grote ronde knop op een tablet, linksonder: duw de knop de kant op waar je heen wilt */
 #walkpad { position: absolute; left: 24px; bottom: 24px; width: 150px; height: 150px; border-radius: 50%; pointer-events: auto; touch-action: none;
   background: rgba(255, 255, 255, 0.35); border: 4px solid rgba(255, 255, 255, 0.8); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12); }
@@ -169,6 +202,14 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 /* op een tablet: een knop om te happen of te drinken, rechts boven de knop om terug te gaan */
 #walkuse { position: absolute; right: 20px; bottom: calc(44px + min(84px, 20vw)); width: min(84px, 18vw); height: min(84px, 18vw); border-radius: 50%; }
 #walkuse .ic { font-size: min(52px, 11vw); }
+/* je zit ergens in (de tribune, een attractie): een knop onderin om weer uit te stappen */
+#walkout { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(84px, 18vw); height: min(84px, 18vw); border-radius: 50%; pointer-events: auto; }
+#walkout .ic { font-size: min(52px, 11vw); }
+#walkout[hidden] { display: none; }
+/* op een smal scherm staat hij boven de grote ronde knop, anders zitten ze elkaar in de weg */
+@media (max-width: 620px) {
+  #walkout { bottom: 190px; }
+}
 /* de rand van je hoed, bovenin beeld */
 #walkbrim { position: absolute; left: -12%; right: -12%; top: -10vh; height: 17vh; border-radius: 0 0 50% 50%; pointer-events: none;
   background: var(--brim, #e0584f); box-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.16), 0 6px 14px rgba(0, 0, 0, 0.12); }
@@ -194,6 +235,13 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 #pick[hidden] { display: none; }
 #pick .tool .mark { position: absolute; right: 1px; top: 1px; width: 24px; height: 24px; font-size: 24px; background: #fff; border-radius: 8px; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15); }
 #spin { position: fixed; left: 0; top: 0; z-index: 3; background: var(--sun); box-shadow: 0 5px 0 var(--sun-shade); }
+/* het strookje boven het gekozen speelgoed: de dieren uit je park die het leuk vinden, met een hartje bij wie het het liefst heeft */
+#fans { position: fixed; left: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: #fff; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.15); font-size: 30px; pointer-events: none; }
+#fans[hidden] { display: none; }
+#fans > .ic { font-size: 24px; }
+#fans .fan { position: relative; display: flex; }
+#fans .fan .ic.fav { position: absolute; right: -5px; top: -5px; font-size: 14px; }
+#ui.walking #fans { display: none !important; }
 #spin .ic { rotate: calc(var(--q, 0) * 90deg); transition: rotate 0.18s ease-out; }
 /* (de knop staat in de rij zelf, dus er hoeft geen pijltje naar beneden meer aan) */
 /* rechtsboven, onder de knoppen: sterren en munten, klok en gasten, seizoen en weer */
@@ -246,10 +294,13 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 .goal .count { font-weight: 800; font-size: 16px; min-width: 34px; text-align: right; }
 .goal.done .count { color: #3f9a25; }
 .ic.badge { position: absolute; right: -7px; bottom: -4px; font-size: 0.55em; }
+/* een plaatje over een ander plaatje heen: de moddervlekken en vliegjes op de kop van een vies dier */
+.stack { position: relative; display: flex; flex: none; z-index: 1; }
+.stack .ic.over { position: absolute; left: -8%; top: -8%; width: 116%; height: 116%; z-index: 2; pointer-events: none; }
 
 #bubbles { position: absolute; inset: 0; overflow: hidden; z-index: 0; }
 /* de knoppen en balken liggen altijd boven de wolkjes en hartjes uit het park, nooit eronder */
-#goals, #home, #sound, #turnL, #turnR, #wallet, #needs { z-index: 2; }
+#goals, #home, #sound, #inbox, #turnL, #turnR, #wallet, #needs { z-index: 2; }
 #menu, #speechbar, #bottom { z-index: 3; }
 /* het wijzende handje ligt daar weer boven, en een kaart (uitleg, dierenarts) boven alles */
 #pointer { z-index: 4; }
@@ -282,6 +333,10 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 /* een rond bordje met een plaatje: vieze stal, jarig, kind kwijt */
 .bubble.badge { align-items: center; justify-content: center; gap: 2px; min-width: 40px; padding: 7px; border-radius: 999px; }
 .bubble.badge.tap { pointer-events: auto; cursor: pointer; }
+/* de smiley boven een dier terwijl je met speelgoed of natuur boven zijn verblijf hangt */
+.bubble.badge.face { min-width: 0; padding: 3px; font-size: 30px; background: none; box-shadow: none; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.2)); animation: facein 0.18s ease-out; }
+.bubble.badge.face::after { display: none; }
+@keyframes facein { from { scale: 0.3; } to { scale: 1; } }
 /* de gong van het avondfeest: een geel bordje dat zachtjes klopt, zodat je erop tikt */
 .bubble.badge.gong, .bubble.badge.gong::after { background: #ffe58a; }
 .bubble.badge.gong { animation: gong 1.1s ease-in-out infinite; }
@@ -334,6 +389,32 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
   font-size: 16px; font-weight: 800; background: #fff; border-radius: 12px; padding: 3px 10px; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.15);
 }
 .float.coin { font-size: 30px; }
+/* het praatwolkje van een gast die kletst (loopstand): een plaatje van waar hij het over heeft, met het zinnetje eronder */
+.float.talk {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 16px; font-weight: 800; background: #fff;
+  border-radius: 20px; padding: 9px 14px 8px; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15); transform-origin: 50% 100%;
+  transform: translate(-50%, -100%); animation: talk-pop 2.6s ease-out forwards; z-index: 2;
+}
+.float.talk .ic { font-size: 58px; animation: talk-pic 0.65s ease-in-out 0.25s 3; }
+.float.talk::after {
+  content: ''; position: absolute; left: 50%; bottom: -8px; width: 18px; height: 18px; margin-left: -9px; background: #fff;
+  border-radius: 0 0 5px 0; transform: rotate(45deg); box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.12);
+}
+/* zolang het praatwolkje er staat, is het naamkaartje van de loopstand even weg: ze staan op dezelfde plek */
+#ui:has(.float.talk) #walktag { opacity: 0; }
+@keyframes talk-pop {
+  0% { opacity: 0; transform: translate(-50%, -100%) scale(0.2); }
+  7% { opacity: 1; transform: translate(-50%, -100%) scale(1.12); }
+  12% { transform: translate(-50%, -100%) scale(0.96); }
+  17% { transform: translate(-50%, -100%) scale(1); }
+  86% { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -112%) scale(0.85); }
+}
+@keyframes talk-pic {
+  0%, 100% { transform: rotate(0) scale(1); }
+  30% { transform: rotate(-7deg) scale(1.08); }
+  70% { transform: rotate(7deg) scale(1.08); }
+}
 .float.word.boy { background: var(--boy); color: #fff; }
 .float.word.girl { background: var(--girl); color: #fff; }
 @keyframes rise {
@@ -361,6 +442,12 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 /* in het menu van het dier: grote plaatjes met een staand balkje ernaast, hoe voller hoe beter het gaat */
 #menu .needs { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: min(38px, 8vw); }
 #menu .needs .wish { padding: 4px 13px 4px 5px; border-radius: 12px; }
+/* onder de wensen van een dier: al het speelgoed dat die soort leuk vindt, met een vinkje bij wat er al staat */
+#menu .likes { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px; font-size: min(26px, 6vw); margin-top: 2px; }
+#menu .likes > .ic.lead { font-size: 0.8em; margin-right: 2px; }
+#menu .likes .like { position: relative; display: flex; padding: 3px; border-radius: 9px; background: #f1ede4; opacity: 0.75; }
+#menu .likes .like.got { background: #e2f4d8; opacity: 1; }
+#menu .likes .like .ic.tick { position: absolute; right: -4px; bottom: -4px; font-size: 13px; }
 /* de weetjes van een gast: korte regels onder zijn wensen; wat er nu speelt heeft een plaatje, de rest een stip */
 #menu .facts { flex-basis: 100%; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 13px; font-weight: 700; line-height: 1.25; color: #5a4636; }
 #menu .facts .fact { display: flex; align-items: center; gap: 4px; text-align: center; }
@@ -400,7 +487,7 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 
 /* ---------- praatvenster ---------- */
 /* Bovenin tussen de doelen en de huisknop; op een smal scherm even over de doelen heen. */
-#speechbar { position: absolute; top: 12px; left: 250px; right: calc(20px + 5 * (var(--hb) + 8px)); display: flex; justify-content: center; z-index: 2; }
+#speechbar { position: absolute; top: 12px; left: 250px; right: calc(20px + 6 * (var(--hb) + 8px)); display: flex; justify-content: center; z-index: 2; }
 @media (max-width: 900px) { #speechbar { left: 12px; right: 12px; } }
 #speech {
   display: flex; align-items: center; gap: 12px; text-align: left; border: 0; cursor: pointer; background: #fff;
@@ -499,61 +586,6 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
   58%, 100% { transform: scale(1.4); opacity: 0; }
 }
 
-/* ---------- dierenarts ---------- */
-.card.vet { gap: 14px; padding: 24px min(36px, 4vw); max-width: 96vw; }
-.patient {
-  position: relative; width: min(190px, 44vw, 34vh); height: min(190px, 44vw, 34vh); border-radius: 50%; background: #e3eef6;
-  display: grid; place-items: center; transition: background 0.4s;
-}
-/* ziek: wat grijs en scheef; bij elke stap komt er kleur terug (--sick loopt van 1 naar 0) */
-.patient .pic {
-  --sick: 1; display: block; font-size: min(130px, 30vw, 23vh);
-  filter: grayscale(calc(var(--sick) * 0.75)) brightness(calc(1 - var(--sick) * 0.06)); transition: filter 0.4s;
-}
-.patient.sick .pic { animation: sickly 2.8s ease-in-out infinite; }
-@keyframes sickly {
-  0%, 100% { transform: rotate(-9deg) translateY(4px); }
-  50% { transform: rotate(-5deg) translateY(8px); }
-}
-.patient.well { background: #fff1b8; }
-.patient.well .pic { filter: none; animation: cheer 0.35s ease-in-out infinite alternate; }
-@keyframes cheer {
-  from { transform: translateY(5px) scale(1.04, 0.95); }
-  to { transform: translateY(-16px) scale(1.08); }
-}
-/* het ding van de knop vliegt naar het dier; hartjes en sterretjes spatten eruit */
-.patient .fly, .patient .spark { position: absolute; left: 50%; top: 50%; pointer-events: none; font-style: normal; }
-.patient .fly { font-size: 56px; margin: -28px 0 0 -28px; animation: vetfly 0.55s ease-in-out forwards; }
-.patient .spark { font-size: 30px; margin: -15px 0 0 -15px; opacity: 0; animation: vetspark 0.85s ease-out var(--d, 0s) forwards; }
-@keyframes vetfly {
-  from { transform: translate(var(--dx), var(--dy)) scale(1) rotate(0deg); opacity: 1; }
-  60% { transform: translate(0, 0) scale(1.25) rotate(-14deg); opacity: 1; }
-  80% { transform: translate(0, 0) scale(1.1) rotate(10deg); opacity: 1; }
-  to { transform: translate(0, 0) scale(0.6) rotate(0deg); opacity: 0; }
-}
-@keyframes vetspark {
-  0% { transform: translate(0, 0) scale(0.3); opacity: 0; }
-  25% { opacity: 1; }
-  100% { transform: translate(var(--x), var(--y)) scale(1.1); opacity: 0; }
-}
-.card.vet .steps { display: flex; justify-content: center; gap: min(18px, 3vw); }
-/* grote ronde knoppen; alleen de stap die aan de beurt is licht op */
-.tool.vetstep {
-  width: min(104px, 24vw); height: min(104px, 24vw); border-radius: 50%; opacity: 0.45; filter: grayscale(0.6);
-  transition: opacity 0.25s, filter 0.25s;
-}
-.tool.vetstep .ic { font-size: min(52px, 12vw); }
-.tool.vetstep.now { opacity: 1; filter: none; background: var(--sun); box-shadow: 0 5px 0 var(--sun-shade); animation: vetnow 1.4s ease-in-out infinite; }
-@keyframes vetnow {
-  0%, 100% { transform: scale(1); box-shadow: 0 5px 0 var(--sun-shade), 0 0 0 0 rgba(255, 190, 40, 0.9); }
-  50% { transform: scale(1.07); box-shadow: 0 5px 0 var(--sun-shade), 0 0 0 12px rgba(255, 190, 40, 0); }
-}
-.tool.vetstep.done { opacity: 1; filter: none; background: #e2f4d8; box-shadow: 0 5px 0 #a9d48f; }
-.tool.vetstep .tick { position: absolute; right: -4px; top: -4px; display: none; }
-.tool.vetstep .tick .ic { font-size: 34px; }
-.tool.vetstep.done .tick { display: block; animation: pop 0.3s ease-out; }
-.tool.vetstep.no { animation: shake 0.3s ease-in-out; }
-
 /* ---------- gastenboek ---------- */
 /* het overzicht van je park (tik op de poort): hoe het gaat, en grote knoppen zoals de optocht */
 .card.park { gap: 14px; padding: 20px min(28px, 4vw); max-width: 96vw; }
@@ -585,6 +617,10 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 .card.park .brow b { min-width: 22px; text-align: right; }
 .card.park .brow .price { display: flex; align-items: center; gap: 1px; font-size: 12px; opacity: 0.75; }
 .card.park .brow .price .ic { font-size: 16px; }
+.card.park .brow .tag { flex: none; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 9px; color: #fff; white-space: nowrap; }
+.card.park .brow .tag.build { background: #f08a24; }
+.card.park .brow .tag.sell { background: #4a90e2; }
+.card.park .brow .tag.busy { background: #e0584f; }
 .card.park .panel .none { font-size: 14px; opacity: 0.55; padding: 10px 0; text-align: center; }
 .card.park .act.on { background: #ffe9a8; animation: drum-beat 0.5s ease-in-out infinite; }
 @keyframes drum-beat { 50% { transform: scale(1.06) rotate(-3deg); } }
@@ -643,10 +679,6 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 @media (prefers-reduced-motion: reduce) {
   #pointer { transition: none; }
   #pointer .arm .ic, #pointer .ring { animation-duration: 5s; }
-  .tool.vetstep.now { animation-duration: 2.8s; }
-  .patient.sick .pic { animation: none; transform: rotate(-8deg); }
-  .patient.well .pic { animation-duration: 0.9s; }
-  .patient .fly { animation-duration: 0.7s; }
   .card.book .note { animation: none; }
   .card.fact .reward .pic, .card.fact .deco { animation-duration: 6s; }
   .bubble.star, .bubble.sad::before { animation-duration: 6s; }
@@ -782,3 +814,35 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 .gallery .cell { background: #fff; border-radius: 14px; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; }
 .gallery .cell svg { width: 84px; height: 84px; }
 .gallery .cell .ic { font-size: 48px; width: 48px; height: 48px; }
+
+/* ---------- meldingen terugzien ---------- */
+#inbox .count {
+  position: absolute; top: -7px; right: -7px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; font-style: normal;
+  background: #e0584f; color: #fff; font: 800 12px/22px system-ui, sans-serif; text-align: center; box-shadow: 0 2px 0 #a83a33;
+}
+#inboxpanel {
+  position: absolute; top: calc(20px + var(--hb)); right: 12px; width: min(400px, calc(100vw - 24px)); max-height: min(62vh, 560px);
+  display: flex; flex-direction: column; background: #fff; border-radius: 22px; z-index: 4; pointer-events: auto;
+  box-shadow: 0 5px 0 var(--shade), 0 12px 30px rgba(0, 0, 0, 0.2); animation: pop 0.2s ease-out; overflow: hidden;
+}
+#inboxpanel .head { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 6px 18px; }
+#inboxpanel .head b { font-size: 18px; font-weight: 800; }
+#inboxpanel .shut { width: 38px; height: 38px; border: 0; border-radius: 50%; background: #f1ece2; color: #8a7a66; cursor: pointer; display: grid; place-items: center; }
+#inboxpanel .shut svg { width: 16px; height: 16px; }
+#inboxpanel .list { overflow-y: auto; padding: 4px 10px 12px; display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
+#inboxpanel .empty { margin: 8px 8px 14px; font-weight: 700; opacity: 0.6; }
+#inboxpanel .msg {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; cursor: pointer; padding: 6px 10px 6px 6px;
+  border-radius: 16px; background: #f7f4ee; box-shadow: 0 3px 0 #e4ddd0; flex: none;
+}
+#inboxpanel .msg:active { transform: translateY(2px); box-shadow: 0 1px 0 #e4ddd0; }
+#inboxpanel .msg[data-mood='worried'] { background: #fff4e0; box-shadow: 0 3px 0 #f1c27a; }
+#inboxpanel .msg[data-mood='urgent'] { background: #fde8e6; box-shadow: 0 3px 0 #e0584f; }
+#inboxpanel .portrait { width: 48px; height: 48px; flex: none; }
+#inboxpanel .portrait svg { width: 100%; height: 100%; display: block; }
+#inboxpanel .words { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+#inboxpanel .name { font-size: 11px; font-weight: 800; opacity: 0.65; display: flex; justify-content: space-between; gap: 8px; }
+#inboxpanel .name i { font-style: normal; font-weight: 700; }
+#inboxpanel .text { font-size: 15px; font-weight: 700; line-height: 1.25; }
+#inboxpanel .goto { flex: none; display: flex; font-size: 28px; }
+#ui.walking #inboxpanel { display: none !important; }

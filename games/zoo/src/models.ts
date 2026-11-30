@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { ICON_IDS, icon, type IconId } from './icons';
+import { measureRig } from './rig';
 import { modelFoot, shadeModel } from './shade';
 
 /** Maten van een model in model-eenheden (zie tools/animals). */
@@ -53,6 +54,9 @@ export function loadModel(key: string): Promise<void> {
           o.frustumCulled = false;
         }
       });
+      // de snuit, de oogleden en de vacht, voor de eigen bewegingen boven op de clips (zie rig.ts); vóór de schaduw,
+      // zodat de kleur van de vacht de echte kleur is
+      gltf.scene.userData.rig = measureRig(gltf.scene, gltf.animations);
       // een beetje schaduw in de kleuren (buik en poten donkerder), één keer per model: alle kopieën delen de vorm
       shadeModel(gltf.scene);
       // hoe het dier op de grond staat, voor het schaduwvlekje eronder (een kopie neemt userData mee)

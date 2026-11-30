@@ -170,6 +170,10 @@ const ICONS = {
   smile_good: face(GREEN, 'M14 28 Q24 38 34 28'),
   smile_ok: face('#f5a623', 'M15 31 H33'),
   smile_bad: face(RED, 'M14 34 Q24 24 34 34'),
+  // het doet dit dier niets: een grijs gezichtje dat de andere kant op kijkt
+  smile_none:
+    `<circle cx="24" cy="24" r="20" fill="#b9c0c8" stroke="#fff" stroke-width="3"/><circle cx="19.5" cy="20" r="3" fill="${INK}"/><circle cx="33.5" cy="20" r="3" fill="${INK}"/>` +
+    `<path d="M18 31 H31" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>`,
   sparkle: `<path d="M24 3 Q26 20 45 24 Q26 28 24 45 Q22 28 3 24 Q22 20 24 3Z" fill="#fff" stroke="${SUN}" stroke-width="2.5"/>`,
   pet: `<g transform="translate(0 9) scale(.82)">${HAND}</g><g transform="translate(25 0) scale(.48)">${HEART}</g>`,
   feed: `<g transform="translate(9 -2) scale(.62)">${CARROT}</g><path d="M5 32 Q24 46 43 32 L43 38 Q24 52 5 38Z" fill="${SKIN}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`,
@@ -185,6 +189,70 @@ const ICONS = {
     '<circle cx="14" cy="24" r="3.2" fill="#fff" stroke="#e5b520" stroke-width="2"/><path d="M14 24 Q6 30 3 42" fill="none" stroke="#a8743f" stroke-width="2.5" stroke-linecap="round"/>' +
     `<path d="M22 19 H38 M22 25 H38 M22 31 H32" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`,
   // 'ga erheen': staat in een melding waar je op kunt tikken om te zien waar het over gaat
+  // de grote attracties van het eind
+  swinger:
+    '<path d="M24 12 V44" stroke="#2bb5a8" stroke-width="4" stroke-linecap="round"/><rect x="17" y="42" width="14" height="4" rx="2" fill="#c9453c"/>' +
+    '<path d="M6 14 L24 3 L42 14Z" fill="#e0584f"/><path d="M17 14 L24 3 L31 14Z" fill="#fff7e0"/><rect x="6" y="13" width="36" height="4" rx="2" fill="#ffd23f"/>' +
+    '<path d="M11 17 L5 32 M37 17 L43 32 M18 17 L15 35 M30 17 L33 35" stroke="#9aa0a6" stroke-width="1.6"/>' +
+    '<rect x="1" y="31" width="8" height="6" rx="1.5" fill="#4a90e2"/><rect x="39" y="31" width="8" height="6" rx="1.5" fill="#6cc04a"/><rect x="11.5" y="34" width="7" height="6" rx="1.5" fill="#f06aa6"/><rect x="29.5" y="34" width="7" height="6" rx="1.5" fill="#ffd23f"/>',
+  ship:
+    '<path d="M24 6 L8 45 M24 6 L40 45" stroke="#4a90e2" stroke-width="3.5" stroke-linecap="round"/>' +
+    '<g transform="rotate(-18 24 7)"><path d="M24 8 L14 30 M24 8 L34 30" stroke="#9aa0a6" stroke-width="2"/><path d="M6 28 H42 L37 39 H11Z" fill="#8f5632"/>' +
+    '<rect x="6" y="27" width="36" height="3.5" rx="1.75" fill="#ffd23f"/><path d="M41 28 l3 -8 l3 1 l-2 8z" fill="#3d8b5a"/><circle cx="16" cy="34" r="2.4" fill="#e0584f"/><circle cx="24" cy="34" r="2.4" fill="#4a90e2"/><circle cx="32" cy="34" r="2.4" fill="#6cc04a"/></g>' +
+    '<circle cx="24" cy="7" r="3.8" fill="#ffd23f"/>',
+  airballoon:
+    '<path d="M24 3 C11 3 6 13 6 19 C6 27 15 33 19 37 H29 C33 33 42 27 42 19 C42 13 37 3 24 3Z" fill="#e0584f"/>' +
+    '<path d="M24 3 C19 3 17 13 17 19 C17 27 20 33 21.5 37 H26.5 C28 33 31 27 31 19 C31 13 29 3 24 3Z" fill="#ffd23f"/>' +
+    '<path d="M13 8 C9 12 9 22 15 30 M35 8 C39 12 39 22 33 30" fill="none" stroke="#4a90e2" stroke-width="3.5" stroke-linecap="round"/>' +
+    '<path d="M19.5 37 L20.5 41 M28.5 37 L27.5 41" stroke="#8a857a" stroke-width="1.6"/><rect x="18.5" y="40" width="11" height="6.5" rx="1.5" fill="#c9944f"/><rect x="18" y="39.5" width="12" height="2.2" rx="1.1" fill="#a8743f"/>',
+  flume:
+    '<path d="M3 7 H15 L36 33 H46 V40 H30 L11 16 H3Z" fill="#a9743f"/><path d="M4 9.5 H14 L35 35.5 H45" fill="none" stroke="#6ec3e8" stroke-width="3.5"/>' +
+    '<g transform="rotate(51 23 20)"><rect x="14" y="16" width="18" height="8" rx="4" fill="#8a5a34"/><circle cx="19.5" cy="14.5" r="3.2" fill="#f4c9a0"/><circle cx="27" cy="14.5" r="3.2" fill="#f4c9a0"/></g>' +
+    '<path d="M35 34 q-3 -10 -9 -11 M40 34 q2 -9 6 -10 M37.5 33 v-12" fill="none" stroke="#d6f1ff" stroke-width="2.6" stroke-linecap="round"/>' +
+    '<rect x="2" y="40" width="44" height="5" rx="2.5" fill="#6ec3e8"/>',
+  coaster:
+    '<path d="M8 45 V31 M15 45 V15 M22 45 V10 M29 45 V20 M36 45 V35 M43 45 V30" stroke="#c9ced4" stroke-width="2.2"/>' +
+    '<path d="M2 41 C10 41 12 8 22 8 C32 8 30 35 38 35 C42 35 44 29 46 26" fill="none" stroke="#e0584f" stroke-width="3.6" stroke-linecap="round"/>' +
+    '<g transform="rotate(-60 13 23)"><rect x="5.5" y="16" width="15" height="8" rx="2.5" fill="#4a90e2"/><rect x="5.5" y="21.5" width="15" height="2.5" rx="1.2" fill="#ffd23f"/><circle cx="10" cy="14.5" r="3" fill="#f4c9a0"/><circle cx="16.5" cy="14.5" r="3" fill="#f4c9a0"/></g>',
+  // de suikerspin: een roze wolk op een stokje
+  candy:
+    '<path d="M24 30 L27 46" stroke="#e9d9b8" stroke-width="3.4" stroke-linecap="round"/>' +
+    '<circle cx="17" cy="17" r="10" fill="#f9a8c9"/><circle cx="31" cy="16" r="10" fill="#f9a8c9"/><circle cx="24" cy="24" r="10" fill="#f9a8c9"/><circle cx="24" cy="11" r="8.5" fill="#fcc4dc"/>' +
+    '<path d="M13 16 q5 -6 10 -1 M25 23 q5 -4 9 0 M19 27 q4 -3 7 0" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".85"/>',
+  floss_pink:
+    '<path d="M24 30 L27 46" stroke="#e9d9b8" stroke-width="3.4" stroke-linecap="round"/>' +
+    '<circle cx="17" cy="17" r="10" fill="#f9a8c9"/><circle cx="31" cy="16" r="10" fill="#f9a8c9"/><circle cx="24" cy="24" r="10" fill="#f9a8c9"/><circle cx="24" cy="11" r="8.5" fill="#fcc4dc"/>',
+  floss_blue:
+    '<path d="M24 30 L27 46" stroke="#e9d9b8" stroke-width="3.4" stroke-linecap="round"/>' +
+    '<circle cx="17" cy="17" r="10" fill="#9fd8f5"/><circle cx="31" cy="16" r="10" fill="#9fd8f5"/><circle cx="24" cy="24" r="10" fill="#9fd8f5"/><circle cx="24" cy="11" r="8.5" fill="#c9eafb"/>',
+  // de safaripoort: twee palen met een bord met strepen, twee deuren die openstaan en twee oranje zwaailichten
+  safarigate:
+    '<path d="M8 46 V10 M40 46 V10" stroke="#8a5a34" stroke-width="5" stroke-linecap="round"/><rect x="5" y="7" width="38" height="5" rx="2.5" fill="#6e4a2a"/>' +
+    '<rect x="14" y="13" width="20" height="9" rx="2" fill="#ffd23f"/><path d="M18 14.5 l3 6 M24 14.5 l3 6 M30 14.5 l2 4" stroke="#2c2f36" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<path d="M10 44 L20 40 V24 L10 28Z M38 44 L28 40 V24 L38 28Z" fill="#a8743f" stroke="#8a5a34" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<circle cx="8" cy="5" r="4" fill="#ff9a1f"/><circle cx="40" cy="5" r="4" fill="#ff9a1f"/><path d="M2 2 l-1 -1 M14 2 l1 -1 M34 2 l-1 -1 M46 2 l1 -1" stroke="#ffb347" stroke-width="1.6" stroke-linecap="round"/>',
+  // de safaritrein: een open jeep met een zonnedak
+  safari:
+    '<rect x="5" y="22" width="38" height="12" rx="3.5" fill="#7a9a4a"/><path d="M12 22 V12 M34 22 V12" stroke="#5a7a34" stroke-width="3" stroke-linecap="round"/><rect x="7" y="8.5" width="32" height="4.5" rx="2.2" fill="#e9d05a"/>' +
+    '<circle cx="19" cy="18" r="3.4" fill="#f4c9a0"/><circle cx="28" cy="18" r="3.4" fill="#f4c9a0"/><rect x="38" y="25" width="5" height="4" rx="1.5" fill="#ffd23f"/>' +
+    '<path d="M9 27 h7 M9 30.5 h5" stroke="#5a7a34" stroke-width="2" stroke-linecap="round"/>' +
+    '<circle cx="14" cy="36" r="6" fill="#3a2a1a"/><circle cx="14" cy="36" r="2.5" fill="#c9ced4"/><circle cx="34" cy="36" r="6" fill="#3a2a1a"/><circle cx="34" cy="36" r="2.5" fill="#c9ced4"/>',
+  // de tunnel van glas onder water: een boog met vissen eromheen
+  seatunnel:
+    '<path d="M3 45 V24 C3 10 13 3 24 3 C35 3 45 10 45 24 V45Z" fill="#6ec3e8"/><path d="M12 45 V27 C12 18 17 13 24 13 C31 13 36 18 36 27 V45Z" fill="#e3c08a"/>' +
+    '<path d="M12 45 V27 C12 18 17 13 24 13 C31 13 36 18 36 27 V45" fill="none" stroke="#eaf8ff" stroke-width="2.6"/>' +
+    '<path d="M32 9 q4 -3.5 8 0 q-4 3.5 -8 0z M40 9 l3 -2.5 v5z" fill="#f08a24"/><path d="M5 24 q3 -2.5 5.5 0 q-2.5 2.5 -5.5 0z M5 24 l-2 -2 v4z" fill="#ffd23f"/><path d="M38 30 q3 -2.5 5.5 0 q-2.5 2.5 -5.5 0z" fill="#f06aa6"/>' +
+    '<circle cx="24" cy="30" r="3.4" fill="#f4c9a0"/><rect x="21" y="34" width="6" height="9" rx="2" fill="#4a90e2"/>',
+  // vuurwerk: een pijl die uit elkaar spat
+  firework:
+    '<path d="M24 46 V32" stroke="#9aa0a6" stroke-width="2.5" stroke-linecap="round"/>' +
+    '<path d="M24 22 V5 M24 22 L36 10 M24 22 H42 M24 22 L36 34 M24 22 L12 34 M24 22 H6 M24 22 L12 10" stroke="#ffd23f" stroke-width="3" stroke-linecap="round"/>' +
+    '<circle cx="24" cy="4" r="2.6" fill="#e0584f"/><circle cx="37" cy="9" r="2.6" fill="#4a90e2"/><circle cx="43" cy="22" r="2.6" fill="#6cc04a"/><circle cx="37" cy="35" r="2.6" fill="#f06aa6"/>' +
+    '<circle cx="11" cy="35" r="2.6" fill="#4a90e2"/><circle cx="5" cy="22" r="2.6" fill="#e0584f"/><circle cx="11" cy="9" r="2.6" fill="#6cc04a"/><circle cx="24" cy="22" r="4" fill="#fff7e0"/>',
+  // het praatwolkje van de meldingen: daarin lees je terug wat de figuren eerder zeiden
+  inbox:
+    '<path d="M7 7 H41 Q45 7 45 11 V30 Q45 34 41 34 H21 L11 43 V34 H7 Q3 34 3 30 V11 Q3 7 7 7Z" fill="#fff" stroke="#4a90e2" stroke-width="3.5" stroke-linejoin="round"/>' +
+    '<path d="M11 16 H37 M11 25 H28" stroke="#4a90e2" stroke-width="4" stroke-linecap="round"/>',
   goto: '<circle cx="24" cy="24" r="13" fill="#fff" stroke="#4a90e2" stroke-width="5"/><circle cx="24" cy="24" r="5" fill="#4a90e2"/><path d="M24 2 V9 M24 39 V46 M2 24 H9 M39 24 H46" stroke="#4a90e2" stroke-width="5" stroke-linecap="round"/>',
   sleep: disc('#6f8fe0') + '<path d="M13 14 H23 L13 26 H23 M27 22 H35 L27 32 H35" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
   move:
@@ -331,6 +399,11 @@ const ICONS = {
     `<path d="M27 18 L17 23 M27 18 L36 13" stroke="${SKIN}" stroke-width="4.5" stroke-linecap="round"/>` +
     `<path d="M27.5 16 L25.5 29" stroke="#4a90e2" stroke-width="10" stroke-linecap="round"/>` +
     `<circle cx="28" cy="8.5" r="6.5" fill="${SKIN}" stroke="${INK}" stroke-width="1.5"/><path d="M21.5 7.5 Q28 -1 34.5 7.5 Q28 4.5 21.5 7.5Z" fill="#7a4a22"/><circle cx="30.5" cy="8.5" r="1.3" fill="${INK}"/>`,
+  // uitstappen (je zit ergens in, in de loopstand): een open deur met een dikke oranje pijl naar buiten
+  stepout:
+    '<rect x="4" y="5" width="24" height="39" rx="3" fill="#8a5a2e"/><rect x="8" y="9" width="16" height="35" fill="#fff3d1"/><circle cx="21" cy="27" r="1.8" fill="#8a5a2e"/>' +
+    '<path d="M17 26 H36" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M17 26 H36" stroke="#f08a24" stroke-width="7" stroke-linecap="round"/>' +
+    '<path d="M46 26 L33 14 V38Z" fill="#f08a24" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>',
   flyup:
     '<g transform="translate(2 17) scale(0.72)"><circle cx="13" cy="20" r="5" fill="#3d4f5a"/><circle cx="13" cy="20" r="1.8" fill="#b9c2c9"/><circle cx="24.5" cy="19" r="6" fill="#3d4f5a"/><circle cx="24.5" cy="19" r="2.1" fill="#b9c2c9"/>' +
     '<rect x="5" y="24" width="27" height="19" rx="4" fill="#6f7c87"/><rect x="5" y="24" width="27" height="6" rx="3" fill="#8b98a3"/><path d="M32 30 L44 24 V43 L32 37Z" fill="#5a6670"/><circle cx="11" cy="36" r="2.4" fill="#e0584f"/><rect x="17" y="34" width="10" height="4" rx="1.5" fill="#d6ecfb"/></g>' +
@@ -378,6 +451,30 @@ const ICONS = {
     `<path d="M24 44 q-6 -3 0 -6 q6 -3 0 -6 q-6 -3 0 -5" fill="none" stroke="#8a857a" stroke-width="3" stroke-linecap="round"/><ellipse cx="22" cy="20" rx="14" ry="8" fill="${RED}"/><circle cx="37" cy="13" r="7" fill="${RED}"/><path d="M43 13 l5 2 l-5 2Z" fill="${SUN}"/><circle cx="38.5" cy="11.5" r="1.5" fill="#fff"/><path d="M8 18 l-5 -6 l8 2Z" fill="${SUN}"/><path d="M26 10 v-6" stroke="#3d4f5a" stroke-width="3" stroke-linecap="round"/><rect x="18" y="42" width="12" height="4" rx="2" fill="#3d4f5a"/>`,
   trampoline:
     `<ellipse cx="24" cy="30" rx="21" ry="9" fill="#4a90e2"/><ellipse cx="24" cy="29" rx="16" ry="6" fill="#3d4f5a"/><path d="M8 34 V44 M40 34 V44 M24 39 V46" stroke="#8a857a" stroke-width="3.5" stroke-linecap="round"/><circle cx="24" cy="10" r="5" fill="${SUN}"/><path d="M17 19 q7 -4 14 0" fill="none" stroke="${SUN}" stroke-width="3" stroke-linecap="round"/>`,
+  // het klimkasteel: twee torentjes met een rood en een blauw dak, een brug ertussen en een gele glijbaan
+  climber:
+    `<path d="M4 44 V20 M14 44 V20 M30 44 V16 M42 44 V16" stroke="${WOOD_D}" stroke-width="3" stroke-linecap="round"/><path d="M3 22 H15 M29 18 H43" stroke="${WOOD}" stroke-width="4" stroke-linecap="round"/>` +
+    `<path d="M2 20 L9 9 L16 20Z" fill="${RED}"/><path d="M28 16 L36 4 L44 16Z" fill="#4a90e2"/><path d="M15 23 Q22 29 29 19" fill="none" stroke="#8a6a4a" stroke-width="3" stroke-linecap="round"/>` +
+    `<path d="M15 23 Q22 30 29 19 M17 25 V30 M22 27 V31 M27 23 V28" fill="none" stroke="#8a6a4a" stroke-width="1.6" stroke-linecap="round" opacity=".7"/><path d="M42 20 Q44 36 47 44" fill="none" stroke="${SUN}" stroke-width="5" stroke-linecap="round"/><path d="M6 44 l3 -10 M12 44 l-3 -10 M7 40 h4" stroke="${RED}" stroke-width="2" stroke-linecap="round"/>`,
+  // de grote speeltuin
+  sandbox:
+    `<path d="M4 30 H44 V42 H4Z" fill="${WOOD}"/><path d="M7 30 Q14 24 22 29 Q30 22 41 30Z" fill="#f0d9a0"/><path d="M28 30 V20 H36 V30" fill="#e9cf96"/><path d="M27 20 L32 13 L37 20Z" fill="${RED}"/><path d="M10 28 L14 18" stroke="#4a90e2" stroke-width="3" stroke-linecap="round"/><path d="M12 30 H20 L18 24 H14Z" fill="${RED}"/>`,
+  splash:
+    `<rect x="3" y="38" width="42" height="7" rx="2" fill="#9fd0e3"/><path d="M14 38 Q12 24 14 12 M24 38 Q26 20 24 6 M34 38 Q32 24 34 14" fill="none" stroke="#6ec3e8" stroke-width="4" stroke-linecap="round"/><circle cx="14" cy="10" r="3" fill="#6ec3e8"/><circle cx="24" cy="5" r="3" fill="#6ec3e8"/><circle cx="34" cy="12" r="3" fill="#6ec3e8"/><circle cx="8" cy="20" r="1.8" fill="#9fd0e3"/><circle cx="40" cy="22" r="1.8" fill="#9fd0e3"/>`,
+  zipline:
+    `<path d="M6 44 V8 M42 44 V18" stroke="${WOOD_D}" stroke-width="4" stroke-linecap="round"/><path d="M6 10 Q24 22 42 19" fill="none" stroke="#5b616a" stroke-width="2.5"/><path d="M27 17 V31" stroke="#5a4a3a" stroke-width="2"/><ellipse cx="27" cy="32" rx="6" ry="2.5" fill="${RED}"/><circle cx="27" cy="22" r="4" fill="${SUN}"/><path d="M2 44 H14 M34 44 H46" stroke="#4a90e2" stroke-width="4" stroke-linecap="round"/>`,
+  bouncy:
+    `<rect x="5" y="26" width="38" height="16" rx="5" fill="${RED}"/><rect x="9" y="24" width="30" height="6" rx="3" fill="${SUN}"/><rect x="4" y="12" width="9" height="28" rx="4" fill="#4a90e2"/><rect x="35" y="12" width="9" height="28" rx="4" fill="#4a90e2"/><path d="M3 13 L8.5 4 L14 13Z M34 13 L39.5 4 L45 13Z" fill="#f7f4ec"/><circle cx="24" cy="14" r="4" fill="${SUN}"/><path d="M18 21 q6 -4 12 0" fill="none" stroke="${SUN}" stroke-width="2.5" stroke-linecap="round"/>`,
+  pirate:
+    `<path d="M2 40 Q12 36 24 40 T46 40 V46 H2Z" fill="#6ec3e8"/><path d="M6 30 H42 L36 40 H11Z" fill="#7a4a2a"/><path d="M24 30 V4" stroke="#8a5a2c" stroke-width="3"/><path d="M25 8 Q38 14 25 26Z" fill="#f7f4ec"/><rect x="25" y="3" width="10" height="6" fill="#22201c"/><circle cx="30" cy="6" r="1.6" fill="#f7f4ec"/><circle cx="16" cy="34" r="2" fill="#f7f4ec"/><circle cx="28" cy="34" r="2" fill="#f7f4ec"/>`,
+  roundabout:
+    `<ellipse cx="24" cy="34" rx="20" ry="7" fill="#3d4f5a"/><path d="M4 32 A20 7 0 0 1 24 25 V32Z" fill="${SUN}"/><path d="M24 25 A20 7 0 0 1 44 32 H24Z" fill="#4a90e2"/><path d="M44 32 A20 7 0 0 1 24 39 V32Z" fill="#6cc04a"/><path d="M24 39 A20 7 0 0 1 4 32 H24Z" fill="#f06aa6"/><path d="M24 32 V12 M24 14 H13 V30 M24 14 H35 V30" fill="none" stroke="${RED}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+  nestswing:
+    `<path d="M5 44 L11 6 L17 44 M31 44 L37 6 L43 44" fill="none" stroke="#4a90e2" stroke-width="3.5" stroke-linejoin="round"/><path d="M9 7 H39" stroke="#4a90e2" stroke-width="4" stroke-linecap="round"/><path d="M16 7 L13 30 M32 7 L35 30" stroke="#5a4a3a" stroke-width="2"/><ellipse cx="24" cy="32" rx="14" ry="5" fill="none" stroke="${RED}" stroke-width="4"/><path d="M14 32 H34 M19 29 V35 M24 28 V36 M29 29 V35" stroke="#f08a24" stroke-width="1.5"/>`,
+  ballpit:
+    `<path d="M4 22 L24 6 L44 22Z" fill="${RED}"/><path d="M14 22 L24 6 L19 22Z M29 22 L24 6 L34 22Z" fill="${SUN}"/><path d="M8 22 V44 M40 22 V44" stroke="${WOOD_D}" stroke-width="3"/><path d="M7 36 Q24 30 41 36 V44 H7Z" fill="#4a90e2"/><circle cx="14" cy="34" r="3.5" fill="${RED}"/><circle cx="21" cy="32" r="3.5" fill="${SUN}"/><circle cx="28" cy="32" r="3.5" fill="#6cc04a"/><circle cx="35" cy="34" r="3.5" fill="#f06aa6"/><circle cx="24" cy="25" r="3" fill="#f08a24"/>`,
+  crawlhill:
+    `<path d="M2 42 Q24 2 46 42Z" fill="#6cc04a"/><circle cx="12" cy="38" r="5" fill="#f08a24"/><circle cx="12" cy="38" r="3" fill="#2b2f36"/><path d="M28 22 Q36 30 44 42" fill="none" stroke="${SUN}" stroke-width="4" stroke-linecap="round"/><path d="M24 12 V2" stroke="#8a8f98" stroke-width="2"/><path d="M24 2 L32 5 L24 8Z" fill="${RED}"/><circle cx="18" cy="24" r="1.6" fill="#f7f4ec"/><circle cx="31" cy="34" r="1.6" fill="${SUN}"/>`,
   // het aquarium: een glazen wand, koraal, een hoepel en het plaatje van de afdeling
   glass:
     `<rect x="5" y="10" width="38" height="30" rx="2" fill="#bfe6f7" opacity=".75"/><path d="M5 10 H43 V40 H5Z" fill="none" stroke="#7fa6bb" stroke-width="4" stroke-linejoin="round"/><path d="M12 32 L22 17 M22 34 L28 25" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`,
@@ -416,6 +513,12 @@ const ICONS = {
     `<path d="M3 18 H45 L41 40 H7Z" fill="#a9adb3" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><rect x="6" y="20" width="36" height="4" rx="2" fill="${INK}" opacity=".3"/><path d="M12 30 h24" stroke="#8a8f98" stroke-width="2" stroke-linecap="round"/>`,
   trough_silo:
     `<rect x="16" y="12" width="16" height="26" rx="3" fill="#d9dde2" stroke="${INK}" stroke-width="2"/><path d="M13 13 L24 3 L35 13Z" fill="${RED}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M16 20 H32 M16 28 H32" stroke="#a9adb3" stroke-width="2"/><path d="M10 38 H38 L36 46 H12Z" fill="${WOOD}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`,
+  // de voeremmer van het aquarium: een blauwe emmer met een hengsel, vis erin, aan een haak over de rand van het glas
+  trough_bucket:
+    `<rect x="3" y="14" width="7" height="32" rx="1.5" fill="#cfeaf7" stroke="${INK}" stroke-width="2"/><path d="M6.5 14 V9 H20 V15" fill="none" stroke="#8a8f98" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="M15 19 Q29 2 43 19" fill="none" stroke="#8a8f98" stroke-width="2.5" stroke-linecap="round"/>` +
+    `<path d="M24 14 Q29 9 33 14 L36 11 V18 L33 15 Q29 20 24 14Z" fill="#7fb0d9" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>` +
+    `<path d="M13 18 H45 L41 42 H17Z" fill="#3f8fd0" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><rect x="12" y="16.5" width="34" height="4" rx="2" fill="#f7f4ec" stroke="${INK}" stroke-width="1.6"/><path d="M19 28 H39" stroke="#7fbde8" stroke-width="2" stroke-linecap="round"/>`,
   // een kwast met verf: de kleur van het hek kiezen
   // het hek een kleur geven: een schilderspalet met klodders verf
   paint:
@@ -520,6 +623,22 @@ const ICONS = {
     `<path d="M27 23 Q31 16 33 15" fill="none" stroke="#2f7f3a" stroke-width="6" stroke-linecap="round"/><path d="M27 23 Q31 16 33 15" fill="none" stroke="#4fb35a" stroke-width="3" stroke-linecap="round"/>` +
     `<path d="M31 17 L37 10 L40.5 13.5 L34.5 19.5Z" fill="${SUN}" stroke="${SUN_D}" stroke-width="1.8" stroke-linejoin="round"/>` +
     drop(42.5, 7) + drop(42, 20),
+  // vies: moddervlekken, stanklijntjes en twee vliegjes. Het ligt over het kopje van het dier heen (zie `stacked`):
+  // zo zie je meteen dat het dier vies is en gewassen wil worden
+  dirt:
+    `<g fill="${MUD_D}" stroke="#5a3a20" stroke-width="1.2" stroke-linejoin="round">` +
+    '<path d="M5 34 Q3 30 7 29 Q8 25 12 27 Q16 26 16 30 Q19 33 15 36 Q13 40 9 38 Q5 38 5 34Z"/>' +
+    '<path d="M31 38 Q30 34 33 34 Q35 31 38 33 Q42 33 41 37 Q43 41 39 41 Q36 44 33 41 Q30 41 31 38Z"/>' +
+    '<path d="M30 15 Q29 12 32 12 Q34 10 36 12 Q39 13 38 16 Q37 19 34 18 Q31 19 30 15Z"/></g>' +
+    `<g fill="${MUD}"><ellipse cx="10" cy="31.5" rx="2.6" ry="1.5"/><ellipse cx="36" cy="36.5" rx="2.6" ry="1.5"/><ellipse cx="34" cy="14.5" rx="1.9" ry="1.1"/></g>` +
+    `<g fill="${MUD_D}"><circle cx="22" cy="38" r="1.6"/><circle cx="3.5" cy="41" r="1.4"/><circle cx="43" cy="27" r="1.5"/><circle cx="25" cy="13" r="1.2"/></g>` +
+    // de stank: drie golvende lijntjes die omhoog kringelen
+    '<g fill="none" stroke="#7fa33a" stroke-width="2.6" stroke-linecap="round"><path d="M9 15 Q5 12 9 9 Q13 6 9 3"/><path d="M17 11 Q13 8 17 5 Q20 3 18 1"/><path d="M41 12 Q37 9 41 6 Q44 4 42 2"/></g>' +
+    // twee vliegjes met witte vleugels
+    `<g><ellipse cx="42" cy="17" rx="2.6" ry="2" fill="${INK}"/><ellipse cx="40.3" cy="14.6" rx="2.4" ry="1.5" fill="#fff" stroke="${INK}" stroke-width=".8" transform="rotate(-30 40.3 14.6)"/>` +
+    `<ellipse cx="44" cy="14.8" rx="2.4" ry="1.5" fill="#fff" stroke="${INK}" stroke-width=".8" transform="rotate(30 44 14.8)"/>` +
+    `<ellipse cx="5" cy="21" rx="2.3" ry="1.8" fill="${INK}"/><ellipse cx="3.5" cy="18.9" rx="2.1" ry="1.3" fill="#fff" stroke="${INK}" stroke-width=".8" transform="rotate(-30 3.5 18.9)"/>` +
+    `<ellipse cx="6.8" cy="19" rx="2.1" ry="1.3" fill="#fff" stroke="${INK}" stroke-width=".8" transform="rotate(30 6.8 19)"/></g>`,
   // de hamer: een houten steel met een rood handvat en een stalen kop met een klauw
   hammer:
     `<g transform="rotate(38 24 25)">` +
@@ -529,12 +648,43 @@ const ICONS = {
     `<rect x="30" y="5" width="8.5" height="16" rx="2.6" fill="#b9bec6" stroke="${INK}" stroke-width="2"/>` +
     `<path d="M14 10.5 H27" stroke="#dde1e6" stroke-width="2.2" stroke-linecap="round"/><path d="M33 8.5 V17.5" stroke="#e8ebef" stroke-width="1.8" stroke-linecap="round"/>` +
     `</g>`,
-  // het hok is te klein: een klein verblijf met een dier dat er bijna niet in past, en groene pijlen naar de grootte die het moet worden
+  // een hek maken (fixgame.ts): een spijker voor hout, een troffel en een baksteen voor de muur, een knoop voor het net, lijm en een doekje voor het glas
+  nail:
+    `<g transform="rotate(38 24 24)"><path d="M21 11 H27 V35 L24 45 L21 35Z" fill="#9aa1ab" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+    `<rect x="13" y="4" width="22" height="7.5" rx="3" fill="#c8cdd4" stroke="${INK}" stroke-width="2"/><path d="M23.2 15 V33" stroke="#e8ebef" stroke-width="1.8" stroke-linecap="round"/>` +
+    `<path d="M17 7 H26" stroke="#eef0f3" stroke-width="1.8" stroke-linecap="round"/></g>`,
+  trowel:
+    `<path d="M4 41 L21 15 L33 27Z" fill="#c8cdd4" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M11 33 L22 19" stroke="#eef0f3" stroke-width="2.2" stroke-linecap="round"/>` +
+    `<path d="M7 38.5 Q13 31.5 19.5 34.5 Q20 38 16 39.2Z" fill="#a9a498"/>` +
+    `<path d="M27 21 Q30 21 31 17" fill="none" stroke="#7d848e" stroke-width="4.5" stroke-linecap="round"/>` +
+    `<path d="M32 16 L42 6" stroke="${WOOD_D}" stroke-width="9" stroke-linecap="round"/><path d="M33 15 L41 7" stroke="${WOOD}" stroke-width="4.5" stroke-linecap="round"/>`,
+  wallbrick:
+    `<ellipse cx="24" cy="41" rx="19" ry="2.8" fill="#000" opacity=".12"/>` +
+    `<path d="M4 19 L30 12 L44 18 V31 L18 39 L4 32Z" fill="#c9624a" stroke="#8f3f2e" stroke-width="2" stroke-linejoin="round"/><path d="M4 19 L30 12 L44 18 L18 25Z" fill="#e08a6e"/>` +
+    `<path d="M4 19 L18 25 L44 18 M18 25 V39" fill="none" stroke="#8f3f2e" stroke-width="2" stroke-linejoin="round"/>` +
+    `<path d="M22.5 29 L39.5 24 M22.5 34 L39.5 29" stroke="#a84e3a" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>`,
+  knot:
+    `<path d="M2 29 H46" stroke="#a8823c" stroke-width="8.5" stroke-linecap="round"/><path d="M2 29 H46" stroke="#dcb96e" stroke-width="5" stroke-linecap="round"/>` +
+    `<path d="M19 25 L10 8 M29 25 L38 8" stroke="#a8823c" stroke-width="8" stroke-linecap="round"/><path d="M19 25 L10 8 M29 25 L38 8" stroke="#dcb96e" stroke-width="4.5" stroke-linecap="round"/>` +
+    `<ellipse cx="24" cy="28" rx="11" ry="9.5" fill="#dcb96e" stroke="#a8823c" stroke-width="2.4"/>` +
+    `<path d="M16.5 24 Q24 30 31.5 24 M17 33 Q24 27 31 33" fill="none" stroke="#a8823c" stroke-width="2.2" stroke-linecap="round"/>`,
+  glue:
+    `<g transform="rotate(-40 24 26)"><path d="M16 44 H32 L30.5 18 H17.5Z" fill="#fff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+    `<rect x="14" y="41" width="20" height="5.5" rx="1.6" fill="#c8cdd4" stroke="${INK}" stroke-width="2"/>` +
+    `<path d="M17.5 18 H30.5 L27.5 11 H20.5Z" fill="${RED}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+    `<path d="M21.6 11 H26.4 L25.2 3.5 H22.8Z" fill="${SUN}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+    `<rect x="19" y="23" width="10" height="12" rx="2" fill="#6ec3e8"/><path d="M21.5 27 h5 M21.5 31 h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></g>` +
+    `<path d="M9 8 C12 11 11.5 14 9 14 C6.5 14 6 11 9 8Z" fill="#f7e9a8" stroke="#d9b93f" stroke-width="1.4"/>`,
+  cloth:
+    `<path d="M7 15 Q15 9 24 13 Q33 17 41 11 L43 33 Q35 40 26 36 Q17 32 9 38Z" fill="#8fd0ee" stroke="#3f8fb5" stroke-width="2.2" stroke-linejoin="round"/>` +
+    `<path d="M15 18 Q21 23 19 31 M28 20 Q33 25 31 32" fill="none" stroke="#3f8fb5" stroke-width="1.8" stroke-linecap="round" opacity=".55"/>` +
+    `<path d="M12 4 L13.6 8.4 L18 10 L13.6 11.6 L12 16 L10.4 11.6 L6 10 L10.4 8.4Z" fill="${SUN}"/><path d="M39 36 L40.2 39.3 L43.5 40.5 L40.2 41.7 L39 45 L37.8 41.7 L34.5 40.5 L37.8 39.3Z" fill="${SUN}"/>`,
+  // het hok is te klein: een klein verblijf met een dier dat er bijna niet in past, en rode pijlen naar de grootte die het moet worden
   grow:
-    `<rect x="4" y="4" width="40" height="40" rx="5" fill="#dff2d0" stroke="#5bab4c" stroke-width="3" stroke-dasharray="5 4"/>` +
+    `<rect x="4" y="4" width="40" height="40" rx="5" fill="#fde3df" stroke="#e0584f" stroke-width="3" stroke-dasharray="5 4"/>` +
     `<rect x="14" y="14" width="20" height="20" rx="2" fill="#f1e2c0" stroke="${WOOD_D}" stroke-width="4"/>` +
     `<ellipse cx="24" cy="25" rx="8" ry="6.5" fill="#9aa0a6"/><circle cx="31" cy="21" r="4" fill="#9aa0a6"/><circle cx="32.5" cy="20" r="1" fill="${INK}"/>` +
-    `<path d="M12 12 L5 5 M5 5 h6 M5 5 v6 M36 36 L43 43 M43 43 h-6 M43 43 v-6 M36 12 L43 5 M43 5 h-6 M43 5 v6 M12 36 L5 43 M5 43 h6 M5 43 v-6" fill="none" stroke="#2f8f3a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+    `<path d="M12 12 L5 5 M5 5 h6 M5 5 v6 M36 36 L43 43 M43 43 h-6 M43 43 v-6 M36 12 L43 5 M43 5 h-6 M43 5 v6 M12 36 L5 43 M5 43 h6 M5 43 v-6" fill="none" stroke="#d6362c" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`,
   tree:
     '<rect x="21" y="26" width="6" height="18" rx="2" fill="#a8743f"/><circle cx="24" cy="18" r="14" fill="#5bab4c"/><circle cx="16" cy="24" r="8" fill="#4f9e45"/><circle cx="33" cy="23" r="8" fill="#468f3e"/>',
   pine:
@@ -713,6 +863,18 @@ const ICONS = {
     '<path d="M13 19.5 q1.5 -1.6 3 0 M19 15 q1.5 -1.6 3 0 M27 33 q1.5 -1.6 3 0 M33 29 q1.5 -1.6 3 0" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>' +
     `<path d="M9.3 28.5 L30.3 13.5 L38.7 19.5 L17.7 34.5Z" fill="${WOOD}"/><path d="M13.5 25.5 L21.9 31.5 M17.7 22.5 L26.1 28.5 M21.9 19.5 L30.3 25.5 M26.1 16.5 L34.5 22.5" stroke="${WOOD_D}" stroke-width="1.8"/>` +
     '<path d="M9.3 28.5 V22.5 M19.8 21 V15 M30.3 13.5 V7.5 M9.3 22.5 L30.3 7.5 M17.7 34.5 V28.5 M28.2 27 V21 M38.7 19.5 V13.5 M17.7 28.5 L38.7 13.5" fill="none" stroke="#8a5a2c" stroke-width="2.6" stroke-linecap="round"/>',
+  // het spoor van het treintje: een tegel gras met een bedding van grind, bielzen en twee rails
+  rails:
+    tile(GRASS) +
+    '<path d="M7.2 27 L28.2 12 L40.8 21 L19.8 36Z" fill="#b3a892"/>' +
+    '<path d="M10.9 25.9 L21.4 33.4 M16.1 22.1 L26.6 29.6 M21.4 18.4 L31.9 25.9 M26.6 14.6 L37.1 22.1" stroke="#7a5a3a" stroke-width="2.8" stroke-linecap="round"/>' +
+    '<path d="M9.9 29 L30.9 14 M17.1 34 L38.1 19" stroke="#5a6470" stroke-width="2.2" stroke-linecap="round"/>',
+  // een overweg: het pad met de rails erdoorheen, planken ertussen en een rood-witte spoorboom
+  crossing:
+    tile('#d8c7ab') +
+    '<path d="M8.6 28 L29.6 13 L39.4 20 L18.4 35Z" fill="#a98558"/>' +
+    '<path d="M9.9 29 L30.9 14 M17.1 34 L38.1 19" stroke="#5a6470" stroke-width="2.2" stroke-linecap="round"/>' +
+    `<path d="M7 20 L24 8" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M7 20 L24 8" stroke="${RED}" stroke-width="4" stroke-dasharray="4.2 4.2"/><rect x="4.5" y="17" width="4.4" height="12" rx="1.4" fill="#5a6470"/>`,
   // meer hekken: een muur met een ruit, een laag wit hekje en het poortje van de kinderboerderij
   window:
     '<rect x="4" y="9" width="40" height="32" rx="2" fill="#a9adb3"/>' +
@@ -814,6 +976,12 @@ const ICONS = {
     '<path d="M2 6 L46 17" stroke="#3d4f5a" stroke-width="2.5" stroke-linecap="round"/><path d="M14 9 V20 M34 14 V25" stroke="#3d4f5a" stroke-width="2"/>' +
     `<rect x="7" y="13" width="4" height="10" rx="2" fill="${RED}"/><rect x="7" y="19" width="14" height="4" rx="2" fill="${RED}"/>` +
     `<rect x="27" y="18" width="4" height="10" rx="2" fill="${SUN}"/><rect x="27" y="24" width="14" height="4" rx="2" fill="${SUN}"/>`,
+  // de tussenpaal van de kabelbaan: een blauwe paal op een stenen voet, met bovenop een rood wiel waar de kabel een bocht omheen maakt
+  cablepole:
+    '<rect x="13" y="40" width="22" height="6" rx="2" fill="#b9b2a6"/><path d="M21.5 14 H26.5 L28.5 41 H19.5Z" fill="#5b7c99"/>' +
+    '<path d="M2 21 L18 11.5 M30 11.5 L46 21" stroke="#3d4f5a" stroke-width="2.5" stroke-linecap="round"/>' +
+    `<ellipse cx="24" cy="11" rx="12" ry="5.5" fill="${RED}"/><ellipse cx="24" cy="11" rx="7.5" ry="3" fill="#f7f4ec"/><ellipse cx="24" cy="11" rx="3.4" ry="1.6" fill="${SUN}"/>` +
+    `<circle cx="24" cy="4.5" r="2.6" fill="${SUN}"/>`,
   umbrellas:
     `<g fill="none" stroke="${WOOD_D}" stroke-width="2.5" stroke-linecap="round"><path d="M13.5 11 L11.5 5 Q10.5 1.5 7.5 3.5"/><path d="M34.5 11 L36.5 5 Q37.5 1.5 40.5 3.5"/><path d="M24 9 V5 Q24 2 27 2 Q30 2 30 5"/></g>` +
     `<path d="M10.5 10.5 L16.5 9 L20 30 L16 30Z" fill="${RED}"/><path d="M31.5 9 L37.5 10.5 L32 30 L28 30Z" fill="${SUN}"/><path d="M21 8 H27 L26 30 H22Z" fill="#4a90e2"/>` +
@@ -867,6 +1035,25 @@ const ICONS = {
     `<rect x="14.5" y="10" width="9" height="8" fill="#a8622a"/><rect x="12" y="4" width="14" height="7" rx="2" fill="#fff" stroke="${GREY}" stroke-width="1.6"/><rect x="7" y="16" width="24" height="29" rx="5" fill="#a8622a"/>` +
     `<rect x="10" y="24" width="18" height="14" rx="2" fill="#fff"/><path d="M19 27 V35 M15 31 H23" stroke="${RED}" stroke-width="3.2" stroke-linecap="round"/>` +
     '<path d="M39 28 V44" stroke="#9aa0a6" stroke-width="4" stroke-linecap="round"/><ellipse cx="39" cy="20" rx="6.5" ry="8.5" fill="#b9c2c9"/><ellipse cx="39" cy="20.5" rx="4.3" ry="6" fill="#f06aa6"/>',
+  // de spelletjes van de dokter (vetgame.ts): luisteren naar het hart, een wondje schoonmaken, een doorn eruit halen, tanden poetsen
+  stetho:
+    `<path d="M12 5 V17 Q12 28 21 28 Q30 28 30 17 V5" fill="none" stroke="#3d4f5a" stroke-width="4.2" stroke-linecap="round"/>` +
+    `<circle cx="12" cy="5" r="3.2" fill="${INK}"/><circle cx="30" cy="5" r="3.2" fill="${INK}"/>` +
+    `<path d="M21 28 V35 Q21 43 29 43 Q37 43 37 35 V31" fill="none" stroke="#3d4f5a" stroke-width="4.2" stroke-linecap="round"/>` +
+    `<circle cx="37" cy="25" r="7.5" fill="#c8cdd4" stroke="${INK}" stroke-width="2"/><circle cx="37" cy="25" r="3.4" fill="${RED}"/>`,
+  cotton:
+    `<ellipse cx="24" cy="43" rx="15" ry="2.6" fill="#000" opacity=".12"/>` +
+    `<path d="M12 35 Q4 33 7 25 Q4 16 13 15 Q16 7 25 10 Q34 6 38 15 Q46 18 42 27 Q46 36 36 37 Q30 43 22 39 Q15 42 12 35Z" fill="#fff" stroke="#aab4bd" stroke-width="2.2" stroke-linejoin="round"/>` +
+    `<path d="M14 24 q4 -4.5 8 0 M26 21 q4 -4.5 8 0 M20 32 q3.5 -4 7 0" fill="none" stroke="#cdd5dc" stroke-width="2.2" stroke-linecap="round"/>`,
+  tweezers:
+    `<g transform="rotate(40 24 24)"><path d="M21.5 4 Q24 2 26.5 4 L31 25 L25.6 46 L24.7 29 L24 11 L23.3 29 L22.4 46 L17 25Z" fill="#c8cdd4" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+    `<path d="M20 22 L22 8" stroke="#eef0f3" stroke-width="1.8" stroke-linecap="round"/><path d="M19.5 28 h3 M25.5 28 h3" stroke="#8a8f98" stroke-width="1.6" stroke-linecap="round"/></g>`,
+  toothbrush:
+    `<g transform="rotate(-38 24 24)"><rect x="2" y="22" width="32" height="6.5" rx="3.2" fill="#4a90e2" stroke="#2f6fb8" stroke-width="2"/>` +
+    `<rect x="30" y="20" width="15" height="9" rx="3.2" fill="#6aa8ee" stroke="#2f6fb8" stroke-width="2"/>` +
+    `<path d="M33 20 V12.5 M36.3 20 V11.5 M39.6 20 V11.5 M42.9 20 V12.5" stroke="#9fb1c2" stroke-width="3.6" stroke-linecap="round"/>` +
+    `<path d="M33 20 V12.5 M36.3 20 V11.5 M39.6 20 V11.5 M42.9 20 V12.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>` +
+    `<path d="M32 12 Q34 7 38 9 Q42 6 44 12 Q38 15 32 12Z" fill="#9be3c8" stroke="#5fbf9c" stroke-width="1.4" stroke-linejoin="round"/></g>`,
   // het weer en de seizoenen
   rain:
     '<g fill="#9fb2c4"><circle cx="15" cy="19" r="9"/><circle cx="27" cy="14" r="11"/><circle cx="37" cy="20" r="7.5"/><rect x="6" y="18" width="39" height="10" rx="5"/></g>' +
@@ -940,6 +1127,13 @@ const ICONS = {
     '<path d="M7 28 Q7 22 12 22 H36 Q41 22 41 28 Q38 33 35 28.5 Q32 33 29.5 28.5 Q26.5 33 24 28.5 Q21.5 33 18.5 28.5 Q16 33 13 28.5 Q10 33 7 28Z" fill="#fff7e0"/>' +
     `<g fill="${RED}"><circle cx="14" cy="36.5" r="2"/><circle cx="24" cy="37" r="2"/><circle cx="34" cy="36.5" r="2"/></g><rect x="22" y="11" width="4" height="12" rx="1" fill="#4a90e2"/><path d="M22 16 l4 -2 M22 20 l4 -2" stroke="#fff" stroke-width="1.3"/>` +
     `<path d="M24 2 C28 7 27.5 11 24 11 C20.5 11 20 7 24 2Z" fill="#f08a24"/><path d="M24 6 C26 8.5 25.5 10.5 24 10.5 C22.5 10.5 22 8.5 24 6Z" fill="${SUN}"/>`,
+  // een cadeautje met een strik, voor de puzzeltjes op een verjaardag
+  gift:
+    `<ellipse cx="24" cy="44" rx="18" ry="2.8" fill="#000" opacity=".12"/>` +
+    `<rect x="8" y="21" width="32" height="22" rx="3" fill="#4a90e2" stroke="#2f6fb8" stroke-width="2"/><rect x="5" y="14" width="38" height="9.5" rx="3" fill="#6aa8ee" stroke="#2f6fb8" stroke-width="2"/>` +
+    `<rect x="20.5" y="14" width="7" height="29" fill="${SUN}" stroke="${SUN_D}" stroke-width="1.4"/>` +
+    `<path d="M24 14 C19 3 8 5 11.5 10.5 C13.5 14 20 14 24 14 C28 14 34.5 14 36.5 10.5 C40 5 29 3 24 14Z" fill="${RED}" stroke="#b83a32" stroke-width="1.8" stroke-linejoin="round"/>` +
+    `<circle cx="24" cy="13.5" r="2.8" fill="#b83a32"/>`,
   schoolclass:
     `<path d="M1 45 Q1 32 10 32 Q19 32 19 45Z" fill="${RED}"/><path d="M29 45 Q29 32 38 32 Q47 32 47 45Z" fill="#4a90e2"/>` +
     `<circle cx="10" cy="24" r="7.5" fill="${SKIN}"/><path d="M2.5 23 Q3 15 10 15 Q17 15 17.5 23 Q10 19 2.5 23Z" fill="#7a4a22"/>` +
@@ -1019,6 +1213,11 @@ export const ICON_IDS = Object.keys(ICONS) as IconId[];
 /** Het plaatje als SVG-tekst, om in HTML te zetten. */
 export function icon(name: IconId, cls = ''): string {
   return `<svg class="ic ${cls}" viewBox="0 0 48 48" aria-hidden="true">${ICONS[name]}</svg>`;
+}
+
+/** Een plaatje met een ander plaatje eroverheen: `base` is al HTML (een dierenkop), `over` komt er precies bovenop. */
+export function stacked(base: string, over: IconId): string {
+  return `<span class="stack">${base}${icon(over, 'over')}</span>`;
 }
 
 /** Het plaatje als muiscursor. (hx, hy) is het punt waarmee je aanwijst. */

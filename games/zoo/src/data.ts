@@ -3,20 +3,34 @@ export type Terrain = 'grass' | 'mud' | 'sand' | 'water' | 'path' | 'snow' | 'fo
   // soorten pad: gasten lopen over allemaal; de brug leg je over water
   | 'gravel' | 'planks' | 'flowerpath' | 'bridge'
   // nog drie paden om later vrij te spelen: rode klinkers, grijze keien en wit marmer
-  | 'brick' | 'cobble' | 'marble';
+  | 'brick' | 'cobble' | 'marble'
+  // het spoor van het treintje, en een overweg: spoor dwars over een pad (die ontstaat vanzelf, je kiest hem niet)
+  | 'rails' | 'crossing'
+  // de glazen tunnel door een bak van glas: gasten lopen er tussen de vissen door
+  | 'seatunnel';
 export type FoodId = 'veg' | 'hay' | 'fruit' | 'grain' | 'meat' | 'leaves' | 'fish' | 'bamboo';
 export type BedKind = 'straw' | 'shed' | 'rock' | 'shade' | 'nest' | 'cave' | 'climb' | 'coral';
 export type ShopKind = 'foodstall' | 'drinkstall' | 'bench' | 'toilet' | 'icecream' | 'balloon' | 'flowers' | 'bin' | 'souvenir' | 'playground' | 'hats' | 'fountain' | 'carousel'
   | 'slide' | 'swing' | 'seesaw' | 'springer' | 'trampoline'
+  // het klimkasteel: een groot klimtoestel van 10 bij 3 voor de kleintjes
+  | 'climber'
+  // de grote speeltuin: zandbak, waterspeeltuin, tokkelbaan, springkussen, piratenschip, draaimolentje, nestschommel, ballenbak en kruipheuvel
+  | 'sandbox' | 'splash' | 'zipline' | 'bouncy' | 'pirate' | 'roundabout' | 'nestswing' | 'ballpit' | 'crawlhill'
   // uitkijktoren, restaurant, reuzenrad, botsauto's, schuilhut, treinhalte en een bak met paraplu's
   | 'tower' | 'restaurant' | 'ferris' | 'bumper' | 'shelter' | 'station' | 'umbrellas'
-  // de tribune bij de dolfijnen: daar is af en toe een dierenshow
+  // de tribune bij dieren die kunstjes kennen (dolfijnen, zeehonden, olifanten, ...): daar is af en toe een dierenshow
   | 'show'
-  // een huisje van de kabelbaan: twee in een rechte lijn, met stoeltjes hoog boven de dieren
+  // een huisje van de kabelbaan: de kabel loopt naar een ander huisje, rechtstreeks of langs tussenpalen, met stoeltjes hoog boven de dieren
   | 'cablecar'
   // de schminktent: een kind krijgt een dierengezicht geschilderd
-  | 'facepaint';
-export type FenceOption = 'fence' | 'gate' | 'wall' | 'net' | 'glass' | 'window' | 'picket' | 'petgate';
+  | 'facepaint'
+  // de grote attracties van het eind: zweefmolen, schommelschip, luchtballon, wildwaterbaan en achtbaan (zie rides.ts)
+  | 'swinger' | 'ship' | 'airballoon' | 'flume' | 'coaster'
+  // de suikerspinkraam: een roze of blauwe wolk op een stokje
+  | 'candy'
+  // het station van de safaritrein: een jeep rijdt een rondje door het verblijf ernaast
+  | 'safari';
+export type FenceOption = 'fence' | 'gate' | 'wall' | 'net' | 'glass' | 'window' | 'picket' | 'petgate' | 'safarigate';
 /** Wat voor hek een dier nodig heeft: sterke dieren een stenen muur, klimmers en vliegers een hoog net. */
 export type FenceNeed = 'wall' | 'net' | 'glass';
 export type WorldId = 'farm' | 'savanna' | 'jungle' | 'ice' | 'far';
@@ -42,7 +56,7 @@ export type ToyKind = 'ball' | 'bush' | 'log' | 'flowerbed' | 'hoop'
   | 'filter';
 
 /** De volgorde is ook de waarde in het opslagbestand: nieuwe soorten komen achteraan. */
-export const TERRAINS: Terrain[] = ['grass', 'mud', 'sand', 'water', 'path', 'snow', 'forest', 'stones', 'ice', 'swamp', 'meadow', 'steppe', 'gravel', 'planks', 'flowerpath', 'bridge', 'brick', 'cobble', 'marble'];
+export const TERRAINS: Terrain[] = ['grass', 'mud', 'sand', 'water', 'path', 'snow', 'forest', 'stones', 'ice', 'swamp', 'meadow', 'steppe', 'gravel', 'planks', 'flowerpath', 'bridge', 'brick', 'cobble', 'marble', 'rails', 'crossing', 'seatunnel'];
 export const TERRAIN_INFO: Record<Terrain, { colors: [number, number] }> = {
   grass: { colors: [0x86c95c, 0x7cc053] },
   mud: { colors: [0x9c6b44, 0x8f6039] },
@@ -65,13 +79,31 @@ export const TERRAIN_INFO: Record<Terrain, { colors: [number, number] }> = {
   brick: { colors: [0xc9795a, 0xb9694b] },
   cobble: { colors: [0x9fa6ae, 0x8d949c] },
   marble: { colors: [0xf1f3f5, 0xdfe4e8] },
+  // het spoor ligt in het gras (de bedding, de bielzen en de rails tekent het beeld); de overweg is een stuk pad
+  rails: { colors: [0xb3a892, 0xa59a84] },
+  crossing: { colors: [0xd8c7ab, 0xcdbb9d] },
+  seatunnel: { colors: [0x6ec3e8, 0x62b7dd] },
 };
 /** Alles waar gasten over lopen. `PATH_FROM`: na hoeveel gehaalde levels je het vrijspeelt. */
-export const PATH_KINDS: Terrain[] = ['path', 'gravel', 'planks', 'flowerpath', 'bridge', 'brick', 'cobble', 'marble'];
-export const PATH_FROM: Partial<Record<Terrain, number>> = { path: 3, gravel: 10, bridge: 13, planks: 17, brick: 21, flowerpath: 24, cobble: 30, marble: 37 };
-const PATH_IDS = new Set(PATH_KINDS.map(k => TERRAINS.indexOf(k)));
+export const PATH_KINDS: Terrain[] = ['path', 'gravel', 'planks', 'flowerpath', 'bridge', 'brick', 'cobble', 'marble', 'seatunnel'];
+export const PATH_FROM: Partial<Record<Terrain, number>> = { path: 3, gravel: 10, bridge: 13, planks: 17, brick: 21, flowerpath: 24, cobble: 30, marble: 37, seatunnel: 46 };
+/** Het spoor en de overweg, als nummer in TERRAINS. Over een overweg lopen de gasten gewoon: voor hen is het pad. */
+export const RAILS = TERRAINS.indexOf('rails'), CROSSING = TERRAINS.indexOf('crossing');
+/**
+ * De glazen tunnel, als nummer in TERRAINS: een pad dat alleen in een bak van glas kan liggen. Gasten lopen er door
+ * het glas van de bak naar binnen (zie Grid.canStep); zeedieren springen eroverheen (zie Animal).
+ */
+export const TUBE = TERRAINS.indexOf('seatunnel');
+/**
+ * Vuurwerk boven het park: zoveel tellen als je een hele wereld af hebt (`world`), na het allerlaatste level
+ * (`finale`) en aan het eind van het avondfeest (`party`, pas vanaf `from` gehaalde levels).
+ */
+export const FIREWORK = { world: 12, finale: 30, party: 8, from: 30 };
+const PATH_IDS = new Set([...PATH_KINDS.map(k => TERRAINS.indexOf(k)), CROSSING]);
 /** Is dit (het nummer van) een soort pad? */
 export const isPath = (terrain: number): boolean => PATH_IDS.has(terrain);
+/** Ligt hier spoor (rails of een overweg)? Daar rijdt het treintje; je kunt er niets op bouwen. */
+export const isRail = (terrain: number): boolean => terrain === RAILS || terrain === CROSSING;
 /** Grond die met de seizoenen meekleurt: wit in de winter, geel in de herfst. */
 export const SEASONAL: Terrain[] = ['grass', 'forest', 'meadow', 'steppe'];
 
@@ -79,6 +111,12 @@ export const FOODS: FoodId[] = ['veg', 'hay', 'fruit', 'grain', 'meat', 'leaves'
 export const BEDS: BedKind[] = ['straw', 'shed', 'rock', 'shade', 'nest', 'cave', 'climb', 'coral'];
 export const TOYS: ToyKind[] = ['ball', 'bush', 'log', 'flowerbed', 'hoop', 'tunnel', 'drink', 'hill', 'rocks', 'frame', 'fall', 'lamp', 'icebox',
   'tyre', 'rocker', 'tetherball', 'logarch', 'tyreswing', 'pole', 'filter'];
+/**
+ * Wat geen speelgoed is maar wel in een verblijf hoort: de warmtelamp, het ijsblok en het waterfilter. Ze staan onder
+ * een eigen knop (Verzorging) in plaats van bij Speelgoed. In het spel en in het opslagbestand zijn het nog steeds
+ * dingen in een verblijf zoals speelgoed (ToyKind), zodat oudere spellen gewoon blijven werken.
+ */
+export const CARE_TOYS: ToyKind[] = ['lamp', 'icebox', 'filter'];
 /** Na hoeveel gehaalde levels je iets voor in het verblijf vrijspeelt, en wat het kost (anders PRICE.toy). */
 export const TOY_FROM: Record<ToyKind, number> = {
   ball: 9, bush: 9, log: 9, flowerbed: 9, tunnel: 11, drink: 12, hill: 14, rocks: 17, hoop: 20, frame: 22, fall: 27, lamp: 25, icebox: 30,
@@ -217,12 +255,13 @@ export function pickRare(roll = Math.random()): Rare {
 /** Dieren die graag in een regenplas rollen. */
 export const MUD_LOVERS: SpeciesId[] = ['pig', 'hippo', 'rhino', 'elephant', 'bison'];
 /**
- * Grote dieren hebben ruimte nodig: het verblijf moet minstens zoveel tegels groot zijn. Wie hier niet staat,
- * past in elk verblijf.
+ * Grote dieren hebben ruimte nodig: zoveel tegels per dier. Ze tellen bij elkaar op, dus twee olifanten willen
+ * samen 24 tegels en drie olifanten 36 (een jong telt half, zie spaceNeed). Wie hier niet staat, neemt geen ruimte
+ * in en past in elk verblijf.
  */
 export const SPACE: Partial<Record<SpeciesId, number>> = {
   orca: 12, shark: 10, dolphin: 9, ray: 6,
-  elephant: 9, giraffe: 9, rhino: 9, hippo: 9, polarbear: 9, bison: 9, walrus: 9,
+  elephant: 12, giraffe: 12, rhino: 10, hippo: 10, polarbear: 9, bison: 9, walrus: 9,
   lion: 8, tiger: 8, bear: 8, gorilla: 8, camel: 8, panther: 8, cheetah: 8, wolf: 8, kangaroo: 8,
   horse: 6, cow: 6, zebra: 6, donkey: 6, reindeer: 6, yak: 6, crocodile: 6, seal: 6, panda: 6, ostrich: 6,
 };
@@ -237,6 +276,16 @@ export const HERD: Partial<Record<SpeciesId, number>> = {
   sheep: 3, goat: 3, alpaca: 3, zebra: 3, ostrich: 3, parrot: 3, toucan: 3, reindeer: 3, wolf: 3, otter: 3, pelican: 3, bison: 3,
 };
 export const herdOf = (sp: SpeciesId): number => HERD[sp] ?? 2;
+
+/**
+ * Hoeveel tegels een verblijf minstens moet hebben voor deze dieren samen: van elk groot dier zijn eigen ruimte
+ * (een jong de helft), opgeteld. Kleine dieren tellen niet mee.
+ */
+export function spaceNeed(animals: { species: SpeciesId; young?: boolean }[]): number {
+  let need = 0;
+  for (const a of animals) need += (SPACE[a.species] ?? 0) * (a.young ? 0.5 : 1);
+  return Math.ceil(need);
+}
 
 /**
  * Dingen voor in het park (de knop Park): ze staan op een tegel buiten de verblijven en maken gasten in de
@@ -275,8 +324,7 @@ export const DECOR: Record<DecorKind, { group: DecorGroup; price: number; from: 
  * Kleine versieringen: die zet je niet midden op een tegel maar in een van de vier kwarten, net als de natuur. Zo
  * passen er meer op een tegel en kun je ze preciezer neerzetten (naast een bankje, in een hoekje).
  */
-export const SMALL_DECOR: DecorKind[] = ['mushrooms', 'cactus', 'pumpkins', 'birdbath', 'pump', 'boulder', 'guestbook', 'scarecrow', 'topiary', 'totem', 'snowman', 'campfire', 'statue',
-  'gardenlight', 'lampion', 'torch', 'streetlamp'];
+export const SMALL_DECOR: DecorKind[] = ['mushrooms', 'cactus', 'pumpkins', 'birdbath', 'pump', 'boulder', 'guestbook', 'scarecrow', 'topiary', 'totem', 'snowman', 'campfire', 'statue'];
 /**
  * De groepen onder de knop Park, van links naar rechts. In een groep staan versieringen, klein spul en gebouwtjes
  * door elkaar: de bloembak staat bij Groen, wc en bankje bij Handig.
@@ -288,7 +336,7 @@ export const SERVICE_SHOPS: ShopKind[] = ['toilet', 'bench', 'bin', 'umbrellas',
 export const parkShopGroup = (kind: ShopKind): ParkGroup | null =>
   kind === 'flowers' ? 'green' : SERVICE_SHOPS.includes(kind) ? 'service' : null;
 /** Onder de knop Attracties staan de speeltoestellen (groep Speeltuin) en de grote attracties. */
-export const ATTRACTIONS: ShopKind[] = ['fountain', 'tower', 'show', 'carousel', 'station', 'bumper', 'ferris', 'cablecar'];
+export const ATTRACTIONS: ShopKind[] = ['fountain', 'tower', 'show', 'carousel', 'station', 'bumper', 'ferris', 'cablecar', 'swinger', 'ship', 'airballoon', 'flume', 'safari', 'coaster'];
 /** Palen waar een slinger tussen komt: staan er twee in één lijn, hooguit zoveel tegels uit elkaar, dan hangt er vanzelf een slinger. */
 export const STRING_HEIGHT = 1.25;
 export const DECORS = Object.keys(DECOR) as DecorKind[];
@@ -296,7 +344,16 @@ export const DECORS = Object.keys(DECOR) as DecorKind[];
  * Palen, borden en alles wat langwerpig is (heg, rozen, tulpen, zonnebloemen, de bloemenboog) zet je op de rand
  * van een tegel, net als een hek of een bankje: ze nemen geen tegel in en liggen langs die rand.
  */
-export const EDGE_DECOR: DecorKind[] = ['lantern', 'lightstring', 'flag', 'bunting', 'signpost', 'mapboard', 'hedge', 'roses', 'tulips', 'sunflowers', 'arch'];
+export const EDGE_DECOR: DecorKind[] = ['lantern', 'lightstring', 'flag', 'bunting', 'signpost', 'mapboard', 'hedge', 'roses', 'tulips', 'sunflowers', 'arch',
+  'gardenlight', 'lampion', 'torch', 'streetlamp'];
+/**
+ * Palen (alle lampen, de vlag en de slingerpalen) staan op een hoek van een tegel of midden op een rand, en dan ook
+ * precies óp het hek als daar een hek staat: zo staan ze nooit in de weg op het pad. Een bord, een heg en een bankje
+ * staan alleen midden op een rand.
+ */
+export const POLE_DECOR: DecorKind[] = ['lantern', 'streetlamp', 'gardenlight', 'lampion', 'torch', 'lightstring', 'flag', 'bunting'];
+/** Een lage lamp staat bovenop het hek (op de paal of op de bovenste lat), anders zie je hem niet. */
+export const LOW_POLES: DecorKind[] = ['gardenlight'];
 /**
  * De meeste dieren hebben een eigen lievelingsding: daar spelen ze mee, en zonder vervelen ze zich (vanaf level 10).
  * Kippen, eenden en een paar andere rustige dieren hebben niets nodig.
@@ -310,47 +367,136 @@ export const TOY_OF: Partial<Record<SpeciesId, ToyKind>> = {
   otter: 'ball', beaver: 'log', koala: 'bush', redpanda: 'log', lemur: 'bush', bison: 'log', kangaroo: 'ball',
 };
 /**
- * Het bewegende speelgoed is voor deze dieren net zo leuk als hun lievelingsding: staat het in hun verblijf, dan
- * vervelen ze zich niet, en ze spelen er het liefst mee.
+ * De speelgoedsleutel: welk speelgoed elke soort leuk vindt, het liefste eerst (dat is zijn lievelingsding uit
+ * TOY_OF; de soorten die daar niet in staan, beginnen met iets eenvoudigs). Een aap houdt van de bal, de
+ * bandenschommel, de klimpaal, het klimrek en de waterval; een schaap van de struik, de wipplank en de heuvel. Zo
+ * heeft elk nieuw ding dat je vrijspeelt een paar dieren die erom gaan vragen.
  */
-export const TOY_ALSO: Partial<Record<ToyKind, SpeciesId[]>> = {
-  tyre: ['pig', 'horse', 'rhino', 'hippo', 'elephant', 'bison', 'bear', 'polarbear', 'wolf', 'walrus'],
-  rocker: ['goat', 'sheep', 'alpaca', 'donkey', 'penguin', 'seal', 'reindeer', 'yak', 'otter'],
-  tetherball: ['lion', 'tiger', 'cheetah', 'panther', 'kangaroo', 'cow', 'zebra', 'camel', 'giraffe', 'arcticfox'],
-  logarch: ['gazelle', 'pig', 'wolf', 'arcticfox', 'beaver', 'otter', 'panda', 'cheetah'],
-  tyreswing: ['monkey', 'gorilla', 'panda', 'lemur', 'koala', 'redpanda', 'sloth', 'parrot', 'toucan'],
-  pole: ['monkey', 'lemur', 'redpanda', 'koala', 'sloth', 'panther', 'goat', 'owl', 'parrot', 'toucan', 'bear'],
+export const TOY_LIKES: Record<SpeciesId, ToyKind[]> = {
+  // boerderij
+  pig: ['ball', 'tyre', 'tunnel', 'logarch', 'hill'],
+  cow: ['bush', 'tetherball', 'drink', 'flowerbed', 'hill'],
+  sheep: ['bush', 'rocker', 'hill', 'flowerbed', 'drink'],
+  horse: ['ball', 'tyre', 'drink', 'hill', 'bush'],
+  donkey: ['log', 'rocker', 'drink', 'hill', 'ball'],
+  goat: ['log', 'rocker', 'hill', 'rocks', 'pole'],
+  alpaca: ['bush', 'rocker', 'hill', 'drink', 'flowerbed'],
+  chicken: ['bush', 'log', 'tunnel', 'hill', 'frame'],
+  duck: ['flowerbed', 'drink', 'ball', 'fall'],
+  rabbit: ['bush', 'tunnel', 'flowerbed', 'hill', 'ball'],
+  // savanne
+  zebra: ['bush', 'tetherball', 'drink', 'hill', 'flowerbed'],
+  giraffe: ['bush', 'tetherball', 'drink', 'flowerbed'],
+  lion: ['ball', 'tetherball', 'rocks', 'hill', 'log'],
+  camel: ['bush', 'tetherball', 'drink', 'rocks', 'hill'],
+  rhino: ['log', 'tyre', 'drink', 'hill', 'ball'],
+  hippo: ['ball', 'tyre', 'drink', 'fall', 'log'],
+  elephant: ['log', 'tyre', 'drink', 'fall', 'ball'],
+  ostrich: ['bush', 'hill', 'drink', 'ball', 'flowerbed'],
+  cheetah: ['ball', 'tetherball', 'logarch', 'hill', 'tunnel'],
+  gazelle: ['flowerbed', 'logarch', 'hill', 'drink', 'bush'],
+  // jungle
+  monkey: ['ball', 'tyreswing', 'pole', 'frame', 'fall'],
+  parrot: ['flowerbed', 'tyreswing', 'pole', 'frame', 'fall'],
+  tiger: ['ball', 'tetherball', 'drink', 'fall', 'rocks'],
+  gorilla: ['log', 'tyreswing', 'frame', 'fall', 'ball'],
+  crocodile: ['log', 'drink', 'rocks', 'fall'],
+  panda: ['bush', 'tyreswing', 'logarch', 'frame', 'tunnel'],
+  peacock: ['flowerbed', 'bush', 'hill', 'drink', 'frame'],
+  toucan: ['bush', 'tyreswing', 'pole', 'frame', 'fall'],
+  sloth: ['log', 'tyreswing', 'pole', 'frame', 'flowerbed'],
+  panther: ['log', 'tetherball', 'pole', 'rocks', 'frame'],
+  // ijs en bergen
+  penguin: ['ball', 'rocker', 'rocks', 'tunnel', 'fall'],
+  seal: ['ball', 'rocker', 'rocks', 'fall'],
+  polarbear: ['log', 'tyre', 'rocks', 'fall', 'ball'],
+  reindeer: ['bush', 'rocker', 'hill', 'drink', 'flowerbed'],
+  wolf: ['ball', 'tyre', 'logarch', 'hill', 'rocks'],
+  arcticfox: ['flowerbed', 'tetherball', 'logarch', 'tunnel', 'rocks'],
+  bear: ['log', 'tyre', 'pole', 'rocks', 'fall'],
+  yak: ['bush', 'rocker', 'hill', 'rocks', 'drink'],
+  owl: ['log', 'pole', 'frame', 'rocks'],
+  walrus: ['ball', 'tyre', 'rocks', 'fall'],
+  // water en verre landen
+  flamingo: ['flowerbed', 'drink', 'fall', 'rocks'],
+  turtle: ['bush', 'rocks', 'drink', 'tunnel', 'log'],
+  otter: ['ball', 'rocker', 'logarch', 'tunnel', 'fall'],
+  beaver: ['log', 'logarch', 'tunnel', 'fall', 'drink'],
+  pelican: ['flowerbed', 'drink', 'fall', 'rocks'],
+  koala: ['bush', 'tyreswing', 'pole', 'frame', 'flowerbed'],
+  redpanda: ['log', 'tyreswing', 'pole', 'frame', 'rocks'],
+  lemur: ['bush', 'tyreswing', 'pole', 'frame', 'rocks'],
+  bison: ['log', 'tyre', 'drink', 'hill', 'bush'],
+  kangaroo: ['ball', 'tetherball', 'hill', 'drink', 'bush'],
+  // aquarium: alleen wat in het water kan
+  dolphin: ['hoop', 'ball'],
+  orca: ['ball', 'hoop'],
+  ray: [],
+  shark: ['ball'],
 };
-/** Is dit het lievelingsding van deze soort, of iets wat hij net zo leuk vindt? */
-export const likesToy = (sp: SpeciesId, kind: string): boolean => TOY_OF[sp] === kind || !!TOY_ALSO[kind as ToyKind]?.includes(sp);
+/** Vindt deze soort dit ding leuk? */
+export const likesToy = (sp: SpeciesId, kind: string): boolean => (TOY_LIKES[sp] as string[]).includes(kind);
+/** Het speelgoed dat deze soort leuk vindt en dat je al hebt vrijgespeeld (na `done` gehaalde levels), het liefste eerst. */
+export const likedToys = (sp: SpeciesId, done: number): ToyKind[] => TOY_LIKES[sp].filter(kind => TOY_FROM[kind] <= done);
+/**
+ * Hoeveel verschillende dingen uit hun lijstje de dieren van een soort in hun verblijf willen. Het begint met één.
+ * Heb je meer van hun speelgoed vrijgespeeld (`TOY_KEY.more`: bij zoveel stuks één erbij), dan willen ze meer
+ * afwisseling, en een grote groep (`group` dieren of meer) wil er nog een bij. Maar nooit meer dan er past:
+ * speelgoed neemt een hele tegel, dus één ding per `room` tegels van het verblijf, en hooguit `most`.
+ */
+export const TOY_KEY = { more: [3, 5], group: 4, room: 5, most: 4 };
+export function toyNeed(sp: SpeciesId, done: number, tiles: number, group: number): number {
+  const liked = likedToys(sp, done).length;
+  if (!liked) return 0;
+  const want = 1 + TOY_KEY.more.filter(n => liked >= n).length + (group >= TOY_KEY.group ? 1 : 0);
+  return Math.min(liked, want, Math.max(1, Math.floor(tiles / TOY_KEY.room)), TOY_KEY.most);
+}
+/**
+ * Wat de dieren van deze soort in dit verblijf nog missen: de dingen uit hun lijstje die er nog niet staan (het
+ * liefste eerst), en hoeveel er nog bij moeten. `have`: de soorten speelgoed die er al staan.
+ */
+export function toyGap(sp: SpeciesId, done: number, tiles: number, group: number, have: readonly string[]): { need: number; got: ToyKind[]; missing: ToyKind[]; short: number } {
+  const liked = likedToys(sp, done), need = toyNeed(sp, done, tiles, group);
+  const got = liked.filter(kind => have.includes(kind));
+  return { need, got, missing: liked.filter(kind => !have.includes(kind)), short: Math.max(0, need - got.length) };
+}
 /**
  * Wat je kunt bouwen. De speeltuin als één gebouw staat er niet meer bij: je bouwt losse toestellen (eerst de
  * glijbaan, later de schommel, de wipwap, de wipkip en de trampoline). 'playground' bestaat nog als naam voor
  * 'iets om te spelen' (de wens van een gast) en voor oude parken, waar hij bij het laden een glijbaan wordt.
  */
-export const SHOPS: ShopKind[] = ['foodstall', 'drinkstall', 'toilet', 'bench', 'slide', 'swing', 'seesaw', 'springer', 'trampoline', 'icecream', 'flowers', 'bin', 'umbrellas', 'shelter', 'balloon', 'hats', 'souvenir', 'restaurant', 'fountain', 'tower', 'carousel', 'station', 'bumper', 'ferris', 'show', 'cablecar', 'facepaint'];
+export const SHOPS: ShopKind[] = ['foodstall', 'drinkstall', 'toilet', 'bench', 'slide', 'swing', 'seesaw', 'springer', 'trampoline', 'climber', 'sandbox', 'roundabout', 'nestswing', 'ballpit', 'splash', 'bouncy', 'crawlhill', 'zipline', 'pirate', 'icecream', 'flowers', 'bin', 'umbrellas', 'shelter', 'balloon', 'hats', 'souvenir', 'candy', 'restaurant', 'fountain', 'tower', 'carousel', 'station', 'bumper', 'ferris', 'show', 'cablecar', 'facepaint', 'swinger', 'ship', 'airballoon', 'flume', 'safari', 'coaster'];
 /** Waar een gast naar kijkt (zin in iets moois) en waar hij in rijdt (zin in een ritje). De kabelbaan is allebei. */
-export const LOOKS: ShopKind[] = ['fountain', 'tower', 'cablecar'];
-export const RIDES: ShopKind[] = ['carousel', 'ferris', 'bumper', 'station', 'cablecar'];
-/** Maten van de grote attracties; het beeld en de gasten gebruiken dezelfde getallen. Alles ten opzichte van het midden van het gebouw. */
-export const FERRIS = { hub: 2.25, radius: 1.5, cabins: 6, speed: 0.45 };
-export const TOWER_TOP = 1.75;
-/** De tafels van het restaurant (x, z) met aan weerszijden (x - 0,27 en x + 0,27) een kruk. */
-export const RESTAURANT_TABLES: [number, number][] = [[-0.45, 0.5], [0.5, 0.5], [0.5, -0.4]];
-export const BUMPER_CARS = 3;
-/** Waar botsauto `i` op tijdstip `t` rijdt: [x, z, richting]. De vloer is 1,84 breed; de auto's blijven binnen de rand. */
-export function bumperCar(i: number, t: number): [number, number, number] {
-  const a = t * (0.9 + i * 0.17) + i * 2.1, b = t * (0.7 + i * 0.13) + i * 1.3;
-  const x = Math.sin(a) * 0.55 + Math.sin(b * 1.7) * 0.1, z = Math.cos(b) * 0.55 + Math.cos(a * 1.3) * 0.1;
-  const dx = Math.cos(a) * 0.55 * (0.9 + i * 0.17), dz = -Math.sin(b) * 0.55 * (0.7 + i * 0.13);
-  return [x, z, Math.atan2(dx, dz)];
-}
-/** Het treintje: een locomotief met zoveel wagons, elk met zoveel plekken; `gap` is de afstand tussen twee wagens, `speed` in tegels per tel. */
-export const TRAIN = { wagons: 2, seats: 3, gap: 0.95, speed: 1.5, stop: 5 };
+export const LOOKS: ShopKind[] = ['fountain', 'tower', 'cablecar', 'airballoon'];
+export const RIDES: ShopKind[] = ['carousel', 'ferris', 'bumper', 'station', 'cablecar', 'swinger', 'ship', 'airballoon', 'flume', 'coaster', 'safari'];
+/**
+ * De safaritrein: een jeep met `seats` plekken voor gasten (de ranger stuurt). `speed`: tegels per tel; `accel`: zo
+ * rustig trekt hij op en remt hij af. `wait`: zo lang wacht hij na de eerste gast nog op meer gasten. `bench`: zo
+ * hoog is de zitting. `least`: zoveel vrije tegels moet het verblijf minstens hebben voor een rondje. `patience`: zo
+ * lang wacht een gast hooguit op het perron. `near`: binnen zoveel tegels kijkt een dier op als de jeep langskomt.
+ */
+export const SAFARI = { seats: 3, speed: 1.05, accel: 0.8, wait: 5, bench: 0.31, least: 6, patience: 90, near: 1.7 };
+/**
+ * Maten van de grote attracties; het beeld en de gasten gebruiken dezelfde getallen. Alles ten opzichte van het midden
+ * van het gebouw. De maten en rekensommen van de attracties en speeltoestellen staan in rides.ts; wat hier nog
+ * vandaan gehaald wordt, komt daar ook vandaan.
+ */
+export { FERRIS, RESTAURANT_TABLES, TOWER_TOP } from './rides';
+/**
+ * Het treintje: een locomotief met hooguit zoveel wagons (op een kort spoor minder), elk met zoveel plekken; `gap` is
+ * de afstand tussen twee wagens, `half` de halve lengte van een wagen, `speed` in tegels per tel, `stop` zo lang staat
+ * hij bij een halte. `accel`: zo rustig trekt hij op en remt hij af (tegels per tel per tel). `turn`: zo lang staat hij
+ * aan het eind van een lijn voor hij terugrijdt. `warn`: zoveel tegels voor de trein uit gaan de spoorbomen dicht;
+ * `ring`: zoveel tellen voor het vertrek uit een halte al. `top`: zo hoog ligt de bovenkant van de rails. `most`:
+ * hooguit zoveel treinen in het park (één per spoor met een halte). `light` en `gateLight`: zo ver reikt 's nachts
+ * het licht van de koplamp en van de rode lampen van een dichte overweg (in tegels). `bell`: om de zoveel tellen
+ * rinkelt de bel bij een dichte overweg. `check`: om de zoveel tellen kijkt het spel of het spoor veranderd is.
+ */
+export const TRAIN = { wagons: 3, seats: 3, gap: 0.95, half: 0.45, speed: 1.5, stop: 5, accel: 0.9, turn: 1.2, warn: 3.5, ring: 1.6, top: 0.085, most: 3, light: 2.2, gateLight: 1.3, bell: 1.2, check: 0.5 };
 /** Kramen waar een gast iets koopt voor één munt. */
-export const STALLS: ShopKind[] = ['foodstall', 'drinkstall', 'icecream', 'balloon', 'hats', 'souvenir', 'facepaint'];
+export const STALLS: ShopKind[] = ['foodstall', 'drinkstall', 'icecream', 'balloon', 'hats', 'souvenir', 'facepaint', 'candy'];
 /** Alles waar kinderen op spelen: de speeltuin en de losse toestellen. Een kind dat wil spelen kiest er zelf een. */
-export const PLAY: ShopKind[] = ['playground', 'slide', 'swing', 'seesaw', 'springer', 'trampoline'];
+export const PLAY: ShopKind[] = ['playground', 'slide', 'swing', 'seesaw', 'springer', 'trampoline', 'climber', 'sandbox', 'roundabout', 'nestswing', 'ballpit', 'splash', 'bouncy', 'crawlhill', 'zipline', 'pirate'];
 /**
  * Hoeveel gasten één kraam, wc, speeltuin of bankje aankan. Zijn er meer gasten in het park, dan is het er
  * te druk en moet er een bij: zo groeit het park mee met het aantal gasten.
@@ -384,16 +530,28 @@ export const FENCE_COLORS: Record<1 | 3 | 4 | 5 | 7, number[]> = {
   7: [0xf7f4ec, 0xffd23f, 0xe0584f, 0x4a90e2, 0x6cc04a, 0xf48fb1, 0xa06ad9, 0xf08a24, 0x9fd8f5, 0xc58a4b],
 };
 
-/** Hoeveel tegels breed en diep een winkel is: gebouwen 2 bij 2, losse dingen 1 bij 1. */
+/**
+ * Hoeveel tegels breed een winkel of attractie is, langs zijn voorkant. Hoe diep hij is staat in SHOP_DEEP; staat
+ * hij daar niet, dan is hij vierkant. Wat op een rand staat (zie EDGE_SHOPS) neemt geen tegel in.
+ */
 export const SHOP_SIZE: Record<ShopKind, number> = {
-  foodstall: 2, drinkstall: 2, toilet: 2, playground: 2, slide: 2, swing: 2, seesaw: 2, springer: 2, trampoline: 2, icecream: 2, balloon: 2, hats: 2, souvenir: 2, bench: 1, flowers: 1, bin: 1, fountain: 2, carousel: 2,
-  tower: 2, restaurant: 2, ferris: 2, bumper: 2, shelter: 2, station: 2, umbrellas: 1, show: 2, cablecar: 2, facepaint: 2,
+  foodstall: 2, drinkstall: 2, toilet: 2, playground: 2, slide: 2, swing: 2, seesaw: 2, springer: 1, trampoline: 2, climber: 10, sandbox: 2, splash: 3, zipline: 6, bouncy: 3, pirate: 4, roundabout: 2, nestswing: 2, ballpit: 2, crawlhill: 3, icecream: 2, balloon: 2, hats: 2, souvenir: 2, bench: 1, flowers: 1, bin: 1, fountain: 3, carousel: 3,
+  tower: 2, restaurant: 3, ferris: 8, bumper: 4, shelter: 2, station: 2, umbrellas: 1, show: 2, cablecar: 2, facepaint: 2,
+  swinger: 4, ship: 6, airballoon: 3, flume: 8, coaster: 8, candy: 2, safari: 2,
 };
 /**
- * Een marktkraam is twee tegels breed maar maar één tegel diep: zijn lange kant is de voorkant. Alle andere
- * gebouwen zijn vierkant.
+ * Hoe diep een gebouw is (van voor naar achter), als dat anders is dan zijn breedte. Een marktkraam is twee tegels
+ * breed maar maar één tegel diep: zijn lange kant is de voorkant. Het reuzenrad is acht breed en twee diep, de
+ * glijbaan twee breed en drie diep, de schommel en de wipwap twee breed en één diep, het restaurant drie breed en
+ * twee diep. Hier staat alleen wat niet vierkant is.
  */
-export const SHOP_DEEP: Partial<Record<ShopKind, number>> = { foodstall: 1, drinkstall: 1, icecream: 1, balloon: 1, hats: 1, souvenir: 1, facepaint: 1 };
+export const SHOP_DEEP: Partial<Record<ShopKind, number>> = {
+  foodstall: 1, drinkstall: 1, icecream: 1, balloon: 1, hats: 1, souvenir: 1, facepaint: 1, candy: 1,
+  ferris: 2, bumper: 3, slide: 3, swing: 1, seesaw: 1, restaurant: 2, ship: 2, flume: 3, coaster: 4, climber: 3, splash: 2, zipline: 2, pirate: 3,
+};
+/** Wat je op de rand van een tegel zet, net als een hek: een bankje, bloembak, afvalbak of paraplubak neemt geen tegel in. */
+export const EDGE_SHOPS: ShopKind[] = ['bench', 'flowers', 'bin', 'umbrellas'];
+export const onEdge = (kind: ShopKind): boolean => EDGE_SHOPS.includes(kind);
 /**
  * Hoeveel tegels een gebouw beslaat, [van west naar oost, van noord naar zuid], als het zo gedraaid staat
  * (0 = voorkant naar het zuiden, 1 = oosten, 2 = noorden, 3 = westen).
@@ -402,6 +560,11 @@ export const shopSpan = (kind: ShopKind, rot = 0): [number, number] => {
   const wide = SHOP_SIZE[kind], deep = SHOP_DEEP[kind] ?? wide;
   return rot % 2 ? [deep, wide] : [wide, deep];
 };
+/**
+ * Gebouwen die bij versie 5 van het opslagbestand een andere maat kregen (ze waren allemaal 2 bij 2): in een ouder
+ * spel zoekt zo'n gebouw bij het laden de dichtstbijzijnde plek waar het nu past.
+ */
+export const RESIZED_V5: ShopKind[] = (Object.keys(SHOP_SIZE) as ShopKind[]).filter(k => !onEdge(k) && !STALLS.includes(k) && (SHOP_SIZE[k] !== 2 || (SHOP_DEEP[k] ?? 2) !== 2));
 
 // ------------------------------------------------------------ wat een kraam verkoopt
 /** Eén ding dat een kraam kan verkopen. `from`: vanaf hoeveel gehaalde levels gasten erom vragen. */
@@ -421,6 +584,8 @@ export const PRODUCTS: Product[] = [
   { id: 'juice', shop: 'drinkstall', from: 32 },
   { id: 'scoop', shop: 'icecream', from: 11 },
   { id: 'lolly', shop: 'icecream', from: 19 },
+  { id: 'floss_pink', shop: 'candy', from: 36, color: 0xf9a8c9 },
+  { id: 'floss_blue', shop: 'candy', from: 42, color: 0x9fd8f5 },
   { id: 'balloon_red', shop: 'balloon', from: 21, color: 0xe0584f },
   { id: 'balloon_blue', shop: 'balloon', from: 21, color: 0x4a90e2 },
   { id: 'balloon_yellow', shop: 'balloon', from: 24, color: 0xffd23f },
@@ -445,8 +610,8 @@ export const WORLDS: WorldId[] = ['farm', 'savanna', 'jungle', 'ice', 'far'];
 // ------------------------------------------------------------ munten
 /** Er passen nooit meer munten in de kas dan dit: twee cijfers, net genoeg voor twee van de duurste dieren. */
 export const COIN_CAP = 99;
-/** Dag en nacht (vanaf FEATURE.night): zo lang duren ze, in tellen. De schemering duurt DUSK_SECONDS. */
-export const DAY_SECONDS = 600;
+/** Dag en nacht (vanaf FEATURE.night): zo lang duren ze, in tellen. De schemering duurt DUSK_SECONDS. Een dag duurt zeven en een halve minuut: zo komt de nacht (en het werk met de lantaarns) vaak genoeg langs. */
+export const DAY_SECONDS = 450;
 /**
  * De nacht in drie stukken, elk [van uur, tot uur, tellen]: de avond (21 tot 24 uur: donker, het park is nog open),
  * de slaapnacht (0 tot 5 uur: het park is dicht, alles slaapt en er is niemand meer; die duurt anderhalve minuut,
@@ -505,12 +670,19 @@ export const PRICE = { trough: 1, bed: 1, toy: 2 };
  * Drie soorten voerbakken: hoe groter, hoe meer porties erin passen en hoe langer het voer meegaat.
  * `from`: na hoeveel gehaalde levels je hem vrijspeelt.
  */
-export type TroughKind = 'wood' | 'big' | 'silo';
+export type TroughKind = 'wood' | 'big' | 'silo' | 'bucket';
+/** De voerbakken die je in de rij boven de knop Voerbak kiest. De voeremmer staat er niet bij: die komt vanzelf. */
 export const TROUGHS: TroughKind[] = ['wood', 'big', 'silo'];
+/**
+ * `bucket`: de voeremmer van het aquarium. Zet je een voerbak in een bak van glas op een watertegel tegen het glas,
+ * dan wordt het vanzelf een emmer die aan het glas hangt: de voerder vult hem van buiten, over het glas heen, en de
+ * zeedieren zwemmen eronder om te eten. Een gewone bak zou zinken en daar kan de voerder niet bij.
+ */
 export const TROUGH: Record<TroughKind, { price: number; portions: number; from: number }> = {
   wood: { price: 1, portions: 4, from: 0 },
   big: { price: 4, portions: 8, from: 6 },
   silo: { price: 10, portions: 16, from: 16 },
+  bucket: { price: 3, portions: 8, from: 20 },
 };
 /** Werkers (voerder, schoonmaker) kosten loon: zoveel munten per uur. Een uur in het spel duurt twee minuten. */
 export const WAGE = 2;
@@ -518,14 +690,18 @@ export const HOUR_SECONDS = 120;
 /** Wat je terugkrijgt als je iets weghaalt of een dier laat verhuizen: de helft, naar beneden afgerond. */
 export const refund = (price: number): number => Math.floor(price / 2);
 export const SHOP_PRICE: Record<ShopKind, number> = {
-  foodstall: 4, drinkstall: 4, bench: 2, toilet: 5, icecream: 8, balloon: 12, flowers: 2, bin: 2, souvenir: 16, playground: 6, slide: 5, swing: 6, seesaw: 6, springer: 5, trampoline: 8, hats: 14,
+  foodstall: 4, drinkstall: 4, bench: 2, toilet: 5, icecream: 8, balloon: 12, flowers: 2, bin: 2, souvenir: 16, playground: 6, slide: 6, swing: 5, seesaw: 4, springer: 3, trampoline: 8, climber: 20, sandbox: 4, roundabout: 5, nestswing: 6, ballpit: 8, splash: 12, bouncy: 14, crawlhill: 10, zipline: 16, pirate: 25, hats: 14,
   // de grote attracties: daar spaar je voor
   fountain: 30, carousel: 60,
-  tower: 25, restaurant: 30, ferris: 80, bumper: 45, shelter: 10, station: 20, umbrellas: 6, show: 30,
+  tower: 25, restaurant: 30, ferris: 90, bumper: 50, shelter: 10, station: 20, umbrellas: 6, show: 30,
   // één huisje van de kabelbaan: je hebt er twee nodig
   cablecar: 25,
   // de schminktent
   facepaint: 12,
+  // de grote attracties van het eind: elke keer iets groters om voor te sparen
+  // (de kas kan niet voller dan COIN_CAP: voor de achtbaan moet hij helemaal vol zijn)
+  swinger: 70, ship: 80, airballoon: 75, flume: 95, coaster: 99,
+  candy: 14, safari: 90,
 };
 /** Een kraam wordt vies van het verkopen (vanaf FEATURE.upkeep): na vijftig keer is hij vies en koopt een derde van de gasten er niets meer. */
 export const DIRT_PER_USE = 0.02;
@@ -533,9 +709,12 @@ export const DIRT_PER_USE = 0.02;
 export const CART_PRICE = 6;
 /** De kleuren die je voor het pak van je personeel kunt kiezen (de eerste is het gewone groen). */
 export const SUIT_COLORS = [0x4fa35a, 0x4a90e2, 0xe0584f, 0xf5a623, 0xa06ad9, 0xf06aa6, 0x2bb5a8, 0x6b4a2a, 0xf4f1e8, 0x3d4f7a];
-/** Seizoenen (vanaf FEATURE.season): elk duurt twee dagen in het spel. */
+/** Seizoenen (vanaf FEATURE.season): elk duurt SEASON_DAYS dagen in het spel (een dag en een nacht is ruim elf minuten), dus ruim een half uur. */
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
+export const SEASON_DAYS = 3;
+/** Het seizoen op dag `day` (de eerste dag is 0). */
+export const seasonOn = (day: number): Season => SEASONS[Math.floor(Math.max(0, day) / SEASON_DAYS) % SEASONS.length];
 /** Het weer (vanaf FEATURE.weather): af en toe een rustige bui. Tussen twee buien zit minstens RAIN_EVERY[0] tellen. */
 export const RAIN_EVERY: [number, number] = [330, 560];
 export const RAIN_SECONDS: [number, number] = [45, 75];
@@ -638,7 +817,12 @@ export const ALSO: Partial<Record<SpeciesId, Terrain[]>> = {
 export type GoalType =
   | 'enclosure' | 'trough' | 'bed' | 'animals' | 'happy' | 'fed' | 'cleaned'
   | 'path' | 'guests' | 'coins' | 'shop' | 'born'
-  | 'kinds' | 'happyany' | 'healed' | 'caught' | 'keeper' | 'tidy' | 'sold';
+  | 'kinds' | 'happyany' | 'healed' | 'caught' | 'keeper' | 'tidy' | 'sold'
+  // twee soorten vriendjes samen blij in één verblijf, jongen van één soort, zoveel soorten speelgoed in de
+  // verblijven, en zoveel blije dieren uit één wereld
+  | 'together' | 'young' | 'toys' | 'happyworld'
+  // zoveel gasten hebben in dit level een ritje gemaakt in een attractie (`shop`), en zoveel tegels glazen tunnel
+  | 'rode' | 'tunnel';
 export interface Goal {
   type: GoalType;
   n: number;
@@ -646,6 +830,10 @@ export interface Goal {
   shop?: ShopKind;
   /** Bij 'sold': het ding dat verkocht moet worden. Zonder `product` en `shop` telt alles waar een gast precies om vroeg. */
   product?: string;
+  /** Bij 'together': de soort die bij `species` in hetzelfde verblijf moet wonen (een vriendje, zie PALS). */
+  mate?: SpeciesId;
+  /** Bij 'happyworld': de wereld waar de dieren vandaan komen. */
+  world?: WorldId;
 }
 export interface Level {
   goals: Goal[];
@@ -660,10 +848,20 @@ const shop = (kind: ShopKind, n = 1): Goal => ({ type: 'shop', shop: kind, n });
 /** Zoveel keer verkopen: een bepaald ding ('scoop'), alles van een soort kraam ('hats') of alles waar gasten om vragen. */
 const sold = (n: number, what?: string): Goal =>
   what && SHOPS.includes(what as ShopKind) ? { type: 'sold', n, shop: what as ShopKind } : { type: 'sold', n, product: what };
+/** Twee soorten vriendjes samen in één verblijf, van elk minstens één blij dier. */
+const together = (species: SpeciesId, mate: SpeciesId): Goal => ({ type: 'together', species, mate, n: 1 });
+/** Zoveel jongen van deze soort (hooguit twee: een derde jong verhuist naar een andere dierentuin). */
+const young = (species: SpeciesId, n = 1): Goal => ({ type: 'young', species, n });
+/** Zoveel blije dieren uit één wereld. */
+const happyWorld = (world: WorldId, n: number): Goal => ({ type: 'happyworld', world, n });
+/** Zoveel gasten maken in dit level een ritje in deze attractie. */
+const rode = (n: number, kind: ShopKind): Goal => ({ type: 'rode', shop: kind, n });
 
 /**
- * Vijftig levels in vijf werelden van tien. Elk level speelt één dier vrij en vraagt om twee blije dieren
- * van de soort die je net kreeg. De rest loopt op: meer gasten, meer soorten tegelijk blij, en vanaf de
+ * Vijftig levels in vijf werelden van tien. Elk level speelt één dier vrij, en het dier dat je net kreeg komt in het
+ * volgende level terug: steeds op een andere manier. Een groepsdier wil met zijn hele groep blij zijn (drie
+ * schapen, vijf kippen), twee vriendjes moeten samen in één verblijf, of er moet een jong komen. De rest loopt op:
+ * meer gasten, meer soorten tegelijk blij, meer soorten speelgoed, zoveel blije dieren uit één wereld, en vanaf de
  * savanne verzorgers die helpen, en later zieke en ontsnapte dieren.
  */
 export const LEVELS: Level[] = [
@@ -671,63 +869,70 @@ export const LEVELS: Level[] = [
   { goals: [goal('enclosure', 1), goal('trough', 1)], reward: 'pig' },
   { goals: [animals('pig'), goal('bed', 1), goal('fed', 1), happy('pig')], reward: 'cow' },
   { goals: [animals('cow'), happy('cow'), goal('cleaned', 3)], reward: 'sheep' },
-  { goals: [goal('path', 6), happy('sheep'), goal('guests', 3)], reward: 'horse' },
+  { goals: [goal('path', 6), happy('sheep', 3), goal('guests', 3)], reward: 'horse' },
   { goals: [shop('foodstall'), happy('horse'), goal('coins', 8)], reward: 'donkey' },
   { goals: [shop('drinkstall'), happy('donkey'), goal('guests', 5)], reward: 'goat' },
-  { goals: [happy('goat'), goal('born', 1), goal('coins', 12)], reward: 'alpaca' },
-  { goals: [shop('toilet'), happy('alpaca'), goal('guests', 6)], reward: 'chicken' },
-  { goals: [happy('chicken'), shop('bench', 2), goal('cleaned', 5)], reward: 'duck' },
-  { goals: [happy('duck'), goal('kinds', 3), shop('slide')], reward: 'rabbit' },
+  { goals: [happy('goat', 3), goal('born', 1), goal('coins', 12)], reward: 'alpaca' },
+  { goals: [shop('toilet'), together('alpaca', 'goat'), goal('guests', 6)], reward: 'chicken' },
+  { goals: [happy('chicken', 5), shop('bench', 2), goal('cleaned', 5)], reward: 'duck' },
+  { goals: [happy('duck', 4), goal('kinds', 3), shop('slide')], reward: 'rabbit' },
   // ---- wereld 2: savanne. Stenen muren, meer soorten tegelijk, meer gasten.
-  { goals: [happy('rabbit'), goal('born', 2), goal('guests', 8)], reward: 'zebra' },
-  { goals: [happy('zebra'), shop('icecream'), goal('coins', 18)], reward: 'giraffe' },
-  { goals: [happy('giraffe'), goal('keeper', 1), goal('guests', 9)], reward: 'lion' },
+  { goals: [happy('rabbit', 4), young('rabbit', 2), goal('guests', 8)], reward: 'zebra' },
+  { goals: [happy('zebra', 3), shop('icecream'), goal('coins', 18)], reward: 'giraffe' },
+  { goals: [together('giraffe', 'zebra'), goal('keeper', 1), goal('guests', 9)], reward: 'lion' },
   { goals: [happy('lion'), goal('kinds', 4), sold(3, 'scoop')], reward: 'camel' },
-  { goals: [happy('camel'), shop('flowers', 3), goal('guests', 10)], reward: 'rhino' },
+  { goals: [happy('camel'), shop('flowers', 3), happyWorld('farm', 10)], reward: 'rhino' },
   { goals: [happy('rhino'), shop('fountain'), goal('happyany', 12)], reward: 'hippo' },
-  { goals: [happy('hippo'), goal('kinds', 5), sold(3, 'pancake')], reward: 'elephant' },
+  { goals: [happy('hippo'), goal('toys', 4), sold(3, 'pancake')], reward: 'elephant' },
   { goals: [happy('elephant'), shop('bin', 2), goal('guests', 12)], reward: 'ostrich' },
-  { goals: [happy('ostrich'), goal('tidy', 4), goal('born', 3)], reward: 'cheetah' },
+  { goals: [happy('ostrich', 3), goal('tidy', 4), goal('born', 3)], reward: 'cheetah' },
   { goals: [happy('cheetah'), goal('kinds', 6), goal('guests', 13), sold(4, 'lolly')], reward: 'gazelle' },
   // ---- wereld 3: jungle. Hoge netten, zieke dieren en de eerste verzorgers.
-  { goals: [happy('gazelle'), goal('healed', 1), goal('happyany', 14)], reward: 'monkey' },
-  { goals: [happy('monkey'), shop('balloon'), goal('guests', 14)], reward: 'parrot' },
-  { goals: [happy('parrot'), goal('healed', 2), shop('hats')], reward: 'tiger' },
-  { goals: [happy('tiger'), goal('keeper', 3), goal('cleaned', 8)], reward: 'gorilla' },
+  { goals: [happy('gazelle', 4), goal('healed', 1), happyWorld('savanna', 12)], reward: 'monkey' },
+  { goals: [happy('monkey', 4), shop('balloon'), goal('guests', 14)], reward: 'parrot' },
+  { goals: [happy('parrot', 3), goal('healed', 2), shop('hats')], reward: 'tiger' },
+  { goals: [happy('tiger'), goal('keeper', 3), goal('toys', 6)], reward: 'gorilla' },
   { goals: [happy('gorilla'), goal('guests', 15), sold(4, 'hats')], reward: 'crocodile' },
   { goals: [happy('crocodile'), shop('carousel'), goal('tidy', 6)], reward: 'panda' },
-  { goals: [happy('panda'), goal('happyany', 16), shop('souvenir')], reward: 'peacock' },
+  { goals: [happy('panda'), young('panda'), shop('souvenir')], reward: 'peacock' },
   { goals: [happy('peacock'), goal('keeper', 4), goal('healed', 2)], reward: 'toucan' },
-  { goals: [happy('toucan'), goal('kinds', 8), sold(4, 'souvenir')], reward: 'sloth' },
-  { goals: [happy('sloth'), goal('born', 4), goal('happyany', 18), goal('coins', 30)], reward: 'panther' },
+  { goals: [happy('toucan', 3), goal('kinds', 8), sold(4, 'souvenir')], reward: 'sloth' },
+  { goals: [happy('sloth'), happyWorld('jungle', 14), goal('happyany', 18), goal('coins', 30)], reward: 'panther' },
   // ---- wereld 4: ijs en bergen. Sneeuw, vis en dieren die ontsnappen.
   { goals: [happy('panther'), goal('caught', 1), goal('guests', 16)], reward: 'penguin' },
-  { goals: [happy('penguin'), goal('healed', 2), goal('happyany', 18)], reward: 'seal' },
+  { goals: [happy('penguin', 5), goal('healed', 2), goal('happyany', 18)], reward: 'seal' },
   { goals: [happy('seal'), goal('caught', 2), goal('coins', 30)], reward: 'polarbear' },
   { goals: [happy('polarbear'), goal('kinds', 9), goal('guests', 17)], reward: 'reindeer' },
-  { goals: [happy('reindeer'), goal('born', 4), goal('tidy', 8)], reward: 'wolf' },
-  { goals: [happy('wolf'), goal('keeper', 6), goal('happyany', 20)], reward: 'arcticfox' },
-  { goals: [happy('arcticfox'), goal('healed', 3), goal('caught', 2), goal('guests', 18)], reward: 'bear' },
-  { goals: [happy('bear'), goal('kinds', 10), sold(5, 'milk')], reward: 'yak' },
-  { goals: [happy('yak'), goal('born', 5), goal('happyany', 22)], reward: 'owl' },
-  { goals: [happy('owl'), goal('guests', 20), goal('healed', 3), goal('cleaned', 10)], reward: 'walrus' },
+  { goals: [happy('reindeer', 3), young('reindeer'), goal('tidy', 8)], reward: 'wolf' },
+  { goals: [happy('wolf', 3), goal('keeper', 6), goal('happyany', 20)], reward: 'arcticfox' },
+  // (vanaf hier komt er om het level iets groots bij: eerst sparen en bouwen, het level erna laten de gasten zien dat ze het leuk vinden)
+  { goals: [happy('arcticfox'), shop('swinger'), goal('healed', 3), goal('guests', 18)], reward: 'bear' },
+  { goals: [happy('bear'), goal('toys', 8), rode(8, 'swinger'), sold(4, 'floss_pink')], reward: 'yak' },
+  { goals: [together('yak', 'reindeer'), shop('ship'), goal('born', 5), goal('happyany', 22)], reward: 'owl' },
+  { goals: [happy('owl'), rode(8, 'ship'), goal('guests', 20), happyWorld('ice', 16)], reward: 'walrus' },
   // ---- wereld 5: water en verre landen. Alles door elkaar, en steeds meer.
-  { goals: [happy('walrus'), goal('kinds', 10), goal('guests', 20)], reward: 'flamingo' },
-  { goals: [happy('flamingo'), goal('born', 5), goal('caught', 3)], reward: 'turtle' },
-  { goals: [happy('turtle'), goal('happyany', 24), sold(10)], reward: 'otter' },
-  { goals: [happy('otter'), goal('keeper', 8), goal('healed', 4)], reward: 'beaver' },
-  { goals: [happy('beaver'), goal('kinds', 11), goal('guests', 21)], reward: 'pelican' },
-  { goals: [happy('pelican'), goal('born', 6), goal('tidy', 10)], reward: 'koala' },
-  { goals: [happy('koala'), goal('happyany', 26), goal('caught', 3), sold(15)], reward: 'redpanda' },
-  { goals: [happy('redpanda'), goal('kinds', 12), goal('guests', 22)], reward: 'lemur' },
-  { goals: [happy('lemur'), goal('healed', 5), goal('born', 6), goal('happyany', 28)], reward: 'bison' },
-  { goals: [happy('bison'), goal('kinds', 12), goal('guests', 22), goal('happyany', 30), goal('coins', 30)], reward: 'kangaroo' },
+  { goals: [happy('walrus'), shop('airballoon'), goal('kinds', 10), goal('guests', 20)], reward: 'flamingo' },
+  { goals: [happy('flamingo', 5), rode(8, 'airballoon'), goal('born', 5), goal('caught', 3)], reward: 'turtle' },
+  { goals: [happy('turtle'), shop('flume'), goal('happyany', 24), sold(10)], reward: 'otter' },
+  { goals: [happy('otter', 3), rode(10, 'flume'), goal('keeper', 8), goal('healed', 4)], reward: 'beaver' },
+  { goals: [happy('beaver'), shop('safari'), goal('kinds', 11), goal('guests', 21)], reward: 'pelican' },
+  { goals: [together('pelican', 'flamingo'), rode(8, 'safari'), goal('born', 6), goal('tidy', 10)], reward: 'koala' },
+  { goals: [happy('koala'), goal('tunnel', 3), goal('happyany', 26), sold(15)], reward: 'redpanda' },
+  { goals: [happy('redpanda'), young('redpanda'), goal('kinds', 12), goal('guests', 22)], reward: 'lemur' },
+  { goals: [happy('lemur', 4), shop('coaster'), goal('born', 6), goal('happyany', 28)], reward: 'bison' },
+  { goals: [happy('bison', 3), rode(12, 'coaster'), goal('kinds', 12), goal('guests', 22), goal('happyany', 30)], reward: 'kangaroo' },
 ];
 
 export const LEVELS_PER_WORLD = 10;
 /** In welke wereld speelt dit level (0 = het eerste level)? */
 export function worldOf(levelIndex: number): WorldId {
   return WORLDS[Math.min(WORLDS.length - 1, Math.floor(levelIndex / LEVELS_PER_WORLD))];
+}
+
+/** De wereld waar een soort bij hoort: de wereld van het level waarin je hem krijgt. De zeedieren horen bij het aquarium. */
+export function homeWorld(sp: SpeciesId): WorldId | 'aqua' {
+  const i = LEVELS.findIndex(l => l.reward === sp);
+  return i < 0 ? 'aqua' : worldOf(i);
 }
 
 /** Soorten die vrij zijn als je `done` levels hebt gehaald. */
@@ -778,20 +983,46 @@ export const PARK_PROPS = PROPS.filter(k => PROP[k].group === 'park');
 /** Hoeveel vakjes iets vult: zoveel telt het mee als groen of als steen. */
 export const propPoints = (kind: PropKind): number => PROP[kind].size * PROP[kind].size;
 /**
- * Hoeveel bomen, planten en stenen een dier in zijn verblijf wil (vanaf FEATURE.wild): per tegel land, van minstens
- * tot hooguit. Het hangt af van de grond waar het dier van houdt: een bosdier wil veel bomen en planten, een dier
- * van zand of sneeuw wil stenen en weinig groen. Dieren die alleen in het water leven vragen er niet om. Hoeveel
- * stuks dat in een verblijf zijn, staat in wildRange: hoe groter het verblijf, hoe meer.
+ * De natuursleutel (vanaf FEATURE.wild): hoeveel bomen, planten en stenen een dier in zijn verblijf wil. Elke soort
+ * heeft een eigen smaak, in vier standen per soort natuur: 0 = liever niet, 1 = een beetje, 2 = flink wat, 3 = veel.
+ * Hoeveel stuks dat zijn, hangt af van de grootte van het verblijf (zie WILD_LEVEL en wildRange): niet te weinig en
+ * niet te veel. De smaak begint bij de grond waar het dier van houdt (WILD_BASE) en wijkt per soort af (WILD_TASTE):
+ * een giraf wil veel bomen, een konijn veel planten, een kameel veel stenen en geen groen.
  */
-export const WILD_WANT: Partial<Record<Terrain, Record<WildKind, [number, number]>>> = {
-  grass: { tree: [1 / 16, 1 / 4], plant: [1 / 8, 1], stone: [0, 1 / 4] },
-  mud: { tree: [1 / 16, 1 / 4], plant: [1 / 8, 1], stone: [0, 1 / 4] },
-  forest: { tree: [1 / 8, 1 / 2], plant: [1 / 6, 1.25], stone: [0, 1 / 3] },
-  sand: { tree: [1 / 16, 1 / 5], plant: [1 / 12, 1 / 2], stone: [1 / 8, 2 / 3] },
-  snow: { tree: [0, 1 / 8], plant: [0, 1 / 4], stone: [1 / 8, 2 / 3] },
-  water: { tree: [0, 1 / 5], plant: [0, 1 / 2], stone: [0, 1 / 2] },
+export type WildTaste = Record<WildKind, 0 | 1 | 2 | 3>;
+const taste = (tree: 0 | 1 | 2 | 3, plant: 0 | 1 | 2 | 3, stone: 0 | 1 | 2 | 3): WildTaste => ({ tree, plant, stone });
+export const WILD_BASE: Partial<Record<Terrain, WildTaste>> = {
+  grass: taste(1, 2, 0), mud: taste(1, 1, 0), forest: taste(3, 2, 1), sand: taste(1, 1, 2), snow: taste(0, 0, 2), water: taste(0, 1, 1),
 };
-export const wildWant = (sp: SpeciesId): Record<WildKind, [number, number]> | null => (AQUATIC.includes(sp) ? null : WILD_WANT[SPECIES[sp].terrain] ?? null);
+export const WILD_TASTE: Partial<Record<SpeciesId, Partial<WildTaste>>> = {
+  // boerderij
+  cow: { plant: 3 }, sheep: { plant: 3 }, horse: { tree: 0 }, donkey: { stone: 1 }, goat: { plant: 1, stone: 2 }, alpaca: { stone: 1 }, duck: { plant: 2 }, rabbit: { plant: 3, tree: 0 },
+  // savanne
+  zebra: { plant: 2 }, giraffe: { tree: 3, stone: 1 }, lion: { stone: 2 }, camel: { stone: 3, plant: 0 }, rhino: { stone: 1 }, hippo: { plant: 2 }, elephant: { tree: 2, plant: 2 },
+  ostrich: { tree: 0 }, cheetah: { tree: 0, stone: 1 }, gazelle: { plant: 2 },
+  // jungle
+  tiger: { tree: 2, plant: 3 }, gorilla: { plant: 3 }, crocodile: { stone: 2 }, panda: { tree: 2, plant: 3 }, peacock: { plant: 3 }, sloth: { plant: 1 }, panther: { tree: 2, stone: 2 },
+  // ijs en bergen
+  penguin: { stone: 3 }, seal: { stone: 3, plant: 0 }, reindeer: { tree: 1, plant: 1, stone: 1 }, wolf: { tree: 1 }, bear: { tree: 2, stone: 2 }, yak: { stone: 3 }, owl: { tree: 2 }, walrus: { stone: 3 },
+  // water en verre landen
+  flamingo: { plant: 2 }, turtle: { plant: 2 }, otter: { stone: 2 }, beaver: { tree: 2 }, pelican: { stone: 1 }, redpanda: { stone: 1 }, bison: { plant: 3, tree: 0 }, kangaroo: { plant: 2, tree: 0 },
+};
+/** Per soort natuur en per stand: van minstens tot hooguit zoveel stuks per tegel land. De standen overlappen een stukje, zodat twee soorten met een andere smaak samen kunnen wonen. */
+export const WILD_LEVEL: Record<WildKind, [number, number][]> = {
+  tree: [[0, 1 / 9], [1 / 16, 1 / 4], [1 / 9, 1 / 3], [1 / 6, 1 / 2]],
+  plant: [[0, 1 / 4], [1 / 10, 1 / 2], [1 / 5, 1], [1 / 3, 1.5]],
+  stone: [[0, 1 / 4], [1 / 12, 1 / 2], [1 / 7, 3 / 4], [1 / 4, 1]],
+};
+/** De smaak van deze soort; null voor een dier dat alleen in het water leeft. */
+export function wildTaste(sp: SpeciesId): WildTaste | null {
+  const base = AQUATIC.includes(sp) ? null : WILD_BASE[SPECIES[sp].terrain];
+  return base ? { ...base, ...WILD_TASTE[sp] } : null;
+}
+/** Hoeveel bomen, planten en stenen deze soort per tegel land wil: van minstens tot hooguit. */
+export function wildWant(sp: SpeciesId): Record<WildKind, [number, number]> | null {
+  const t = wildTaste(sp);
+  return t ? { tree: WILD_LEVEL.tree[t.tree], plant: WILD_LEVEL.plant[t.plant], stone: WILD_LEVEL.stone[t.stone] } : null;
+}
 /**
  * Hoeveel bomen, planten en stenen dit dier wil in een verblijf met `land` tegels land: [minstens, hooguit], in
  * stuks. Een klein verblijf vraagt nog geen boom (die neemt een hele tegel in); er mag er altijd minstens één staan.
@@ -829,7 +1060,7 @@ export const murkyWater = (murk: number): boolean => murk >= MURK.dirty;
 
 /** Vanaf hoeveel gehaalde levels iets meedoet. */
 export const FEATURE = {
-  paths: 3, foodstall: 4, drinkstall: 5, toilet: 7, bench: 8, playground: 9, slide: 9, swing: 12, seesaw: 16, springer: 19, trampoline: 23, icecream: 11, flowers: 14, bin: 5, hats: 22, souvenir: 26,
+  paths: 3, foodstall: 4, drinkstall: 5, toilet: 7, bench: 8, playground: 9, slide: 9, swing: 12, seesaw: 16, springer: 19, trampoline: 23, climber: 26, sandbox: 10, roundabout: 14, nestswing: 17, ballpit: 21, splash: 24, bouncy: 28, crawlhill: 30, zipline: 33, pirate: 37, icecream: 11, flowers: 14, bin: 5, hats: 22, souvenir: 26,
   /** De grote attracties: een fontein om naar te kijken en een draaimolen om in te rijden. */
   fountain: 15, carousel: 25,
   tower: 20, restaurant: 24, ferris: 35, bumper: 30, shelter: 10, station: 27, umbrellas: 10,
@@ -837,6 +1068,12 @@ export const FEATURE = {
   show: 22,
   /** De kabelbaan: in de wereld van ijs en bergen, waar hij het best past. */
   cablecar: 32,
+  /** De grote attracties van het eind, om de twee levels een: zweefmolen, schommelschip, luchtballon, wildwaterbaan en achtbaan. */
+  swinger: 36, ship: 38, airballoon: 40, flume: 42, coaster: 48,
+  /** De suikerspinkraam komt tegelijk met de zweefmolen. */
+  candy: 36,
+  /** De safaritrein: een jeep door een verblijf, tussen de wildwaterbaan en de tunnel in. */
+  safari: 44,
   /** Een ruit in het hek, het weer (regen), seizoenen, kramen die vies worden, warmte en kou. */
   window: 13, weather: 10, season: 16, upkeep: 17, climate: 31,
   /** Bijzondere gasten: rolstoel en kinderwagen, een schoolklas, een verjaardag, een beroemde gast, een verdwaald kind. */
@@ -849,7 +1086,7 @@ export const FEATURE = {
   wild: 8,
   /** Vanaf hier kun je het park mooi maken met bomen, bloemen, water en beelden. */
   decor: 5,
-  /** Vanaf hier slijten houten hekken: af en toe moet je er een repareren. */
+  /** Vanaf hier slijten de hekken (hout, wit hekje, steen, net en glas; zie wear.ts): af en toe moet je er een maken. */
   wear: 7,
   /** Vanaf hier willen dieren iets leuks in hun verblijf: speelgoed of een plant. */
   fun: 9,
@@ -873,6 +1110,8 @@ export const FEATURE = {
   hose: 19,
   /** Raad het lievelingsdier van een gast (level 7), de optocht met de clown (level 14) en de schminktent (level 18). */
   guess: 6, parade: 13, facepaint: 17,
+  /** Vanaf de savanne kiest elk dier zelf wat het vandaag het belangrijkst vindt (zie wishOrder); op de boerderij is de volgorde nog vast. */
+  moods: 10,
 };
 
 /**
@@ -907,13 +1146,13 @@ export function escapeWay(sp: SpeciesId, wrongFence: boolean): EscapeWay | null 
 }
 
 /**
- * Hoe graag een dier ontsnapt, van 0 tot 1: met het verkeerde hek altijd, een dier dat niet blij is vaak en een
- * blij dier achter het goede hek bijna nooit. Een zeedier nooit.
+ * Hoe graag een dier ontsnapt, van 0 tot 1: met het verkeerde hek of een kapot hek (een gat in het verblijf) altijd,
+ * een dier dat niet blij is vaak en een blij dier achter het goede hek bijna nooit. Een zeedier nooit.
  */
-export const ESCAPE_CHANCE = { wrong: 1, sad: 0.6, happy: 0.04 };
-export function escapeChance(sp: SpeciesId, wrongFence: boolean, happy: boolean): number {
+export const ESCAPE_CHANCE = { wrong: 1, broken: 1, sad: 0.6, happy: 0.04 };
+export function escapeChance(sp: SpeciesId, wrongFence: boolean, happy: boolean, broken = false): number {
   if (!ESCAPE_WAY[sp]) return 0;
-  return wrongFence ? ESCAPE_CHANCE.wrong : happy ? ESCAPE_CHANCE.happy : ESCAPE_CHANCE.sad;
+  return wrongFence ? ESCAPE_CHANCE.wrong : broken ? ESCAPE_CHANCE.broken : happy ? ESCAPE_CHANCE.happy : ESCAPE_CHANCE.sad;
 }
 
 /**
@@ -935,6 +1174,8 @@ export const GOAL_OWNER: Record<GoalType, 'builder' | 'keeper' | 'host' | 'cashi
   trough: 'builder',
   bed: 'builder',
   path: 'builder',
+  tunnel: 'builder',
+  rode: 'host',
   animals: 'keeper',
   happy: 'keeper',
   fed: 'keeper',
@@ -950,10 +1191,41 @@ export const GOAL_OWNER: Record<GoalType, 'builder' | 'keeper' | 'host' | 'cashi
   tidy: 'host',
   sold: 'host',
   coins: 'cashier',
+  together: 'keeper',
+  young: 'keeper',
+  toys: 'keeper',
+  happyworld: 'keeper',
 };
 
 /** De wens 'safe' (niet bang zijn) staat vooraan: zolang een dier bang is, zie je dat het eerst. */
 export const WISH_ORDER: WishId[] = ['health', 'enclosure', 'safe', 'food', 'bed', 'terrain', 'friend', 'clean', 'space', 'fun', 'climate', 'wild'];
+/** Deze wensen gaan altijd voor: ziek, een open hek en bang zijn zie je meteen. De rest kiest elk dier zelf (zie wishOrder). */
+export const WISH_FIRST: WishId[] = ['health', 'enclosure', 'safe'];
+/** Een rij gokken tussen 0 en 1 die bij hetzelfde getal steeds hetzelfde is (mulberry32). */
+export function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/**
+ * In welke volgorde dit dier zijn wensen laat zien: wat het vandaag het belangrijkst vindt. Elk dier heeft een eigen
+ * getal (`seed`) en kiest elke dag (`day`) opnieuw: de een wil eerst eten, de ander eerst een vriendje of iets om mee
+ * te spelen. Zo vraagt niet elk dier in hetzelfde verblijf om hetzelfde. Zonder `day` (op de boerderij, de eerste
+ * levels) is het de vaste volgorde: eerst eten, dan de slaapplek, dan de grond.
+ */
+export function wishOrder(seed: number, day: number | null): WishId[] {
+  if (day === null) return WISH_ORDER;
+  const rest = WISH_ORDER.filter(k => !WISH_FIRST.includes(k)), rnd = seeded((seed ^ Math.imul(day + 1, 0x9e3779b1)) >>> 0);
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  return [...WISH_FIRST, ...rest];
+}
 /** Zoveel poepjes mogen er in een verblijf liggen voordat de dieren het vies vinden. */
 export const MAX_POOPS_CLEAN = 3;
 
@@ -966,17 +1238,51 @@ export function migrateLevel(level: number, version: number): number {
 }
 
 // ------------------------------------------------------------ de dierenshow
-/** Deze dieren doen de show bij de tribune: de dolfijn, de orka en de zeehond. */
-export const SHOW_STARS: SpeciesId[] = ['dolphin', 'orca', 'seal'];
+/**
+ * Deze dieren kunnen een show geven bij de tribune: de dolfijn en de orka in hun bak van glas, en de zeehond, de
+ * olifant, de aap, de papegaai, de pinguïn en de otter achter een gewoon hek.
+ */
+export const SHOW_STARS: SpeciesId[] = ['dolphin', 'orca', 'seal', 'elephant', 'monkey', 'parrot', 'penguin', 'otter'];
 /** Een zeehond woont achter een gewoon hek (geen glas): de tribune mag dan tegen elk soort hek staan, niet tegen een poort. */
 export const SHOW_FENCES = [1, 3, 4, 5, 6, 7];
+/** Wat een dier in de show kan doen: springen, een rondje draaien, zijn speelgoed (de hoepel, de bal), klappen of zijn eigen kunstje, buigen, en een hapje vangen dat de trainer gooit. */
+export type ShowMove = 'jump' | 'spin' | 'toy' | 'clap' | 'bow' | 'fish';
+/** Het sein van de trainer bij een kunstje: armen omhoog, wijzen, een hapje gooien of buigen. */
+export type ShowCue = 'up' | 'point' | 'throw' | 'bow';
+/**
+ * Het programma van de show, kunstje voor kunstje. `all`: alle dieren doen het tegelijk; anders is er één aan de
+ * beurt (steeds een ander) en kijken de anderen toe. De trainer geeft bij elk kunstje een sein (`cue`). `secs`: zo
+ * lang duurt het kunstje (een hapje vangen en opeten duurt het langst). Het laatste kunstje is de finale: allemaal
+ * tegelijk springen, met confetti.
+ */
+export const SHOW_ROUTINE: { move: ShowMove; all: boolean; cue: ShowCue; secs: number }[] = [
+  { move: 'jump', all: true, cue: 'up', secs: 2.6 },
+  { move: 'spin', all: false, cue: 'point', secs: 2.4 },
+  { move: 'toy', all: false, cue: 'point', secs: 3.4 },
+  { move: 'clap', all: true, cue: 'up', secs: 2.6 },
+  { move: 'fish', all: true, cue: 'throw', secs: 3.4 },
+  { move: 'spin', all: true, cue: 'point', secs: 2.4 },
+  { move: 'jump', all: false, cue: 'up', secs: 2.6 },
+  { move: 'fish', all: true, cue: 'throw', secs: 3.4 },
+  { move: 'bow', all: true, cue: 'bow', secs: 2.2 },
+  { move: 'jump', all: true, cue: 'up', secs: 3 },
+];
 /**
  * De dierenshow (vanaf FEATURE.show), in tellen: `first` tot de eerste show, `every` tussen twee shows, `retry` tot
  * een nieuwe poging als de dieren niet konden, `call` om naar de tribune te lopen, `tricks` zo lang doen de dieren
- * kunstjes, `soon` zo snel begint de show na een tik, `trick` om de zoveel tellen een nieuw kunstje. `reach`: gasten
- * tot zoveel tegels ver komen kijken; `seats`: zoveel plekken heeft de tribune.
+ * kunstjes (het hele programma, één keer), `soon` zo snel begint de show na een tik. `reach`: gasten tot zoveel tegels
+ * ver komen kijken; `seats`: zoveel plekken heeft de tribune.
  */
-export const SHOW_TIME = { first: 45, every: 150, retry: 30, call: 10, tricks: 18, soon: 3, trick: 2.6, reach: 10, seats: 9 };
+export const SHOW_TIME = { first: 45, every: 150, retry: 30, call: 10, tricks: Math.round(SHOW_ROUTINE.reduce((sum, act) => sum + act.secs, 0)), soon: 3, reach: 10, seats: 9 };
+/** Wat elk van de `stars` dieren doet bij kunstje nummer `step` (vanaf 0): een beweging, of null als het toekijkt. */
+export function showMoves(step: number, stars: number): (ShowMove | null)[] {
+  const act = SHOW_ROUTINE[step % SHOW_ROUTINE.length];
+  // wie er alleen aan de beurt is, schuift bij elk kunstje een dier op
+  const solo = stars ? step % stars : 0;
+  return Array.from({ length: stars }, (_, i) => (act.all || i === solo ? act.move : null));
+}
+/** Is dit het laatste kunstje van het programma: de finale? */
+export const showFinale = (step: number): boolean => step % SHOW_ROUTINE.length === SHOW_ROUTINE.length - 1;
 /** De drie bankjes van de tribune, van voor (bij het water) naar achter: waar ze staan (z) en hoe hoog je zit (h). */
 export const SHOW_ROWS = [{ z: -0.5, h: 0.24 }, { z: 0.05, h: 0.46 }, { z: 0.6, h: 0.68 }];
 export type ShowPhase = 'wait' | 'call' | 'tricks';

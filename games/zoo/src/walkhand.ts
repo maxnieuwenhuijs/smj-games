@@ -1,16 +1,20 @@
 // Wat je in de loopstand in je hand hebt: iets van een kraam, rechtsonder in beeld, zoals in een spel waarin je zelf
-// rondloopt. Het wiebelt mee met je stapjes. Tik op het scherm (of Spatie) en je neemt een hapje, een slokje, zet de
-// hoed op, knuffelt de knuffel of geeft een rukje aan de ballon. De regels staan in held.ts, het kopen in game.ts.
+// rondloopt. Het wiebelt mee met je stapjes. Eten en drinken doe je vanzelf, hapje voor hapje: je hand gaat naar je
+// mond, je hapt (kruimels), likt of drinkt (het bekertje kantelt) en je kauwt na, waarbij je hoofd meeknikt. Een hoed
+// zet je vanzelf op. Tik op het scherm (of Spatie) voor meteen een hapje, een knuffel of een rukje aan de ballon.
+// De regels staan in held.ts, het kopen in game.ts.
 import * as THREE from 'three';
 import { t } from '@smj/shared';
 import { sfx } from './audio';
-import { HELD, SHOP_OF, hold, paintOf, sizeLeft, useHeld, type Held, type HeldUse } from './held';
+import { HELD, SHOP_OF, eatPose, hold, paintOf, sizeLeft, useHeld, useSeconds, usesItself, type Held, type HeldUse } from './held';
 import { icon, type IconId } from './icons';
 import { PRODUCTS } from './data';
 import { makeHeld } from './people';
 import type { FacePaint } from './guestfun';
 import type { View } from './view';
+import { Arm } from './arms';
 import { touchy } from './walkmode';
+import { clearer, inHand } from './walktool';
 
 /** Wat de hand van het spel nodig heeft. */
 export interface HandHost {
@@ -28,20 +32,25 @@ const REST: Record<Held['kind'], { at: [number, number, number]; size: number; t
   food: { at: [0.15, -0.165, -0.33], size: 1.35, tilt: 0.35 },
   drink: { at: [0.15, -0.17, -0.33], size: 1.25, tilt: 0.3 },
   ice: { at: [0.15, -0.17, -0.33], size: 1.25, tilt: 0.25 },
+  floss: { at: [0.15, -0.18, -0.34], size: 1.15, tilt: 0.2 },
   // de ballon leunt naar voren: zo zweeft hij rechtsboven in beeld
   balloon: { at: [0.17, -0.2, -0.4], size: 1, tilt: -0.95 },
   hat: { at: [0.14, -0.15, -0.34], size: 0.55, tilt: 0.55 },
   plush: { at: [0.14, -0.16, -0.3], size: 1.6, tilt: 0.15 },
 };
-/** Naar je mond: daar gaat een hapje of slokje naartoe. */
-const MOUTH: [number, number, number] = [0.02, -0.075, -0.2];
+/** Naar je mond: daar gaat een hapje of slokje naartoe (midden onder in beeld, vlak voor je neus). */
+const MOUTH: [number, number, number] = [0.012, -0.098, -0.235];
+/** Zo ver knikt je hoofd mee (radialen): omlaag naar je hand als je hapt, en op en neer bij het kauwen. */
+const NOD = { eat: -0.07, chew: 0.016 };
 const USE_SOUND: Record<HeldUse, [string, number]> = {
   bite: ['guest.bite', 0.6], lick: ['guest.yum', 0.6], sip: ['guest.slurp', 0.6], wear: ['chime', 0.4], tug: ['ride.boing', 0.3], hug: ['heart', 0.5],
 };
 const CRUMB_GEO = new THREE.BoxGeometry(0.006, 0.006, 0.006);
-/** Je hand: een vuistje dat het ding vasthoudt, net onder in beeld. */
-const FIST_GEO = new THREE.BoxGeometry(0.05, 0.045, 0.05).translate(0, -0.03, 0);
-const FIST_MAT = new THREE.MeshStandardMaterial({ color: 0xf2c49b, roughness: 0.9 });
+/**
+ * Je hand om wat je vasthoudt: een vuist met de duim boven, net onder het ding. Het hoorntje, de beker of het stokje
+ * loopt door de kromming van je vingers: zo ver staat het midden van je hand daarvandaan.
+ */
+const FIST_AT: [number, number, number] = [0.021, -0.036, 0.035];
 const crumbMats = new Map<number, THREE.MeshBasicMaterial>();
 const crumbMat = (color: number): THREE.MeshBasicMaterial => {
   let m = crumbMats.get(color);
@@ -65,12 +74,22 @@ export class WalkHand {
   held: Held | null = null;
   hat: string | null = null;
   paint: FacePaint | null = null;
+  /**
+   * Heb je gereedschap in je handen (de bezem, de slang: walktool.ts)? Dan zakt wat je van een kraam vasthoudt zo ver
+   * uit beeld (0 tot 1), en neem je zolang geen hapje.
+   */
+  away = 0;
   /** Hangt aan de loopcamera: alles hierin staat vast in beeld. */
   private root = new THREE.Group();
   private model: THREE.Group | null = null;
-  private fist = new THREE.Mesh(FIST_GEO, FIST_MAT);
+  /** Je arm: de hand zit in `fist` (dat meebeweegt met wat je vasthoudt), de mouw komt uit de hoek van het beeld. */
+  private fist = new THREE.Group();
+  private arm = new Arm('wand');
   /** Wat je hand nu doet, en hoe lang al (tellen). */
-  private act: { use: HeldUse; t: number; gone: boolean; from: number; to: number } | null = null;
+  private act: { use: HeldUse; t: number; gone: boolean; from: number; to: number; chomps: number } | null = null;
+  /** Over zoveel tellen neem je vanzelf het volgende hapje; en zo lang kauw je nog na. */
+  private autoIn = 0;
+  private chew = 0;
   private crumbs: { mesh: THREE.Mesh; v: THREE.Vector3; life: number }[] = [];
   private clock = 0;
   /** Het rijtje plaatjes om te kiezen, en bij welke kraam (op het raster). */
@@ -97,8 +116,12 @@ export class WalkHand {
     ui.append(this.pick, this.useBtn);
     this.root.visible = false;
     this.fist.visible = false;
-    onTop(this.fist);
-    this.root.add(this.fist);
+    this.arm.hand.position.set(...FIST_AT);
+    this.arm.attach(this.fist, this.root);
+    // (het dingetje dat de diepte wist, blijft zoals het is: dat moet net voor de hand aan de beurt zijn)
+    inHand(this.fist);
+    inHand(this.arm.sleeve);
+    this.root.add(clearer(), this.fist);
   }
 
   /** Is het rijtje om te kiezen open? */
@@ -168,10 +191,24 @@ export class WalkHand {
     this.held = h;
     this.act = null;
     this.model = makeHeld(SHOP_OF[h.kind], product);
-    onTop(this.model);
+    inHand(this.model);
     this.root.add(this.model);
+    this.autoIn = HELD.first;
     this.place(0, 0);
     this.useBtn.innerHTML = this.host.pic(product);
+  }
+
+  /**
+   * Gooi weg wat je vasthoudt (bij een prullenbak). Geeft het ding zelf terug, zoals het in je hand hing: wie het
+   * krijgt, laat het in de bak vliegen en ruimt het daarna op (zie WalkFx.fling). Null: je had niets.
+   */
+  toss(): THREE.Object3D | null {
+    const m = this.model;
+    if (!this.held || !m) return null;
+    this.model = null;
+    this.fist.visible = this.arm.hand.visible = this.arm.sleeve.visible = false;
+    this.drop();
+    return m;
   }
 
   /** Tik op het scherm (niet op een dier, gast of kraam): gebruik wat je vasthoudt. Geeft terug of er iets gebeurde. */
@@ -181,16 +218,20 @@ export class WalkHand {
       return true;
     }
     const h = this.held;
+    // met gereedschap in je handen eet je niet
+    if (this.away > 0.5) return false;
     // nog bezig: een laatste hapje of de hoed opzetten maak je eerst af
-    if (!h || !this.model || (this.act && (this.act.gone || this.act.use === 'wear' || this.act.t < HELD.useTime * 0.7))) return false;
+    if (!h || !this.model || (this.act && (this.act.gone || this.act.use === 'wear' || this.act.t < useSeconds(this.act.use) * 0.7))) return false;
     const { use, left, gone } = useHeld(h);
     const from = sizeLeft(h);
     h.left = left;
-    this.act = { use, t: 0, gone: gone && use !== 'tug' && use !== 'hug', from, to: sizeLeft(h) };
+    this.act = { use, t: 0, gone: gone && use !== 'tug' && use !== 'hug', from, to: sizeLeft(h), chomps: 0 };
+    this.autoIn = HELD.every;
+    // eten en drinken hoor je als het bij je mond is (zie `chomp`); de rest meteen
+    const eating = use === 'bite' || use === 'lick' || use === 'sip';
     const [sound, volume] = USE_SOUND[use];
-    sfx(sound, { volume, every: 0.1 });
+    if (!eating) sfx(sound, { volume, every: 0.1 });
     const s = this.screenAt();
-    if (use === 'bite' || use === 'lick') this.spray(use === 'lick' ? 0xffc1d6 : 0xe9b872);
     if (use === 'hug') this.host.float(icon('heart'), s.x - 30, s.y - 60);
     if (use === 'tug') this.host.float(icon('heart', 'tiny'), innerWidth * 0.68, innerHeight * 0.2);
     return true;
@@ -220,16 +261,34 @@ export class WalkHand {
     }
     for (const c of this.crumbs) if (c.life <= 0) this.root.remove(c.mesh);
     this.crumbs = this.crumbs.filter(c => c.life > 0);
+    // nakauwen: je hoofd knikt nog even mee
+    this.chew = Math.max(0, this.chew - dt);
+    let nod = down ? Math.sin(this.clock * 15) * NOD.chew * Math.min(1, this.chew * 3) : 0;
+    this.host.view.eyeNod = nod;
     if (!this.model || !this.held) return;
     const [phase, moving] = this.host.gait();
     let k = 0;
     if (this.act) {
       this.act.t += dt;
-      const time = this.act.use === 'wear' ? HELD.wearTime : HELD.useTime;
-      k = Math.min(1, this.act.t / time);
+      k = Math.min(1, this.act.t / useSeconds(this.act.use));
       if (k >= 1) return this.finish();
-    }
+      const [near, chomp] = eatPose(k), eating = this.act.use === 'bite' || this.act.use === 'lick' || this.act.use === 'sip';
+      if (eating) {
+        nod += NOD.eat * near;
+        // twee keer happen, likken of klokken terwijl het bij je mond is
+        const due = near >= 1 ? 1 + Math.floor(chomp * 2) : 0;
+        while (this.act.chomps < Math.min(2, due)) this.chomp(this.act.use, this.act.chomps++);
+      }
+      this.host.view.eyeNod = down ? nod : 0;
+    } else if (down && !this.choosing && usesItself(this.held) && (this.autoIn -= dt) <= 0) this.use();
     this.place(phase, moving, k);
+  }
+
+  /** Een hap, een lik of een slok, nu het bij je mond is: het geluid, en kruimels of druppeltjes. */
+  private chomp(use: HeldUse, n: number): void {
+    const [sound, volume] = USE_SOUND[use];
+    sfx(sound, { volume: n ? volume * 0.6 : volume, rate: n ? 1.2 : 1, every: 0.05 });
+    this.spray(use === 'lick' ? 0xffc1d6 : use === 'sip' ? 0x9fd8f5 : 0xe9b872, use === 'sip' ? 3 : 5);
   }
 
   /** Zet het ding in je hand neer: in rust, wiebelend met je stapjes, of halverwege iets doen (`k` van 0 tot 1). */
@@ -238,16 +297,30 @@ export class WalkHand {
     const swing = Math.sin(phase) * 0.006 * moving, bob = Math.abs(Math.cos(phase)) * 0.008 * moving + Math.sin(this.clock * 1.6) * 0.002;
     let [x, y, z] = rest.at;
     x += swing;
-    y += bob;
+    // (met gereedschap in je handen zakt het uit beeld)
+    y += bob - 0.4 * this.away;
     let size = rest.size, sx = 1, sy = 1, tilt = rest.tilt, roll = h.kind === 'balloon' ? Math.sin(this.clock * 1.3) * 0.06 : 0;
     const a = this.act, there = Math.sin(Math.PI * k);
     if (a?.use === 'bite' || a?.use === 'lick' || a?.use === 'sip') {
-      // naar je mond toe en weer terug; bij het hapje wordt het kleiner
-      x += (MOUTH[0] - x) * there;
-      y += (MOUTH[1] - y) * there;
-      z += (MOUTH[2] - z) * there;
-      tilt += 0.5 * there;
-      size *= a.from + (a.to - a.from) * smooth(k * 2);
+      // naar je mond toe, daar happen, likken of drinken, en weer terug; bij elk hapje wordt het kleiner
+      const [near, chomp] = eatPose(k), beat = Math.sin(chomp * Math.PI * 4);
+      x += (MOUTH[0] - x) * near;
+      y += (MOUTH[1] - y) * near;
+      z += (MOUTH[2] - z) * near;
+      if (a.use === 'sip') {
+        // het bekertje kantelt naar je toe, en bij elke slok nog een beetje verder
+        tilt += (1.05 + Math.max(0, beat) * 0.18) * near;
+      } else if (a.use === 'lick') {
+        // twee likjes: het ijsje gaat langs je tong omhoog
+        tilt += 0.45 * near;
+        y += Math.max(0, beat) * 0.014 * near;
+      } else {
+        // twee happen: het hapje schokt even naar je toe
+        tilt += 0.55 * near;
+        z += Math.max(0, beat) * 0.014 * near;
+        y -= Math.max(0, beat) * 0.006 * near;
+      }
+      size *= a.from + (a.to - a.from) * smooth((chomp - 0.1) * 2);
     } else if (a?.use === 'hug') {
       // tegen je aan, en even platgeknuffeld
       x += (0.01 - x) * there;
@@ -269,10 +342,11 @@ export class WalkHand {
     m.position.set(x, y, z);
     m.rotation.set(tilt, -0.35, roll);
     m.scale.set(size * sx, size * sy, size * sx);
-    // het vuistje houdt het onderaan vast; een hoed gaat zonder hand je hoofd op
-    this.fist.visible = a?.use !== 'wear';
+    // je hand houdt het onderaan vast; een hoed gaat zonder hand je hoofd op
+    this.fist.visible = this.arm.hand.visible = a?.use !== 'wear';
     this.fist.position.set(x, y, z);
     this.fist.rotation.set(tilt, -0.35, roll);
+    this.arm.aim();
   }
 
   /** Klaar met een hapje, de hoed of een knuffel. Op: dan is je hand weer leeg. */
@@ -284,6 +358,7 @@ export class WalkHand {
       this.drop();
       return;
     }
+    if (a.use === 'bite' || a.use === 'lick') this.chew = HELD.chewTime;
     if (a.gone) {
       sfx('guest.aah', { volume: 0.6, every: 0.3 });
       const s = this.screenAt();
@@ -295,8 +370,8 @@ export class WalkHand {
   }
 
   /** Een paar kruimels of druppeltjes bij je mond. */
-  private spray(color: number): void {
-    for (let i = 0; i < 5; i++) {
+  private spray(color: number, n = 5): void {
+    for (let i = 0; i < n; i++) {
       const mesh = new THREE.Mesh(CRUMB_GEO, crumbMat(i % 2 ? 0xfff4c2 : color));
       mesh.position.set(MOUTH[0] + (Math.random() - 0.5) * 0.03, MOUTH[1] - 0.01, MOUTH[2]);
       this.root.add(mesh);
@@ -321,7 +396,7 @@ export class WalkHand {
   private dropModel(): void {
     if (this.model) this.root.remove(this.model);
     this.model = null;
-    this.fist.visible = false;
+    this.fist.visible = this.arm.hand.visible = this.arm.sleeve.visible = false;
   }
 
   /** Uit de loopstand: alles wat je vasthoudt of draagt wordt opgeruimd. */
@@ -332,6 +407,9 @@ export class WalkHand {
     this.paint = null;
     for (const c of this.crumbs) this.root.remove(c.mesh);
     this.crumbs = [];
+    this.chew = 0;
+    this.away = 0;
+    this.host.view.eyeNod = 0;
     this.root.visible = false;
     this.useBtn.hidden = this.brim.hidden = true;
   }
@@ -340,24 +418,4 @@ export class WalkHand {
   worn(): string {
     return (this.hat ? icon(this.hat as IconId) : '') + (this.paint ? icon(`paint_${this.paint}` as IconId) : '');
   }
-}
-
-/**
- * Wat je in je hand hebt, wordt altijd vooraan getekend: ook als je vlak tegen een kraam of muur staat, steekt het er
- * niet in. Elk stukje krijgt een eigen kopie van zijn materiaal, zodat de gasten met hetzelfde ding gewoon blijven.
- */
-function onTop(obj: THREE.Object3D): void {
-  obj.traverse(o => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    const mats = (Array.isArray(m.material) ? m.material : [m.material]).map(x => {
-      const own = x.clone();
-      own.depthTest = false;
-      own.depthWrite = false;
-      return own;
-    });
-    m.material = Array.isArray(m.material) ? mats : mats[0];
-    m.renderOrder = 1000;
-    m.castShadow = false;
-  });
 }

@@ -68,6 +68,8 @@ export class BlobShadows {
   private geo: THREE.BufferGeometry;
   private n = 0;
   private night = 0;
+  /** Losse vlekjes voor dit beeldje (een bal die door de lucht gaat): zie `spot`. */
+  private spots: number[] = [];
 
   constructor(private scene: THREE.Scene, private cap = 256) {
     // een vlak van 1 bij 1 op de grond; het midden is het donkerst
@@ -149,12 +151,24 @@ export class BlobShadows {
     this.add(mesh.position.x, 0, mesh.position.z, mesh.position.y, BLOB.personUp, BLOB.personAlong * s, BLOB.personAcross * s, mesh.rotation.y);
   }
 
+  /**
+   * Een los rond vlekje voor het volgende beeldje, onder iets dat geen dier of mens is (de bal bij het spelen): het
+   * midden op (x, z) in de wereld, `up` hoe hoog het ding boven de grond is en `size` hoe breed het vlekje is (tegels).
+   * Hoe hoger het ding, hoe kleiner en lichter het vlekje. Elk beeldje opnieuw aanroepen zolang het er moet zijn.
+   */
+  spot(x: number, z: number, up: number, size: number, ground = 0): void {
+    this.spots.push(x, ground, z, up, size);
+  }
+
   /** Alle vlekjes voor dit beeldje. Wie in het treintje of de kabelbaan zit, heeft geen vlekje. */
   update(animals: readonly Animal[], guests: readonly Guest[], workers: readonly Worker[], night: number): void {
     this.begin(night);
     for (const a of animals) this.addAnimal(a);
     for (const g of guests) if (!g.riding && !g.gone) this.addPerson(g.mesh);
     for (const w of workers) if (w.mesh.parent) this.addPerson(w.mesh);
+    const s = this.spots;
+    for (let i = 0; i < s.length; i += 5) this.add(s[i], s[i + 1], s[i + 2], s[i + 3], Math.max(0.6, s[i + 4] * 5), s[i + 4], s[i + 4], 0);
+    s.length = 0;
     this.end();
   }
 

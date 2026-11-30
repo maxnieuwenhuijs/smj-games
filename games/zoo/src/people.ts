@@ -1,11 +1,15 @@
 // Gasten en verzorgers. Gasten komen binnen bij de ingang, lopen over de paden, kijken bij de dieren,
 // kopen iets als ze het naar hun zin hebben en laten met een wolkje zien wat ze willen.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLUSH, PRODUCTS, SEEK_REACH, STALLS, type FoodId, type ShopKind } from './data';
 import { Grid, H, W, tileIndex, tileXY } from './grid';
-import { BUMPER_CARS, DARK_FUN, FERRIS, LOOKS, PETTING_GUESTS, PLAY, RESTAURANT_TABLES, RIDES, SUIT_COLORS, TOWER_TOP, TRAIN, bumperCar, isPath } from './data';
+import { DARK_FUN, LOOKS, PETTING_GUESTS, PLAY, RIDES, SAFARI, SUIT_COLORS, TRAIN, isPath } from './data';
 import { SHOW_ROWS, SHOW_TIME } from './data';
-import { CABLE, cableAt, cableLength, cableLoop, cablePassed, cableStop } from './cable';
+import { CLIMB_DO, FOUNTAIN, PIRATE, ZIP_START, RIDE_KINDS, RIDE_SEATS, isRide, newPose, planVisit, rideLocal, visitAge, visitOff, visitPose, visitTime, type RideState, type Visit } from './rides';
+import { CABLE, cableAt, cablePassed, cableStop, type CablePath, type CableSeat } from './cable';
+import { isRail } from './data';
+import { railAt, railClaim, railNear, railNext, railSpeed, type RailRoute, type RailStop } from './rails';
 import { toWorldX, toWorldZ } from './view';
 import { arrivalPath, busPath, exitPath, pavementY } from './road';
 import { FaceCrowd, beardColor, faceFor, giveFace, setFace } from './faces';
@@ -17,25 +21,30 @@ import { PERSON_SHADE, shadeAttribute } from './shade';
 export const ENTRANCE = tileIndex(Math.floor(W / 2), H - 1);
 
 export interface ShopSpot {
-  /** De linkerbovenhoek; een gebouw beslaat `size` bij `size` tegels. */
+  /** De linkerbovenhoek; `size` is hoe breed het gebouw is langs zijn voorkant (zie SHOP_SIZE). */
   x: number;
   y: number;
   kind: ShopKind;
   size: number;
   /**
-   * Zoveel tegels beslaat het echt, van west naar oost en van noord naar zuid. Alleen bij een marktkraam is dat
-   * anders dan `size`: die is 2 bij 1, of 1 bij 2 als hij een kwartslag gedraaid staat.
+   * Zoveel tegels beslaat het echt, van west naar oost en van noord naar zuid. Wat niet vierkant is (een marktkraam
+   * van 2 bij 1, het reuzenrad van 8 bij 2) staat een kwartslag gedraaid andersom: 1 bij 2, of 2 bij 8.
    */
   w?: number;
   h?: number;
   /** Wat deze kraam verkoopt (zie PRODUCTS; knuffels heten 'plush_' + soort). */
   sells: string[];
-  /** De stand van de draaimolen, in radialen: wie erin zit, draait mee. */
-  spin?: number;
-  /** Hoe hard een speeltoestel heen en weer gaat (0 tot 1): zachtjes als er niemand op zit. */
-  amp?: number;
   /** Welke plekken bezet zijn (een bit per plek): zo zitten er geen twee gasten op hetzelfde zitje. */
   used?: number;
+  /**
+   * Een attractie of speeltoestel (zie rides.ts): de stand van dit moment (de klok, de hoek, hoe hard het gaat, de
+   * botsauto's). Het spel houdt hem elk beeldje bij; het beeld en de gasten lezen hem.
+   */
+  ride?: RideState;
+  /** Op welke plekken nu echt iemand zit (een bit per plek): wie er nog naartoe loopt of al weer afstapt, telt niet mee. */
+  aboard?: number;
+  /** Vanaf dit moment (op de klok van het toestel) mag de volgende uit de rij instappen (zie RIDE_GAP). */
+  nextIn?: number;
   /**
    * Een bankje, bloembak of afvalbak staat op de rand van tegel (x, y), net als een hek, en neemt geen
    * tegel in: 'h' is de noordrand, 'v' de westrand.
@@ -54,6 +63,11 @@ export interface ShopSpot {
   /** Hoeveel gasten er nu geholpen worden en hoeveel er in de rij staan (het spel houdt dit elk beeldje bij). */
   busyNow?: number;
   line?: number;
+  /**
+   * Een huisje van de kabelbaan met een kabel eraan: waar de vier wachtende gasten op het perron staan, in tegels
+   * vanaf het midden van het huisje (zie cableWait). Zonder kabel staan ze gewoon in de vier hoeken.
+   */
+  spots?: [number, number][];
   /**
    * Het gebouw in het beeld, als het er is. Bij de wc zetten de gasten in `userData.ajar` welke deur open
    * moet (een bit per deur); het beeld laat de deuren daarop open- en dichtzwaaien (zie animateShop).
@@ -83,7 +97,7 @@ export function edgeSides(shop: { x: number; y: number; edge?: 'h' | 'v' }): num
 }
 
 /** Waar een gast voor naar een winkel gaat. */
-export type Need = 'food' | 'drink' | 'toilet' | 'icecream' | 'balloon' | 'hat' | 'souvenir' | 'play' | 'sit' | 'look' | 'ride' | 'umbrella' | 'shelter' | 'pet'
+export type Need = 'food' | 'drink' | 'toilet' | 'icecream' | 'candy' | 'balloon' | 'hat' | 'souvenir' | 'play' | 'sit' | 'look' | 'ride' | 'umbrella' | 'shelter' | 'pet'
   // schmink: alleen kinderen, bij de schminktent
   | 'paint';
 
@@ -205,8 +219,10 @@ export interface GuestWorld {
   watched(guest: Guest): void;
   /** Hoeveel er vanaf deze uitkijktoren te zien is: meer soorten in de buurt is leuker (0 tot 0,3). */
   towerView(shop: ShopSpot): number;
-  /** Rijdt het treintje? Daarvoor zijn twee haltes aan hetzelfde pad nodig. */
-  trainRuns(): boolean;
+  /** Stopt er een treintje bij deze halte? Daarvoor moet er spoor langs de halte liggen (zie rails.ts). */
+  trainRuns(shop: ShopSpot): boolean;
+  /** Komt er op deze tegel een trein aan, of staat er een? Dan steekt niemand het spoor over (op een overweg zijn de bomen dicht). */
+  railShut(tile: number): boolean;
   /** De kinderboerderijen waar gasten nu naar binnen mogen. Steeds dezelfde objecten zolang er niets verandert. */
   pettingSpots(): PetSpot[];
   /** Een gast staat in de kinderboerderij: er komt een dier naar hem toe. Geeft terug waar dat dier staat. */
@@ -250,10 +266,20 @@ export interface GuestWorld {
   showPaid(shop: ShopSpot, guest: Guest): void;
   /** Rijdt de kabelbaan bij dit huisje, en mag je nu instappen? */
   liftRuns(shop: ShopSpot): boolean;
+  /** Rijdt er bij dit station een jeep (ligt er een verblijf naast waar hij een rondje door kan)? */
+  jeepRuns(shop: ShopSpot): boolean;
+  /** Het rondje van de jeep bij dit station; null als het niet kan. */
+  jeepRoute(shop: ShopSpot): JeepRoute | null;
+  /** De jeep rijdt hier: de dieren in de buurt kijken op. */
+  jeepPass(gx: number, gy: number): void;
   /** Welke soorten er onder dit punt wonen: dat ziet een gast vanuit de kabelbaan. */
   liftView(gx: number, gy: number): string[];
   /** Een gast is met de kabelbaan geweest: hij betaalt voor zijn ritje. */
   liftPaid(shop: ShopSpot, guest: Guest): void;
+  /** Een gast heeft een ritje gemaakt in deze attractie (voor de doelen van een level). */
+  rode(shop: ShopSpot): void;
+  /** De attractie waar dit level nog ritjes in vraagt, of null. */
+  askedRide(): ShopKind | null;
   /** Mag er nu zo'n moment met een kind gebeuren (zie kids.ts)? Zo ja, dan onthoudt het spel dat het er een was. */
   kidMoment(kind: KidMoment, guest: Guest): boolean;
   /** Een kind liet zijn ijsje vallen: een vlek op het pad. */
@@ -317,8 +343,6 @@ export const SIGHT: Record<string, { off: number; most: number; time: number; fu
 const SIGHT_CHANCE = 0.4, SIGHT_NEAR = 5;
 /** Meer gasten bij hetzelfde ding gaan er in een boogje omheen staan: zoveel draait elke plek (in radialen). */
 const SIGHT_SPREAD = [0, 0.7, -0.7, 1.4];
-/** Bij de fontein: zo ver van het midden staat een gast aan de rand, en hoe de plekken langs de rand verdeeld zijn. */
-const RIM = 1.04, RIM_SPREAD = [0, 0.42, -0.42, 0.84, -0.84, 1.26];
 /** Wat een gast bij een ding in het park doet. */
 type Use = 'picnic' | 'crouch' | 'feed' | 'show' | 'well' | 'pump' | 'bird' | 'warm' | 'lookup' | 'mimic' | 'snap' | 'giggle' | 'write' | 'sign' | 'sniff' | 'arch' | 'toss'
   // in de hoop blaadjes springen, en een sneeuwballetje naar de sneeuwpop gooien
@@ -424,11 +448,16 @@ const HAIR_BACK_GEO = loft([[0, 0.105, 0.049, 0.03], [-0.1, 0.105, 0.049, 0.03]]
 const SKIRT_GEO = loft([[0, 0.092, 0.062, 0.024], [-0.13, 0.118, 0.088, 0.03]], false, true);
 /** Een streep om de romp: bij een werker laat hij zien wat zijn werk is, bij een gast is het een streep op het shirt. */
 const STRIPE_GEO = loft([[0.025, 0.1005, 0.0665, 0.0275], [-0.025, 0.098, 0.065, 0.026]], false, false);
-const CAP_GEO = new THREE.BoxGeometry(0.2, 0.06, 0.26).translate(0, 0, 0.035);
+/** Het petje (van het personeel en uit de hoedenkraam): een bolle kap met een klep naar voren en een knoopje bovenop. */
+const CAP_GEO = mergeGeometries([
+  new THREE.SphereGeometry(0.105, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.07, 0.78, 1.06).translate(0, -0.03, 0),
+  new THREE.CylinderGeometry(0.088, 0.088, 0.012, 12, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 0.92).translate(0, -0.024, 0.075),
+  new THREE.SphereGeometry(0.014, 6, 4).translate(0, 0.053, 0),
+])!;
 const APRON_GEO = new THREE.BoxGeometry(0.16, 0.17, 0.02);
-const BALLOON_GEO = new THREE.IcosahedronGeometry(0.11, 1);
+/** De ballon: een gladde, iets langwerpige bol met het knoopje eronder. */
+const BALLOON_GEO = mergeGeometries([new THREE.SphereGeometry(0.11, 14, 10).scale(1, 1.16, 1), new THREE.ConeGeometry(0.022, 0.036, 6).translate(0, -0.138, 0)])!;
 const BRIM_GEO = new THREE.CylinderGeometry(0.17, 0.17, 0.02, 10);
-const CROWN_GEO = new THREE.CylinderGeometry(0.095, 0.1, 0.08, 10);
 const PARTY_GEO = new THREE.ConeGeometry(0.075, 0.2, 8);
 const POM_GEO = new THREE.IcosahedronGeometry(0.03, 0);
 const SPIKE_GEO = new THREE.BoxGeometry(0.035, 0.05, 0.035);
@@ -443,6 +472,27 @@ const ARM_GEO = loft([[0.008, 0.02, 0.026, 0, 0], [-0.015, 0.029, 0.036, 0, 0], 
 // een beetje schaduw onderaan het poppetje (zie shade.ts en ToneMaterial): de benen hangen aan de heup op 0,2, de
 // romp zit op 0,31 en de armen op 0,41; het hele poppetje is 0,66 hoog. Alle vormen met kleurvakken hebben hem.
 for (const [geo, lift] of [[LEG_GEO, 0.2], [BODY_GEO, 0.31], [ARM_GEO, 0.41]] as const) shadeAttribute(geo, lift, 0, 0.66, PERSON_SHADE);
+/**
+ * Een arm in twee stukken, voor een arm die buigt (zie `armTo` bij de gast): de bovenarm tot de elleboog, en de
+ * onderarm met de hand, die aan de elleboog hangt. Samen zijn ze even lang als ARM_GEO, met dezelfde kleurvakken.
+ * `ELBOW`: zo ver onder de schouder zit de elleboog; `HAND`: zo ver onder de elleboog zit het midden van de hand.
+ */
+const ELBOW = -0.098, HAND = -0.07;
+const UPPER_GEO = loft([[0.008, 0.02, 0.026, 0, 0], [-0.015, 0.029, 0.036, 0, 0], [-0.075, 0.027, 0.033, 0, 2], [ELBOW - 0.006, 0.0262, 0.0322, 0]]);
+const FORE_GEO = loft([[0.014, 0.0258, 0.0318, 0, 2], [-0.042, 0.026, 0.032, 0, 1], [-0.087, 0.023, 0.029, 0]]);
+shadeAttribute(UPPER_GEO, 0.41, 0, 0.66, PERSON_SHADE);
+shadeAttribute(FORE_GEO, 0.41 + ELBOW, 0, 0.66, PERSON_SHADE);
+/** Bij een aangetikte gast: de twee onderarmen, de spulletjes bij de houding, en wat er al in zijn handen zat (met de plek en de draaiing die het had). */
+interface PokeKit {
+  fore: [THREE.Mesh, THREE.Mesh];
+  props: Map<string, THREE.Mesh>;
+  held: Map<THREE.Object3D, [THREE.Vector3, THREE.Quaternion]>;
+}
+/** De duim bij duim omhoog (in de kleur van de huid) en de spierbal bij spierballen (in de kleur van de mouw). */
+const THUMB_GEO = new THREE.CapsuleGeometry(0.0115, 0.03, 3, 7);
+const BULGE_GEO = new THREE.SphereGeometry(0.036, 8, 6).scale(1, 1.2, 1.05);
+const ARM_DOWN = new THREE.Vector3(0, -1, 0), ARM_DIR = new THREE.Vector3(), ARM_Q = new THREE.Quaternion();
+const PROP_Q = new THREE.Quaternion(), PROP_E = new THREE.Euler(), PROP_V = new THREE.Vector3();
 const mats = new Map<number, THREE.MeshStandardMaterial>();
 const mat = (color: number): THREE.MeshStandardMaterial => {
   let m = mats.get(color);
@@ -646,6 +696,11 @@ const NO_SHADOW = new Set<THREE.BufferGeometry>([HAIR_GEO, HAIR_BACK_GEO, SKIRT_
 class Crowd {
   private pools = new Map<THREE.BufferGeometry, CrowdPool>();
   private mat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+  /**
+   * Voor een vorm met zijn kleuren in de hoekpunten (wat een gast draagt of koopt, zie ITEM_MAT): zonder dit tekent
+   * de menigte zo'n ding helemaal wit, want het gewone materiaal kijkt niet naar de kleuren in de vorm.
+   */
+  private matItem = new THREE.MeshStandardMaterial({ roughness: 0.8, vertexColors: true });
   private mat2 = new ToneMaterial();
   private m = new THREE.Matrix4();
   private c = new THREE.Color();
@@ -698,7 +753,7 @@ class Crowd {
       tint = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
       shape.setAttribute('tint2', tint);
     }
-    const mesh = new THREE.InstancedMesh(shape, tint ? this.mat2 : this.mat, cap);
+    const mesh = new THREE.InstancedMesh(shape, tint ? this.mat2 : geo.hasAttribute('color') ? this.matItem : this.mat, cap);
     mesh.castShadow = !NO_SHADOW.has(geo);
     mesh.frustumCulled = false;
     mesh.count = 0;
@@ -758,21 +813,53 @@ type MoreAct = 'join' | 'hush' | 'pity' | 'tiptoe' | 'scope' | 'stink' | 'feed' 
 type Shot = 'startle' | 'slump' | 'rub' | 'hug' | 'don' | 'relief' | 'shake' | 'alarm' | 'yuck' | 'dizzy' | 'five' | 'fan' | 'lookup' | 'stomp';
 /** Wat een gast in zijn hand heeft om van te eten of te drinken: zo beweegt de hand naar de mond. */
 type Bite = 'lick' | 'sip' | 'bite';
+/**
+ * Wat een gast doet als je hem in de loopstand aantikt (zie `poked`): dansen, springen, een pirouette, lachen, een
+ * high five, klappen, buigen, met twee handen zwaaien, een selfie, duim omhoog, spierballen laten zien of kletsen.
+ */
+export type GuestPoke = 'dance' | 'jump' | 'spin' | 'laugh' | 'five' | 'clap' | 'bow' | 'wave' | 'selfie' | 'thumbs' | 'flex' | 'talk';
+export const GUEST_POKES: GuestPoke[] = ['dance', 'jump', 'spin', 'laugh', 'five', 'clap', 'bow', 'wave', 'selfie', 'thumbs', 'flex', 'talk'];
+/** Wat ook kan in een rolstoel of achter de kinderwagen: alleen dingen met de armen. */
+export const POKE_ARMS: GuestPoke[] = ['laugh', 'five', 'clap', 'wave', 'selfie', 'thumbs', 'talk'];
+/** Hoe lang elke reactie duurt (tellen); zo lang blijft de gast er ook voor staan. */
+export const POKE_TIME: Record<GuestPoke, number> = { dance: 3, jump: 1.6, spin: 1.6, laugh: 2, five: 1.4, clap: 2, bow: 1.6, wave: 2, selfie: 2.4, thumbs: 1.6, flex: 1.8, talk: 2.6 };
+/** Een reactie uit de lijst, maar niet dezelfde als de vorige keer. */
+export function pickGuestPoke(list: readonly GuestPoke[], last: GuestPoke | null, rnd: () => number = Math.random): GuestPoke {
+  const other = list.filter(k => k !== last);
+  const from = other.length ? other : list;
+  return from[Math.floor(rnd() * from.length)];
+}
 /** Kleine dingen tussendoor: om je heen kijken, op je horloge kijken, je uitrekken, kletsen, een dansje. */
 type Idle = 'look' | 'scratch' | 'watch' | 'stretch' | 'talk' | 'selfie' | 'dance' | 'tap' | 'nod' | 'shiver' | 'sway' | MoreIdle;
 /** Kleine dingen die erbij zijn gekomen: gapen, zuchten, op de tenen kijken hoe lang de rij is, naar de regenboog wijzen, trappelen. */
 type MoreIdle = 'yawn' | 'sigh' | 'peek' | 'rainbow' | 'fidget';
 /** Zoveel gasten kan één kraam, wc, bankje of attractie tegelijk helpen; de rest staat in de rij. */
 const AT_ONCE: Partial<Record<ShopKind, number>> = {
-  toilet: 2, bench: 2, playground: 3, carousel: 4, fountain: 6, slide: 2, swing: 2, seesaw: 2, springer: 2, trampoline: 2,
-  tower: 4, restaurant: 6, ferris: FERRIS.cabins, bumper: BUMPER_CARS, shelter: 6, station: 8, umbrellas: 2, show: SHOW_TIME.seats,
+  toilet: 2, bench: 2, playground: 3, carousel: 4, fountain: 6, slide: 2, swing: 2, seesaw: 2, springer: 2, trampoline: 2, climber: 10,
+  tower: 4, restaurant: 6, shelter: 6, station: 8, umbrellas: 2, show: SHOW_TIME.seats, safari: 6,
   // op het perron van de kabelbaan wachten er vier, elk in een hoekje; wie in een stoeltje zit, telt niet meer mee
   cablecar: 4,
 };
+// de attracties en speeltoestellen van rides.ts weten zelf hoeveel plekken ze hebben
+for (const kind of RIDE_KINDS) AT_ONCE[kind] = RIDE_SEATS[kind];
+/** Zoveel tellen zit er tussen twee gasten uit de rij die bij een attractie instappen: ze lopen dan netjes achter elkaar aan. */
+const RIDE_GAP = 0.25;
+/**
+ * Waar een gast na een ritje weer op het pad komt te staan: op zijn padtegel, een stukje uit het midden, voor elk
+ * zitje een andere kant op (`turn` radialen verder per zitje, tussen `near` en `near` plus drie keer `step` van het
+ * midden). `ease`: zo snel schuift die plek op terwijl hij op het toestel zit (deel per beeldje).
+ */
+const RIDE_SPREAD = { turn: 2.4, near: 0.12, step: 0.07, ease: 0.05 };
+/** De houding van een gast op een toestel: één keer gemaakt en bij elke gast opnieuw ingevuld (zie Guest.ridePlace). */
+const RIDE_POSE = newPose();
+/** Eerst de kant waar de gast heen kijkt, dan voorover hellen en dan opzij: zo helt hij altijd vanuit zichzelf gezien. */
+const RIDE_TURN = new THREE.Euler(0, 0, 0, 'YXZ');
 /** Zo lang duurt het voor een gast geholpen is. Op de tribune blijft hij zitten tot de show voorbij is. */
 const SERVE_TIME: Partial<Record<ShopKind, number>> = {
-  foodstall: 6, drinkstall: 6, icecream: 6, balloon: 4, hats: 4, souvenir: 4, toilet: 9, bench: 8, playground: 6, carousel: 8, fountain: 4, slide: 6, swing: 7, seesaw: 7, springer: 6, trampoline: 6,
+  foodstall: 6, drinkstall: 6, icecream: 6, balloon: 4, hats: 4, souvenir: 4, toilet: 9, bench: 8, playground: 6, carousel: 8, fountain: 4, slide: 6, swing: 7, seesaw: 7, springer: 6, trampoline: 6, climber: 20,
+  sandbox: 10, splash: 11, zipline: 12, bouncy: 9, pirate: 14, roundabout: 9, nestswing: 10, ballpit: 10, crawlhill: 14,
   tower: 9, restaurant: 11, ferris: 14, bumper: 10, shelter: 4, station: 4, umbrellas: 2, show: 4, cablecar: 4, facepaint: 7,
+  swinger: 16, ship: 20, airballoon: 21, flume: 22, coaster: 20, candy: 6, safari: 4,
 };
 const WC_TIME = SERVE_TIME.toilet ?? 9, BENCH_TIME = SERVE_TIME.bench ?? 8;
 /**
@@ -811,29 +898,177 @@ const PATIENCE = 32;
 const MAX_PURCHASES = 4;
 const NEED_SHOP: Record<Need, ShopKind> = {
   food: 'foodstall', drink: 'drinkstall', toilet: 'toilet', icecream: 'icecream', balloon: 'balloon', hat: 'hats', souvenir: 'souvenir', play: 'playground', sit: 'bench', look: 'fountain', ride: 'carousel',
-  umbrella: 'umbrellas', shelter: 'shelter', pet: 'bench', paint: 'facepaint',
+  umbrella: 'umbrellas', shelter: 'shelter', pet: 'bench', paint: 'facepaint', candy: 'candy',
 };
-// rolstoel, kinderwagen, paraplu en zonnebril: van blokjes, net als de gasten zelf
-const WHEEL_GEO = new THREE.CylinderGeometry(0.15, 0.15, 0.03, 12).rotateZ(Math.PI / 2);
-const SMALL_WHEEL_GEO = new THREE.CylinderGeometry(0.05, 0.05, 0.03, 8).rotateZ(Math.PI / 2);
-const CHAIR_BACK_GEO = new THREE.BoxGeometry(0.26, 0.3, 0.04);
-const CHAIR_SEAT_GEO = new THREE.BoxGeometry(0.26, 0.04, 0.24);
-const PRAM_GEO = new THREE.BoxGeometry(0.22, 0.14, 0.32);
-const PRAM_HOOD_GEO = new THREE.BoxGeometry(0.22, 0.16, 0.14);
-const PRAM_BAR_GEO = new THREE.BoxGeometry(0.2, 0.025, 0.025);
+// rolstoel, kinderwagen, paraplu en zonnebril
+// ---- Mooiere vormen voor wat gasten dragen en kopen: elk ding is één onderdeel met zijn kleuren in de vorm zelf
+// (ITEM_MAT), en elke vorm wordt één keer gemaakt en gedeeld (zie `item`). Zo kost een ijsje of een hoed maar één
+// tekenopdracht, waar het er eerst twee tot vier waren.
+const ITEM_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+/** Geeft een vorm één kleur per hoekpunt (voor ITEM_MAT). */
+const hue = (geo: THREE.BufferGeometry, hex: number): THREE.BufferGeometry => {
+  const g = geo.index ? geo.toNonIndexed() : geo, n = g.getAttribute('position').count, c = new THREE.Color(hex), a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  g.deleteAttribute('uv');
+  return g;
+};
+/** Voegt vormen in verschillende kleuren samen tot één onderdeel: elk rijtje begint met zijn kleur. */
+const tinted = (...groups: [number, ...THREE.BufferGeometry[]][]): THREE.BufferGeometry =>
+  mergeGeometries(groups.flatMap(([hex, ...geos]) => geos.map(g => hue(g, hex))))!;
+/** Een lichtere of donkerdere tint van een kleur. */
+const shade = (hex: number, k: number): number => new THREE.Color(hex).multiplyScalar(k).getHex();
+const itemGeos = new Map<string, THREE.BufferGeometry>();
+/** Een onderdeel met deze vorm; de vorm wordt de eerste keer gemaakt en daarna gedeeld. */
+const item = (key: string, make: () => THREE.BufferGeometry): THREE.Mesh => {
+  let geo = itemGeos.get(key);
+  if (!geo) itemGeos.set(key, (geo = make()));
+  return new THREE.Mesh(geo, ITEM_MAT);
+};
+/** De telefoon voor een selfie: een donker toestel in een rood hoesje, met een licht scherm aan de ene en een lens aan de andere kant. */
+const phoneGeo = (): THREE.BufferGeometry => tinted(
+  [0xe0584f, slabAt(0.052, 0.092, 0.008, 0, 0, -0.002)],
+  [0x2f2b33, slabAt(0.047, 0.087, 0.006, 0, 0, 0.003)],
+  [0x9fd8f5, slabAt(0.04, 0.072, 0.002, 0, 0.002, 0.0065)],
+  [0x1c1a20, slabAt(0.014, 0.014, 0.003, 0.012, 0.03, -0.0065)],
+);
+/** Een ster met acht punten, plat: `long` zijn de vier lange punten, `short` de vier korte ertussen, met een bolletje in het midden. */
+const sparkGeo = (long: number, short: number, a: number, b: number, c: number): THREE.BufferGeometry => tinted(
+  [a, slabAt(long, long * 0.11, 0.004, 0, 0, 0), slabAt(long * 0.11, long, 0.004, 0, 0, 0)],
+  [b, slabAt(short, short * 0.13, 0.004, 0, 0, 0).rotateZ(Math.PI / 4), slabAt(short * 0.13, short, 0.004, 0, 0, 0).rotateZ(Math.PI / 4)],
+  [c, new THREE.SphereGeometry(long * 0.16, 8, 6).scale(1, 1, 0.35)],
+);
+/** De flits van de telefoon (wit) en de ster van een high five (geel met een wit hart). */
+const flashGeo = (): THREE.BufferGeometry => sparkGeo(0.2, 0.13, 0xffffff, 0xfff3a8, 0xffffff);
+const starBurst = (): THREE.BufferGeometry => sparkGeo(0.15, 0.11, 0xffd23f, 0xf08a24, 0xffffff);
+const orbAt = (r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry =>
+  new THREE.SphereGeometry(r, 10, 8).scale(sx, sy, sz).translate(x, y, z);
+const canAt = (rTop: number, rBottom: number, h: number, x: number, y: number, z: number, sides = 10): THREE.BufferGeometry =>
+  new THREE.CylinderGeometry(rTop, rBottom, h, sides).translate(x, y, z);
+const slabAt = (w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+/** Een staafje van punt a naar punt b, `t` dik. */
+const barAt = (t: number, a: [number, number, number], b: [number, number, number]): THREE.BufferGeometry => {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = d.length();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return new THREE.BoxGeometry(t, len, t).applyQuaternion(q).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+};
+/** Een blok met zachte randen: `w` bij `h` bij `d`, met zijn midden op (x, y, z). */
+const softAt = (w: number, h: number, d: number, r: number, x: number, y: number, z: number): THREE.BufferGeometry => {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2 + r, -h / 2 + r);
+  s.lineTo(w / 2 - r, -h / 2 + r);
+  s.lineTo(w / 2 - r, h / 2 - r);
+  s.lineTo(-w / 2 + r, h / 2 - r);
+  s.closePath();
+  return new THREE.ExtrudeGeometry(s, { depth: d - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 2 }).translate(x, y, z - d / 2 + r);
+};
+/** Kleurt een ronde vorm in banen rond de staande as: om en om deze kleuren. */
+const banded = (geo: THREE.BufferGeometry, colors: number[], bands: number): THREE.BufferGeometry => {
+  const g = geo.index ? geo.toNonIndexed() : geo, pos = g.getAttribute('position'), a = new Float32Array(pos.count * 3), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i += 3) {
+    const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, z = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
+    c.setHex(colors[(Math.floor(((Math.atan2(x, z) / (Math.PI * 2) + 1) % 1) * bands) % bands) % colors.length]);
+    for (let k = 0; k < 3; k++) a.set([c.r, c.g, c.b], (i + k) * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  g.deleteAttribute('uv');
+  return g;
+};
+
+// De rolstoel: een zitting en een rugleuning met zachte randen, armleuningen, duwhandvatten en voetsteunen aan een
+// grijs frame. De wielen zijn los, zodat ze draaien: een groot wiel met een band, een hoepel en spaken, en een
+// zwenkwieltje voor.
+const CHAIR_GEO = tinted(
+  [0x3d4f7a, softAt(0.26, 0.05, 0.24, 0.015, 0, 0.175, 0.02), softAt(0.26, 0.3, 0.045, 0.015, 0, 0.34, -0.1)],
+  [0x2c3a5c, ...[-0.135, 0.135].map(x => softAt(0.035, 0.022, 0.17, 0.008, x, 0.305, 0.005))],
+  [0x9aa0a8,
+    ...[-0.13, 0.13].flatMap(x => [
+      slabAt(0.02, 0.38, 0.02, x, 0.33, -0.125), slabAt(0.02, 0.02, 0.1, x, 0.5, -0.165), slabAt(0.02, 0.02, 0.32, x, 0.145, 0.03),
+      slabAt(0.016, 0.13, 0.016, x, 0.235, 0.07), barAt(0.016, [x * 0.8, 0.145, 0.17], [x * 0.75, 0.085, 0.27]), slabAt(0.016, 0.1, 0.016, x * 0.78, 0.09, 0.2),
+    ]),
+    slabAt(0.26, 0.016, 0.016, 0, 0.145, -0.02),
+  ],
+  [0x38343c, ...[-0.13, 0.13].map(x => softAt(0.028, 0.028, 0.06, 0.008, x, 0.5, -0.2)), ...[-0.07, 0.07].map(x => slabAt(0.075, 0.012, 0.07, x, 0.082, 0.29))],
+);
+const WHEEL_GEO = tinted(
+  [0x38343c, new THREE.TorusGeometry(0.134, 0.017, 6, 22).rotateY(Math.PI / 2)],
+  [0xd8dce2, new THREE.TorusGeometry(0.112, 0.006, 4, 22).rotateY(Math.PI / 2).translate(0.022, 0, 0), new THREE.TorusGeometry(0.112, 0.006, 4, 22).rotateY(Math.PI / 2).translate(-0.022, 0, 0)],
+  [0xaab0b8, ...[0, 1, 2, 3].map(k => new THREE.BoxGeometry(0.006, 0.262, 0.012).rotateX((k * Math.PI) / 4)), new THREE.CylinderGeometry(0.024, 0.024, 0.045, 10).rotateZ(Math.PI / 2)],
+);
+/** Een klein wieltje (voor de rolstoel) en een iets groter (voor de kinderwagen): een band, een lichte velg en een streep waaraan je het draaien ziet. */
+const smallWheel = (r: number): THREE.BufferGeometry => tinted(
+  [0x38343c, new THREE.CylinderGeometry(r, r, 0.026, 12).rotateZ(Math.PI / 2)],
+  [0xe6e9ed, new THREE.CylinderGeometry(r * 0.56, r * 0.56, 0.03, 10).rotateZ(Math.PI / 2)],
+  [0x8a8f98, slabAt(0.032, r * 0.24, r * 1.6, 0, 0, 0)],
+);
+const SMALL_WHEEL_GEO = smallWheel(0.05), PRAM_WHEEL_GEO = smallWheel(0.06);
+/** De wielen van de rolstoel en van de kinderwagen: [de vorm, x, y, z, de straal]. */
+type WheelAt = [THREE.BufferGeometry, number, number, number, number];
+const CHAIR_WHEELS: WheelAt[] = [[WHEEL_GEO, 0.165, 0.15, -0.02, 0.15], [WHEEL_GEO, -0.165, 0.15, -0.02, 0.15], [SMALL_WHEEL_GEO, 0.1, 0.05, 0.2, 0.05], [SMALL_WHEEL_GEO, -0.1, 0.05, 0.2, 0.05]];
+const PRAM_WHEELS: WheelAt[] = [[0.125, 0.3], [-0.125, 0.3], [0.125, 0.54], [-0.125, 0.54]].map(([x, z]): WheelAt => [PRAM_WHEEL_GEO, x, 0.06, z, 0.06]);
+/**
+ * De kinderwagen in deze kleur: een bak met zachte randen op een kruisframe, een halve kap met een witte bies, een
+ * dekentje met een baby eronder en een duwstang met een handvat. De vier wieltjes zijn los.
+ */
+const pramGeo = (color: number): THREE.BufferGeometry => tinted(
+  [color,
+    softAt(0.22, 0.13, 0.32, 0.035, 0, 0.3, 0.42),
+    new THREE.SphereGeometry(0.118, 12, 6, Math.PI, Math.PI, 0, Math.PI / 2).scale(0.94, 1, 1).translate(0, 0.355, 0.375),
+  ],
+  [shade(color, 0.55), new THREE.CircleGeometry(0.112, 12, 0, Math.PI).scale(0.94, 1, 1).translate(0, 0.356, 0.374)],
+  [0xf7f4ec,
+    new THREE.TorusGeometry(0.118, 0.008, 4, 12, Math.PI).scale(0.94, 1, 1).translate(0, 0.355, 0.377),
+    softAt(0.19, 0.03, 0.17, 0.012, 0, 0.365, 0.485),
+  ],
+  [0xf2c49b, orbAt(0.04, 0, 0.385, 0.4)],
+  [0x22201c, orbAt(0.006, -0.014, 0.392, 0.437), orbAt(0.006, 0.014, 0.392, 0.437)],
+  [0x9aa0a8,
+    ...[-0.1, 0.1].flatMap(x => [
+      barAt(0.018, [x, 0.33, 0.27], [x, 0.44, 0.2]), barAt(0.016, [x, 0.25, 0.33], [x * 1.1, 0.07, 0.54]), barAt(0.016, [x, 0.25, 0.51], [x * 1.1, 0.07, 0.3]),
+    ]),
+    slabAt(0.22, 0.014, 0.014, 0, 0.06, 0.3), slabAt(0.22, 0.014, 0.014, 0, 0.06, 0.54),
+  ],
+  [0x38343c, softAt(0.22, 0.03, 0.03, 0.01, 0, 0.44, 0.2)],
+);
+/** De ballon in de vorm van een hart, met het knoopje eronder. */
+const HEART_GEO = ((): THREE.BufferGeometry => {
+  const s = new THREE.Shape();
+  s.moveTo(0, -0.125);
+  s.bezierCurveTo(-0.21, 0.02, -0.115, 0.175, 0, 0.065);
+  s.bezierCurveTo(0.115, 0.175, 0.21, 0.02, 0, -0.125);
+  const heart = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 4, curveSegments: 10 }).translate(0, 0.01, -0.025);
+  return mergeGeometries([heart, new THREE.ConeGeometry(0.022, 0.035, 6).translate(0, -0.155, 0).toNonIndexed()])!;
+})();
 const BROLLY_GEO = new THREE.ConeGeometry(0.34, 0.14, 8);
 const BROLLY_STICK_GEO = new THREE.BoxGeometry(0.02, 0.42, 0.02);
 const SHADES_GEO = new THREE.BoxGeometry(0.19, 0.05, 0.03);
 const BROLLY_COLORS = [0xe0584f, 0x4a90e2, 0xffd23f, 0x6cc04a, 0xa06ad9, 0xf06aa6];
 const COLOR_OF = Object.fromEntries(PRODUCTS.filter(p => p.color !== undefined).map(p => [p.id, p.color as number]));
 const SNACK_GEO = new THREE.BoxGeometry(0.06, 0.08, 0.06).translate(0, -0.2, 0.04);
+/** Vraagt een level om afval op te rapen, dan laat zo'n deel van de gasten zijn papiertje vallen (ook met een afvalbak vlakbij). */
+const SLOPPY = 0.75;
 /** Wat de dieren doen waar een gast naar kijkt (zie `penMood`): een bit per ding. */
 export const PEN = { asleep: 1, playing: 2, sick: 4, dirty: 8, scare: 16 };
 /** Waar een ontsnapt dier loopt: elke keer opnieuw ingevuld door `looseNear`. */
 const LOOSE_AT: [number, number] = [0, 0];
-/** De beroemde gast, als die in het park is, en waar de locomotief van het treintje rijdt (de GuestManager en het treintje vullen dit in). */
+/** De beroemde gast, als die in het park is, en waar de locomotieven van de treintjes rijden (x, y, x, y, ...; de GuestManager vult dit in). */
 let theStar: Guest | null = null;
-const TRAIN_AT = { x: 0, y: 0, on: false };
+const TRAINS_AT: number[] = [];
+/** Een zitplek in de trein, en waar een gast vandaan stapt bij het in- en uitstappen: elke keer opnieuw ingevuld. */
+const TRAIN_SEAT: TrainSeat = { gx: 0, gy: 0, h: 0, heading: 0 };
+/**
+ * Hoe diep de grond op deze plek onder het gewone pad ligt (de trap naar de glazen tunnel, en de tunnel zelf): zo
+ * diep staat wie daar loopt. Het beeld weet waar de tunnels liggen en vult dit in (zie View.sink).
+ */
+let sinkAt: (gx: number, gy: number) => number = () => 0;
+export function setSink(at: (gx: number, gy: number) => number): void {
+  sinkAt = at;
+}
+const HOP_TO = new THREE.Vector3();
+/** Zo lang duurt de stap van het perron de wagon in (en er weer uit), en zo hoog is het sprongetje. */
+const TRAIN_HOP = 0.4, TRAIN_HOP_UP = 0.14;
+/** Zo ver van het midden van een overweg blijft een gast staan als de bomen dicht zijn (net voor de boom). */
+const BARRIER_HOLD = 0.8;
 /** Een klok voor alle gasten samen, en wie het laatst uit een attractie stapte: stapt er meteen nog iemand uit, dan geven ze een high five. */
 let crowdClock = 0;
 let offRide: Guest | null = null, offRideAt = -9;
@@ -893,58 +1128,125 @@ function makeTreat(kind: ShopKind, product: string | undefined): THREE.Group {
   const g = new THREE.Group();
   g.position.set(0, -0.19, 0.03);
   g.rotation.x = Math.PI / 2;
-  if (kind === 'icecream' && product === 'lolly') {
-    g.add(bit(STRING_GEO, 0xe9d5a8, 0, 0.03, 0, 1.6, 0.2, 1.6), bit(SPIKE_GEO, pick([0xe0584f, 0xf5a623, 0x4a90e2]), 0, 0.1, 0, 1.3, 1.8, 0.8));
-  } else if (kind === 'icecream') {
-    const cone = bit(PARTY_GEO, 0xe3b06a, 0, 0.042, 0, 0.42);
-    cone.rotation.z = Math.PI; // de punt naar beneden
-    g.add(cone, bit(POM_GEO, pick(SCOOPS), 0, 0.105, 0, 1.5));
-  } else if (kind === 'drinkstall') {
-    const straw = bit(STRING_GEO, 0xe0584f, 0.012, 0.11, 0, 1.6, 0.2, 1.6);
-    straw.rotation.z = -0.3;
-    g.add(bit(CROWN_GEO, product === 'milk' ? 0xf7f4ec : product === 'juice' ? 0xff9a3c : 0xffe45c, 0, 0.045, 0, 0.36, 1.1, 0.36), straw);
-  } else if (product === 'pancake') {
-    g.add(bit(BRIM_GEO, 0xe9b872, 0, 0.02, 0, 0.3, 1.5, 0.3), bit(BRIM_GEO, 0xe9b872, 0, 0.052, 0, 0.28, 1.5, 0.28), bit(BRIM_GEO, 0x8a5637, 0, 0.074, 0, 0.16, 0.8, 0.16));
-  } else if (product === 'hotdog') {
-    g.add(bit(SPIKE_GEO, 0xd9a05b, 0, 0.03, 0, 2.6, 0.9, 1.1), bit(SPIKE_GEO, 0xb5483a, 0, 0.052, 0, 3, 0.45, 0.6));
-  } else {
-    // een puntzak friet
-    g.add(bit(SPIKE_GEO, 0xe0584f, 0, 0.04, 0, 1.7, 1.5, 1.1), bit(SPIKE_GEO, 0xffd23f, -0.014, 0.088, 0, 0.6, 0.9, 0.7), bit(SPIKE_GEO, 0xffd23f, 0.014, 0.08, 0, 0.6, 0.6, 0.7));
-  }
+  g.add(treatMesh(kind, product));
   return g;
 }
 
-/** De knuffel uit de knuffelkraam: een lijfje, een kop en twee oortjes. Elke soort heeft zijn eigen kleur. */
+/** Het lekkers zelf, rechtop met de onderkant (waar je het vasthoudt) op 0. */
+function treatMesh(kind: ShopKind, product: string | undefined): THREE.Mesh {
+  if (kind === 'candy') {
+    // een suikerspin: een wolk van bolletjes op een stokje
+    const color = product === 'floss_blue' ? 0x9fd8f5 : 0xf9a8c9;
+    return item(`floss${color}`, () => tinted(
+      [0xf3e7cf, canAt(0.006, 0.006, 0.12, 0, 0.03, 0, 6)],
+      [color, orbAt(0.07, 0, 0.13, 0, 1, 1.12, 1), orbAt(0.046, 0.016, 0.19, 0.008), orbAt(0.04, -0.046, 0.115, 0.02), orbAt(0.04, 0.042, 0.1, -0.028), orbAt(0.036, 0, 0.085, 0.045)],
+      [shade(color, 1.12), orbAt(0.03, -0.02, 0.17, 0.036), orbAt(0.026, 0.04, 0.15, 0.03)],
+    ));
+  }
+  if (kind === 'icecream' && product === 'lolly') {
+    // een waterijsje: een afgeronde staaf op een plat stokje, met een lichte streep
+    const color = pick([0xe0584f, 0xf5a623, 0x4a90e2]);
+    return item(`lolly${color}`, () => tinted(
+      [0xe9d5a8, slabAt(0.014, 0.075, 0.006, 0, 0.03, 0)],
+      [color, new THREE.CapsuleGeometry(0.024, 0.055, 4, 10).scale(1, 1, 0.62).translate(0, 0.105, 0)],
+      [shade(color, 1.25), slabAt(0.006, 0.045, 0.003, -0.011, 0.11, 0.0145)],
+    ));
+  }
+  if (kind === 'icecream') {
+    // een hoorntje met een bol, een randje waar het ijs overheen loopt en een kers
+    const scoop = pick(SCOOPS);
+    return item(`scoop${scoop}`, () => tinted(
+      [0xe3b06a, new THREE.ConeGeometry(0.034, 0.09, 10).rotateX(Math.PI).translate(0, 0.045, 0)],
+      [0xc9924e, new THREE.TorusGeometry(0.033, 0.006, 4, 12).rotateX(Math.PI / 2).translate(0, 0.088, 0)],
+      [scoop, orbAt(0.042, 0, 0.116, 0), orbAt(0.04, 0, 0.094, 0, 1.08, 0.35, 1.08)],
+      [0xe0584f, orbAt(0.012, 0.008, 0.158, 0.004)],
+    ));
+  }
+  if (kind === 'drinkstall') {
+    // een witte beker met een band in de kleur van het drinken, een deksel en een rietje
+    const color = product === 'milk' ? 0x9fd8f5 : product === 'juice' ? 0xff9a3c : 0xffe45c;
+    return item(`drink${color}`, () => tinted(
+      [0xf7f4ec, canAt(0.036, 0.028, 0.09, 0, 0.045, 0, 12), canAt(0.039, 0.039, 0.01, 0, 0.093, 0, 12)],
+      [color, canAt(0.0352, 0.0317, 0.04, 0, 0.05, 0, 12)],
+      [0xe0584f, new THREE.CylinderGeometry(0.005, 0.005, 0.085, 6).rotateZ(-0.3).translate(0.014, 0.128, 0)],
+    ));
+  }
+  if (product === 'pancake')
+    // een stapel van drie pannenkoeken op een bordje, met stroop en een klontje boter
+    return item('pancake', () => tinted(
+      [0xf7f4ec, canAt(0.06, 0.05, 0.008, 0, 0.012, 0, 14)],
+      [0xe9b872, canAt(0.046, 0.046, 0.014, 0, 0.024, 0, 14), canAt(0.044, 0.044, 0.014, 0.004, 0.04, 0.002, 14), canAt(0.042, 0.042, 0.014, -0.003, 0.056, -0.002, 14)],
+      [0x8a5637, orbAt(0.034, -0.002, 0.064, 0, 1, 0.14, 1), orbAt(0.01, 0.038, 0.05, 0.012, 1, 1.6, 1), orbAt(0.009, -0.03, 0.046, -0.03, 1, 1.8, 1)],
+      [0xffe45c, slabAt(0.016, 0.01, 0.016, 0.004, 0.072, 0)],
+    ));
+  if (product === 'hotdog')
+    // een broodje van twee helften met een worstje ertussen en een sliertje mosterd
+    return item('hotdog', () => tinted(
+      [0xd9a05b, ...[-0.012, 0.012].map(z => new THREE.CapsuleGeometry(0.02, 0.06, 4, 8).rotateZ(Math.PI / 2).scale(1, 0.8, 1).translate(0, 0.03, z))],
+      [0xb5483a, new THREE.CapsuleGeometry(0.013, 0.085, 4, 8).rotateZ(Math.PI / 2).translate(0, 0.046, 0)],
+      [0xffd23f, ...[-2, -1, 0, 1, 2].map(i => slabAt(0.012, 0.006, 0.012, i * 0.018, 0.06, i % 2 ? 0.005 : -0.005))],
+    ));
+  // een puntzak friet: een rode zak met een witte band, en de frietjes steken er schots en scheef uit
+  return item('fries', () => tinted(
+    [0xe0584f, new THREE.CylinderGeometry(0.04, 0.026, 0.075, 4).rotateY(Math.PI / 4).scale(1, 1, 0.6).translate(0, 0.04, 0)],
+    [0xf7f4ec, new THREE.CylinderGeometry(0.0375, 0.0345, 0.014, 4).rotateY(Math.PI / 4).scale(1, 1, 0.62).translate(0, 0.052, 0)],
+    [0xffd23f, ...[[-0.02, 0.092, 0.006, 0.1], [-0.007, 0.1, -0.006, -0.05], [0.006, 0.096, 0.007, 0.08], [0.019, 0.09, -0.004, -0.14], [0, 0.088, 0, 0.02], [0.012, 0.084, 0.008, 0.2]]
+      .map(([x, y, z, tilt]) => new THREE.BoxGeometry(0.011, 0.05, 0.011).rotateZ(tilt).translate(x, y, z))],
+  ));
+}
+
+/** De knuffel uit de knuffelkraam: een beertje met een lijfje, een kop met een lichte snuit, oortjes, armpjes en pootjes. Elke soort heeft zijn eigen kleur. */
 function makePlush(product: string | undefined): THREE.Group {
   let n = 0;
   for (let i = 0; product && i < product.length; i++) n += product.charCodeAt(i);
-  const color = PLUSH_COLORS[n % PLUSH_COLORS.length];
+  const color = PLUSH_COLORS[n % PLUSH_COLORS.length], light = shade(color, color === 0xf4f1e8 ? 0.86 : 1.28);
   const g = new THREE.Group();
-  g.add(bit(BALLOON_GEO, color, 0, 0, 0, 0.5, 0.58, 0.45), bit(POM_GEO, color, 0, 0.075, 0.025, 1.5), bit(SPIKE_GEO, color, 0.03, 0.115, 0.02, 0.5), bit(SPIKE_GEO, color, -0.03, 0.115, 0.02, 0.5));
+  g.add(item(`plush${color}`, () => tinted(
+    [color,
+      orbAt(0.055, 0, 0, 0, 1, 1.15, 0.9), orbAt(0.046, 0, 0.078, 0.02),
+      ...[-1, 1].flatMap(s => [orbAt(0.02, s * 0.034, 0.118, 0.015), orbAt(0.022, s * 0.058, 0.012, 0.012, 0.9, 1.5, 0.9), orbAt(0.024, s * 0.03, -0.055, 0.02, 1, 1, 1.4)]),
+    ],
+    [light, orbAt(0.024, 0, 0.068, 0.058, 1, 0.8, 0.7), orbAt(0.034, 0, -0.004, 0.036, 1, 1.1, 0.5), orbAt(0.011, -0.034, 0.118, 0.028), orbAt(0.011, 0.034, 0.118, 0.028)],
+    [0x22201c, orbAt(0.007, -0.017, 0.09, 0.059), orbAt(0.007, 0.017, 0.09, 0.059), orbAt(0.008, 0, 0.072, 0.074)],
+  )));
   g.position.set(PLUSH_REST[0], PLUSH_REST[1], PLUSH_REST[2]);
   return g;
 }
 
 /** Een hoedje uit de hoedenkraam: een petje, een strohoed, een feestmuts of een kroon. Het zit op het haar: vanaf 0,62 hoog. */
 function makeHat(product: string): THREE.Group {
-  const color = mat(COLOR_OF[product] ?? 0xe0584f);
+  const hex = COLOR_OF[product] ?? 0xe0584f;
   const hat = new THREE.Group();
-  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z = 0): void => {
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.position.set(x, y, z);
+  const add = (mesh: THREE.Mesh, y: number): void => {
+    mesh.position.set(0, y, 0);
     mesh.castShadow = true;
     hat.add(mesh);
   };
-  if (product === 'hat_straw') {
-    add(BRIM_GEO, color, 0, 0.65);
-    add(CROWN_GEO, color, 0, 0.7);
-  } else if (product === 'hat_party') {
-    add(PARTY_GEO, color, 0, 0.74);
-    add(POM_GEO, mat(0xffd23f), 0, 0.85);
-  } else if (product === 'hat_crown') {
-    add(CROWN_GEO, color, 0, 0.68);
-    for (const [x, z] of [[0.07, 0], [-0.07, 0], [0, 0.07], [0, -0.07]]) add(SPIKE_GEO, color, x, 0.74, z);
-  } else add(CAP_GEO, color, 0, 0.65);
+  if (product === 'hat_straw')
+    // een strohoed: een brede rand die opkrult, een ronde bol en een rood lint met een strikje
+    add(item(`straw${hex}`, () => tinted(
+      [hex, new THREE.LatheGeometry([[0.06, 0], [0.17, 0.004], [0.178, 0.012], [0.17, 0.02], [0.1, 0.016], [0.097, 0.07], [0.08, 0.09], [0.04, 0.098], [0, 0.1]].map(([r, y]) => new THREE.Vector2(r, y)), 16)],
+      [0xe0584f, canAt(0.1, 0.1015, 0.022, 0, 0.03, 0, 16), orbAt(0.016, 0.102, 0.03, 0.012, 0.6, 1, 1.3), orbAt(0.016, 0.102, 0.03, -0.012, 0.6, 1, 1.3)],
+    )), 0.635);
+  else if (product === 'hat_party')
+    // een feestmuts: een punt in banen, met een pompon bovenop en een ruche onderaan
+    add(item(`party${hex}`, () => mergeGeometries([
+      banded(new THREE.ConeGeometry(0.075, 0.2, 12, 1, true), [hex, 0xf7f4ec], 12),
+      tinted([0xffd23f, orbAt(0.028, 0, 0.108, 0), new THREE.TorusGeometry(0.072, 0.012, 5, 14).rotateX(Math.PI / 2).translate(0, -0.096, 0)]),
+    ])!), 0.74);
+  else if (product === 'hat_crown')
+    // een kroon: een gouden band met zes punten met een bolletje erop, edelstenen rondom en rood fluweel erin
+    add(item(`crown${hex}`, () => tinted(
+      [hex,
+        new THREE.LatheGeometry([[0.088, -0.025], [0.099, -0.025], [0.102, 0.025], [0.091, 0.025], [0.088, -0.025]].map(([r, y]) => new THREE.Vector2(r, y)), 16),
+        ...[0, 1, 2, 3, 4, 5].map(k => new THREE.ConeGeometry(0.024, 0.055, 4).translate(Math.sin((k * Math.PI) / 3) * 0.096, 0.05, Math.cos((k * Math.PI) / 3) * 0.096)),
+      ],
+      [0xfff1a8, ...[0, 1, 2, 3, 4, 5].map(k => orbAt(0.011, Math.sin((k * Math.PI) / 3) * 0.096, 0.082, Math.cos((k * Math.PI) / 3) * 0.096))],
+      [0xe0584f, ...[0, 2, 4].map(k => orbAt(0.012, Math.sin(((k + 0.5) * Math.PI) / 3) * 0.103, 0, Math.cos(((k + 0.5) * Math.PI) / 3) * 0.103))],
+      [0x4a90e2, ...[1, 3, 5].map(k => orbAt(0.012, Math.sin(((k + 0.5) * Math.PI) / 3) * 0.103, 0, Math.cos(((k + 0.5) * Math.PI) / 3) * 0.103))],
+      [0xb8433b, orbAt(0.088, 0, 0, 0, 1, 0.45, 1)],
+    )), 0.665);
+  else add(new THREE.Mesh(CAP_GEO, mat(hex)), 0.65);
   return hat;
 }
 
@@ -958,8 +1260,7 @@ export function makeHeld(kind: ShopKind, product: string): THREE.Group {
   if (kind === 'balloon') {
     // de ballon zweeft boven je hand, het touwtje hangt eronder
     thing = new THREE.Group();
-    const balloon = new THREE.Mesh(BALLOON_GEO, mat(COLOR_OF[product] ?? 0xe0584f));
-    if (product === 'balloon_heart') balloon.scale.set(1.5, 1.25, 0.8);
+    const balloon = new THREE.Mesh(product === 'balloon_heart' ? HEART_GEO : BALLOON_GEO, mat(COLOR_OF[product] ?? 0xe0584f));
     balloon.position.set(0, 0.68, 0);
     const string = new THREE.Mesh(STRING_GEO, mat(0xf4f1e8));
     string.position.set(0, 0.31, 0);
@@ -1052,7 +1353,8 @@ function doorOf(w: GuestWorld, reach: Set<number>, shop: ShopSpot): number | nul
   const own = footprint(shop);
   for (const t of own)
     for (const n of w.grid.neighbors(t)) {
-      if (!reach.has(n) || own.includes(n)) continue;
+      // (niet op een overweg: daar blijft niemand staan)
+      if (!reach.has(n) || own.includes(n) || isRail(w.grid.terrain[n])) continue;
       const [x, y] = tileXY(n);
       const d = Math.hypot(x + 0.5 - fx, y + 0.5 - fy);
       if (d < bestD) {
@@ -1100,6 +1402,8 @@ export class Guest implements Leader {
   private urgent = 0;
   /** Zin in een ijsje. */
   treat = Math.random() * 0.4;
+  /** Zin in een suikerspin. */
+  sweet = Math.random() * 0.4;
   /** Zin in een ballon (vooral kinderen). */
   balloon = 0;
   /** Zin in een hoedje. */
@@ -1179,7 +1483,7 @@ export class Guest implements Leader {
   private strayFree = 0;
   private doubted = false;
   /** In het treintje, of in een stoeltje van de kabelbaan. */
-  riding: Train | CableCar | null = null;
+  riding: Train | CableCar | Jeep | null = null;
   /**
    * In de kabelbaan: op welke plek (twee per stoeltje), hoe hoog de gast nu zit, welke soorten hij al onder zich zag
    * en hoe lang hij nog naar beneden wijst.
@@ -1242,6 +1546,9 @@ export class Guest implements Leader {
   private actT = 0;
   /** Iets kleins tussendoor (om je heen kijken, je uitrekken, een dansje), en hoe lang het duurt tot het volgende. */
   private idle: { kind: Idle; t: number; dur: number } | null = null;
+  /** De loopstand: wat de gast doet omdat de speler hem aantikte, en vanaf waar (fx, fy); en wat hij de vorige keer deed. */
+  private poke: { kind: GuestPoke; t: number; dur: number; fx: number; fy: number } | null = null;
+  private lastPoke: GuestPoke | null = null;
   private idleIn = 1.5 + Math.random() * 4;
   /** Zoveel tellen eet of drinkt de gast nog van wat hij net kocht; het zit in zijn hand. */
   private eating = 0;
@@ -1288,6 +1595,17 @@ export class Guest implements Leader {
   private cue: GuestCue | null = null;
   private chewC = 0;
   private rideMark = 0;
+  /** Het bezoek aan een attractie of speeltoestel (zie rides.ts): op welk zitje, en hoe lang elk stuk duurt. */
+  private onRide: Visit | null = null;
+  /** Zit of staat de gast nu echt op het toestel (niet meer onderweg ernaartoe of terug)? De GuestManager telt het per zitje. */
+  aboard = false;
+  /** Is hij al van zijn zitje af en op de terugweg naar het pad? Dan is zijn plek weer vrij voor de volgende. */
+  offRide = false;
+  /** Waar hij op het toestel is, op het raster (zie ridePlace). */
+  private rideX = 0;
+  private rideY = 0;
+  /** Het bezoek is voorbij: de gast staat weer op het pad. */
+  private rideOver = false;
   private useHeard = false;
   /** Zoveel tellen blijft de gast nog even staan tijdens het lopen, voor een kort gebaar. `gaze`: hij kijkt dan naar (lookX, lookY). */
   private stall = 0;
@@ -1378,35 +1696,23 @@ export class Guest implements Leader {
       mesh.position.set(x, y, z);
       this.mesh.add(mesh);
     };
-    // een wiel heeft spaken, zodat je het ziet draaien (zie `extras`): een groot wiel twee, een klein wieltje één
-    const wheel = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, r: number): void => {
-      const mesh = new THREE.Mesh(geo, mat(color)), spoke = color === 0x38343c ? 0xd8dce2 : 0x38343c;
+    // een wiel is een los onderdeel met spaken of een streep erin, zodat je het ziet draaien (zie `extras`)
+    const wheel = (geo: THREE.BufferGeometry, x: number, y: number, z: number, r: number): void => {
+      const mesh = new THREE.Mesh(geo, ITEM_MAT);
       mesh.position.set(x, y, z);
-      mesh.add(bit(STRING_GEO, spoke, 0, 0, 0, 3.4, (r * 1.8) / 0.34, 2.5));
-      if (r > 0.1) {
-        const cross = bit(STRING_GEO, spoke, 0, 0, 0, 3.4, (r * 1.8) / 0.34, 2.5);
-        cross.rotation.x = Math.PI / 2;
-        mesh.add(cross);
-      }
       this.mesh.add(mesh);
       this.rims.push(mesh);
       this.rimR.push(r);
     };
     if (this.wheels === 'chair') {
-      // de rolstoel: een zitting met een rugleuning en twee grote wielen
-      add(CHAIR_BACK_GEO, 0x3d4f7a, 0, 0.34, -0.1);
-      add(CHAIR_SEAT_GEO, 0x3d4f7a, 0, 0.17, 0.02);
-      wheel(WHEEL_GEO, 0x38343c, 0.16, 0.15, -0.02, 0.15);
-      wheel(WHEEL_GEO, 0x38343c, -0.16, 0.15, -0.02, 0.15);
-      wheel(SMALL_WHEEL_GEO, 0x8a8f98, 0.1, 0.05, 0.2, 0.05);
-      wheel(SMALL_WHEEL_GEO, 0x8a8f98, -0.1, 0.05, 0.2, 0.05);
+      // de rolstoel: het frame met de zitting, twee grote wielen en twee zwenkwieltjes voor
+      this.mesh.add(new THREE.Mesh(CHAIR_GEO, ITEM_MAT));
+      for (const w of CHAIR_WHEELS) wheel(...w);
     } else if (this.wheels === 'pram') {
       // de kinderwagen rijdt voor de gast uit
       const color = pick([0xe0584f, 0x4a90e2, 0x6cc04a, 0xf06aa6]);
-      add(PRAM_GEO, color, 0, 0.3, 0.42);
-      add(PRAM_HOOD_GEO, color, 0, 0.42, 0.33);
-      add(PRAM_BAR_GEO, 0x8a8f98, 0, 0.42, 0.2);
-      for (const [x, z] of [[0.11, 0.3], [-0.11, 0.3], [0.11, 0.54], [-0.11, 0.54]]) wheel(SMALL_WHEEL_GEO, 0x38343c, x, 0.07, z, 0.05);
+      this.mesh.add(item(`pram${color}`, () => pramGeo(color)));
+      for (const w of PRAM_WHEELS) wheel(...w);
     }
     if (this.star) {
       add(SHADES_GEO, 0x1d1d24, 0, 0.52, 0.09);
@@ -1543,13 +1849,20 @@ export class Guest implements Leader {
     return true;
   }
 
-  /** Wacht de gast bij deze halte op het treintje? */
+  /** Wacht de gast op het perron van dit station op de jeep van de safaritrein? */
+  get jeepAt(): ShopSpot | null {
+    return this.state === 'sit' && !this.riding && !this.rode && this.shop?.kind === 'safari' ? this.shop : null;
+  }
+
+  /** Wacht de gast bij deze halte op het treintje? (Wie net is uitgestapt, wacht niet meer.) */
   get waitingAt(): ShopSpot | null {
-    return this.state === 'sit' && !this.riding && this.shop?.kind === 'station' ? this.shop : null;
+    return this.state === 'sit' && !this.riding && !this.rode && this.shop?.kind === 'station' ? this.shop : null;
   }
 
   /** De kabelbaan waar de gast het laatst in zat, en hoeveel stukken kabel hij al achter elkaar reed (bij een tussenstation). */
   lastLift: CableCar | null = null;
+  /** Hoeveel dieren er in het verblijf waren waar de jeep doorheen reed. */
+  jeepSaw = 0;
   hops = 0;
 
   /** Staat de gast op het perron van dit huisje van de kabelbaan te wachten op een stoeltje? */
@@ -1654,8 +1967,8 @@ export class Guest implements Leader {
 
   /** De kraam waar de gast nu geholpen wordt of voor in de rij staat. */
   get using(): ShopSpot | null {
-    // wie in een stoeltje van de kabelbaan zit, staat niet meer op het perron
-    if (this.riding instanceof CableCar) return null;
+    // wie in een stoeltje van de kabelbaan of in het treintje zit, staat niet meer op het perron
+    if (this.riding) return null;
     return this.state === 'buy' || this.state === 'sit' || this.state === 'queue' ? this.shop : null;
   }
 
@@ -1679,7 +1992,7 @@ export class Guest implements Leader {
     const e = WC_TIME - this.timer, out = WC_TIME - this.wcTail;
     // de deur draait mee met het gebouw: links of rechts van het midden, aan de voorkant
     const turn = ((shop.rot ?? 0) * Math.PI) / 2, cos = Math.cos(turn), sin = Math.sin(turn);
-    const cx = shop.x + shop.size / 2, cy = shop.y + shop.size / 2, lx = this.seat % 2 ? WC.door : -WC.door;
+    const [cx, cy] = shopCenter(shop), lx = this.seat % 2 ? WC.door : -WC.door;
     const fx = cx + lx * cos + WC.front * sin, fy = cy - lx * sin + WC.front * cos;
     const ix = cx + lx * cos + WC.deep * sin, iy = cy - lx * sin + WC.deep * cos;
     let ax = ix, ay = iy, bx = ix, by = iy, k = 0;
@@ -1857,21 +2170,371 @@ export class Guest implements Leader {
     return true;
   }
 
-  /** Instappen in het treintje, op plek `seat`. */
-  board(train: Train, seat: number): void {
+  /**
+   * De loopstand: de speler (op fx, fy) tikt de gast aan. Hij blijft even staan, kijkt de speler aan en doet elke keer
+   * iets anders (zie GuestPoke). Geeft terug wat, of null als hij nu niet kan (in een attractie, op de wc, weg).
+   */
+  poked(fx: number, fy: number): GuestPoke | null {
+    if (this.gone || this.riding || !this.afoot) return null;
+    const kind = pickGuestPoke(this.wheels ? POKE_ARMS : GUEST_POKES, this.lastPoke);
+    this.lastPoke = kind;
+    this.calm();
+    this.idle = null;
+    this.poke = { kind, t: 0, dur: POKE_TIME[kind], fx, fy };
+    this.stall = Math.max(this.stall, POKE_TIME[kind]);
+    this.waved = true;
+    const cue: GuestCue | null = kind === 'laugh' ? 'guest.laugh' : kind === 'five' ? 'guest.five' : kind === 'talk' ? 'guest.chat' : (kind === 'jump' || kind === 'spin') && this.child ? 'guest.whee' : null;
+    if (cue) this.cue = cue;
+    if (waveFresh(this.age, this.wavedAt)) {
+      this.wavedAt = this.age;
+      this.fun = Math.min(1, this.fun + WAVE.bonus);
+    }
+    return kind;
+  }
+
+  /**
+   * Bij een aantikken in de loopstand buigen de armen: de arm wordt dan een bovenarm met een losse onderarm eraan
+   * (zie UPPER_GEO en FORE_GEO), en er komen spulletjes bij (een telefoon, een duim, spierballen, een klap-ster).
+   * Alles wordt de eerste keer gemaakt en daarna bewaard; na afloop is de arm weer gewoon.
+   */
+  private pokeKit: PokeKit | null = null;
+
+  /** De onderarmen en de spulletjes voor de houdingen van `posePoke`. */
+  private pokeGear(): PokeKit {
+    if (this.pokeKit) return this.pokeKit;
+    const fore = [2, 3].map(i => {
+      const arm = this.limbs[i], f = new THREE.Mesh(FORE_GEO, arm.material);
+      f.position.y = ELBOW;
+      f.castShadow = true;
+      f.visible = false;
+      arm.add(f);
+      return f;
+    }) as [THREE.Mesh, THREE.Mesh];
+    return (this.pokeKit = { fore, props: new Map(), held: new Map() });
+  }
+
+  /** Een spulletje bij een houding: de eerste keer gemaakt (en aan `on` gehangen), daarna alleen weer zichtbaar. */
+  private pokeProp(key: string, on: THREE.Object3D, make: () => THREE.Mesh): THREE.Mesh {
+    const kit = this.pokeGear();
+    let m = kit.props.get(key);
+    if (!m) {
+      kit.props.set(key, (m = make()));
+      m.castShadow = false;
+      on.add(m);
+    }
+    m.visible = true;
+    return m;
+  }
+
+  /**
+   * Zet een arm (0 is de arm bij limbs[2], 1 die bij limbs[3]). `raise`: hoe ver omhoog (0 hangt, een halve pi wijst
+   * recht van het lijf af, pi recht omhoog; min is naar achteren). `out`: hoe ver opzij (0 recht naar voren, een halve
+   * pi opzij). `bend`: hoe ver de elleboog buigt. `roll`: draait de arm om zijn eigen as, dus waar de onderarm heen
+   * buigt (plus is naar buiten, min naar binnen; bij een arm die opzij wijst is een halve pi recht omhoog).
+   */
+  private armTo(i: 0 | 1, raise: number, out: number, bend = 0, roll = 0): void {
+    const arm = this.limbs[2 + i], side = i ? -1 : 1, fore = this.pokeGear().fore[i];
+    const s = Math.sin(raise), d = ARM_DIR.set(side * s * Math.sin(out), -Math.cos(raise), s * Math.cos(out));
+    arm.quaternion.setFromUnitVectors(ARM_DOWN, d).multiply(ARM_Q.setFromAxisAngle(ARM_DOWN, -roll * side));
+    arm.geometry = UPPER_GEO;
+    fore.visible = true;
+    fore.rotation.set(-bend, 0, 0);
+    // wat de gast in deze hand heeft (een ijsje, een ballon, een zakje voer) gaat mee met de onderarm. Het blijft aan
+    // de arm zelf hangen (andere code haalt het daar weer af) en krijgt elke keer de plek en de draaiing van de hand.
+    const kit = this.pokeGear();
+    for (const c of arm.children) {
+      if (c === fore || (c as THREE.Mesh).geometry === BULGE_GEO) continue;
+      let was = kit.held.get(c);
+      if (!was) kit.held.set(c, (was = [c.position.clone(), c.quaternion.clone()]));
+      c.position.copy(was[0]);
+      c.position.y -= ELBOW;
+      c.position.applyQuaternion(fore.quaternion);
+      c.position.y += ELBOW;
+      c.quaternion.copy(fore.quaternion).multiply(was[1]);
+    }
+  }
+
+  /**
+   * Zet een spulletje in de hand van een arm, gezien vanuit het lijf van de gast en niet vanuit de arm: zo staat een
+   * duim altijd recht omhoog en kijkt het scherm van de telefoon altijd naar het gezicht, hoe de arm ook gebogen is.
+   * (rx, ry, rz): hoe het ding gedraaid is; (x, y, z): hoe ver van het midden van de hand (z is naar voren).
+   */
+  private inHand(m: THREE.Object3D, i: 0 | 1, rx: number, ry: number, rz: number, x = 0, y = 0, z = 0): void {
+    const fore = this.pokeGear().fore[i];
+    // van het lijf naar de onderarm: de draaiing van de arm en de elleboog terug
+    PROP_Q.copy(this.limbs[2 + i].quaternion).multiply(fore.quaternion).invert();
+    m.position.set(0, HAND, 0).add(PROP_V.set(x, y, z).applyQuaternion(PROP_Q));
+    m.quaternion.copy(PROP_Q).multiply(ARM_Q.setFromEuler(PROP_E.set(rx, ry, rz)));
+  }
+
+  /** De houding is voorbij: de armen en benen zijn weer gewoon, en de spulletjes zijn weg. */
+  private endPoke(): void {
+    this.poke = null;
+    const kit = this.pokeKit;
+    for (const i of [0, 1, 2, 3]) this.limbs[i].rotation.set(0, 0, 0);
+    this.limbs[2].geometry = this.limbs[3].geometry = ARM_GEO;
+    if (!kit) return;
+    for (const f of kit.fore) f.visible = false;
+    for (const m of kit.props.values()) m.visible = false;
+    // wat in de hand zat, hangt weer zoals het hing
+    for (const [c, [pos, quat]] of kit.held) {
+      c.position.copy(pos);
+      c.quaternion.copy(quat);
+    }
+    kit.held.clear();
+  }
+
+  /**
+   * De houding bij een aantikken in de loopstand (zie `poked`): over alles heen, en de gast kijkt de speler aan. Elke
+   * houding is een klein toneelstukje met een aanloop, het moment zelf en een uitloop; de armen buigen (zie `armTo`).
+   */
+  private posePoke(dt: number, _right: THREE.Object3D, _left: THREE.Object3D, head: THREE.Object3D): void {
+    const pk = this.poke!;
+    pk.t += dt;
+    if (pk.t >= pk.dur || !this.afoot) return this.endPoke();
+    const t = pk.t, u = t / pk.dur, ease = Math.min(1, t * 4, (pk.dur - t) * 4);
+    const face = Math.atan2(pk.fx - this.gx, pk.fy - this.gy), d = Math.atan2(Math.sin(face - this.heading), Math.cos(face - this.heading));
+    this.twist = d * ease;
+    const kit = this.pokeGear(), [legA, legB] = this.limbs, skin = (this.limbs[2].material as Partial<ToneMaterial>).second ?? 0xf2c49b;
+    for (const m of kit.props.values()) m.visible = false;
+    legA.rotation.set(0, 0, 0);
+    legB.rotation.set(0, 0, 0);
+    // van 0 naar 1 tussen twee momenten, zacht
+    const ramp = (a: number, b: number): number => {
+      const k = Math.max(0, Math.min(1, (u - a) / (b - a)));
+      return k * k * (3 - 2 * k);
+    };
+    // eerst hangen de armen gewoon; elke houding zet ze daarna zelf
+    this.armTo(0, 0.08, 0.6);
+    this.armTo(1, 0.08, 0.6);
+    switch (pk.kind) {
+      case 'dance': {
+        // drie stukjes: stappen met wiegende heupen en pompende armen, een draai met de armen omhoog, en een
+        // discopasje (om en om een arm schuin de lucht in) met een tadaa aan het eind
+        const b = Math.sin(t * 9), part = Math.min(2, Math.floor(u * 3)), q = u * 3 - part;
+        this.hop = Math.abs(b) * 0.035;
+        if (part === 0) {
+          this.tilt = b * 0.14;
+          this.armTo(0, 0.7 + b * 0.35, 0.5, 1.5 - b * 0.4, -0.3);
+          this.armTo(1, 0.7 - b * 0.35, 0.5, 1.5 + b * 0.4, -0.3);
+          legA.rotation.set(Math.max(0, b) * -0.55, 0, Math.max(0, b) * 0.25);
+          legB.rotation.set(Math.max(0, -b) * -0.55, 0, Math.max(0, -b) * -0.25);
+          head.rotation.z = -b * 0.18;
+        } else if (part === 1) {
+          const turn = q * q * (3 - 2 * q);
+          this.twist += turn * Math.PI * 2;
+          this.hop = Math.sin(q * Math.PI) * 0.07;
+          this.armTo(0, 2.75, 1.0, 0.25 + Math.sin(t * 14) * 0.2);
+          this.armTo(1, 2.75, 1.0, 0.25 - Math.sin(t * 14) * 0.2);
+          legB.rotation.x = Math.sin(q * Math.PI) * 0.55;
+        } else {
+          const up = b > 0 ? 0 : 1, end = ramp(0.9, 0.97);
+          this.tilt = (up ? -0.1 : 0.1) * (1 - end);
+          this.armTo(up as 0 | 1, 2.5 - end * 0.9, 1.1, 0.1);
+          this.armTo((1 - up) as 0 | 1, 0.75 + end * 0.85, 1.1 + end * 0.2, 1.9 - end * 1.8, -0.9 + end * 0.9);
+          (up ? legA : legB).rotation.x = -0.45 * (1 - end);
+          head.rotation.set(-0.1, (up ? -0.35 : 0.35) * (1 - end), 0);
+          this.lean = 0.12 * end;
+        }
+        break;
+      }
+      case 'jump': {
+        // twee sprongen: eerst door de knieën met de armen naar achteren, dan een ster (armen en benen wijd), en nog
+        // een kleinere sprong met de knieën omhoog
+        const first = u < 0.55, p = first ? u / 0.55 : (u - 0.55) / 0.45, squat = Math.max(0, 1 - Math.abs(p - 0.12) / 0.12), air = Math.max(0, Math.sin(((p - 0.24) / 0.76) * Math.PI));
+        this.hop = air * (first ? 0.2 : 0.12);
+        this.lean = 0.22 * squat;
+        if (first) {
+          this.armTo(0, -0.7 * squat + 2.4 * air, 1.2, 0.2);
+          this.armTo(1, -0.7 * squat + 2.4 * air, 1.2, 0.2);
+          legA.rotation.z = 0.5 * air;
+          legB.rotation.z = -0.5 * air;
+        } else {
+          this.armTo(0, -0.5 * squat + 2.9 * air, 0.4, 0.3);
+          this.armTo(1, -0.5 * squat + 2.9 * air, 0.4, 0.3);
+          legA.rotation.x = legB.rotation.x = -0.9 * air;
+        }
+        head.rotation.x = 0.2 * squat - 0.25 * air;
+        break;
+      }
+      case 'spin': {
+        // een pirouette: de armen wijd, tijdens het draaien tegen de borst getrokken en op de tenen, en aan het eind
+        // open met één arm omhoog en een been naar achteren
+        const p = ramp(0.08, 0.78), open = 1 - Math.sin(Math.min(1, u / 0.78) * Math.PI), end = ramp(0.78, 0.92);
+        this.twist += p * Math.PI * 4;
+        this.hop = Math.sin(Math.min(1, u / 0.78) * Math.PI) * 0.035 + end * 0.01;
+        this.armTo(0, 1.5 + end * 1.2, 1.5 * open + 0.15, 2.2 * (1 - open), -1.2 * (1 - open));
+        this.armTo(1, 1.5 - end * 0.2, 1.5 * open + 0.15, 2.2 * (1 - open), -1.2 * (1 - open));
+        legB.rotation.x = 0.6 * end + 0.25 * (1 - open) * (1 - end);
+        head.rotation.x = -0.15 * end;
+        this.tilt = 0.06 * end;
+        break;
+      }
+      case 'laugh': {
+        // een buiklach: eerst achterover met het hoofd in de nek, dan dubbelklappen met de handen op de buik en
+        // schuddende schouders, en aan het eind een klap op de knie
+        const shake = Math.sin(t * 16), fold = ramp(0.25, 0.5) * (1 - ramp(0.85, 1)), back = ramp(0, 0.15) * (1 - ramp(0.2, 0.4)), slap = Math.max(0, 1 - Math.abs(u - 0.78) / 0.06);
+        this.hop = Math.abs(shake) * 0.022;
+        this.lean = -0.16 * back + 0.34 * fold;
+        head.rotation.x = -0.4 * back + 0.25 * fold + shake * 0.07;
+        this.armTo(0, 0.75 + fold * 0.2, 0.35, 1.75, -1.0);
+        this.armTo(1, 0.75 + fold * 0.2 + slap * 0.5, 0.35 + slap * 0.3, 1.75 - slap * 1.3, -1.0 + slap * 0.8);
+        break;
+      }
+      case 'five': {
+        // een high five: de hand ver naar achteren en omhoog, uithalen naar de speler, klap (met een ster), en daarna
+        // een sprongetje met een gebalde vuist
+        const wind = ramp(0, 0.3) * (1 - ramp(0.3, 0.45)), hit = Math.max(0, 1 - Math.abs(u - 0.47) / 0.07), after = ramp(0.6, 0.72) * (1 - ramp(0.92, 1));
+        this.lean = -0.1 * wind + 0.2 * hit;
+        this.armTo(0, 2.35 + wind * 0.5 - hit * 0.55 - after * 1.3, 0.25 + wind * 0.5, 0.25 + wind * 0.5 + after * 1.7, 0);
+        this.armTo(1, 0.2 + wind * 0.3, 0.9, 0.5);
+        if (hit > 0) {
+          const star = this.pokeProp('star', kit.fore[0], () => item('pokestar', starBurst));
+          this.inHand(star, 0, 0, 0, t * 9, 0, 0.01, 0.045);
+          star.scale.setScalar(0.25 + hit * 1.1);
+        }
+        if (after > 0) this.hop = Math.abs(Math.sin(t * 11)) * 0.06 * after;
+        head.rotation.x = -0.12 * after;
+        break;
+      }
+      case 'clap': {
+        // klappen: de handen voor de borst tegen elkaar, met een veertje in de knieën en een knikkend hoofd
+        const c = Math.abs(Math.sin(t * 11)), bob = Math.abs(Math.sin(t * 5.5));
+        this.hop = bob * 0.025;
+        this.armTo(0, 0.95, 0.55 - c * 0.5, 1.35, -0.35 - c * 0.5);
+        this.armTo(1, 0.95, 0.55 - c * 0.5, 1.35, -0.35 - c * 0.5);
+        head.rotation.set(-0.08 + bob * 0.1, 0, Math.sin(t * 2.7) * 0.12);
+        this.tilt = Math.sin(t * 2.7) * 0.05;
+        break;
+      }
+      case 'bow': {
+        // een sierlijke buiging: een arm zwiert opzij en komt voor de buik, de andere gaat achter de rug, een voet
+        // naar achteren, diep voorover en weer omhoog met de armen open
+        const down = Math.sin(Math.min(1, u / 0.8) * Math.PI), sweep = ramp(0, 0.25), open = ramp(0.8, 0.95);
+        this.lean = 0.62 * down;
+        head.rotation.x = 0.3 * down - 0.1 * open;
+        this.armTo(0, 1.4 * (1 - sweep) * (1 - open) + 0.75 * sweep + open * 0.55, 1.5 * (1 - sweep) + 0.2 + open * 0.9, 1.7 * sweep * (1 - open), -1.0 * sweep * (1 - open));
+        this.armTo(1, -0.55 * down + open * 0.55, 0.7 + open * 0.4, 1.3 * down, -0.4);
+        legB.rotation.x = 0.42 * down;
+        break;
+      }
+      case 'wave': {
+        // met twee handen zwaaien, hoog boven het hoofd: de onderarmen wuiven, op de tenen, het hoofd wiegt mee
+        const w = Math.sin(t * 10);
+        this.hop = 0.015 + Math.abs(Math.sin(t * 5)) * 0.02;
+        this.armTo(0, 2.55, 0.9, 0.45 + w * 0.4, 1.2 + w * 0.5);
+        this.armTo(1, 2.55, 0.9, 0.45 - w * 0.4, 1.2 - w * 0.5);
+        head.rotation.z = Math.sin(t * 5) * 0.14;
+        this.tilt = Math.sin(t * 5) * 0.04;
+        break;
+      }
+      case 'selfie': {
+        // een selfie: de telefoon omhoog voor je uit, schuin naar de telefoon leunen met de andere hand in de zij,
+        // flits, en dan de telefoon naar je toe om de foto te bekijken en tevreden knikken
+        const up = ramp(0, 0.2), look = ramp(0.62, 0.78), flash = Math.max(0, 1 - Math.abs(u - 0.47) / 0.05);
+        this.armTo(0, (1.9 - look * 0.75) * up, 0.4, (0.85 + look * 0.9) * up, -0.25);
+        this.armTo(1, 0.55 * up, 1.2, 1.9 * up, -1.35);
+        head.rotation.set(look * 0.3 + Math.sin(t * 9) * 0.06 * look, 0.28 * (1 - look) * up, -0.2 * (1 - look) * up);
+        this.tilt = -0.08 * up * (1 - look);
+        this.hop = flash * 0.03;
+        const phone = this.pokeProp('phone', kit.fore[0], () => item('pokephone', phoneGeo));
+        // het scherm kijkt naar het gezicht (van voren zie je het hoesje met de lens); bij het bekijken kantelt het naar boven
+        this.inHand(phone, 0, 0.25 - look * 0.9, Math.PI + 0.25 * (1 - look), 0, 0, 0.035, 0.012);
+        if (flash > 0) {
+          const f = this.pokeProp('flash', phone, () => item('pokeflash', flashGeo));
+          f.position.set(0.012, 0.03, -0.014);
+          f.rotation.z = t * 4;
+          f.scale.setScalar(0.2 + flash * 1.2);
+        }
+        break;
+      }
+      case 'thumbs': {
+        // duim omhoog: de vuist naar voren met de duim recht omhoog, een stevig duwtje erbij, knikken, en dan de
+        // tweede duim erbij
+        const up = ramp(0, 0.18), punch = Math.max(0, 1 - Math.abs(u - 0.3) / 0.08), both = ramp(0.5, 0.65);
+        this.armTo(0, (1.25 + punch * 0.2) * up, 0.25, (0.75 - punch * 0.45) * up, 0);
+        this.armTo(1, 0.5 * up * (1 - both) + 1.25 * both, 1.2 * (1 - both) + 0.25, 1.9 * (1 - both) * up + 0.75 * both, -1.3 * (1 - both));
+        this.lean = 0.06 * punch;
+        head.rotation.x = Math.sin(t * 7) * 0.12 * up;
+        this.hop = Math.abs(Math.sin(t * 9)) * 0.02 * both;
+        for (const i of both > 0.5 ? [0, 1] : [0]) {
+          const thumb = this.pokeProp(`thumb${i}`, kit.fore[i], () => new THREE.Mesh(THUMB_GEO, mat(skin)));
+          this.inHand(thumb, i as 0 | 1, 0, 0, 0, 0, 0.036, 0);
+        }
+        break;
+      }
+      case 'flex': {
+        // spierballen: de armen opzij met de vuisten omhoog, twee keer aanspannen (de spierbal zwelt op), borst
+        // vooruit, en naar links en rechts kijken hoe sterk hij is
+        const up = ramp(0, 0.2), squeeze = Math.max(0, Math.sin(u * Math.PI * 4 - 0.6)) * up;
+        this.lean = -0.08 * up;
+        this.hop = squeeze * 0.012;
+        head.rotation.set(-0.08, Math.sin(u * Math.PI * 2) * 0.55 * up, 0);
+        for (const i of [0, 1] as const) {
+          this.armTo(i, 1.45 * up, 1.45, (1.75 + squeeze * 0.35) * up, 1.57);
+          const bulge = this.pokeProp(`bulge${i}`, this.limbs[2 + i], () => new THREE.Mesh(BULGE_GEO, this.limbs[2].material));
+          bulge.position.set(0, -0.055, 0);
+          bulge.scale.setScalar(0.6 * up + squeeze * 0.75);
+        }
+        break;
+      }
+      case 'talk': {
+        // kletsen: om en om een hand die uitlegt (de palm omhoog), knikken, van het ene been op het andere, en
+        // halverwege even de schouders ophalen
+        const a = Math.sin(t * 4.2), shrug = Math.max(0, 1 - Math.abs(u - 0.55) / 0.1);
+        this.tilt = a * 0.05;
+        this.hop = shrug * 0.02;
+        this.armTo(0, 0.7 + Math.max(0, a) * 0.45 + shrug * 0.3, 0.45 + shrug * 0.5, 1.45 - Math.max(0, a) * 0.5, 0.2 + shrug * 0.6);
+        this.armTo(1, 0.55 + Math.max(0, -a) * 0.5 + shrug * 0.45, 0.45 + shrug * 0.5, 1.5 - Math.max(0, -a) * 0.5, 0.2 + shrug * 0.6);
+        head.rotation.set(Math.sin(t * 8) * 0.07, a * 0.12, Math.sin(t * 2.6) * 0.1 + shrug * 0.12);
+        break;
+      }
+    }
+    // in een rolstoel of achter een kinderwagen blijft het lijf recht en op de grond (anders kantelt de stoel of de
+    // wagen mee): alleen de armen en het hoofd doen de houding
+    if (this.wheels) this.lean = this.tilt = this.hop = 0;
+  }
+
+  /** Instappen in het treintje, op plek `seat`: met een stapje van het perron de wagon in. */
+  board(train: Train | Jeep, seat: number): void {
+    this.hopFrom.copy(this.mesh.position);
+    this.hopAt = this.age;
     this.riding = train;
     this.seat = seat;
     this.timer = 5;
   }
 
-  /** Uitstappen bij de volgende halte. */
-  alight(tile: number): void {
+  /**
+   * Uitstappen bij een halte (`shop`): de gast stapt de wagon uit het perron op en loopt dan naar het pad (`tile`).
+   * Zonder halte (het spoor is weg) staat hij meteen op het pad.
+   */
+  alight(tile: number, shop?: ShopSpot): void {
     const [x, y] = tileXY(tile);
+    this.hopFrom.copy(this.mesh.position);
+    this.hopAt = this.age;
     this.riding = null;
     this.rode = true;
     this.gx = x + 0.5;
     this.gy = y + 0.5;
-    this.timer = 0.05;
+    this.timer = shop ? 0.8 : 0.05;
+    if (shop) {
+      this.shop = shop;
+      this.face = shopCenter(shop);
+    }
+  }
+
+  /** Waar de gast vandaan stapte bij het in- of uitstappen van het treintje, en wanneer (zijn leeftijd toen). */
+  private hopFrom = new THREE.Vector3();
+  private hopAt = -9;
+
+  /** De stap in of uit de wagon: van waar de gast stond naar waar hij nu hoort, met een klein sprongetje. */
+  private stepAboard(): void {
+    const k = (this.age - this.hopAt) / TRAIN_HOP;
+    if (k >= 1) return;
+    const m = this.mesh, s = k * k * (3 - 2 * k);
+    HOP_TO.copy(m.position);
+    m.position.lerpVectors(this.hopFrom, HOP_TO, s);
+    m.position.y += Math.sin(k * Math.PI) * TRAIN_HOP_UP;
   }
 
   /** Kletsen met de gast die naast je staat: naar elkaar toe draaien en praten. */
@@ -1932,9 +2595,10 @@ export class Guest implements Leader {
     }
     if (this.riding) {
       // in het treintje: op het bankje van de wagon, met het gezicht in de rijrichting
-      const [x, y, h] = this.riding.seatPos(this.seat);
-      m.position.set(toWorldX(x), 0.24 - 0.2 * m.scale.y, toWorldZ(y));
-      m.rotation.set(0, h, 0);
+      const seat = this.riding.seatPos(this.seat, TRAIN_SEAT);
+      m.position.set(toWorldX(seat.gx), seat.h + 0.02 - 0.2 * m.scale.y, toWorldZ(seat.gy));
+      m.rotation.set(0, seat.heading, 0);
+      this.stepAboard();
       this.limbs[0].rotation.x = this.limbs[1].rotation.x = -1.4;
       // af en toe naar buiten zwaaien
       if (Math.sin(this.phase * 0.05 + this.seat * 2.3) > 0.2) {
@@ -1944,9 +2608,10 @@ export class Guest implements Leader {
       return;
     }
     const kind = this.state === 'sit' ? this.shop?.kind : undefined;
+    // op een attractie of speeltoestel: de plek en de houding komen uit rides.ts
+    if (kind && this.onRide && this.shop?.ride && this.onRide.kind === kind) return this.ridePlace(this.shop, this.onRide, this.shop.ride);
     // bij een ding in het park of aan de rand van de fontein: een paar passen van het pad af
     if (this.state === 'use' && this.sight) return this.usePlace();
-    if (kind === 'fountain' && this.shop) return this.fountainPlace();
     if (kind === 'bench' && this.shop?.edge) {
       // op het bankje: naast elkaar, met het gezicht dezelfde kant op als het bankje
       const [bx, by, rot] = edgePose(this.shop);
@@ -1963,7 +2628,7 @@ export class Guest implements Leader {
     }
     if (kind && this.shop && !this.shop.edge && kind !== 'fountain') {
       const shop = this.shop;
-      const cx = shop.x + 1, cy = shop.y + 1;
+      const [cx, cy] = shopCenter(shop);
       // het toestel draait mee met het gebouw
       const turn = ((shop.rot ?? 0) * Math.PI) / 2, cos = Math.cos(turn), sin = Math.sin(turn);
       const at = (lx: number, h: number, lz: number): [number, number, number] => [cx + lx * cos + lz * sin, h, cy - lx * sin + lz * cos];
@@ -1979,94 +2644,8 @@ export class Guest implements Leader {
       const arms = (a: number): void => {
         this.limbs[2].rotation.x = this.limbs[3].rotation.x = a;
       };
-      if (kind === 'playground' || kind === 'slide') {
-        // de trap op, van de glijbaan af en weer terug: twee keer per bezoek (op de losse glijbaan om de beurt)
-        // wie niet de eerste is, wacht even op zijn beurt en doet zijn twee rondjes daarna iets vlotter
-        const wait = this.seat * (kind === 'slide' ? 1.2 : 0.5), lap = (6 - wait) / 2, e = 6 - this.timer - wait;
-        const u = e > 0 ? (e % lap) / lap : 0;
-        // joehoe: het geluidje op het moment dat het glijden begint
-        if (this.rideMark < 0.45 && u >= 0.45) this.cue = 'guest.whee';
-        this.rideMark = u;
-        const top = kind === 'slide' ? at(0, 1.18, -0.5) : at(-0.39, 1.0, 0.1), low = kind === 'slide' ? at(0, 0.12, 0.95) : at(-0.39, 0.1, 1.1);
-        if (u <= 0) {
-          // nog even wachten op je beurt: wippen van ongeduld
-          put(here, this.heading);
-          if (e < 0) m.position.y = Math.abs(Math.sin(this.phase * 0.6)) * 0.03;
-        } else if (u < 0.45) {
-          // naar de trap lopen en omhoog klimmen: eerst vooruit en dan pas de hoogte in, om de beurt een been en een arm
-          const t = u / 0.45, p = mix(here, top, smooth(0, 1, t)), climb = smooth(0.05, 0.3, t) * (1 - smooth(0.85, 1, t));
-          const step = Math.sin(this.phase * 0.9) * 0.5 * climb, sat = smooth(0.85, 1, t);
-          p[1] = top[1] * smooth(0.3, 1, t);
-          put(p, Math.atan2(top[0] - here[0], top[2] - here[2]));
-          this.limbs[0].rotation.x = step - 0.25 * climb - 1.3 * sat;
-          this.limbs[1].rotation.x = -step - 0.25 * climb - 1.3 * sat;
-          this.limbs[2].rotation.x = -1.1 * climb - step;
-          this.limbs[3].rotation.x = -1.1 * climb + step;
-        } else if (u < 0.8) {
-          // glijden: steeds sneller, achterover en met de armen in de lucht: joehoe
-          const t = (u - 0.45) / 0.35;
-          put(mix(top, low, Math.pow(t, 1.6)), turn);
-          m.rotation.x = -0.2;
-          legs(-1.3);
-          arms(-2.8);
-        } else {
-          // onderaan landen (even door de knieën), en dan juichend terug naar het pad
-          const t = (u - 0.8) / 0.2, up = smooth(0, 0.3, t), cheer = smooth(0.2, 0.4, t) * (1 - smooth(0.85, 1, t));
-          const p = mix(low, here, smooth(0.3, 1, t));
-          p[1] = low[1] * (1 - up) + Math.abs(Math.sin(this.phase * 0.8)) * 0.1 * cheer;
-          put(p, t < 0.3 ? turn : Math.atan2(here[0] - low[0], here[2] - low[2]));
-          legs(-1.3 * (1 - up));
-          arms(-1.2 * (1 - up) - 2.9 * cheer);
-        }
-        return;
-      }
-      const total = SERVE_TIME[kind] ?? 6, k = this.settle(total), spin = shop.spin ?? 0, side = this.seat % 2 ? 1 : -1;
+      const total = SERVE_TIME[kind] ?? 6, k = this.settle(total);
       const sit = m.scale.y * 0.2;
-      if (PLAY.includes(kind)) {
-        // schommel, wipwap, wipkip en trampoline bewegen mee met het toestel (dezelfde stand en uitslag)
-        const amp = shop.amp ?? 1;
-        let seat: [number, number, number], facing = turn, leg = -1.2, arm = -1.2;
-        if (kind === 'swing') {
-          const a = Math.sin(spin) * 0.55 * amp;
-          seat = at(side * 0.36, 1.54 - 1.15 * Math.cos(a) - sit, -1.15 * Math.sin(a));
-          leg = -1.2 + a * 0.9;
-          arm = -1.5;
-        } else if (kind === 'seesaw') {
-          const b = Math.sin(spin) * 0.3 * amp;
-          seat = at(side * 0.67, 0.5 + side * 0.67 * Math.sin(b) - sit, 0);
-          facing = turn - side * (Math.PI / 2);
-          // onderaan zetten de voeten af tegen de grond; bovenaan zwaaien de benen naar voren, gaan de handen even los
-          // en gaat het hoofd lachend in de nek
-          const lift = side * Math.sin(spin) * amp;
-          // de plank kantelt naar de andere kant: dan kraakt de wip
-          const low = lift < 0 ? 1 : 0;
-          if (low !== this.rideMark && k > 0.9) this.cue = 'ride.creak';
-          this.rideMark = low;
-          leg = -1.2 + 0.8 * Math.max(0, -lift) - 0.35 * Math.max(0, lift);
-          arm = -1.0 - 0.9 * Math.max(0, lift - 0.5);
-          this.head.rotation.x = -0.25 * Math.max(0, lift) * k;
-        } else if (kind === 'springer') {
-          const c = Math.sin(spin) * 0.3 * amp;
-          seat = at(side * 0.42, 0.36 + 0.2 * Math.cos(c) - sit, 0.2 * Math.sin(c));
-          arm = -1.1;
-        } else {
-          // trampoline: springen met de armen omhoog, en elke derde sprong op de billen landen en weer opveren
-          const f = (spin + this.seat * 1.3) / Math.PI, jump = Math.abs(Math.sin(f * Math.PI));
-          const bum = Math.round(f) % 3 === 0 ? Math.max(0, 1 - jump / 0.5) : 0;
-          // boing: het geluidje op het moment dat de gast op het doek neerkomt
-          const down = jump < 0.2 ? 1 : 0;
-          if (down && !this.rideMark && k > 0.9) this.cue = 'ride.boing';
-          this.rideMark = down;
-          seat = at(side * 0.28, 0.41 + jump * 0.55 - bum * sit * 0.8, side * 0.1);
-          facing = this.heading + spin * 0.5;
-          leg = 0.5 * (1 - jump) * (1 - bum) - 1.45 * bum;
-          arm = -2.7 * jump * (1 - bum) - 0.5 * bum;
-        }
-        put(mix(here, seat, k), k > 0.5 ? facing : this.heading);
-        legs(leg * k);
-        arms(arm * k);
-        return;
-      }
       if (kind === 'show') {
         // op de tribune: drie bankjes van drie, met het gezicht naar het water achter de tribune
         const row = SHOW_ROWS[Math.floor(this.seat / 3) % SHOW_ROWS.length], col = (this.seat % 3) - 1;
@@ -2085,83 +2664,6 @@ export class Guest implements Leader {
         } else if (k > 0.9) arms(-0.4);
         return;
       }
-      if (kind === 'carousel') {
-        // in de draaimolen: rustig opstappen, op een paardje meedraaien en aan het eind weer afstappen
-        const a = spin + (this.seat * Math.PI) / 2;
-        put(mix(here, [cx + Math.sin(a) * 0.56, 0.3, cy + Math.cos(a) * 0.56], k), k > 0.5 ? a + Math.PI / 2 : this.heading);
-        legs(-1.1 * k);
-        // wie aan de voorkant langskomt, zwaait met zijn buitenste arm naar de mensen langs de kant
-        if (k > 0.9 && Math.cos(a - turn) > 0.5) {
-          this.limbs[3].rotation.x = -2.6;
-          this.limbs[3].rotation.z = -0.3 + Math.sin(this.phase * 0.9) * 0.4;
-        }
-        return;
-      }
-      if (kind === 'ferris') {
-        // in een bakje van het reuzenrad: mee omhoog en weer omlaag
-        const a = (this.seat * Math.PI * 2) / FERRIS.cabins + spin;
-        put(mix(here, at(Math.cos(a) * FERRIS.radius, FERRIS.hub + Math.sin(a) * FERRIS.radius - 0.12 - sit, 0), k), k > 0.5 ? turn : this.heading);
-        legs(-1.3 * k);
-        // bovenin gaan de armen omhoog; onderweg zwaait de een naar beneden en wijst de ander iets aan in de diepte
-        if (Math.sin(a) > 0.55) arms(-2.7);
-        else if (k > 0.9 && Math.sin(a) > -0.5) {
-          if (this.seat % 2) {
-            this.limbs[2].rotation.x = -2.6;
-            this.limbs[2].rotation.z = Math.sin(this.phase * 0.85) * 0.45;
-          } else {
-            this.limbs[2].rotation.x = -0.95 + Math.sin(this.phase * 0.3) * 0.08;
-            this.head.rotation.x = 0.35;
-          }
-        }
-        return;
-      }
-      if (kind === 'bumper') {
-        // in een botsauto: de auto rijdt, de gast zit erin en stuurt
-        const [x, z, h] = bumperCar(this.seat % BUMPER_CARS, spin);
-        put(mix(here, at(x, 0.16 - sit, z), k), k > 0.5 ? turn + h : this.heading);
-        legs(-1.4 * k);
-        arms(-1.2 * k);
-        // tegen de rand gebotst: de gast wordt door elkaar geschud en juicht met de armen omhoog
-        const jolt = k > 0.9 ? Math.max(0, Math.min(1, (Math.max(Math.abs(x), Math.abs(z)) - 0.58) / 0.05)) : 0;
-        // de bons zelf hoor je één keer, als de auto de rand raakt
-        if (jolt > 0 && !this.rideMark) this.cue = 'ride.bump';
-        this.rideMark = jolt > 0 ? 1 : 0;
-        if (jolt > 0) {
-          m.rotation.z = Math.sin(this.phase * 2.6) * 0.16 * jolt;
-          m.rotation.x = -0.12 * jolt;
-          arms(-1.2 - 1.5 * jolt);
-          this.head.rotation.z = Math.sin(this.phase * 2.6 + 1) * 0.2 * jolt;
-        }
-        return;
-      }
-      if (kind === 'tower') {
-        // boven op de uitkijktoren: rondkijken en wijzen, door de verrekijker kijken of naar beneden zwaaien
-        const look = turn + Math.sin(this.phase * 0.07 + this.seat * 1.7) * 1.4;
-        put(mix(here, at(side * 0.3, TOWER_TOP, this.seat > 1 ? 0.3 : -0.25), k), k > 0.5 ? look : this.heading);
-        if (k > 0.9) {
-          const mood = Math.sin(this.phase * 0.02 + this.seat * 2.1);
-          if (this.seat % 2 === 0 && mood > -0.3) {
-            arms(-2.25);
-            this.limbs[2].rotation.z = -0.5;
-            this.limbs[3].rotation.z = 0.5;
-            this.spy();
-          } else if (mood > 0.3) {
-            this.limbs[2].rotation.x = -2.2;
-            this.limbs[2].rotation.z = Math.sin(this.phase * 0.85) * 0.45;
-            this.head.rotation.x = 0.3;
-          } else this.limbs[2].rotation.x = -1.5;
-        }
-        return;
-      }
-      if (kind === 'restaurant') {
-        // aan tafel: op een kruk, met het gezicht naar de tafel
-        const [tx, tz] = RESTAURANT_TABLES[(this.seat >> 1) % RESTAURANT_TABLES.length];
-        put(mix(here, at(tx + side * 0.27, 0.25 - sit, tz), k), k > 0.5 ? turn - side * (Math.PI / 2) : this.heading);
-        legs(-1.4 * k);
-        // een hap of een slok
-        if (k > 0.9) this.limbs[3].rotation.x = -1.75 + Math.sin(this.phase * 0.45 + this.seat) * 0.5;
-        return;
-      }
       if (kind === 'shelter') {
         // in de schuilhut: de eerste drie zitten op de bank achterin, de rest staat ervoor en kijkt naar de regen
         if (this.seat < 3) {
@@ -2176,8 +2678,10 @@ export class Guest implements Leader {
       }
       if (kind === 'cablecar') {
         // op het perron van de kabelbaan: in een hoekje wachten (daar zwaaien de stoeltjes niet langs), met het
-        // gezicht naar het grote wiel. Af en toe zwaaien naar wie er al in zit.
-        const p = at((this.seat & 1 ? 1 : -1) * 0.6, 0.12, (this.seat & 2 ? 1 : -1) * 0.6);
+        // gezicht naar het grote wiel. Af en toe zwaaien naar wie er al in zit. Gaat de kabel schuin weg, dan
+        // heeft het spel uitgerekend welke plekken vrij zijn (`spots`).
+        const spot = shop.spots?.[this.seat & 3];
+        const p = spot ? [cx + spot[0], 0.12, cy + spot[1]] : at((this.seat & 1 ? 1 : -1) * 0.6, 0.12, (this.seat & 2 ? 1 : -1) * 0.6);
         put(mix(here, p, k), k > 0.5 ? Math.atan2(cx - p[0], cy - p[2]) : this.heading);
         if (k > 0.9 && Math.sin(this.phase * 0.05 + this.seat * 1.7) > 0.6) {
           this.limbs[2].rotation.x = -2.7;
@@ -2186,12 +2690,16 @@ export class Guest implements Leader {
         }
         return;
       }
-      if (kind === 'station') {
-        // op het perron wachten tot het treintje komt
-        put(mix(here, at(((this.seat % 4) - 1.5) * 0.36, 0.12, this.seat < 4 ? -0.45 : -0.15), k), k > 0.5 ? turn : this.heading);
-        if (k > 0.9) {
+      if (kind === 'station' || kind === 'safari') {
+        // op het perron wachten tot het treintje (of de jeep) komt: in twee rijen voor het afdak, achter de gele streep, met het
+        // gezicht naar het spoor. Wie net is uitgestapt, stapt eerst uit de wagon het perron op
+        put(mix(here, at(((this.seat % 4) - 1.5) * 0.38, 0.12, this.seat % 8 < 4 ? 0.44 : 0.12), k), k > 0.5 ? turn : this.heading);
+        this.stepAboard();
+        if (k > 0.9 && !this.rode) {
           const bored = Math.sin(this.phase * 0.04 + this.seat * 1.9);
-          if (TRAIN_AT.on && Math.abs(TRAIN_AT.x - this.gx) + Math.abs(TRAIN_AT.y - this.gy) < 4) {
+          let near = false;
+          for (let i = 0; i < TRAINS_AT.length; i += 2) near ||= Math.abs(TRAINS_AT[i] - cx) + Math.abs(TRAINS_AT[i + 1] - cy) < 5;
+          if (near) {
             // daar komt het treintje: zwaaien
             this.limbs[2].rotation.x = -2.7;
             this.limbs[2].rotation.z = Math.sin(this.phase * 0.85) * 0.45;
@@ -2208,9 +2716,418 @@ export class Guest implements Leader {
     const kneel = this.act === 'kneel' && this.state === 'watch' ? -0.07 : 0;
     // een stap achteruit of opzij (schrikken, bah): alleen in het beeld
     const hs = Math.sin(this.heading), hc = Math.cos(this.heading);
-    m.position.set(toWorldX(this.gx - hs * this.back + hc * this.aside), (this.state === 'accident' ? -0.07 : kneel) + this.hop, toWorldZ(this.gy - hc * this.back - hs * this.aside));
+    m.position.set(toWorldX(this.gx - hs * this.back + hc * this.aside), (this.state === 'accident' ? -0.07 : kneel) + this.hop - sinkAt(this.gx, this.gy), toWorldZ(this.gy - hc * this.back - hs * this.aside));
     // een moe gastje loopt een beetje voorovergebogen
     m.rotation.set((this.tired > 0.7 && this.state === 'walk' ? 0.12 : 0) + this.lean, this.heading + this.twist, this.tilt);
+  }
+
+  /**
+   * Op een attractie of speeltoestel (zie rides.ts): waar de gast is, hoe hij staat of zit, en wat hij met armen,
+   * benen en hoofd doet. De plek komt uit het bezoek en uit de stand van het toestel: dezelfde getallen als waarmee
+   * het beeld het model beweegt, dus de gast zit altijd precies op zijn zitje.
+   */
+  private ridePlace(shop: ShopSpot, visit: Visit, ride: RideState): void {
+    const m = this.mesh, limbs = this.limbs, head = this.head;
+    // het toestel draait mee met het gebouw
+    const turn = ((shop.rot ?? 0) * Math.PI) / 2, cos = Math.cos(turn), sin = Math.sin(turn);
+    const cx = shop.x + (shop.w ?? shop.size) / 2, cy = shop.y + (shop.h ?? shop.size) / 2;
+    // waar de gast op het pad stond, gezien vanuit het gebouw zoals het nu staat: draait de speler het gebouw tijdens
+    // het bezoek, dan loopt de gast straks toch naar zijn eigen plek op het pad terug
+    const from = rideLocal(this.gx, this.gy, cx, cy, shop.rot ?? 0);
+    visit.fx = from[0];
+    visit.fz = from[1];
+    const p = visitPose(RIDE_POSE, visit, ride), k = p.sit;
+    // Terwijl hij op het toestel zit, schuift de plek waar hij straks weer op het pad staat een klein stukje op, voor
+    // elk zitje anders: zo staan de gasten na een ritje niet allemaal op precies dezelfde plek. (Niet bij de
+    // fontein: daar hangt zijn plek aan de rand af van waar hij vandaan kwam.)
+    if (p.on && visit.kind !== 'fountain') {
+      const a = visit.seat * RIDE_SPREAD.turn, r = RIDE_SPREAD.near + RIDE_SPREAD.step * (visit.seat % 4);
+      this.gx += ((this.tile % W) + 0.5 + Math.cos(a) * r - this.gx) * RIDE_SPREAD.ease;
+      this.gy += (Math.floor(this.tile / W) + 0.5 + Math.sin(a) * r - this.gy) * RIDE_SPREAD.ease;
+    }
+    // in een botsauto: bij een botsing wordt de gast door elkaar geschud
+    const jolt = visit.kind === 'bumper' && p.on ? p.u : 0;
+    // wie zit, zit met zijn billen op de zitting: de voeten hangen eronder
+    // (wat de gebaren met het lijf doen, zoals hurken aan de rand van de fontein, telt er gewoon bij op)
+    m.position.set(toWorldX(cx + p.x * cos + p.z * sin), p.h - k * 0.2 * m.scale.y + this.hop, toWorldZ(cy - p.x * sin + p.z * cos));
+    // boven op de toren kijkt de gast rustig om zich heen
+    const look = (visit.kind === 'tower' || (visit.kind === 'airballoon' && p.u > 0.25)) && p.on ? Math.sin(this.phase * 0.07 + this.seat * 1.7) * (visit.kind === 'tower' ? 0.9 : 0.5) : 0;
+    m.quaternion.setFromEuler(RIDE_TURN.set(p.pitch + this.lean - 0.14 * jolt, turn + p.face + this.twist + look, p.roll + this.tilt + Math.sin(this.phase * 2.6) * 0.16 * jolt));
+    this.heading = turn + p.face;
+    this.aboard = p.on;
+    if (visit.kind === 'zipline') {
+      // het zitje hangt waar het kind zit: klaar bij het torentje, en zoevend langs de kabel
+      ride.at ??= [];
+      ride.at[visit.seat] = p.on && p.act === 'sit' ? p.x : NaN;
+    }
+    this.offRide = visitOff(visit, ride);
+    this.rideX = cx + p.x * cos + p.z * sin;
+    this.rideY = cy - p.x * sin + p.z * cos;
+    this.rideOver = p.done;
+    this.stepping = p.act === 'walk' || p.act === 'climb';
+    if (p.act === 'climb') {
+      // een trap op of af: om de beurt een been en een arm, de handen aan de leuning
+      const step = Math.sin(this.phase * 0.9) * 0.5;
+      limbs[0].rotation.x = step - 0.3;
+      limbs[1].rotation.x = -step - 0.3;
+      limbs[2].rotation.x = -0.9 - step * 0.5;
+      limbs[3].rotation.x = -0.9 + step * 0.5;
+      return;
+    }
+    if (p.act === 'walk') {
+      if (visit.kind === 'climber' && p.w === CLIMB_DO.beam) {
+        // op de evenwichtsbalk: voorzichtig, met de armen wijd opzij en wiebelend
+        const wob = Math.sin(this.phase * 0.35 + this.seat) * 0.25;
+        limbs[2].rotation.set(0, 0, -1.35 + wob);
+        limbs[3].rotation.set(0, 0, 1.35 + wob);
+        head.rotation.z = wob * 0.4;
+      } else if (visit.kind === 'climber' && p.w === CLIMB_DO.bridge) {
+        // op de wiebelbrug: de handen aan de touwen
+        limbs[2].rotation.set(-0.5, 0, -0.55);
+        limbs[3].rotation.set(-0.5, 0, 0.55);
+      }
+      return;
+    }
+    switch (visit.kind) {
+      case 'ferris':
+        this.legs(-1.3 * k);
+        if (!p.on) {
+          // op het perron: omhoog kijken naar het rad; een kind wipt van ongeduld
+          if (k <= 0) {
+            head.rotation.x = -0.35;
+            if (this.child) m.position.y += Math.abs(Math.sin(this.phase * 0.6)) * 0.03;
+          }
+        } else if (p.u > 0.78) this.arms(-2.7); // bovenin gaan de armen omhoog
+        else if (p.u > 0.25) {
+          // onderweg zwaait de een naar beneden en wijst de ander iets aan in de diepte
+          if (this.seat % 2) this.wave(limbs[2]);
+          else {
+            limbs[2].rotation.x = -0.95 + Math.sin(this.phase * 0.3) * 0.08;
+            head.rotation.x = 0.35;
+          }
+        } else this.arms(-0.7 * k); // onderin: de handen op de rand
+        break;
+      case 'carousel':
+        // schrijlings op het paard, de handen aan de stang
+        this.straddle(k);
+        this.legs(-0.9 * k);
+        this.arms(-1.25 * k);
+        // wie vooraan langskomt, zwaait met zijn buitenste arm naar de mensen langs de kant
+        if (p.on && p.u > 0.72 && (ride.amp > 0.5 || this.child)) this.wave(limbs[3]);
+        break;
+      case 'bumper': {
+        // in een botsauto: de benen in de kuip, de handen aan het stuur (dat heen en weer gaat)
+        this.legs(-1.4 * k);
+        const steer = p.on ? Math.sin(this.phase * 0.35 + this.seat) * 0.25 : 0;
+        limbs[2].rotation.x = (-1.2 - steer - 1.5 * jolt) * k;
+        limbs[3].rotation.x = (-1.2 + steer - 1.5 * jolt) * k;
+        // de bons zelf hoor je één keer, en dan gaan de armen juichend omhoog
+        if (jolt > 0.6 && !this.rideMark) this.cue = 'ride.bump';
+        this.rideMark = jolt > 0.6 ? 1 : jolt < 0.3 ? 0 : this.rideMark;
+        head.rotation.z = Math.sin(this.phase * 2.6 + 1) * 0.2 * jolt;
+        break;
+      }
+      case 'tower': {
+        // boven op de uitkijktoren: door de verrekijker kijken, iets aanwijzen of naar beneden zwaaien
+        if (!p.on) break;
+        const mood = Math.sin(this.phase * 0.02 + this.seat * 2.1);
+        if (this.seat % 2 === 0 && mood > -0.3) {
+          this.arms(-2.25);
+          limbs[2].rotation.z = -0.5;
+          limbs[3].rotation.z = 0.5;
+          this.spy();
+        } else if (mood > 0.3) {
+          this.wave(limbs[2], -2.2);
+          head.rotation.x = 0.3;
+        } else limbs[2].rotation.x = -1.5;
+        break;
+      }
+      case 'slide':
+        // (de trap en het lopen zijn hierboven al gedaan) boven gaan zitten met de armen omhoog, joehoe de glijbaan
+        // af, en onderaan weer opstaan
+        this.legs(-1.35 * k);
+        if (p.act === 'slide') {
+          // joehoe: het geluidje op het moment dat het glijden begint
+          if (!this.rideMark) this.cue = 'guest.whee';
+          this.rideMark = 1;
+          this.arms(-2.8);
+        } else {
+          this.rideMark = 0;
+          if (p.on) this.arms(p.z < 0 ? -2.8 * k : -2.8 * (1 - p.u));
+          // onderaan de trap wachten op je beurt: wippen van ongeduld
+          else m.position.y += Math.abs(Math.sin(this.phase * 0.6)) * 0.03;
+        }
+        break;
+      case 'swing':
+        // op de schommel: de handen aan de kettingen; naar voren strekken de benen, naar achteren buigen ze
+        this.legs((-0.7 - p.u) * k);
+        this.arms(-1.5 * k);
+        break;
+      case 'seesaw': {
+        // op de wipwap: onderaan zetten de voeten af tegen de grond; bovenaan zwaaien de benen naar voren, gaan de
+        // handen even los en gaat het hoofd lachend in de nek
+        const lift = p.on ? p.u * 2 - 1 : 0, low = lift < 0 ? 1 : 0;
+        // de plank kantelt naar de andere kant: dan kraakt de wip
+        if (p.on && low !== this.rideMark) this.cue = 'ride.creak';
+        this.rideMark = low;
+        this.legs((-1.2 + 0.8 * Math.max(0, -lift) - 0.35 * Math.max(0, lift)) * k);
+        this.arms((-1 - 0.9 * Math.max(0, lift - 0.5)) * k);
+        head.rotation.x = -0.25 * Math.max(0, lift) * k;
+        break;
+      }
+      case 'springer':
+        // op de wipkip: schrijlings, met de handen aan het handvat
+        this.straddle(k);
+        this.legs(-0.8 * k);
+        this.arms(-1.15 * k);
+        break;
+      case 'trampoline': {
+        // springen met de armen omhoog, en elke derde sprong op de billen landen en weer opveren
+        if (!p.on) break;
+        const jump = p.u, bum = p.w, down = jump < 0.2 ? 1 : 0;
+        // boing: het geluidje op het moment dat de springer op het doek neerkomt
+        if (down && !this.rideMark && ride.amps[visit.seat] > 0.5) this.cue = 'ride.boing';
+        this.rideMark = down;
+        m.position.y -= bum * 0.16 * m.scale.y;
+        this.legs(0.5 * (1 - jump) * (1 - bum) - 1.45 * bum);
+        this.arms(-2.7 * jump * (1 - bum) - 0.5 * bum);
+        break;
+      }
+      case 'sandbox':
+        // in het zand: scheppen met de handen, of op de graafmachine aan de hendels trekken
+        this.legs(-1.4 * k);
+        if (!p.on) break;
+        if (p.h > 0.2) {
+          limbs[2].rotation.x = -1.1 - p.u * 0.5;
+          limbs[3].rotation.x = -1.1 + p.u * 0.5;
+        } else {
+          limbs[2].rotation.x = -0.6 - p.u * 1.1;
+          limbs[3].rotation.x = -0.6 - (1 - p.u) * 1.1;
+          head.rotation.x = 0.35;
+        }
+        break;
+      case 'splash':
+        if (!p.on) break;
+        if (this.seat === 0) {
+          // aan de pomp: de zwengel op en neer
+          limbs[2].rotation.x = limbs[3].rotation.x = -1.2 - p.u * 0.8;
+        } else if (p.act === 'jump') {
+          // een sprong door het water, met de armen omhoog en de knieen op
+          if (!this.rideMark && p.u > 0.1 && this.seat % 2) this.cue = 'guest.laugh';
+          this.rideMark = 1;
+          this.arms(-2.6 * p.u - 0.3);
+          this.legs(-0.7 * p.u);
+        } else {
+          // in een fonteintje staan spetteren: de handen in het water en lachend omhoog kijken
+          this.rideMark = 0;
+          limbs[2].rotation.set(-0.4, 0, -0.9 + Math.sin(this.phase * 1.4) * 0.4);
+          limbs[3].rotation.set(-0.4, 0, 0.9 - Math.sin(this.phase * 1.4) * 0.4);
+          head.rotation.x = -0.35;
+        }
+        break;
+      case 'zipline':
+        // klaar op het zitje en zoeven: de handen boven het hoofd aan het touw, de benen bungelen
+        if (p.act !== 'sit' && p.act !== 'stand') break;
+        this.legs((-0.9 + Math.sin(this.phase * 0.5 + this.seat) * 0.25) * k);
+        if (k > 0.5) this.arms(-2.95);
+        if (p.on && p.x > ZIP_START + 0.2 && p.act === 'sit') {
+          if (!this.rideMark) this.cue = 'guest.whee';
+          this.rideMark = 1;
+        } else this.rideMark = 0;
+        break;
+      case 'bouncy':
+        // springen op het kussen: de armen omhoog als je hoog bent, het geluidje als je neerkomt
+        if (!p.on || p.act !== 'jump') break;
+        if (p.u < 0.15 && !this.rideMark) this.cue = 'ride.boing';
+        this.rideMark = p.u < 0.15 ? 1 : 0;
+        this.legs(0.4 * (1 - p.u));
+        this.arms(-2.7 * p.u - 0.2);
+        break;
+      case 'pirate': {
+        // aan het stuurwiel draaien, uitkijken in het kraaiennest, door de verrekijker turen of zwaaien naar het pad
+        if (p.act === 'slide') {
+          if (!this.rideMark) this.cue = 'guest.whee';
+          this.rideMark = 1;
+          this.legs(-1.35);
+          this.arms(-2.8);
+          break;
+        }
+        this.rideMark = 0;
+        this.legs((p.act === 'sit' ? -1.35 : 0) * k);
+        if (!p.on || p.act !== 'stand' || p.h < PIRATE.deck - 0.05) break;
+        const job = visit.seat;
+        if (job === 0) {
+          limbs[2].rotation.x = -1.4 + Math.sin(this.phase * 0.5) * 0.4;
+          limbs[3].rotation.x = -1.4 - Math.sin(this.phase * 0.5) * 0.4;
+        } else if (job === 1 || job === 2) {
+          this.arms(-2.25);
+          limbs[2].rotation.z = -0.5;
+          limbs[3].rotation.z = 0.5;
+          this.spy();
+        } else if (job === 3) this.wave(limbs[2], -2.5);
+        else limbs[3].rotation.x = -1.6 + p.u * 0.3;
+        break;
+      }
+      case 'roundabout':
+        // de handen aan de stang, en als het hard gaat een beetje achterover hangen en juichen
+        if (!p.on) break;
+        this.arms(-1.35);
+        if (p.u > 0.8 && this.seat % 2) head.rotation.x = -0.35;
+        break;
+      case 'nestswing':
+        // half liggend in het nest: de benen naar voren, de handen aan het touw, lachend naar boven
+        this.legs(-1.2 * k);
+        if (!p.on) break;
+        limbs[2].rotation.set(-2.4, 0, -0.35);
+        limbs[3].rotation.set(-2.4, 0, 0.35);
+        head.rotation.x = -0.3;
+        break;
+      case 'ballpit':
+        // tussen de ballen: ballen omhoog gooien, en af en toe onderduiken
+        this.legs(-1.4 * k);
+        if (!p.on) break;
+        if (p.w > 0.2) this.arms(-2.9);
+        else {
+          limbs[2].rotation.x = -0.5 - p.u * 2.2;
+          limbs[3].rotation.x = -0.5 - (1 - p.u) * 2.2;
+        }
+        break;
+      case 'crawlhill':
+        // de glijbaan af met de armen in de lucht; boven op de heuvel zwaaien of rondkijken
+        if (p.act === 'slide') {
+          if (!this.rideMark) this.cue = 'guest.whee';
+          this.rideMark = 1;
+          this.legs(-1.35);
+          this.arms(-2.8);
+          break;
+        }
+        this.rideMark = 0;
+        this.legs((p.act === 'sit' ? -1.35 : 0) * k);
+        if (p.on && p.act === 'stand' && p.h > 0.8 && this.seat % 2 === 0) this.wave(limbs[3], -2.4);
+        break;
+      case 'climber': {
+        // de glijbaan af met de armen in de lucht; boven op de grote toren draaien de een aan het stuurwiel, zwaait een
+        // ander naar de mensen op het pad en kijkt een derde door zijn handen als een verrekijker
+        this.legs((p.act === 'sit' || p.act === 'slide' ? -1.35 : 0) * k);
+        if (p.act === 'slide') {
+          if (!this.rideMark) this.cue = 'guest.whee';
+          this.rideMark = 1;
+          this.arms(-2.8);
+          break;
+        }
+        this.rideMark = 0;
+        if (!p.on || p.act !== 'stand' || p.h < 1) break;
+        const turn = this.seat % 3;
+        if (turn === 0) {
+          limbs[2].rotation.x = -1.45 + Math.sin(this.phase * 0.5) * 0.35;
+          limbs[3].rotation.x = -1.45 - Math.sin(this.phase * 0.5) * 0.35;
+        } else if (turn === 1) this.wave(limbs[2], -2.4);
+        else {
+          this.arms(-2.25);
+          limbs[2].rotation.z = -0.5;
+          limbs[3].rotation.z = 0.5;
+          this.spy();
+        }
+        break;
+      }
+      case 'restaurant':
+        // aan tafel op een kruk: af en toe een hap of een slok
+        this.legs(-1.4 * k);
+        if (p.on) limbs[3].rotation.x = -1.75 + Math.sin(this.phase * 0.45 + this.seat) * 0.5;
+        break;
+      case 'swinger': {
+        // in het stoeltje van de zweefmolen: de benen bungelen en zwaaien op snelheid naar voren; de handen aan de
+        // kettingen, en wie durft steekt ze op volle snelheid allebei de lucht in
+        const go = p.on ? p.u : 0;
+        this.legs((-0.45 - 0.75 * go + Math.sin(this.phase * 0.4 + this.seat * 1.3) * 0.14 * (1 - go)) * k);
+        if (go > 0.85 && (this.child || this.seat % 3 === 0)) {
+          this.arms(-2.75);
+          limbs[2].rotation.z = -0.35;
+          limbs[3].rotation.z = 0.35;
+        } else if (go > 0.3 && p.w > 0.75 && this.seat % 2) {
+          // langs de voorkant: even zwaaien naar wie staat te kijken
+          limbs[2].rotation.x = -1.7 * k;
+          this.wave(limbs[3]);
+        } else this.arms(-1.7 * k);
+        head.rotation.x = -0.18 * go;
+        if (go > 0.6 && !this.rideMark) this.cue = 'guest.whee';
+        this.rideMark = go > 0.6 ? 1 : go < 0.2 ? 0 : this.rideMark;
+        break;
+      }
+      case 'ship': {
+        // in het schommelschip: de handen aan de beugel; wie bovenin komt, gooit de armen omhoog en leunt achterover
+        this.legs(-1.35 * k);
+        const high = p.on ? p.u : 0, wild = p.on ? p.w : 0;
+        if (high > 0.55) {
+          this.arms(-2.8);
+          head.rotation.x = -0.3;
+        } else this.arms((-1.15 - 0.25 * wild) * k);
+        if (high > 0.8 && !this.rideMark) this.cue = 'guest.whee';
+        this.rideMark = high > 0.8 ? 1 : high < 0.3 ? 0 : this.rideMark;
+        break;
+      }
+      case 'airballoon': {
+        // in de mand: de handen op de rand; eenmaal boven kijkt de een door de handen, wijst de ander en zwaait de derde naar beneden
+        if (!p.on) break;
+        const mood = Math.sin(this.phase * 0.02 + this.seat * 2.1);
+        if (p.u < 0.25) this.arms(-0.75);
+        else if (this.seat % 2 === 0 && mood > -0.2) {
+          this.arms(-2.25);
+          limbs[2].rotation.z = -0.5;
+          limbs[3].rotation.z = 0.5;
+          this.spy();
+        } else if (mood > 0.2) {
+          this.wave(limbs[2], -2.3);
+          limbs[3].rotation.x = -0.75;
+          head.rotation.x = 0.35;
+        } else {
+          limbs[2].rotation.x = -1.5;
+          limbs[3].rotation.x = -0.75;
+          head.rotation.x = 0.2;
+        }
+        break;
+      }
+      case 'flume':
+      case 'coaster': {
+        // in de boomstam of het karretje: de handen aan de beugel; in de afdaling gaan de armen omhoog en het hoofd in de nek
+        this.legs(-1.4 * k);
+        const thrill = p.on ? p.u : 0;
+        if (thrill > 0.35) {
+          this.arms(-2.85);
+          limbs[2].rotation.z = -0.25;
+          limbs[3].rotation.z = 0.25;
+          head.rotation.x = -0.3;
+        } else this.arms((-1.2 - 0.3 * (p.on ? p.w : 0)) * k);
+        // joehoe: een keer per afdaling
+        if (thrill > 0.5 && !this.rideMark) this.cue = 'guest.whee';
+        this.rideMark = thrill > 0.5 ? 1 : thrill < 0.15 ? 0 : this.rideMark;
+        // door de bochten en over de hupjes schudt het hoofd wat mee
+        if (p.on && visit.kind === 'coaster') head.rotation.z = -p.roll * 0.5;
+        break;
+      }
+    }
+  }
+
+  /** Beide benen in dezelfde stand (0 = recht naar beneden, min = naar voren). */
+  private legs(a: number): void {
+    this.limbs[0].rotation.x = this.limbs[1].rotation.x = a;
+  }
+
+  /** Beide armen in dezelfde stand (0 = langs het lijf, min = naar voren en omhoog). */
+  private arms(a: number): void {
+    this.limbs[2].rotation.x = this.limbs[3].rotation.x = a;
+  }
+
+  /** Zwaaien met één arm, die `lift` omhoog staat. */
+  private wave(arm: THREE.Object3D, lift = -2.6): void {
+    arm.rotation.x = lift;
+    arm.rotation.z = Math.sin(this.phase * 0.85) * 0.45;
+  }
+
+  /** Schrijlings zitten (op een paard, op de wipkip): de benen een stukje uit elkaar, aan weerszijden van het dier. */
+  private straddle(k: number): void {
+    this.limbs[0].rotation.z = 0.55 * k;
+    this.limbs[1].rotation.z = -0.55 * k;
   }
 
   private turnTo(dx: number, dy: number, dt: number): void {
@@ -2227,13 +3144,34 @@ export class Guest implements Leader {
     return true;
   }
 
-  /** Een stap langs de route. Geeft true als de gast er is. */
-  private stride(dt: number, speed: number): boolean {
+  /**
+   * Staat de gast voor een dichte spoorboom? Dan mag hij nog zo ver doorlopen (tot vlak voor de boom); 0: wachten.
+   * Wie al op de overweg loopt, loopt gewoon door (dan -1: niets aan de hand). `tile`: de tegel waar hij naartoe stapt.
+   */
+  private barred(w: GuestWorld, tile: number): number {
+    if (!w.railShut(tile) || isRail(w.grid.terrain[this.tile])) return -1;
+    const [tx, ty] = tileXY(tile);
+    return Math.max(0, Math.max(Math.abs(tx + 0.5 - this.gx), Math.abs(ty + 0.5 - this.gy)) - BARRIER_HOLD - Math.abs(this.ox) * 0.6);
+  }
+
+  /** Een stap langs de route. Geeft true als de gast er is. Voor een dichte spoorboom blijft hij staan (als `w` erbij is). */
+  private stride(dt: number, speed: number, w?: GuestWorld): boolean {
     const next = this.route[0];
     if (next === undefined) return true;
     const [tx, ty] = tileXY(next);
     const dx = tx + 0.5 + this.ox - this.gx, dy = ty + 0.5 + this.oy - this.gy;
-    const dist = Math.hypot(dx, dy), step = speed * dt;
+    const dist = Math.hypot(dx, dy);
+    let step = speed * dt;
+    const room = w ? this.barred(w, next) : -1;
+    if (room >= 0) {
+      // de trein komt eraan: tot de boom lopen en daar wachten tot hij weer open is
+      step = Math.min(step, room);
+      if (step <= 0) {
+        this.stall = Math.max(this.stall, 0.12);
+        this.turnTo(dx, dy, dt);
+        return false;
+      }
+    }
     if (dist <= step) {
       this.gx += dx;
       this.gy += dy;
@@ -2260,8 +3198,10 @@ export class Guest implements Leader {
     const options: { shop: ShopSpot; tile: number }[] = [];
     for (const shop of w.shops) {
       if (!sameUse(shop.kind, kind) || (product && shop.kind === kind && !shop.sells.includes(product))) continue;
-      // het treintje rijdt pas als er twee haltes zijn
-      if (shop.kind === 'station' && !w.trainRuns()) continue;
+      // bij een halte zonder spoor komt geen treintje
+      if (shop.kind === 'station' && !w.trainRuns(shop)) continue;
+      // de safaritrein rijdt alleen met een verblijf ernaast waar hij doorheen kan (en niet met een rolstoel of kinderwagen)
+      if (shop.kind === 'safari' && (this.wheels || !w.jeepRuns(shop))) continue;
       // de kabelbaan pas met twee huisjes aan het pad, en niet als het park bijna dichtgaat (en niet met een rolstoel
       // of kinderwagen: die past niet in een stoeltje)
       if (shop.kind === 'cablecar' && (this.wheels || !w.liftRuns(shop))) continue;
@@ -2284,6 +3224,15 @@ export class Guest implements Leader {
       }
     }
     if (!options.length) return null;
+    // vraagt het level om ritjes in één attractie, dan gaan de meeste gasten daarheen
+    const asked = kind === 'carousel' ? w.askedRide() : null;
+    if (asked && Math.random() < 0.85) {
+      const there = options.filter(o => o.shop.kind === asked);
+      if (there.length) {
+        options.length = 0;
+        options.push(...there);
+      }
+    }
     // de kortste rij is het aantrekkelijkst
     const load = (o: { shop: ShopSpot }): number => (o.shop.busyNow ?? 0) + (o.shop.line ?? 0) + Math.random() * 0.6;
     return options.reduce((best, o) => (load(o) < load(best) ? o : best));
@@ -2309,7 +3258,7 @@ export class Guest implements Leader {
     if (this.purchases >= MAX_PURCHASES || this.fun < 0.5) return null;
     // iets lekkers of leuks: waar de gast de meeste zin in heeft
     // alleen wat er in dit level al te koop is: een hoedje of ballon vragen voordat die kraam bestaat, kan niet
-    const treats = ([['icecream', this.treat, 'icecream'], ['balloon', this.balloon, 'balloon'], ['hat', this.hat, 'hats'], ['souvenir', this.gift, 'souvenir']] as [Need, number, ShopKind][])
+    const treats = ([['icecream', this.treat, 'icecream'], ['candy', this.sweet, 'candy'], ['balloon', this.balloon, 'balloon'], ['hat', this.hat, 'hats'], ['souvenir', this.gift, 'souvenir']] as [Need, number, ShopKind][])
       .filter(t => w.sells(t[2]));
     // een kind wil misschien een dierengezicht uit de schminktent
     if (this.child && !this.painted && w.sells('facepaint')) treats.push(['paint', this.paintWish, 'facepaint']);
@@ -2322,6 +3271,7 @@ export class Guest implements Leader {
   private postpone(want: Need): void {
     if (want === 'sit') this.tired = 0.5;
     if (want === 'icecream') this.treat = 0.3;
+    if (want === 'candy') this.sweet = 0.3;
     if (want === 'balloon') this.balloon = 0.3;
     if (want === 'hat') this.hat = 0.3;
     if (want === 'souvenir') this.gift = 0.3;
@@ -2614,13 +3564,12 @@ export class Guest implements Leader {
    */
   private useStep(w: GuestWorld): void {
     if (this.state === 'sit') {
-      // aan de fontein: het muntje plonst in het water, of de hand spettert
-      const shop = this.shop!, t = (SERVE_TIME.fountain ?? 4) - this.timer - 0.45, coin = this.tossesCoin;
-      this.stepping = t < 0 || this.timer < 0.35;
-      if (this.useMark < (coin ? 1 : 2) && t > (coin ? 0.95 : this.useMark ? 2.1 : 1) && this.timer > 0.4) {
+      // aan de fontein: het muntje plonst in het water, of de hand spettert (recht voor de gast, een stuk van de rand af)
+      const [t, left] = this.atRim(), coin = this.tossesCoin;
+      if (this.useMark < (coin ? 1 : 2) && t > (coin ? 0.95 : this.useMark ? 2.1 : 1) && left > 0.4) {
         this.useMark++;
-        const a = Math.atan2(this.gx - shop.x - 1, this.gy - shop.y - 1) + RIM_SPREAD[this.seat % RIM_SPREAD.length], r = coin ? 0.45 : 0.72;
-        w.plons(shop.x + 1 + Math.sin(a) * r, shop.y + 1 + Math.cos(a) * r, 0.3, coin);
+        const [cx, cy] = shopCenter(this.shop!), k = (coin ? 0.6 : 0.92) * (FOUNTAIN.water / FOUNTAIN.rim);
+        w.plons(cx + (this.rideX - cx) * k, cy + (this.rideY - cy) * k, 0.3, coin);
       }
       return;
     }
@@ -2704,14 +3653,15 @@ export class Guest implements Leader {
     m.rotation.set(this.wheels ? 0 : this.lean, this.heading + Math.atan2(Math.sin(this.uturn - this.heading), Math.cos(this.uturn - this.heading)) * k + this.twist, this.tilt);
   }
 
-  /** Aan de fontein: van het pad naar de rand van het bassin, elk op zijn eigen plekje, met het gezicht naar het water. */
-  private fountainPlace(): void {
-    const m = this.mesh, shop = this.shop!, cx = shop.x + 1, cy = shop.y + 1;
-    const k = this.settle(SERVE_TIME.fountain ?? 4);
-    const a = Math.atan2(this.gx - cx, this.gy - cy) + RIM_SPREAD[this.seat % RIM_SPREAD.length];
-    const x = this.gx + (cx + Math.sin(a) * RIM - this.gx) * k, y = this.gy + (cy + Math.cos(a) * RIM - this.gy) * k;
-    m.position.set(toWorldX(x), this.hop * k, toWorldZ(y));
-    m.rotation.set(this.wheels ? 0 : this.lean * k, this.heading + Math.atan2(Math.sin(a + Math.PI - this.heading), Math.cos(a + Math.PI - this.heading)) * k + this.twist, this.tilt);
+  /**
+   * Aan de fontein: hoe lang de gast al aan de rand van het bassin staat (onder nul: hij loopt er nog naartoe), en
+   * hoe lang hij er nog blijft staan.
+   */
+  private atRim(): [number, number] {
+    const v = this.onRide, ride = this.shop?.ride;
+    if (!v || !ride) return [-1, 0];
+    const e = visitAge(v, ride);
+    return [e - v.walk, v.walk + v.ride - e];
   }
 
   /** Gooit deze gast een muntje in de fontein? (Anders steekt hij een hand in het water, of spettert hij.) */
@@ -3093,8 +4043,8 @@ export class Guest implements Leader {
 
   /** Aan de rand van de fontein: een muntje gooien en een wens doen, een hand door het water halen, of spetteren (kinderen). */
   private fountainPose(): void {
-    const t = (SERVE_TIME.fountain ?? 4) - this.timer - 0.45;
-    if (t < 0 || this.timer < 0.35) return;
+    const [t, stay] = this.atRim();
+    if (t < 0 || stay < 0.35) return;
     const right = this.limbs[2], left = this.limbs[3], head = this.head;
     if (this.tossesCoin) {
       if (t < 0.5) {
@@ -3353,8 +4303,9 @@ export class Guest implements Leader {
       if (!w.shops.includes(this.shop)) {
         this.state = 'idle'; // de kraam is intussen weggehaald
         this.timer = 0.2;
-      } else if ((this.shop.busyNow ?? 0) < (AT_ONCE[this.shop.kind] ?? 1)) this.serve();
-      else if (this.shop.kind === 'bench') {
+      } else if ((this.shop.busyNow ?? 0) < (AT_ONCE[this.shop.kind] ?? 1) && this.serve()) {
+        // meteen aan de beurt
+      } else if (this.shop.kind === 'bench') {
         // het bankje is vol: voor een bankje ga je niet in de rij staan. Wie echt moe is, moppert en loopt door;
         // wie alleen even wilde uitrusten, loopt gewoon verder
         if (this.easy) this.timer = 0.3;
@@ -3444,23 +4395,36 @@ export class Guest implements Leader {
     this.inside = false;
   }
 
-  /** Aan de beurt: bestellen, naar de wc, gaan zitten of instappen. */
-  serve(): void {
-    if (!this.shop) return;
-    const kind = this.shop.kind;
+  /**
+   * Aan de beurt: bestellen, naar de wc, gaan zitten of instappen. Geeft false als het nu niet kan: de draaimolen
+   * draait al of de botsauto's rijden (dan wacht de gast in de rij tot het ritje voorbij is).
+   */
+  serve(): boolean {
+    if (!this.shop) return false;
+    const kind = this.shop.kind, used = this.shop.used ?? 0;
+    // een attractie of speeltoestel: een zitje kiezen en uitrekenen hoe het bezoek verloopt (zie rides.ts)
+    let visit: Visit | null = null;
+    if (isRide(kind) && this.shop.ride) {
+      const shop = this.shop, [fx, fz] = rideLocal(this.gx, this.gy, shop.x + (shop.w ?? shop.size) / 2, shop.y + (shop.h ?? shop.size) / 2, shop.rot ?? 0);
+      visit = planVisit(kind, shop.ride!, used, fx, fz);
+      if (!visit) return false;
+    }
+    this.onRide = visit;
+    this.aboard = this.offRide = this.rideOver = false;
     this.state = SEATED.includes(kind) ? 'sit' : 'buy';
     // de eerste vrije plek: zo zitten er geen twee op hetzelfde zitje
-    const places = AT_ONCE[kind] ?? 1, used = this.shop.used ?? 0;
-    let seat = 0;
-    while (seat < places - 1 && used & (1 << seat)) seat++;
+    const places = AT_ONCE[kind] ?? 1;
+    let seat = visit ? visit.seat : 0;
+    while (!visit && seat < places - 1 && used & (1 << seat)) seat++;
     this.seat = seat;
     this.shop.used = used | (1 << seat);
-    this.timer = SERVE_TIME[kind] ?? 3;
+    this.timer = visit ? visitTime(visit) : SERVE_TIME[kind] ?? 3;
     this.waitT = 0;
     this.rode = false;
     // een nieuwe gok voor wat de gast op het bankje of bij de fontein doet
     this.whim = Math.random();
     this.useMark = 0;
+    this.rideMark = 0;
     this.shop.busyNow = (this.shop.busyNow ?? 0) + 1;
     this.slot = null;
     if (this.gate >= 0 && this.state === 'buy' && kind !== 'toilet') {
@@ -3477,6 +4441,7 @@ export class Guest implements Leader {
     }
     // wie met iets lekkers op het bankje gaat zitten, eet het daar rustig op
     if (kind === 'bench' && this.snack) this.eating = Math.max(this.eating, this.timer - 1.5);
+    return true;
   }
 
   /** Te lang gewacht of nergens plek: de gast moppert, wordt minder blij en laat zien waar het te druk is. */
@@ -3490,6 +4455,9 @@ export class Guest implements Leader {
   /** Klaar met kijken, kopen of zitten. Geeft true als de gast zelf al weet wat hij hierna doet. */
   private finish(w: GuestWorld): boolean {
     const kind = this.shop?.kind;
+    // (een bezoek aan een toestel is hiermee voorbij)
+    this.onRide = null;
+    this.aboard = this.offRide = this.rideOver = false;
     if (this.state === 'use') return this.endUse(w);
     if (this.state === 'watch' && this.pen && this.penPhase === 3) {
       // genoeg geaaid: door het poortje weer naar buiten
@@ -3521,6 +4489,16 @@ export class Guest implements Leader {
       w.guestSound('guest.laugh', this);
       this.playful = 0;
       this.fun = Math.min(1, this.fun + 0.25);
+    } else if (this.state === 'sit' && kind === 'safari') {
+      // terug van de safari: blij, en hoe meer dieren er in het verblijf waren, hoe blijer
+      if (this.rode) {
+        this.rideWish = 0;
+        this.curious = 0;
+        this.fun = Math.min(1, this.fun + 0.3 + 0.03 * Math.min(6, this.jeepSaw));
+        this.joy = 1;
+        if (this.shop) w.rode(this.shop);
+        w.guestSound('guest.laugh', this);
+      } else this.postpone('ride');
     } else if (this.state === 'sit' && kind === 'station') {
       // uitgestapt bij de volgende halte, of het treintje kwam niet
       if (this.rode) {
@@ -3546,7 +4524,9 @@ export class Guest implements Leader {
     } else if (this.state === 'sit' && kind && RIDES.includes(kind)) {
       w.guestSound('guest.laugh', this);
       this.rideWish = 0;
-      this.fun = Math.min(1, this.fun + (kind === 'ferris' ? 0.4 : 0.35));
+      if (this.shop) w.rode(this.shop);
+      // (hoe groter de attractie, hoe blijer: de achtbaan en de wildwaterbaan het meest)
+      this.fun = Math.min(1, this.fun + (kind === 'coaster' || kind === 'flume' ? 0.5 : kind === 'ferris' || kind === 'ship' || kind === 'swinger' || kind === 'airballoon' ? 0.4 : 0.35));
       // duizelig van het draaien, of een high five met wie er tegelijk uitstapt
       this.afterRide();
     } else if (this.state === 'sit' && kind === 'tower' && this.shop) {
@@ -3593,11 +4573,13 @@ export class Guest implements Leader {
         this.bought[kind] = (this.bought[kind] ?? 0) + 1;
         this.purchases++;
         // wat lekkers gaat mee in de hand: de gast eet of drinkt er nog even van
-        if (kind === 'foodstall' || kind === 'drinkstall' || kind === 'icecream') {
+        if (kind === 'foodstall' || kind === 'drinkstall' || kind === 'icecream' || kind === 'candy') {
           if (this.snack) this.limbs[3].remove(this.snack);
           // een hoorntje, een beker met een rietje, een zak friet, ...: elk met zijn eigen manier van eten
           this.snack = makeTreat(kind, got);
           this.bite = kind === 'icecream' ? 'lick' : kind === 'drinkstall' ? 'sip' : 'bite';
+          // (een suikerspin is groot: daar doe je langer over)
+          if (kind === 'candy') this.eating = 11;
           this.full = kind !== 'drinkstall';
           this.limbs[3].add(this.snack);
           this.eating = 7;
@@ -3607,6 +4589,7 @@ export class Guest implements Leader {
           this.thirst = 0;
           this.bladder = Math.min(0.85, this.bladder + 0.15);
         } else if (kind === 'icecream') this.treat = 0;
+        else if (kind === 'candy') this.sweet = 0;
         else if (kind === 'balloon') {
           this.balloon = 0;
           this.addBalloon(got);
@@ -3623,7 +4606,7 @@ export class Guest implements Leader {
         const joy = kind === 'foodstall' || kind === 'drinkstall' ? 0.1 : 0.2;
         this.fun = Math.min(1, this.fun + (exact ? joy : joy * 0.3));
         // een kind dat net iets leuks kreeg, springt even
-        if (this.child && (kind === 'icecream' || kind === 'balloon' || kind === 'souvenir' || kind === 'facepaint')) this.joy = 0.9;
+        if (this.child && (kind === 'icecream' || kind === 'candy' || kind === 'balloon' || kind === 'souvenir' || kind === 'facepaint')) this.joy = 0.9;
         // gekocht met het muntje van de speler: heel blij
         if (this.gifted) {
           this.gifted = false;
@@ -3634,9 +4617,12 @@ export class Guest implements Leader {
           delete this.wanted[this.errand];
           this.settled.delete(this.errand);
         }
-        if (kind === 'foodstall' || kind === 'drinkstall' || kind === 'icecream') {
+        // van eten en drinken blijft een papiertje over; vraagt het level om afval, dan ook van een ballon, hoedje of knuffel (het zakje)
+        if (kind === 'foodstall' || kind === 'drinkstall' || kind === 'icecream' || (w.messy() && STALLS.includes(kind))) {
           this.trash = 10 + Math.random() * 10;
-          this.sloppy = w.messy() && Math.random() < 0.45;
+          // vraagt het level om afval, dan laten de meeste gasten het vallen: zo hoef je er niet lang op te wachten,
+          // ook niet op een trage tablet waar minder gasten rondlopen
+          this.sloppy = w.messy() && Math.random() < SLOPPY;
         }
       } else this.fun = Math.max(0, this.fun - 0.1);
     }
@@ -3650,8 +4636,7 @@ export class Guest implements Leader {
     this.wornBalloon = product ?? '';
     const colors = [0xe0584f, 0x4a90e2, 0xffd23f, 0x6cc04a, 0xf06aa6];
     const color = (product && COLOR_OF[product]) || pick(colors);
-    const balloon = new THREE.Mesh(BALLOON_GEO, mat(color));
-    if (product === 'balloon_heart') balloon.scale.set(1.5, 1.25, 0.8);
+    const balloon = new THREE.Mesh(product === 'balloon_heart' ? HEART_GEO : BALLOON_GEO, mat(color));
     const string = new THREE.Mesh(STRING_GEO, mat(0xf4f1e8));
     // de ballon en zijn touwtje hangen samen aan de hand: daar draaien ze omheen als de ballon wiebelt (zie `overlay`)
     balloon.position.set(0, 0.68, 0);
@@ -3756,7 +4741,7 @@ export class Guest implements Leader {
   }
 
   /** Achter de leider aan: over het spoor dat hij achterlaat, elk op zijn eigen plek in de rij. */
-  private follow(dt: number): void {
+  private follow(dt: number, w: GuestWorld): void {
     const L = this.leader!;
     if (L.gone) {
       // de leider is de stoep af: wie buiten de poort nog achter hem liep, loopt zelf door tot waar hij verdween
@@ -3771,7 +4756,12 @@ export class Guest implements Leader {
     const trail = L.trail, idx = trail.length - 1 - this.rank * 3;
     const target = idx >= 0 ? trail[idx] : trail[0] ?? [L.gx, L.gy];
     const dx = target[0] + this.ox * 0.5 - this.gx, dy = target[1] + this.oy * 0.5 - this.gy, dist = Math.hypot(dx, dy);
-    const moving = dist > 0.1;
+    let moving = dist > 0.1;
+    if (moving && this.gy < H - 0.3) {
+      // een dichte spoorboom vlak voor je: wachten, ook als de leider al aan de overkant is (wie er al op loopt, loopt door)
+      const nx = Math.floor(this.gx + (dx / dist) * 0.3), ny = Math.floor(this.gy + (dy / dist) * 0.3);
+      if (nx >= 0 && ny >= 0 && nx < W && ny < H && w.railShut(tileIndex(nx, ny)) && !isRail(w.grid.terrain[this.tile])) moving = false;
+    }
     if (moving) {
       // wie achterop raakt, zet er even de pas in
       const step = Math.min(dist, (dist > 1.2 ? 1.6 : 0.95) * dt);
@@ -3820,7 +4810,7 @@ export class Guest implements Leader {
         this.gx = P.gx;
         this.gy = P.gy;
       }
-      this.stride(dt, 1.5);
+      this.stride(dt, 1.5, w);
       this.state = 'walk';
       swing(this.limbs, Math.sin(this.phase * 1.4) * 0.9);
       this.limbs[2].rotation.x = this.limbs[3].rotation.x = -2.6;
@@ -3875,7 +4865,7 @@ export class Guest implements Leader {
     const found = w.signed(this.tile);
     if (found || this.astray <= 0) return this.findWay(found);
     if (this.state === 'walk') {
-      if (this.stride(dt, 0.55)) {
+      if (this.stride(dt, 0.55, w)) {
         this.state = 'idle';
         this.timer = 1.5 + Math.random() * 1.5;
       }
@@ -3892,6 +4882,8 @@ export class Guest implements Leader {
       at = pick(next);
       this.route.push(at);
     }
+    // (niet op een overweg blijven staan kijken: dan een stap minder)
+    while (this.route.length && isRail(w.grid.terrain[this.route[this.route.length - 1]])) this.route.pop();
     if (this.route.length) this.state = 'walk';
     else this.timer = 1;
   }
@@ -3911,7 +4903,7 @@ export class Guest implements Leader {
       this.sprout = Math.min(1, this.sprout + dt * 4);
       this.mesh.scale.setScalar(this.size * (0.05 + 0.95 * this.sprout));
     }
-    if (this.leader) return this.follow(dt);
+    if (this.leader) return this.follow(dt, w);
     if (this.lost) return this.cry(dt, w, reach);
     if (this.walkway) return this.outdoors(dt, w, reach);
     // wielen, ballon en paraplu, en opletten wat er om de gast heen gebeurt (iets vies, een ontsnapt dier, de ster)
@@ -3921,13 +4913,15 @@ export class Guest implements Leader {
     if (w.sells('drinkstall') && !this.bought.drinkstall) this.thirst = Math.min(1, this.thirst + (dt / 130) * demand * w.craving('drinkstall'));
     if (w.sells('toilet')) this.bladder = Math.min(1, this.bladder + (dt / 170) * ease);
     if (w.sells('icecream') && !this.bought.icecream) this.treat = Math.min(1, this.treat + (dt / 190) * demand * w.craving('icecream'));
+    if (w.sells('candy') && !this.bought.candy) this.sweet = Math.min(1, this.sweet + (dt / (this.child ? 110 : 200)) * demand * w.craving('candy'));
     if (w.sells('balloon') && this.wantsBalloon && !this.bought.balloon) this.balloon = Math.min(1, this.balloon + (dt / 85) * demand * w.craving('balloon'));
     if (w.sells('hats') && this.wantsHat && !this.bought.hats) this.hat = Math.min(1, this.hat + (dt / 75) * demand * w.craving('hats'));
     if (w.sells('bench')) this.tired = Math.min(1, this.tired + (dt / 180) * ease);
     if (w.sells('souvenir') && !this.bought.souvenir) this.gift = Math.min(1, this.gift + (dt / 120) * demand * w.craving('souvenir'));
     if (w.sells('playground') && this.child) this.playful = Math.min(1, this.playful + (dt / 90) * ease);
     if (w.sells('fountain')) this.curious = Math.min(1, this.curious + (dt / 120) * ease);
-    if (w.sells('carousel')) this.rideWish = Math.min(1, this.rideWish + (dt / (this.child ? 70 : 170)) * ease);
+    // (vraagt het level om ritjes, dan krijgen gasten daar drie keer zo snel zin in: zo hoef je er niet lang op te wachten)
+    if (w.sells('carousel')) this.rideWish = Math.min(1, this.rideWish + (dt / (this.child ? 70 : 170)) * ease * (w.askedRide() ? 3 : 1));
     if (w.feature('petting')) this.petWish = Math.min(1, this.petWish + dt / (this.child ? 60 : 170));
     if (w.sells('facepaint') && this.child && !this.painted) this.paintWish = Math.min(1, this.paintWish + (dt / PAINT.want) * demand * w.craving('facepaint'));
     // in een vol park koopt een gast minder vaak iets leuks; zijn plezier zakt dan ook wat langzamer
@@ -3960,7 +4954,7 @@ export class Guest implements Leader {
     }
     // hoge nood: de gast heeft nog een halve minuut om een wc te halen
     this.urgent = this.bladder >= 1 ? this.urgent + dt : 0;
-    if (this.urgent > 30 && !(this.state === 'buy' && this.shop?.kind === 'toilet') && !this.inside && !this.riding && !this.tour) {
+    if (this.urgent > 30 && !(this.state === 'buy' && this.shop?.kind === 'toilet') && !this.inside && !this.riding && !this.tour && !(this.state === 'sit' && this.aboard)) {
       this.urgent = 0;
       this.state = 'accident';
       this.timer = 2.4;
@@ -3984,9 +4978,10 @@ export class Guest implements Leader {
       // (en wie hoge nood heeft, rent naar de wc)
       // wie na sluitingstijd nog in het park is, loopt stevig door naar de uitgang
       const speed = this.wheels ? (this.leaving && w.closed() ? 0.9 : 0.62) : this.dash > 0 || this.hurrying(w) || this.bursting || (this.leaving && w.closed()) ? 1.35 : 0.8;
-      // even blijven staan voor een kort gebaar (bah, kijk daar, een high five)
-      if (this.stall > 0) this.linger(dt);
-      else if (this.stride(dt, speed)) this.arrive(w);
+      // even blijven staan voor een kort gebaar (bah, kijk daar, een high five); niet midden op een overweg waar de
+      // trein aankomt: daar loopt de gast eerst af
+      if (this.stall > 0 && !w.railShut(this.tile)) this.linger(dt);
+      else if (this.stride(dt, speed, w)) this.arrive(w);
     } else if (this.state === 'queue') {
       // in de rij: opschuiven naar je plek en wachten; wie te lang wacht, loopt mopperend weg
       this.waited += dt;
@@ -4012,13 +5007,22 @@ export class Guest implements Leader {
       // wie uit de rij aan de beurt is, stapt eerst naar de toonbank
       else if (!(this.state === 'buy' && this.shuffle(dt, reach)) && face) this.turnTo(face[0] - this.gx, face[1] - this.gy, dt);
       if (this.state === 'sit' && this.shop) {
-        // in het treintje blijf je zitten tot de volgende halte; op het perron wacht je tot het komt
-        if (this.riding) {
+        if (this.onRide) {
+          // op een attractie of speeltoestel: het bezoek loopt gelijk met de klok van het toestel zelf (zie rides.ts)
+          // en is voorbij zodra de gast weer op het pad staat. Is het toestel intussen weggehaald, dan meteen
+          const ride = this.shop.ride;
+          this.timer = ride && !this.rideOver && w.shops.includes(this.shop) ? visitTime(this.onRide) - visitAge(this.onRide, ride) + dt : 0;
+        } else if (this.riding) {
+          // in het treintje blijf je zitten tot de volgende halte; op het perron wacht je tot het komt
           this.timer = Math.max(this.timer, 1);
           this.peek = Math.max(0, this.peek - dt);
         } else if (this.shop.kind === 'station' && !this.rode) {
           this.waitT += dt;
-          this.timer = this.waitT > 75 || !w.trainRuns() ? Math.min(this.timer, 0.2) : Math.max(this.timer, 1);
+          this.timer = this.waitT > TRAIN_PATIENCE || !w.trainRuns(this.shop) ? Math.min(this.timer, 0.2) : Math.max(this.timer, 1);
+        } else if (this.shop.kind === 'safari' && !this.rode) {
+          // op het perron van de safaritrein: wachten tot de jeep terug is
+          this.waitT += dt;
+          this.timer = this.waitT > SAFARI.patience || !w.jeepRuns(this.shop) ? Math.min(this.timer, 0.2) : Math.max(this.timer, 1);
         } else if (this.shop.kind === 'cablecar' && !this.rode) {
           // op het perron van de kabelbaan: wachten tot er een stoeltje langs het wiel komt
           this.waitT += dt;
@@ -4291,8 +5295,10 @@ export class Guest implements Leader {
       right.rotation.x = left.rotation.x = -2.9;
       this.hop = Math.abs(Math.sin(this.joy * 9)) * 0.13;
     } else if (this.child && this.state === 'walk' && this.fun > 0.6 && this.stall <= 0 && !(this.sky & 1)) this.hop = Math.abs(Math.sin(this.phase * 0.5)) * 0.05; // een blij kind huppelt
+    // aangetikt in de loopstand: dat gaat voor alles
+    if (this.poke) this.posePoke(dt, right, left, head);
     // het avondfeest: onder het lopen af en toe zwaaien, de een wat vaker dan de ander
-    if (this.partyRound && this.state === 'walk' && this.joy <= 0 && !this.wheels && Math.sin(this.phase * 0.06 + this.seat * 1.7) > -0.1) {
+    if (!this.poke && this.partyRound && this.state === 'walk' && this.joy <= 0 && !this.wheels && Math.sin(this.phase * 0.06 + this.seat * 1.7) > -0.1) {
       right.rotation.x = -2.7;
       right.rotation.z = Math.sin(this.phase * 0.8) * 0.45;
     }
@@ -5145,134 +6151,391 @@ export class Guest implements Leader {
 }
 
 // ------------------------------------------------------------ het treintje
+/** Het beeld van één treintje (zie View.makeTrain): de locomotief, de wagons en de tweede locomotief voor achteraan. */
+export interface TrainModel {
+  loco: THREE.Object3D;
+  wagons: THREE.Object3D[];
+  tail: THREE.Object3D;
+  /** De wielen draaien mee: zo ver is de trein gereden (in tegels). */
+  roll(dist: number): void;
+  /** Een wolkje stoom uit de schoorsteen van deze locomotief. */
+  puff(from: THREE.Object3D): void;
+}
+/** Waar een zitplek in de trein is: de plek op het raster, hoe hoog het bankje is en de kant waar je naar kijkt. */
+export interface TrainSeat {
+  gx: number;
+  gy: number;
+  h: number;
+  heading: number;
+}
+/** Zo ver zitten de assen van een wagen uit zijn midden (de wagen staat met beide assen op de rails), en zo hoog is een bankje. */
+const TRAIN_AXLE = 0.24, TRAIN_BENCH = 0.22;
+/** Zo lang wacht een gast op het perron tot hij het opgeeft; en om de zoveel tellen kijkt een stilstaande trein wie er nog in wil. */
+const TRAIN_PATIENCE = 120, TRAIN_BOARD = 0.3;
+/** Na zoveel haltes zonder pad om op uit te stappen, stapt een reiziger uit bij de ingang. */
+const TRAIN_STUCK = 4;
+/** Twee punten op het spoor (x, y en de richting), steeds opnieuw ingevuld: zo maakt de trein niet elk beeldje nieuwe lijstjes. */
+const RAIL_A = [0, 0, 0, 0], RAIL_B = [0, 0, 0, 0];
+
 /**
- * Het treintje rijdt over het pad van halte naar halte en weer terug naar de eerste. Bij elke halte stopt het
- * even: wie erin zat stapt uit, wie stond te wachten stapt in. Met minder dan twee haltes staat het stil.
+ * Een treintje rijdt over zijn eigen spoor (een route uit rails.ts): een rondje steeds rond, een lijn heen en weer.
+ * Bij elke halte stopt het: wie erin zat stapt uit, wie stond te wachten stapt in. Het trekt rustig op, remt af voor
+ * een halte en volgt de bochten. Het stuk spoor onder en voor de trein eist hij op: daar gaan de spoorbomen dicht.
+ * 's Nachts, als het park dicht is, blijft het bij een halte staan tot de gasten weer komen.
  */
 export class Train {
-  running = false;
-  private points: [number, number][] = [];
-  private dist: number[] = [];
-  private total = 0;
-  private stops: { shop: ShopSpot; at: number; tile: number }[] = [];
-  private s = 0;
-  private next = 0;
+  /** De route waar de trein over rijdt; null: er ligt geen spoor voor hem (dan zie je hem niet). */
+  route: RailRoute | null = null;
+  /** Alle haltes van het park; de nummers bij de stops van de route wijzen in deze lijst. */
+  private stations: ShopSpot[] = [];
+  /** Waar het midden van de wagons is (de afstand langs de route), hoe hard hij rijdt en welke kant hij op rijdt (1 of -1). */
+  private c = 0;
+  private v = 0;
+  private dir = 1;
+  /** Aan welke kant de locomotief zit: 1 = de kant waar de route naartoe loopt. Na een verbouwing kan dat andersom zijn. */
+  private face = 1;
+  /** Zo lang staat hij nog stil, zo ver is het nog tot waar hij stopt, en welke stop dat is (-1: het eind van de lijn). */
   private wait = 0;
-  private key = '';
-  private checkIn = 0;
+  private left = 0;
+  private goal = -1;
+  /** De stop waar hij nu stilstaat (-1: hij rijdt, of hij staat aan het eind van de lijn). */
+  private at = -1;
   private riders: (Guest | null)[] = new Array(TRAIN.wagons * TRAIN.seats).fill(null);
-  /** Net gestopt bij een halte (voor het belletje). */
+  /** Bij welke halte elke reiziger is ingestapt, en langs hoeveel haltes hij al kwam zonder dat hij eruit kon (er lag geen pad). */
+  private origin: (ShopSpot | null)[] = new Array(TRAIN.wagons * TRAIN.seats).fill(null);
+  private passed: number[] = new Array(TRAIN.wagons * TRAIN.seats).fill(0);
+  /** Waar elke wagen nu staat (x, y en de richting van zijn neus), voor wie erin zit. */
+  private pose = new Float64Array((TRAIN.wagons + 2) * 3);
+  private rolled = 0;
+  private puffIn = 0.4;
+  private boardIn = 0;
+  /** De reizigers kijken in de rijrichting: op de terugweg draaien ze zich om (0 = naar de locomotief, 1 = andersom). */
+  private turned = 0;
+  /** Net gestopt bij een halte (voor de fluit), en net weggereden (voor het geratel). */
   arrived = false;
+  departed = false;
+  /** De plek waar de speler zelf zit als hij in de loopstand meerijdt (-1: hij rijdt niet mee): daar stapt geen gast in. */
+  walkerSeat = -1;
+  /** 's Nachts, als het park dicht is, slaapt de trein bij een halte: geen stoom, de lamp uit, en de overwegen blijven open. */
+  asleep = false;
+  /**
+   * Is hij rijdend bij deze halte aangekomen? Alleen dan gaat hij er slapen. Een trein die 's nachts zijn spoor
+   * krijgt, rijdt dus eerst naar de volgende halte: zo zie je meteen dat hij het doet.
+   */
+  private drove = false;
+  /** Het midden van de wagons, en waar de locomotief rijdt die voorop gaat (in tegels). */
+  gx = 0;
+  gy = 0;
+  headX = 0;
+  headY = 0;
 
-  /** `cars`: de locomotief en de wagons uit het beeld, in die volgorde. */
-  constructor(private cars: THREE.Object3D[]) {}
+  /** De locomotief, de wagons en de tweede locomotief, van voor naar achter. */
+  private cars: THREE.Object3D[];
 
-  /** De route opnieuw uitzoeken: langs alle haltes die aan het pad staan, in de volgorde waarin ze gebouwd zijn. */
-  private plan(w: GuestWorld, reach: Set<number>): void {
-    const stations = w.shops.filter(sh => sh.kind === 'station').map(shop => ({ shop, tile: doorOf(w, reach, shop) })).filter((x): x is { shop: ShopSpot; tile: number } => x.tile !== null);
-    const key = stations.map(x => `${x.shop.x},${x.shop.y},${x.tile}`).join(';') + `/${reach.size}`;
-    if (key === this.key) return;
-    this.key = key;
-    this.points = [];
-    this.dist = [];
-    this.stops = [];
-    this.total = 0;
-    this.drop();
-    let ok = stations.length >= 2;
-    for (let i = 0; ok && i < stations.length; i++) {
-      const leg = w.grid.path(stations[i].tile, stations[(i + 1) % stations.length].tile, t => !reach.has(t));
-      if (!leg) {
-        ok = false;
-        break;
+  constructor(private model: TrainModel) {
+    this.cars = [model.loco, ...model.wagons, model.tail];
+  }
+
+  /** Rijdt deze trein (ligt er spoor voor hem)? */
+  get running(): boolean {
+    return !!this.route;
+  }
+
+  /** Stopt de trein bij deze halte? */
+  serves(shop: ShopSpot): boolean {
+    return !!this.route?.stops.some(stop => stop.stations.some(k => this.stations[k] === shop));
+  }
+
+  /** Staat de trein nu stil bij deze halte (dan kun je instappen)? */
+  stoppedAt(shop: ShopSpot): boolean {
+    return this.at >= 0 && !!this.route?.stops[this.at]?.stations.some(k => this.stations[k] === shop);
+  }
+
+  /** De halte waar de trein nu het dichtst bij is: daar stapt de speler uit als hij onderweg uitstapt. */
+  nearestStation(): ShopSpot | null {
+    let best: ShopSpot | null = null, near = Infinity;
+    for (const stop of this.route?.stops ?? [])
+      for (const k of stop.stations) {
+        const station = this.stations[k];
+        if (!station) continue;
+        const [sx, sy] = shopCenter(station), d = Math.hypot(sx - this.gx, sy - this.gy);
+        if (d < near) [best, near] = [station, d];
       }
-      this.stops.push({ shop: stations[i].shop, at: this.total, tile: stations[i].tile });
-      for (let k = 0; k < leg.length - 1; k++) {
-        const [x, y] = tileXY(leg[k]);
-        this.points.push([x + 0.5, y + 0.5]);
-        this.dist.push(this.total);
-        this.total += 1;
+    return best;
+  }
+
+  /** De speler stapt in (in de loopstand): de eerste vrije plek is voor hem. Geeft false als de trein vol is of niet rijdt. */
+  walkerOn(): boolean {
+    const seats = (this.route?.wagons ?? 0) * TRAIN.seats;
+    for (let seat = 0; seat < seats; seat++)
+      if (!this.riders[seat]) {
+        this.walkerSeat = seat;
+        return true;
       }
+    return false;
+  }
+
+  /** Staat de trein op (een tegel van) deze route? */
+  on(route: RailRoute): boolean {
+    return !!this.route && railNear(route, this.gx, this.gy) >= 0;
+  }
+
+  /** Zo ver mag het midden van de wagons komen op een lijn: de hele trein blijft op het spoor. */
+  private limits(route: RailRoute): [number, number] {
+    return this.face > 0 ? [route.back, route.length - route.front] : [route.front, route.length - route.back];
+  }
+
+  /**
+   * Een nieuwe route (het spoor of de haltes zijn veranderd). Is het precies dezelfde, dan merk je niets. Staat de
+   * trein op een tegel van de nieuwe route, dan rijdt hij vanaf daar door in de richting waarin hij reed. Anders
+   * stappen de reizigers uit en begint hij bij de eerste halte. `route` null: er is geen spoor meer voor deze trein.
+   */
+  setRoute(route: RailRoute | null, stations: ShopSpot[], w: GuestWorld, reach: Set<number>): void {
+    const old = this.route, were = this.stations;
+    if (old && route && old.loop === route.loop && old.tiles.length === route.tiles.length && old.tiles.every((tile, i) => tile === route.tiles[i])
+      && old.stops.length === route.stops.length && old.stops.every((stop, i) => stop.at === route.stops[i].at && stop.stations.length === route.stops[i].stations.length
+        && stop.stations.every((k, j) => were[k] === stations[route.stops[i].stations[j]]))) {
+      this.route = route;
+      this.stations = stations;
+      return;
     }
-    this.running = ok && this.total > 1;
-    this.s = 0;
-    this.next = 1 % Math.max(1, this.stops.length);
-    this.wait = TRAIN.stop;
-    for (const car of this.cars) car.visible = this.running;
-  }
-
-  /** Iedereen eruit (de route is veranderd). */
-  private drop(): void {
-    const tile = this.stops[0]?.tile ?? ENTRANCE;
-    this.riders.forEach((g, i) => {
-      if (g?.riding === this) g.alight(tile);
-      this.riders[i] = null;
-    });
-  }
-
-  /** Het punt op de route op afstand `d` vanaf het begin: [x, y, richting]. */
-  private point(d: number): [number, number, number] {
-    const n = this.points.length;
-    if (!n) return [0, 0, 0];
-    const u = ((d % this.total) + this.total) % this.total;
-    const i = Math.min(n - 1, Math.floor(u)), a = this.points[i], b = this.points[(i + 1) % n], f = u - i;
-    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[0] - a[0], b[1] - a[1])];
-  }
-
-  /** Waar plek `seat` nu is: de wagon en het bankje daarin. */
-  seatPos(seat: number): [number, number, number] {
-    const wagon = Math.floor(seat / TRAIN.seats) + 1, j = seat % TRAIN.seats;
-    return this.point(this.s - wagon * TRAIN.gap - (j - (TRAIN.seats - 1) / 2) * 0.26);
-  }
-
-  update(dt: number, w: GuestWorld, reach: Set<number>, guests: Guest[]): void {
-    this.arrived = false;
-    this.checkIn -= dt;
-    if (this.checkIn <= 0) {
-      this.checkIn = 1.5;
-      this.plan(w, reach);
+    const near = old && route ? railNear(route, this.gx, this.gy) : -1;
+    if (!route || near < 0) this.drop(w, reach);
+    this.route = route;
+    this.stations = stations;
+    if (!route) {
+      for (const car of this.cars) car.visible = false;
+      this.model.roll(this.rolled);
+      return;
     }
-    TRAIN_AT.on = this.running;
-    if (!this.running) return;
-    if (this.wait > 0) {
-      this.wait -= dt;
+    if (near >= 0 && old) {
+      // dezelfde kant op blijven kijken en rijden, ook als de nieuwe route andersom is opgeschreven
+      railAt(old, this.c, RAIL_A);
+      railAt(route, near, RAIL_B);
+      if (RAIL_A[2] * RAIL_B[2] + RAIL_A[3] * RAIL_B[3] < 0) {
+        this.face = -this.face;
+        this.dir = -this.dir;
+      }
+      // op een rondje rijdt de locomotief voorop: reed hij net achteruit, dan staat hij eerst stil
+      if (route.loop && this.dir !== this.face) {
+        this.dir = this.face;
+        this.v = 0;
+      }
+      const [lo, hi] = this.limits(route);
+      this.c = route.loop ? near : Math.max(lo, Math.min(hi, near));
+      // wie in een wagon zat die er nu niet meer is, stapt uit
+      this.drop(w, reach, route.wagons * TRAIN.seats);
+      // stond hij bij een halte die er nog is, dan wacht hij daar gewoon verder
+      this.at = this.wait > 0 ? route.stops.findIndex(stop => Math.abs(stop.at - this.c) < 0.05) : -1;
+      if (this.at < 0 && this.wait > TRAIN.turn) this.wait = TRAIN.turn;
     } else {
-      const goal = this.next === 0 ? this.total : this.stops[this.next].at;
-      this.s += TRAIN.speed * dt;
-      if (this.s >= goal) {
-        // bij de halte: uitstappen, instappen, even wachten
-        const stop = this.stops[this.next];
-        this.s = stop.at;
-        this.wait = TRAIN.stop;
-        this.arrived = true;
-        this.riders.forEach((g, i) => {
-          if (g && g.riding === this && !g.gone) g.alight(stop.tile);
-          this.riders[i] = null;
-        });
-        let seat = 0;
-        for (const g of guests) {
-          if (seat >= this.riders.length) break;
-          if (g.waitingAt !== stop.shop) continue;
-          this.riders[seat] = g;
-          g.board(this, seat++);
-        }
-        this.next = (this.next + 1) % this.stops.length;
-      }
+      this.c = route.stops[0].at;
+      this.v = 0;
+      this.dir = this.face = 1;
+      this.at = 0;
+      this.wait = TRAIN.stop * 0.5;
+      this.turned = 0;
+      this.drove = false;
     }
-    this.cars.forEach((car, k) => {
-      const [x, y, h] = this.point(this.s - k * TRAIN.gap);
-      if (!k) {
-        // waar de locomotief is: wie op het perron staat, zwaait als hij eraan komt
-        TRAIN_AT.x = x;
-        TRAIN_AT.y = y;
+    this.aim();
+    this.place();
+  }
+
+  /** Reizigers stappen uit omdat het spoor veranderd is: bij de dichtstbijzijnde halte, of anders bij de ingang. `from`: alleen vanaf deze plek. */
+  private drop(w: GuestWorld, reach: Set<number>, from = 0): void {
+    let tile = ENTRANCE, shop: ShopSpot | undefined, best = Infinity;
+    for (const stop of this.route?.stops ?? [])
+      for (const k of stop.stations) {
+        const station = this.stations[k], door = station ? doorOf(w, reach, station) : null;
+        const [sx, sy] = station ? shopCenter(station) : [0, 0], d = Math.hypot(sx - this.gx, sy - this.gy);
+        if (door !== null && d < best) [tile, shop, best] = [door, station, d];
       }
-      car.position.set(toWorldX(x), 0, toWorldZ(y));
-      car.rotation.y = h;
-    });
+    for (let i = from; i < this.riders.length; i++) {
+      const g = this.riders[i];
+      if (g?.riding === this) g.alight(tile, shop);
+      this.riders[i] = this.origin[i] = null;
+    }
+  }
+
+  /**
+   * Waar hij hierna naartoe rijdt: de volgende halte. Op een lijn keert hij na de laatste halte meteen om; met maar één
+   * halte rijdt hij door tot het eind van de lijn en weer terug, zodat je toch een ritje maakt.
+   */
+  private aim(): void {
+    const route = this.route!, [lo, hi] = this.limits(route);
+    let next = railNext(route, this.c, this.dir, lo, hi);
+    if (!route.loop && next.stop < 0 && this.at >= 0 && (route.stops.length > 1 || next.dist < 0.6)) {
+      this.dir = -this.dir;
+      next = railNext(route, this.c, this.dir, lo, hi);
+    }
+    this.goal = next.stop;
+    this.left = next.dist;
+  }
+
+  /** Gestopt: bij een halte stappen de reizigers uit en in; aan het eind van de lijn keert hij om. */
+  private arrive(w: GuestWorld, reach: Set<number>, guests: Guest[]): void {
+    const route = this.route!;
+    this.v = 0;
+    if (this.goal >= 0) {
+      const stop = route.stops[this.goal];
+      this.c = stop.at;
+      this.at = this.goal;
+      this.wait = TRAIN.stop;
+      this.arrived = this.drove = true;
+      this.alight(stop, w, reach);
+      this.board(stop, guests);
+      this.boardIn = TRAIN_BOARD;
+    } else {
+      this.at = -1;
+      this.wait = TRAIN.turn;
+      this.dir = -this.dir;
+    }
+    this.aim();
+  }
+
+  /**
+   * Iedereen stapt uit bij de eerste halte waar hij het pad op kan. Dat is de volgende halte, of (met maar één halte,
+   * of als er bij de andere geen pad ligt) na een ritje dezelfde halte weer. Ligt er nergens meer een pad langs het
+   * spoor, dan stapt hij na TRAIN_STUCK haltes uit bij de ingang: niemand blijft eeuwig rondrijden.
+   */
+  private alight(stop: RailStop, w: GuestWorld, reach: Set<number>): void {
+    const here = stop.stations.map(k => this.stations[k]);
+    for (let i = 0; i < this.riders.length; i++) {
+      const g = this.riders[i];
+      if (!g) continue;
+      if (!g.gone && g.riding === this) {
+        // het liefst bij een andere halte dan waar hij instapte (twee haltes aan weerskanten van het spoor delen een stop)
+        const from = this.origin[i];
+        const shop = here.find(s => s !== from && doorOf(w, reach, s) !== null) ?? here.find(s => doorOf(w, reach, s) !== null);
+        const door = shop ? doorOf(w, reach, shop) : null;
+        if (shop && door !== null) g.alight(door, shop);
+        else if (++this.passed[i] >= TRAIN_STUCK) g.alight(ENTRANCE);
+        else continue;
+      }
+      this.riders[i] = this.origin[i] = null;
+    }
+  }
+
+  /** Wie op het perron van deze stop staat te wachten, stapt in zolang er plek is. */
+  private board(stop: RailStop, guests: Guest[]): void {
+    const seats = this.route!.wagons * TRAIN.seats;
+    let seat = 0;
+    for (const g of guests) {
+      const shop = g.waitingAt;
+      if (!shop || !stop.stations.some(k => this.stations[k] === shop)) continue;
+      while (seat < seats && (this.riders[seat] || seat === this.walkerSeat)) seat++;
+      if (seat >= seats) return;
+      this.riders[seat] = g;
+      this.origin[seat] = shop;
+      this.passed[seat] = 0;
+      g.board(this, seat);
+    }
+  }
+
+  /**
+   * Waar plek `seat` nu is: de plek op het raster, de hoogte van het bankje en de kant waar je naar kijkt (de
+   * rijrichting). Schrijft het in `out`. Voor de gasten in de wagons, en voor wie zelf mee wil rijden.
+   */
+  seatPos(seat: number, out: TrainSeat): TrainSeat {
+    const k = (Math.floor(seat / TRAIN.seats) + 1) * 3, z = ((TRAIN.seats - 1) / 2 - (seat % TRAIN.seats)) * 0.26, h = this.pose[k + 2];
+    out.gx = this.pose[k] + Math.sin(h) * z;
+    out.gy = this.pose[k + 1] + Math.cos(h) * z;
+    out.h = TRAIN.top + TRAIN_BENCH;
+    out.heading = h + this.turned * Math.PI;
+    return out;
+  }
+
+  /** Zet elke wagen op de rails: met zijn twee assen op het spoor, zodat hij de bochten netjes volgt. */
+  private place(): void {
+    const route = this.route;
+    if (!route) return;
+    const cars = this.cars, n = route.wagons, last = cars.length - 1;
+    for (let k = 0; k < cars.length; k++) {
+      const car = cars[k];
+      // de locomotief voorop, dan de wagons, en op een lijn de tweede locomotief achteraan
+      car.visible = k === 0 || (k === last ? !route.loop : k <= n);
+      if (!car.visible) continue;
+      const off = k === last ? -(n + 1) / 2 : (n + 1) / 2 - k, p = this.c + this.face * off * TRAIN.gap;
+      railAt(route, p + this.face * TRAIN_AXLE, RAIL_A);
+      railAt(route, p - this.face * TRAIN_AXLE, RAIL_B);
+      const x = (RAIL_A[0] + RAIL_B[0]) / 2, y = (RAIL_A[1] + RAIL_B[1]) / 2;
+      const dx = RAIL_A[0] - RAIL_B[0], dy = RAIL_A[1] - RAIL_B[1];
+      const h = Math.abs(dx) + Math.abs(dy) > 1e-6 ? Math.atan2(dx, dy) : Math.atan2(RAIL_A[2] * this.face, RAIL_A[3] * this.face);
+      this.pose[k * 3] = x;
+      this.pose[k * 3 + 1] = y;
+      this.pose[k * 3 + 2] = h;
+      car.position.set(toWorldX(x), TRAIN.top, toWorldZ(y));
+      // de tweede locomotief kijkt naar achteren
+      car.rotation.y = k === last ? h + Math.PI : h;
+    }
+    railAt(route, this.c, RAIL_A);
+    this.gx = RAIL_A[0];
+    this.gy = RAIL_A[1];
+    // de locomotief die voorop rijdt: daar komt de stoom uit en daar brandt de lamp
+    const lead = route.loop || this.dir * this.face > 0 ? 0 : last;
+    this.headX = this.pose[lead * 3];
+    this.headY = this.pose[lead * 3 + 1];
+    this.model.roll(this.rolled);
+  }
+
+  /**
+   * Eén beeldje: rijden of wachten, de wagens op hun plek, en het spoor onder en voor de trein opeisen (`shut` krijgt
+   * een 1 op elke tegel waar niemand mag oversteken; `marked` onthoudt welke dat zijn).
+   */
+  update(dt: number, w: GuestWorld, reach: Set<number>, guests: Guest[], shut: Uint8Array, marked: number[]): void {
+    this.arrived = this.departed = false;
+    const route = this.route;
+    if (!route) return;
+    // is het park dicht, dan blijft hij bij de halte waar hij aankomt tot het weer opengaat (net als de kabelbaan)
+    const slept = this.asleep;
+    this.asleep = this.drove && this.wait > 0 && this.at >= 0 && w.closed();
+    if (this.asleep) {
+      this.wait = Math.max(this.wait, TRAIN.stop / 2);
+      // wie er hier niet uit kon (er ligt geen pad), blijft niet de hele nacht zitten
+      if (!slept) this.drop(w, reach);
+    } else if (this.wait > 0) {
+      this.wait -= dt;
+      // wie tijdens het wachten het perron op komt, kan nog mee
+      if (this.at >= 0 && (this.boardIn -= dt) <= 0) {
+        this.boardIn = TRAIN_BOARD;
+        this.board(route.stops[this.at], guests);
+      }
+      if (this.wait <= 0) {
+        this.departed = this.at >= 0;
+        this.at = -1;
+      }
+    } else {
+      this.v = railSpeed(this.v, this.left, dt);
+      const step = Math.min(this.left, this.v * dt);
+      this.c += this.dir * step;
+      if (route.loop) this.c = ((this.c % route.length) + route.length) % route.length;
+      this.left -= step;
+      this.rolled += this.dir * this.face * step;
+      if (this.left <= 1e-4) this.arrive(w, reach, guests);
+    }
+    // op de terugweg kijken de reizigers ook vooruit: ze draaien zich rustig om
+    const back = this.dir * this.face < 0 ? 1 : 0;
+    this.turned += (back - this.turned) * Math.min(1, dt * 4);
+    this.place();
+    if (this.asleep) return;
+    // het spoor onder de trein, en als hij rijdt (of zo vertrekt) ook een stuk voor zijn neus
+    const ahead = this.wait > 0 && this.wait > TRAIN.ring ? 0 : Math.min(TRAIN.warn, this.left);
+    const fore = this.face > 0 ? route.front : route.back, aft = this.face > 0 ? route.back : route.front;
+    railClaim(route, this.c, fore + (this.dir > 0 ? ahead : 0), aft + (this.dir < 0 ? ahead : 0), shut, marked);
+    // stoom: flink als hij rijdt, af en toe een wolkje als hij stilstaat
+    this.puffIn -= dt * (0.25 + this.v);
+    if (this.puffIn <= 0) {
+      this.puffIn = 0.45;
+      this.model.puff(route.loop || this.dir * this.face > 0 ? this.model.loco : this.model.tail);
+    }
   }
 }
 
 // ------------------------------------------------------------ de kabelbaan
-/** Het beeld van één kabelbaan (zie View.makeCable): de groep, de stoeltjes en de twee grote wielen. */
+/**
+ * Het beeld van één kabelbaan (zie View.makeCable): de groep, de stoeltjes en de grote wielen (in de huisjes en op
+ * de tussenpalen; `userData.dir` van een wiel is de kant waar het heen draait: 1 of -1).
+ */
 export interface CableModel {
   group: THREE.Object3D;
   chairs: THREE.Object3D[];
@@ -5287,17 +6550,13 @@ interface CableRider {
 const CABLE_V = new THREE.Vector3();
 
 /**
- * Eén kabelbaan tussen twee huisjes. De stoeltjes gaan steeds rond: heen aan de ene kant van de kabel en terug aan
- * de andere. Bij elk huisje stapt eruit wie daar moet zijn en stapt in wie op het perron stond te wachten. Elk
- * stoeltje heeft twee plekken. 's Nachts, als het park dicht is, staan de stoeltjes stil.
+ * Eén kabelbaan tussen twee huisjes, rechtstreeks of langs tussenpalen (`path`, zie cablePath). De stoeltjes gaan
+ * steeds rond: heen aan de ene kant van de kabel en terug aan de andere. Bij elk huisje stapt eruit wie daar moet
+ * zijn en stapt in wie op het perron stond te wachten. Elk stoeltje heeft twee plekken. 's Nachts, als het park
+ * dicht is, staan de stoeltjes stil.
  */
 export class CableCar {
   readonly len: number;
-  /** Het midden van het eerste huisje en de richting naar het tweede (een van de vier windrichtingen). */
-  private ax: number;
-  private ay: number;
-  private ux: number;
-  private uy: number;
   private loop: number;
   /** Hoe ver het eerste stoeltje langs de lus is, en hoe hard het nu gaat (0 = stil, 1 = gewoon). */
   private s = 0;
@@ -5309,14 +6568,21 @@ export class CableCar {
   private clock = Math.random() * 10;
   /** Kunnen gasten nu instappen? Beide huisjes staan aan het pad en het park is open. */
   boarding = false;
+  /** Waar een stoeltje is (zie seatSpot en update): steeds hetzelfde ding, zodat er niets nieuws gemaakt wordt. */
+  private at: CableSeat = { gx: 0, gy: 0, h: 0, mx: 0, my: 0, turn: 0 };
+  /** Per stoeltje hoe scheef het hangt in een bocht: dat loopt rustig op en weer af. */
+  private lean: number[];
+  /**
+   * De speler zelf, als hij in de loopstand meerijdt: bij welk huisje hij op een stoeltje wacht (`wait`), op welke plek
+   * hij zit (`seat`, -1: nergens), naar welk huisje hij rijdt (`to`) en bij welk huisje hij net is uitgestapt (`off`).
+   */
+  walker: { wait: ShopSpot | null; seat: number; to: ShopSpot | null; off: ShopSpot | null } = { wait: null, seat: -1, to: null, off: null };
 
-  constructor(readonly a: ShopSpot, readonly b: ShopSpot, readonly model: CableModel) {
-    this.len = cableLength(a, b);
-    this.ux = Math.sign(b.x - a.x);
-    this.uy = Math.sign(b.y - a.y);
-    [this.ax, this.ay] = shopCenter(a);
-    this.loop = cableLoop(this.len);
+  constructor(readonly a: ShopSpot, readonly b: ShopSpot, readonly model: CableModel, readonly path: CablePath) {
+    this.len = path.len;
+    this.loop = path.loop;
     this.riders = new Array(model.chairs.length * 2).fill(null);
+    this.lean = new Array(model.chairs.length).fill(0);
   }
 
   /** Hoort dit huisje bij deze kabelbaan, en kun je er nu instappen? */
@@ -5332,11 +6598,6 @@ export class CableCar {
     });
   }
 
-  /** Een punt langs de lus in rastercoördinaten: `a` tegels langs de lijn en `side` opzij. */
-  private grid(a: number, side: number): [number, number] {
-    return [this.ax + this.ux * a - this.uy * side, this.ay + this.uy * a + this.ux * side];
-  }
-
   /** Waar plek `seat` nu is: de gast zit erin, met het gezicht in de rijrichting en hij schommelt mee. */
   seatPose(seat: number, m: THREE.Object3D): void {
     const chair = this.model.chairs[seat >> 1];
@@ -5346,11 +6607,13 @@ export class CableCar {
     chair.getWorldQuaternion(m.quaternion);
   }
 
-  /** Waar het stoeltje van plek `seat` is en hoe hoog de kabel daar hangt: voor het wolkje en voor wat de gast onder zich ziet. */
-  private seatSpot(seat: number): { gx: number; gy: number; h: number } {
-    const c = cableAt(this.len, this.s + ((seat >> 1) * this.loop) / this.model.chairs.length);
-    const [gx, gy] = this.grid(c.a, c.side);
-    return { gx, gy, h: c.h };
+  /**
+   * Waar het stoeltje van plek `seat` is: de plek in het park, hoe hoog de kabel daar hangt en de richting waarin het
+   * rijdt. Voor het wolkje, voor wat de gast onder zich ziet, en voor wie zelf wil meerijden. Het antwoord is steeds
+   * hetzelfde ding: gebruik het meteen.
+   */
+  seatSpot(seat: number): CableSeat {
+    return cableAt(this.path, this.s + ((seat >> 1) * this.loop) / this.model.chairs.length, this.at);
   }
 
   update(dt: number, w: GuestWorld, reach: Set<number>, guests: Guest[], lifts: CableCar[] = []): void {
@@ -5363,9 +6626,11 @@ export class CableCar {
     for (let i = 0; i < this.riders.length; i++) if (this.riders[i] && (this.riders[i]!.g.gone || this.riders[i]!.g.riding !== this)) this.riders[i] = null;
     const linked = this.doors[0] !== null && this.doors[1] !== null;
     this.boarding = linked && !w.goingHome() && !w.closed();
-    const aboard = this.riders.some(r => r);
-    // 's nachts staan de stoeltjes stil; wie er nog in zit, wordt eerst naar een huisje gebracht
-    const target = (linked && !w.closed()) || aboard ? 1 : 0;
+    const aboard = this.riders.some(r => r) || this.walker.seat >= 0;
+    // de stoeltjes lopen alleen als er iemand in zit of in een huisje staat te wachten (ook 's nachts staan ze dus
+    // stil); wie er nog in zit, wordt eerst naar een huisje gebracht
+    const waiting = this.walker.wait === this.a || this.walker.wait === this.b || guests.some(q => q.liftWaiting === this.a || q.liftWaiting === this.b);
+    const target = (linked && this.boarding && waiting) || aboard ? 1 : 0;
     this.go += (target - this.go) * Math.min(1, dt * 0.8);
     if (this.go < 0.01 && !target) this.go = 0;
     const n = this.model.chairs.length, before = this.s;
@@ -5373,10 +6638,23 @@ export class CableCar {
     for (let i = 0; i < n; i++) {
       const off = (i * this.loop) / n;
       for (const end of [0, 1] as const) {
-        if (!cablePassed(before + off, this.s + off, cableStop(this.len, end), this.loop)) continue;
+        if (!cablePassed(before + off, this.s + off, cableStop(this.path, end), this.loop)) continue;
         const here = end ? this.b : this.a, there = end ? this.a : this.b, door = this.doors[end];
         // bij het wiel: eerst uitstappen, dan instappen
         for (const k of [i * 2, i * 2 + 1]) {
+          // de speler rijdt zelf mee: hij stapt uit bij het huisje waar hij heen ging, en in waar hij stond te wachten
+          const me = this.walker;
+          if (me.seat === k && me.to === here) {
+            me.seat = -1;
+            me.off = here;
+          }
+          if (me.wait === here && me.seat < 0 && !this.riders[k] && this.boarding) {
+            me.wait = null;
+            me.seat = k;
+            me.to = there;
+            continue;
+          }
+          if (me.seat === k) continue;
           const r = this.riders[k];
           if (r && r.to === here) {
             if (r.back) {
@@ -5399,17 +6677,20 @@ export class CableCar {
         }
       }
     }
-    // de stoeltjes, met een beetje schommelen; de grote wielen draaien mee
-    const { chairs, wheels, group } = this.model;
+    // de stoeltjes, met een beetje schommelen; de grote wielen draaien mee. Om een wiel hangt een stoeltje even
+    // scheef: in het huisje naar het wiel toe (zoals het was), hoog bij een tussenpaal naar buiten, van de paal af
+    const { chairs, wheels, group } = this.model, lean = this.lean, ease = Math.min(1, dt * 7);
     for (let i = 0; i < n; i++) {
-      const c = cableAt(this.len, this.s + (i * this.loop) / n);
+      const c = cableAt(this.path, this.s + (i * this.loop) / n, this.at);
       const chair = chairs[i];
-      chair.position.set(c.a, c.h, c.side);
+      chair.position.set(toWorldX(c.gx), c.h, toWorldZ(c.gy));
       chair.rotation.order = 'YXZ';
-      const t = this.clock * 1.6 + i * 1.7, turning = Math.abs(c.mz) > 0.05 ? 1 : 0;
-      chair.rotation.set(Math.sin(t * 0.7) * 0.05 * this.go, Math.atan2(c.mx, c.mz), (Math.sin(t) * 0.05 + turning * 0.1) * this.go);
+      lean[i] += ((c.h > CABLE.low + 0.5 ? c.turn : -c.turn) - lean[i]) * ease;
+      const t = this.clock * 1.6 + i * 1.7;
+      chair.rotation.set(Math.sin(t * 0.7) * 0.05 * this.go, Math.atan2(c.mx, c.my), (Math.sin(t) * 0.05 + lean[i] * 0.1) * this.go);
     }
-    for (const wheel of wheels) wheel.rotation.y += (CABLE.speed * this.go * dt) / CABLE.r;
+    const turn = (CABLE.speed * this.go * dt) / CABLE.r;
+    for (const wheel of wheels) wheel.rotation.y += turn * (wheel.userData.dir as number);
     group.updateMatrixWorld(true);
     // wie erin zit, kijkt naar beneden: welke dieren zijn daar?
     this.lookIn -= dt;
@@ -5425,15 +6706,177 @@ export class CableCar {
 }
 
 // ------------------------------------------------------------ alle gasten samen
+/** Het rondje van een jeep: de punten (gx, gy om en om) van het station door het verblijf en weer terug, en hoeveel dieren er wonen. */
+export interface JeepRoute {
+  key: string;
+  pts: number[];
+  animals: number;
+}
+
+/**
+ * De jeep van de safaritrein. Hij staat in het verblijf, vlak naast het station: gasten stappen van het perron over
+ * het hek in. Zodra er iemand in zit, wacht hij nog even op meer gasten en rijdt dan een rondje door het verblijf.
+ * De dieren kijken op als hij langskomt. Terug bij het station stapt iedereen uit.
+ */
+export class Jeep {
+  riders: (Guest | null)[] = Array.from({ length: SAFARI.seats }, () => null);
+  gx: number;
+  gy: number;
+  heading = 0;
+  driving = false;
+  /** Net vertrokken (voor de toeter); het spel zet dit weer uit. */
+  departed = false;
+  private route: JeepRoute | null = null;
+  /** Hoe ver elk punt van het rondje van het begin ligt. */
+  private far: number[] = [];
+  private d = 0;
+  private v = 0;
+  private idle = 0;
+  private check = 0;
+  private notice = 0;
+
+  constructor(readonly shop: ShopSpot, readonly model: THREE.Object3D) {
+    [this.gx, this.gy] = shopCenter(shop);
+    model.visible = false;
+  }
+
+  get runs(): boolean {
+    return !!this.route;
+  }
+
+  /** Hoe hard hij nu rijdt, van 0 tot 1. */
+  get pace(): number {
+    return this.v / SAFARI.speed;
+  }
+
+  /** Iedereen stapt uit (het station of het verblijf is weg): op het pad voor het station, of anders bij de ingang. */
+  empty(w: GuestWorld, reach: Set<number>): void {
+    const door = w.shops.includes(this.shop) ? doorOf(w, reach, this.shop) : null;
+    this.riders.forEach((g, i) => {
+      if (g?.riding === this) g.alight(door ?? ENTRANCE, door === null ? undefined : this.shop);
+      this.riders[i] = null;
+    });
+    this.driving = false;
+    this.d = this.v = this.idle = 0;
+  }
+
+  update(dt: number, w: GuestWorld, reach: Set<number>, guests: Guest[]): void {
+    this.check -= dt;
+    if (this.check <= 0) {
+      // om de tel: klopt het rondje nog (is er iets neergezet, of is het verblijf veranderd)?
+      this.check = 1;
+      const route = w.jeepRoute(this.shop);
+      if ((route?.key ?? '') !== (this.route?.key ?? '')) {
+        this.empty(w, reach);
+        this.route = route;
+        this.far = [0];
+        for (let i = 2; route && i < route.pts.length; i += 2) this.far.push(this.far[this.far.length - 1] + Math.hypot(route.pts[i] - route.pts[i - 2], route.pts[i + 1] - route.pts[i - 1]));
+      } else if (route && this.route) this.route.animals = route.animals;
+    }
+    const route = this.route;
+    this.model.visible = !!route;
+    if (!route) return;
+    for (let i = 0; i < this.riders.length; i++) if (this.riders[i] && (this.riders[i]!.gone || this.riders[i]!.riding !== this)) this.riders[i] = null;
+    const total = this.far[this.far.length - 1];
+    if (!this.driving) {
+      // instappen: wie op het perron wacht, neemt de eerste vrije plek
+      if (!w.closed() && !w.goingHome())
+        for (let k = 0; k < this.riders.length; k++) {
+          if (this.riders[k]) continue;
+          const g = guests.find(q => q.jeepAt === this.shop);
+          if (!g) break;
+          g.jeepSaw = route.animals;
+          g.board(this, k);
+          this.riders[k] = g;
+        }
+      const aboard = this.riders.filter(g => g).length;
+      this.idle = aboard ? this.idle + dt : 0;
+      if (aboard && (this.idle >= SAFARI.wait || aboard === this.riders.length)) {
+        this.driving = this.departed = true;
+        this.d = this.v = 0;
+      }
+    } else {
+      // rijden: rustig optrekken, en op tijd remmen voor het station
+      const want = Math.min(SAFARI.speed, Math.sqrt(0.02 + 2 * SAFARI.accel * Math.max(0, total - this.d)));
+      this.v += Math.max(-SAFARI.accel * 2 * dt, Math.min(SAFARI.accel * dt, want - this.v));
+      this.d += this.v * dt;
+      this.notice -= dt;
+      if (this.notice <= 0) {
+        this.notice = 0.5;
+        w.jeepPass(this.gx, this.gy);
+      }
+      if (this.d >= total - 0.01) {
+        // terug bij het station: iedereen stapt uit
+        const door = doorOf(w, reach, this.shop);
+        this.riders.forEach((g, i) => {
+          if (g?.riding === this) g.alight(door ?? ENTRANCE, door === null ? undefined : this.shop);
+          this.riders[i] = null;
+        });
+        this.driving = false;
+        this.d = this.v = this.idle = 0;
+      }
+    }
+    this.place(dt);
+  }
+
+  /** Zet de jeep op zijn plek langs het rondje: de wielen draaien en de bak hobbelt een beetje. */
+  private place(dt: number): void {
+    const pts = this.route!.pts, far = this.far;
+    let i = 0;
+    while (i + 2 < far.length && far[i + 1] <= this.d) i++;
+    const seg = far[i + 1] - far[i] || 1, t = Math.max(0, Math.min(1, (this.d - far[i]) / seg));
+    const ax = pts[i * 2], ay = pts[i * 2 + 1], bx = pts[i * 2 + 2] ?? ax, by = pts[i * 2 + 3] ?? ay;
+    this.gx = ax + (bx - ax) * t;
+    this.gy = ay + (by - ay) * t;
+    // (een stukje vooruit kijken: zo draait hij vloeiend de bocht in)
+    const j = Math.min(far.length - 1, i + 2), want = Math.atan2(pts[j * 2] - this.gx, pts[j * 2 + 1] - this.gy);
+    if (Math.hypot(pts[j * 2] - this.gx, pts[j * 2 + 1] - this.gy) > 0.05) this.heading += Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading)) * Math.min(1, dt * (this.driving ? 5 : 3));
+    const m = this.model, hobble = this.pace;
+    m.position.set(toWorldX(this.gx), Math.abs(Math.sin(this.d * 7.3)) * 0.014 * hobble - sinkAt(this.gx, this.gy), toWorldZ(this.gy));
+    m.rotation.set(Math.sin(this.d * 5.1) * 0.025 * hobble, this.heading, Math.sin(this.d * 6.7 + 1) * 0.03 * hobble);
+    for (const wheel of (m.userData.wheels as THREE.Object3D[]) ?? []) wheel.rotation.x += (this.v * dt) / 0.11;
+    // de ranger stuurt: zijn armen gaan met het stuur mee
+    const arms = m.userData.arms as THREE.Object3D | undefined;
+    if (arms) arms.rotation.z = Math.sin(this.d * 2.1) * 0.25 * hobble;
+  }
+
+  /** Waar plek `seat` nu is: naast de ranger, of op de achterbank. */
+  seatPos(seat: number, out: TrainSeat): TrainSeat {
+    const lx = seat === 0 ? -0.13 : seat === 1 ? 0.13 : -0.13, lz = seat === 0 ? 0.04 : -0.24, sin = Math.sin(this.heading), cos = Math.cos(this.heading);
+    out.gx = this.gx + lx * cos + lz * sin;
+    out.gy = this.gy - lx * sin + lz * cos;
+    out.h = SAFARI.bench - sinkAt(this.gx, this.gy);
+    out.heading = this.heading;
+    return out;
+  }
+}
+
 export class GuestManager {
   guests: Guest[] = [];
-  /** Het treintje, zodra het beeld er een heeft gemaakt. */
-  train: Train | null = null;
+  /** De treintjes: één per spoor met een halte (het spel legt de routes, zie layRails). */
+  trains: Train[] = [];
+  /**
+   * De speler zelf, als hij in de loopstand op een attractie of speeltoestel zit (zie Game.walkVisit): op welk
+   * toestel, op welk zitje (-1: hij wacht nog op zijn beurt) en of hij er nu echt op zit.
+   */
+  walker: { shop: ShopSpot; seat: number; on: boolean } | null = null;
+  /**
+   * Per tegel: komt hier een trein aan, of staat er een? Daar steekt niemand over, en op een overweg zijn de bomen
+   * dicht. De treinen vullen dit elk beeldje opnieuw in; `shutList` onthoudt welke tegels het zijn.
+   */
+  readonly shut = new Uint8Array(W * H);
+  private shutList: number[] = [];
   /** De kabelbanen: één per paar huisjes (het spel houdt deze lijst bij). */
   lifts: CableCar[] = [];
+  /** De jeeps van de safaritrein: één per station (het spel houdt dit lijstje bij, zie syncJeeps). */
+  jeeps: Jeep[] = [];
   private spawnIn = 2;
   private list: number[] = [];
   private reach = new Set<number>();
+  /** De padtegels waar gasten vanaf de ingang kunnen komen. */
+  get reached(): Set<number> {
+    return this.reach;
+  }
   private reachIn = 0;
   private chatIn = 3;
   /** Een klas die uit de bus stapt: de juf of meester, het hoeveelste kind nu aan de beurt is (van `n`) en hoe lang het vorige geleden is. */
@@ -5497,7 +6940,37 @@ export class GuestManager {
             queue.push(n);
           }
     }
-    this.list = [...this.reach];
+    // op een overweg blijft niemand staan: daar loop je alleen overheen
+    this.list = [...this.reach].filter(tile => !isRail(grid.terrain[tile]));
+  }
+
+  /**
+   * Het spoor is veranderd: elke route krijgt een trein. Een trein die al op zo'n route stond, rijdt daar gewoon
+   * door; een trein zonder spoor verdwijnt (zijn reizigers stappen uit). `stations`: alle haltes, in de volgorde
+   * waarin de routes ze noemen. `make` maakt het beeld van een nieuwe trein (de hoeveelste het is).
+   */
+  layRails(routes: RailRoute[], stations: ShopSpot[], make: (n: number) => TrainModel): void {
+    const free = new Set(this.trains);
+    const taken = routes.map(route => {
+      for (const train of free)
+        if (train.on(route)) {
+          free.delete(train);
+          return train;
+        }
+      return null;
+    });
+    routes.forEach((route, i) => {
+      let train = taken[i];
+      if (!train) {
+        const spare = free.values().next();
+        if (!spare.done) {
+          train = spare.value;
+          free.delete(train);
+        } else this.trains.push((train = new Train(make(this.trains.length))));
+      }
+      train.setRoute(route, stations, this.world, this.reach);
+    });
+    for (const train of free) train.setRoute(null, stations, this.world, this.reach);
   }
 
   private make(opts: GuestOptions = {}, tile = ENTRANCE): Guest {
@@ -5623,12 +7096,20 @@ export class GuestManager {
     let astray = 0;
     for (const g of this.guests) if (g.astray > 0) astray++;
     strayRoom = Math.max(STRAY.most, Math.floor(this.guests.length * STRAY.share)) - astray;
-    // eerst de stoeltjes van de kabelbaan, dan de gasten: wie erin zit, zit zo precies op zijn stoeltje
+    // eerst de treinen en de stoeltjes van de kabelbaan, dan de gasten: wie erin zit, zit zo precies op zijn plek.
+    // De treinen zeggen ook welk spoor ze opeisen: daar wachten de gasten voor de spoorboom
+    for (const tile of this.shutList) this.shut[tile] = 0;
+    this.shutList.length = 0;
+    TRAINS_AT.length = 0;
+    for (const train of this.trains) {
+      train.update(dt, this.world, this.reach, this.guests, this.shut, this.shutList);
+      if (train.running) TRAINS_AT.push(train.headX, train.headY);
+    }
     for (const lift of this.lifts) lift.update(dt, this.world, this.reach, this.guests, this.lifts);
+    for (const jeep of this.jeeps) jeep.update(dt, this.world, this.reach, this.guests);
     for (const g of this.guests) g.update(dt, this.world, this.list, this.reach);
     for (const g of this.guests) g.showFace();
     if (this.guests.some(g => g.gone)) this.guests = this.guests.filter(g => !g.gone);
-    this.train?.update(dt, this.world, this.reach, this.guests);
     // af en toe maken twee gasten die naast elkaar staan een praatje
     this.chatIn -= dt;
     if (this.chatIn <= 0 && this.guests.length > 1) {
@@ -5656,21 +7137,40 @@ export class GuestManager {
       shop.busyNow = 0;
       shop.line = 0;
       shop.used = 0;
+      shop.aboard = 0;
       if (shop.kind === 'toilet' && shop.mesh) shop.mesh.userData.ajar = 0;
+    }
+    // de speler rijdt zelf mee (in de loopstand): zijn zitje is bezet, en het toestel gaat voor hem ook voluit
+    const me = this.walker;
+    if (me && me.seat >= 0) {
+      me.shop.busyNow = 1;
+      me.shop.used = 1 << me.seat;
+      if (me.on) me.shop.aboard = 1 << me.seat;
     }
     for (const g of this.guests) {
       const shop = g.using;
       if (!shop) continue;
       if (g.queueing) waiting.set(shop, [...(waiting.get(shop) ?? []), g]);
-      else {
+      else if (!g.offRide) {
+        // (wie al van zijn zitje af is en terugloopt naar het pad, houdt geen plek meer bezet)
         shop.busyNow = (shop.busyNow ?? 0) + 1;
         shop.used = (shop.used ?? 0) | (1 << g.seat);
+        if (g.aboard) shop.aboard = (shop.aboard ?? 0) | (1 << g.seat);
         if (shop.mesh && g.doorOpen) shop.mesh.userData.ajar |= 1 << g.seat;
       }
     }
     for (const [shop, line] of waiting) {
       line.sort((p, q) => p.joined - q.joined);
-      while (line.length && (shop.busyNow ?? 0) < (AT_ONCE[shop.kind] ?? 1)) line.shift()!.serve();
+      // (lukt het de voorste niet, dan draait de draaimolen nog of rijden de botsauto's: de hele rij wacht)
+      // Op een attractie stappen de wachtenden om de beurt in, kort na elkaar: zo lopen ze achter elkaar aan naar
+      // hun plek en niet als één kluitje.
+      const ride = shop.ride;
+      while (line.length && (shop.busyNow ?? 0) < (AT_ONCE[shop.kind] ?? 1) && (!ride || ride.clock >= (shop.nextIn ?? 0)) && line[0].serve()) {
+        const g = line.shift()!;
+        // (zijn zitje telt meteen als bezet: zo gaat het reuzenrad al draaien terwijl hij er nog heen loopt)
+        if (ride && g.seat >= 0) shop.used = (shop.used ?? 0) | (1 << g.seat);
+        if (ride) shop.nextIn = ride.clock + RIDE_GAP;
+      }
       shop.line = line.length;
       if (!line.length) continue;
       // de rij begint op de tegel voor de kraam waar de gasten aankwamen. Die plek blijft vast: zo schuift de
@@ -5686,7 +7186,8 @@ export class GuestManager {
       const sides: [number, number][] = [[away[1] * turn, away[0] * turn], [-away[1] * turn, -away[0] * turn], away];
       const run = (d: [number, number]): number => {
         let n = 0;
-        while (n < 4 && this.reach.has(tileIndex(hx + d[0] * (n + 1), hy + d[1] * (n + 1))) && hx + d[0] * (n + 1) >= 0 && hx + d[0] * (n + 1) < W) n++;
+        // (de rij loopt niet door over een overweg)
+        while (n < 4 && this.reach.has(tileIndex(hx + d[0] * (n + 1), hy + d[1] * (n + 1))) && hx + d[0] * (n + 1) >= 0 && hx + d[0] * (n + 1) < W && !isRail(this.world.grid.terrain[tileIndex(hx + d[0] * (n + 1), hy + d[1] * (n + 1))])) n++;
         return n;
       };
       const dir = sides.reduce((best, d) => (run(d) > run(best) ? d : best));
@@ -5761,6 +7262,8 @@ export interface KeeperTrough {
   y: number;
   food: string | null;
   amount: number;
+  /** Een voeremmer aan het glas van een aquarium (zie Trough in animal.ts): de voerder vult hem van buiten. */
+  hang?: [number, number];
 }
 export type WorkerRole = 'feed' | 'clean' | 'fix' | 'vet' | 'guide' | 'photo' | 'guard';
 /** Een ontsnapt dier dat de bewaker weer naar huis brengt. */
@@ -5794,7 +7297,11 @@ export interface WorkerWorld {
   workerFix(job: FixJob): void;
   /** Mag een werker over deze tegel lopen? Niet door een gebouw, voerbak of versiering. */
   walkable(tile: number): boolean;
+  /** Komt er op deze tegel een trein aan, of staat er een? Dan wacht een werker even voor hij het spoor oversteekt. */
+  railShut(tile: number): boolean;
   workerFill(trough: KeeperTrough, food: FoodId): void;
+  /** De tegels waar de voerder kan staan om deze bak te vullen: naast de bak, of buiten tegen het glas bij een voeremmer. */
+  fillSpots(trough: KeeperTrough): number[];
   workerClean(mess: KeeperPoop): void;
   /** Deze klus is niet te bereiken: er zit geen poort in het hek. */
   noGate(gx: number, gy: number): void;
@@ -5931,7 +7438,7 @@ export class Worker implements Leader {
   }
 
   private place(): void {
-    this.mesh.position.set(toWorldX(this.gx), 0, toWorldZ(this.gy));
+    this.mesh.position.set(toWorldX(this.gx), -sinkAt(this.gx, this.gy), toWorldZ(this.gy));
     this.mesh.rotation.y = this.heading;
   }
 
@@ -6161,11 +7668,12 @@ export class Worker implements Leader {
     if (this.role === 'feed') {
       const jobs = w.feedJobs().filter(j => !claimed.has(j.trough)).map(j => ({ ...j, at: [j.trough.x + 0.5, j.trough.y + 0.5] as [number, number] }));
       for (const j of near(jobs)) {
-        // naast de voerbak gaan staan, in het verblijf
-        const beside = new Set(w.grid.neighbors(tileIndex(j.trough.x, j.trough.y)).filter(i => w.walkable(i)));
+        // naast de voerbak gaan staan, in het verblijf; bij een voeremmer buiten, tegen het glas
+        const beside = new Set(w.fillSpots(j.trough));
         const route = beside.size ? this.routeTo(w, beside) : null;
         if (!route) {
-          w.noGate(j.at[0], j.at[1]);
+          // bij een emmer helpt een poort niet: de voerder kan er alleen van buiten bij
+          if (!j.trough.hang) w.noGate(j.at[0], j.at[1]);
           continue;
         }
         this.job = { key: j.trough, trough: j.trough, food: j.food };
@@ -6379,6 +7887,11 @@ export class Worker implements Leader {
     if (next !== undefined) {
       const [tx, ty] = tileXY(next);
       const dx = tx + 0.5 - this.gx, dy = ty + 0.5 - this.gy;
+      // er komt een trein aan: even wachten voor het spoor (wie er al op staat, loopt door)
+      if (w.railShut(next) && !w.railShut(this.tile) && Math.max(Math.abs(dx), Math.abs(dy)) < BARRIER_HOLD + 0.06) {
+        swing(this.limbs, 0);
+        return this.place();
+      }
       // met een groepje achter je aan loop je rustig; met een karretje ben je sneller
       const dist = Math.hypot(dx, dy), step = (this.group.length || this.leading ? 0.8 : this.cart ? 1.5 : 1.05) * dt;
       if (this.job?.guard && (this.recheck -= dt) <= 0) {
@@ -6536,7 +8049,8 @@ export class Clown implements Leader {
     this.leaving = true;
   }
 
-  update(dt: number): void {
+  /** `shut`: per tegel of er een trein aankomt (zie GuestManager.shut): voor een dichte spoorboom wacht de optocht. */
+  update(dt: number, shut?: ArrayLike<number>): void {
     this.t += dt;
     if (this.leaving) {
       this.grow = Math.max(0, this.grow - dt * 1.5);
@@ -6548,7 +8062,11 @@ export class Clown implements Leader {
     if (next !== undefined && !this.leaving && this.grow >= 1) {
       const [tx, ty] = tileXY(next);
       const dx = tx + 0.5 - this.gx, dy = ty + 0.5 - this.gy, dist = Math.hypot(dx, dy), step = PARADE.speed * dt;
-      if (dist <= step) {
+      // de trein komt eraan: trommelend wachten voor de spoorboom (wie er al op loopt, loopt door)
+      const held = !!shut?.[next] && !shut[this.route[0]] && Math.max(Math.abs(dx), Math.abs(dy)) < BARRIER_HOLD + 0.06;
+      if (held) {
+        // niet lopen, wel trommelen
+      } else if (dist <= step) {
         this.gx += dx;
         this.gy += dy;
         this.route.shift();
@@ -6559,7 +8077,7 @@ export class Clown implements Leader {
         turn = Math.atan2(Math.sin(turn), Math.cos(turn));
         this.heading += turn * Math.min(1, dt * 8);
       }
-      walking = true;
+      walking = !held;
       const last = this.trail[this.trail.length - 1];
       if (!last || Math.hypot(last[0] - this.gx, last[1] - this.gy) >= 0.15) this.trail.push([this.gx, this.gy]);
       if (this.trail.length > 90) this.trail.shift();
@@ -6595,9 +8113,10 @@ const VENDORS: Partial<Record<ShopKind, { shirt: number; hat: number }>> = {
   hats: { shirt: 0x6cc04a, hat: 0xe0584f },
   souvenir: { shirt: 0x7a5cc9, hat: 0xffe08a },
   facepaint: { shirt: 0x2bb5a8, hat: 0xf06aa6 },
+  candy: { shirt: 0xf7f4ec, hat: 0xf9a8c9 },
 };
 /** De kleur van wat de verkoper aangeeft: een zak friet, een beker, een ijsje, een ballon, een petje of een knuffel. */
-const VENDOR_ITEM: Partial<Record<ShopKind, number>> = { foodstall: 0xffd23f, drinkstall: 0x9fd8f5, icecream: 0xffc1d6, balloon: 0xe0584f, hats: 0x4a90e2, souvenir: 0xc98d5e, facepaint: 0xa06ad9 };
+const VENDOR_ITEM: Partial<Record<ShopKind, number>> = { foodstall: 0xffd23f, drinkstall: 0x9fd8f5, icecream: 0xffc1d6, balloon: 0xe0584f, hats: 0x4a90e2, souvenir: 0xc98d5e, facepaint: 0xa06ad9, candy: 0xf9a8c9 };
 
 /** Het poppetje dat in een kraam werkt. Het wiegt een beetje en zwaait als het iets verkoopt. */
 export class Vendor {
@@ -6664,6 +8183,17 @@ export class Vendor {
   }
 }
 
+/**
+ * Een los poppetje voor wie het zelf wil laten bewegen (de trainer van de dierenshow, zie showtime.ts): de groep, de
+ * vier ledematen (benen, dan armen) en het hoofd. Het draagt de kleren van een werker (een pet), maar geen schort.
+ */
+export function makeFigure(outfit: { shirt: number; hat: number }): { group: THREE.Group; limbs: THREE.Mesh[]; head: THREE.Mesh } {
+  const person = makePerson(false, outfit);
+  // het schort van een verkoper is het laatste onderdeel
+  person.group.remove(person.group.children[person.group.children.length - 1]);
+  return { group: person.group, limbs: person.limbs, head: person.head };
+}
+
 // ------------------------------------------------------------ voor de modellenpagina
 /** De poppetjes van de modellenpagina (modellen.html, groep 'poppetjes'): [naam, hoe het eruitziet, is het een kind, welk hoedje]. */
 const SAMPLES: [string, PersonLook, boolean?, string?][] = [
@@ -6684,6 +8214,37 @@ const SAMPLES: [string, PersonLook, boolean?, string?][] = [
 ];
 /** De namen van de poppetjes op de modellenpagina; de laatste twee zijn een werker en een verkoper. */
 export const SAMPLE_PEOPLE = [...SAMPLES.map(s => s[0]), 'werker', 'verkoper'];
+
+/** Wat een gast kan dragen, kopen of rijden, voor de modellenpagina: [de naam, de kraam (of rolstoel of kinderwagen), het product]. */
+const THINGS: [string, ShopKind | 'chair' | 'pram', string][] = [
+  ['friet', 'foodstall', 'fries'], ['pannenkoeken', 'foodstall', 'pancake'], ['broodje', 'foodstall', 'hotdog'],
+  ['limonade', 'drinkstall', 'lemonade'], ['melk', 'drinkstall', 'milk'], ['sap', 'drinkstall', 'juice'],
+  ['ijsje', 'icecream', 'scoop'], ['waterijsje', 'icecream', 'lolly'], ['suikerspin roze', 'candy', 'floss_pink'], ['suikerspin blauw', 'candy', 'floss_blue'],
+  ['petje', 'hats', 'cap_red'], ['strohoed', 'hats', 'hat_straw'], ['feestmuts', 'hats', 'hat_party'], ['kroon', 'hats', 'hat_crown'],
+  ['knuffel', 'souvenir', 'plush_pig'], ['ballon', 'balloon', 'balloon_red'], ['hartballon', 'balloon', 'balloon_heart'],
+  ['rolstoel', 'chair', ''], ['kinderwagen', 'pram', ''],
+];
+export const SAMPLE_THINGS = THINGS.map(thing => thing[0]);
+
+/** Ding nummer `n` van de modellenpagina: los getekend, een stukje gedraaid en drie keer zo groot als in het spel. */
+export function sampleThing(n: number): THREE.Group {
+  const [, kind, product] = THINGS[n], holder = new THREE.Group();
+  let thing: THREE.Object3D;
+  if (kind === 'chair' || kind === 'pram') {
+    thing = new THREE.Group();
+    thing.add(kind === 'chair' ? new THREE.Mesh(CHAIR_GEO, ITEM_MAT) : item('pram4886754', () => pramGeo(0x4a90e2)));
+    for (const [geo, x, y, z] of kind === 'chair' ? CHAIR_WHEELS : PRAM_WHEELS) {
+      const wheel = new THREE.Mesh(geo, ITEM_MAT);
+      wheel.position.set(x, y, z);
+      thing.add(wheel);
+    }
+    if (kind === 'pram') thing.position.z = -0.4;
+  } else thing = makeHeld(kind, product);
+  holder.add(thing);
+  holder.rotation.y = Math.PI / 5;
+  holder.scale.setScalar(3);
+  return holder;
+}
 
 /** Poppetje nummer `n` van de modellenpagina: los getekend, naar de camera gedraaid en anderhalf keer zo groot als in het spel. */
 export function samplePerson(n: number): THREE.Group {

@@ -6,16 +6,19 @@ import { emptyStats, goalProgress, levelDone } from './levels';
 import { allLines, fill, goalLine, speciesVars, textOf, voiceId, type Tr } from './lines';
 import { ESCAPE_WAY, escapeChance, escapeWay, pickEscaper } from './data';
 import nl from './nl.json';
-import { AQUATIC, PROP, PROPS, WILD_KINDS, WILD_WANT, propPoints, wildRange, wildWant } from './data';
+import { AQUATIC, PROP, PROPS, WILD_BASE, WILD_KINDS, propPoints, wildRange, wildWant } from './data';
 import { DECOR, WAYFIND, WAYFIND_PATHS, canStray, wayfound } from './data';
 import { BONUS, TOY_FROM, TOY_OF, likesToy, type ToyKind } from './data';
 import { PETTABLE, PREY_OF, WISH_ORDER, huntersOf, scares } from './data';
 import { MURK, murkAfter, murkLoad, murkRate, murkyWater } from './data';
 import { guestCard, guestFacts, guestNames } from './traits';
-import { ATTRACTIONS, SHOW_STARS, SHOW_TIME, newShow, showReady, showSoon, showTick } from './data';
-import { glassSides } from './grid';
+import { ATTRACTIONS, SHOW_ROUTINE, SHOW_STARS, SHOW_TIME, newShow, showFinale, showMoves, showReady, showSoon, showTick } from './data';
+import { bucketSides, glassSides, hangAt } from './grid';
+import { CARE_TOYS, TROUGH, TROUGHS } from './data';
+import { ICON_IDS } from './icons';
 import { LOOKS, RIDES } from './data';
 import { STALLS } from './data';
+import { TOYS, herdOf, homeWorld } from './data';
 
 /** Zet een hek om het blok tegels van (x0,y0) tot en met (x1,y1). */
 function fenceBox(g: Grid, x0: number, y0: number, x1: number, y1: number): Edge[] {
@@ -81,6 +84,37 @@ describe('verblijven', () => {
     // één stukje steen in een net: niet meer helemaal van net
     g.setEdge(edges[1], 3);
     expect(g.penKind(g.enclosureAt(3, 3)!)).toBe(1);
+  });
+
+  it('tussen twee verblijven staat een dubbel hek: elk verblijf houdt zijn eigen soort', () => {
+    const g = new Grid(FULL_LAND);
+    // twee verblijven van 2 bij 2 naast elkaar: links (3..4) van steen, rechts (5..6) van net
+    const paint = (kindLeft: 1 | 3 | 4, kindRight: 1 | 3 | 4, between: 1 | 3 | 4): void => {
+      for (const y of [3, 5]) for (let x = 3; x <= 6; x++) g.setEdge({ o: 'h', x, y }, x <= 4 ? kindLeft : kindRight);
+      for (const y of [3, 4]) {
+        g.setEdge({ o: 'v', x: 3, y }, kindLeft);
+        g.setEdge({ o: 'v', x: 7, y }, kindRight);
+        g.setEdge({ o: 'v', x: 5, y }, between);
+      }
+    };
+    paint(3, 4, 3);
+    expect(g.enclosures()).toHaveLength(2);
+    expect(g.penKind(g.enclosureAt(3, 3)!)).toBe(3);
+    expect(g.penKind(g.enclosureAt(5, 3)!)).toBe(4);
+    expect(g.sharedSide({ o: 'v', x: 5, y: 3 })).toEqual([3, 4]);
+    // wat er op het gedeelde hek gezet is, maakt voor twee bijzondere verblijven niet uit
+    paint(3, 4, 1);
+    expect(g.penKind(g.enclosureAt(3, 3)!)).toBe(3);
+    expect(g.penKind(g.enclosureAt(5, 3)!)).toBe(4);
+    expect(g.sharedSide({ o: 'v', x: 5, y: 4 })).toEqual([3, 4]);
+    // een verblijf van hout neemt wat er staat: steen naast hout met steen ertussen is één stenen muur
+    paint(3, 1, 3);
+    expect(g.penKind(g.enclosureAt(5, 3)!)).toBe(1);
+    expect(g.sharedSide({ o: 'v', x: 5, y: 3 })).toEqual([3, 3]);
+    paint(3, 1, 1);
+    expect(g.sharedSide({ o: 'v', x: 5, y: 3 })).toEqual([3, 1]);
+    // een hek aan de buitenkant is geen gedeeld hek
+    expect(g.sharedSide({ o: 'v', x: 3, y: 3 })).toBeNull();
   });
 
   it('kent de buitenrand van een verblijf', () => {
@@ -194,12 +228,35 @@ describe('vijftig levels', () => {
     expect(worldOf(49)).toBe('far');
   });
 
-  it('elk level vraagt om het dier dat je net kreeg', () => {
+  it('elk level gaat over het dier dat je net kreeg', () => {
     LEVELS.forEach((level, i) => {
       if (i < 2) return;
-      const happy = level.goals.find(g => g.type === 'happy');
-      expect(happy?.species, `level ${i + 1}`).toBe(LEVELS[i - 1].reward);
+      const mine = level.goals.filter(g => g.species === LEVELS[i - 1].reward && (g.type === 'happy' || g.type === 'together' || g.type === 'young'));
+      expect(mine.length, `level ${i + 1}`).toBeGreaterThanOrEqual(1);
     });
+  });
+
+  it('de levels vragen niet steeds om hetzelfde: de aantallen en de soorten doelen wisselen', () => {
+    // het aantal blije dieren van de nieuwe soort is niet altijd twee
+    const counts = new Set(LEVELS.flatMap(l => l.goals.filter(g => g.type === 'happy').map(g => g.n)));
+    expect(counts.size).toBeGreaterThanOrEqual(4);
+    // een groepsdier wil met zijn hele groep blij zijn: nooit minder dan de groep
+    for (const level of LEVELS) for (const g of level.goals) if (g.type === 'happy' && g.species) expect(g.n, g.species).toBeGreaterThanOrEqual(Math.min(herdOf(g.species), 2));
+    for (const type of ['together', 'young', 'toys', 'happyworld']) expect(LEVELS.filter(l => l.goals.some(g => g.type === type)).length, type).toBeGreaterThanOrEqual(3);
+    // geen twee levels achter elkaar met precies dezelfde soorten doelen
+    for (let i = 3; i < LEVELS.length; i++) {
+      const shape = (k: number): string => LEVELS[k].goals.map(g => `${g.type}${g.type === 'happy' ? g.n : ''}`).sort().join();
+      expect(shape(i), `level ${i} en ${i + 1}`).not.toBe(shape(i - 1));
+    }
+  });
+
+  it('twee soorten samen in één verblijf zijn altijd vriendjes, en jongen passen in één verblijf', () => {
+    for (const level of LEVELS)
+      for (const g of level.goals) {
+        if (g.type === 'together') expect(PALS.some(p => p.includes(g.species!) && p.includes(g.mate!)), `${g.species} en ${g.mate}`).toBe(true);
+        // een derde jong verhuist naar een andere dierentuin: meer dan twee kan niet in één verblijf
+        if (g.type === 'young') expect(g.n).toBeLessThanOrEqual(2);
+      }
   });
 
   it('een doel vraagt nooit om iets wat nog niet vrij is', () => {
@@ -215,6 +272,13 @@ describe('vijftig levels', () => {
         if (g.type === 'sold' && g.shop) expect(FEATURE[g.shop], `level ${i + 1} ${g.shop}`).toBeLessThanOrEqual(i);
         if (g.type === 'kinds') expect(g.n).toBeLessThanOrEqual(i);
         if (g.species) expect(unlockedSpecies(i)).toContain(g.species);
+        if (g.mate) expect(unlockedSpecies(i), `level ${i + 1} ${g.mate}`).toContain(g.mate);
+        // zoveel soorten speelgoed zijn er dan ook te koop, en een hele wereld vraag je pas als je die dieren hebt
+        if (g.type === 'toys') {
+          expect(FEATURE.fun, `level ${i + 1}`).toBeLessThanOrEqual(i);
+          expect(TOYS.filter(k => TOY_FROM[k] <= i && k !== 'lamp' && k !== 'icebox' && k !== 'filter').length, `level ${i + 1}`).toBeGreaterThanOrEqual(g.n + 2);
+        }
+        if (g.type === 'happyworld') expect(unlockedSpecies(i).filter(sp => homeWorld(sp) === g.world).length * 2, `level ${i + 1}`).toBeGreaterThanOrEqual(g.n);
       }
     });
     for (const kind of SHOPS) {
@@ -358,7 +422,7 @@ describe('natuur in de verblijven', () => {
       expect(want, sp).not.toBeNull();
       for (const kind of WILD_KINDS) expect(want![kind][0]).toBeLessThan(want![kind][1]);
     }
-    expect(Object.keys(WILD_WANT).length).toBeGreaterThan(3);
+    expect(Object.keys(WILD_BASE).length).toBeGreaterThan(3);
   });
 
   it('in het kleinste verblijf vraagt geen dier om een boom, en het minimum past er altijd in', () => {
@@ -387,8 +451,8 @@ describe('natuur in de verblijven', () => {
         }
       }
     }
-    // een giraf (zand) in een verblijf van zestien tegels: minstens één boom, hooguit drie
-    expect(wildRange('giraffe', 16)!.tree).toEqual([1, 3]);
+    // een giraf houdt van bomen: in een verblijf van zestien tegels minstens twee, hooguit acht
+    expect(wildRange('giraffe', 16)!.tree).toEqual([2, 8]);
   });
 
   it('iets kleins telt voor één vakje, een boom of rots voor vier', () => {
@@ -496,9 +560,15 @@ describe('wensen per level: alles wat iemand vraagt, kun je in dat level ook nee
 
   it('de tribune voor de dierenshow komt pas als er dolfijnen zijn', () => {
     expect(FEATURE.show).toBeGreaterThanOrEqual(BONUS.dolphin!);
-    // de showdieren wonen allemaal in het water: dolfijn en orka in een bak van glas, de zeehond achter een hek
-    for (const sp of SHOW_STARS) expect(SPECIES[sp].terrain).toBe('water');
-    for (const sp of SHOW_STARS.filter(s => s !== 'seal')) expect(AQUATIC).toContain(sp);
+    // de dolfijn en de orka wonen in een bak van glas; de andere sterren van de show achter een gewoon hek
+    for (const sp of ['dolphin', 'orca'] as const) {
+      expect(SHOW_STARS).toContain(sp);
+      expect(AQUATIC).toContain(sp);
+    }
+    for (const sp of SHOW_STARS) expect(SPECIES[sp], sp).toBeTruthy();
+    expect(new Set(SHOW_STARS).size).toBe(SHOW_STARS.length);
+    // er doen ook dieren van het land mee (de olifant, de aap, de papegaai)
+    expect(SHOW_STARS.filter(sp => SPECIES[sp].terrain !== 'water').length).toBeGreaterThanOrEqual(3);
     expect(ATTRACTIONS).toContain('show');
     expect(SHOPS).toContain('show');
   });
@@ -516,7 +586,7 @@ describe('wensen per level: alles wat iemand vraagt, kun je in dat level ook nee
     expect(LOOKS).toContain('cablecar');
     expect(feature('carousel')).toBeLessThanOrEqual(FEATURE.cablecar);
     expect(feature('fountain')).toBeLessThanOrEqual(FEATURE.cablecar);
-    for (const key of ['shop.cablecar', 'say.cable.one', 'say.cable.where', 'say.cable.first', 'guest.doing.cable']) {
+    for (const key of ['shop.cablecar', 'say.cable.one', 'say.cable.where', 'say.cable.needpole', 'say.cable.first', 'guest.doing.cable']) {
       expect((nl as Record<string, string>)[key], key).toBeTruthy();
       expect((en as Record<string, string>)[key], key).toBeTruthy();
     }
@@ -680,6 +750,28 @@ describe('de dierenshow', () => {
     expect(glassSides(g, 11, 13, 2, 2).map(s => s.side)).toEqual([2]);
   });
 
+  it('het programma van de show: samen en om de beurt, met een hapje, speelgoed en een finale', () => {
+    // het hele programma past precies in de tijd van de kunstjes
+    expect(SHOW_ROUTINE.reduce((sum, act) => sum + act.secs, 0)).toBeCloseTo(SHOW_TIME.tricks);
+    const last = SHOW_ROUTINE.length - 1;
+    expect(showFinale(last)).toBe(true);
+    expect(showFinale(0)).toBe(false);
+    // de finale: allemaal tegelijk springen
+    expect(showMoves(last, 3)).toEqual(['jump', 'jump', 'jump']);
+    SHOW_ROUTINE.forEach((act, i) => {
+      const moves = showMoves(i, 3);
+      expect(moves.filter(m => m !== null).length, `kunstje ${i}`).toBe(act.all ? 3 : 1);
+      for (const m of moves) if (m !== null) expect(m).toBe(act.move);
+    });
+    // om de beurt: niet steeds hetzelfde dier
+    const solos = SHOW_ROUTINE.flatMap((act, i) => (act.all ? [] : [showMoves(i, 3).findIndex(m => m !== null)]));
+    expect(new Set(solos).size).toBeGreaterThan(1);
+    for (const move of ['jump', 'spin', 'toy', 'clap', 'fish', 'bow'] as const) expect(SHOW_ROUTINE.some(act => act.move === move), move).toBe(true);
+    // met één dier doet dat dier alles; zonder dieren gebeurt er niets
+    expect(showMoves(1, 1)).toEqual(['spin']);
+    expect(showMoves(0, 0)).toEqual([]);
+  });
+
   it('de show komt op tijd: eerst de bel, dan de kunstjes, dan weer wachten', () => {
     const c = newShow();
     expect(c.phase).toBe('wait');
@@ -767,6 +859,8 @@ describe('ontsnappen', () => {
       expect(escapeChance(sp, false, false)).toBeLessThan(1);
       expect(escapeChance(sp, false, true)).toBeLessThan(0.05);
       expect(escapeChance(sp, false, true)).toBeGreaterThan(0);
+      // een kapot hek: een gat in het verblijf, daar loopt ook een blij dier door
+      expect(escapeChance(sp, false, true, true)).toBe(1);
     }
   });
 
@@ -798,5 +892,77 @@ describe('ontsnappen', () => {
     expect(FEATURE.guard).toBeGreaterThanOrEqual(FEATURE.escape);
     const texts = allLines(tr).map(l => l.text);
     expect(texts).toContain(tr('say.escaped.net', speciesVars(tr, 'monkey')));
+  });
+});
+
+describe('de voeremmer van het aquarium', () => {
+  /** Een bak van glas van (x0,y0) tot en met (x1,y1). */
+  const tank = (g: Grid, x0: number, y0: number, x1: number, y1: number): void => {
+    for (const e of fenceBox(g, x0, y0, x1, y1)) g.setEdge(e, 5);
+  };
+
+  it('hangt alleen aan een tegel tegen het glas, en weet waar de voerder buiten staat', () => {
+    const g = new Grid(FULL_LAND);
+    tank(g, 10, 10, 13, 12);
+    // midden in de bak: geen glas, dus geen plek voor een emmer
+    expect(bucketSides(g, 11, 11)).toEqual([]);
+    // tegen het glas aan de noordkant: de voerder staat op de tegel erboven
+    expect(bucketSides(g, 11, 10)).toEqual([{ rot: 0, out: tileIndex(11, 9) }]);
+    // in de hoek: twee kanten, noord en west
+    expect(bucketSides(g, 10, 10).map(s => s.rot)).toEqual([0, 1]);
+    // zuid en oost
+    expect(bucketSides(g, 13, 12)).toEqual([{ rot: 2, out: tileIndex(13, 13) }, { rot: 3, out: tileIndex(14, 12) }]);
+  });
+
+  it('hangt niet aan een houten hek, wel aan een kijkruit', () => {
+    const g = new Grid(FULL_LAND);
+    for (const e of fenceBox(g, 10, 10, 13, 12)) g.setEdge(e, 1);
+    expect(bucketSides(g, 11, 10)).toEqual([]);
+    g.setEdge({ o: 'h', x: 11, y: 10 }, 6);
+    expect(bucketSides(g, 11, 10).map(s => s.rot)).toEqual([0]);
+  });
+
+  it('niet aan glas tussen twee bakken: daar kan de voerder niet staan', () => {
+    const g = new Grid(FULL_LAND);
+    tank(g, 10, 10, 11, 12);
+    tank(g, 12, 10, 13, 12);
+    // de tegel (11, 11) heeft aan de oostkant glas, maar daarachter ligt de andere bak
+    expect(bucketSides(g, 11, 11)).toEqual([]);
+    expect(bucketSides(g, 11, 10).map(s => s.rot)).toEqual([0]);
+  });
+
+  it('de emmer hangt midden op de rand met het glas', () => {
+    expect(hangAt(4, 7, 0)).toEqual([4.5, 7]);
+    expect(hangAt(4, 7, 1)).toEqual([4, 7.5]);
+    expect(hangAt(4, 7, 2)).toEqual([4.5, 8]);
+    expect(hangAt(4, 7, 3)).toEqual([5, 7.5]);
+  });
+
+  it('staat niet in de rij met voerbakken, maar heeft wel een prijs, porties, een naam en een icoon', () => {
+    expect(TROUGHS).not.toContain('bucket');
+    expect(TROUGH.bucket.portions).toBeGreaterThan(TROUGH.wood.portions);
+    expect(TROUGH.bucket.from).toBeGreaterThanOrEqual(BONUS.dolphin!);
+    expect(nl['trough.bucket']).toBe('Voeremmer');
+    expect(en['trough.bucket']).toBeTruthy();
+    expect(ICON_IDS).toContain('trough_bucket');
+  });
+});
+
+describe('het naambord boven de ingang', () => {
+  it('heeft een naam met en zonder de naam van de speler, in beide talen', () => {
+    for (const tr of [nl, en] as Record<string, string>[]) {
+      expect(tr['park.sign']).toBeTruthy();
+      expect(tr['park.sign.named']).toContain('{name}');
+    }
+    expect(nl['park.sign.named'].replace('{name}', 'Sam')).toBe('Dierentuin van Sam');
+  });
+});
+
+describe('de knop Verzorging', () => {
+  it('de warmtelamp, het ijsblok en het waterfilter staan onder Verzorging, niet onder Speelgoed', () => {
+    expect(CARE_TOYS).toEqual(['lamp', 'icebox', 'filter']);
+    for (const k of CARE_TOYS) expect(TOYS).toContain(k);
+    expect(nl['tool.care']).toBe('Verzorging');
+    expect(en['tool.care']).toBeTruthy();
   });
 });

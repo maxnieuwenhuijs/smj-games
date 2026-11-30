@@ -2,61 +2,77 @@
 // zieke en ontsnapte dieren, figuren, geluid, levels en opslaan.
 import type * as THREE from 'three';
 import { saveSet, t } from '@smj/shared';
-import { Animal, type AnimalWorld, type TrickSound, type Trough } from './animal';
-import { miniOpen, playMini, type MiniOptions } from './minigame';
-import { ambience, animalSound, hasVoice, heard, layer, listen, music, playTune, playVoice, reshuffle, sfx } from './audio';
+import { Animal, type AnimalWorld, type BoltFx, type TrickSound, type Trough, type WildSpot } from './animal';
+import { miniOpen, playMini, type MiniKind, type MiniOptions } from './minigame';
+import { pickSetup } from './miniask';
+import { cardOpen } from './playcard';
+import { playVet } from './vetgame';
+import { playFix } from './fixgame';
+import { MEND, MEND_ICON, MEND_SOUND, WEAR, needsGame, pushable, wearGap, wearStep, wears, type Mend } from './wear';
+import { ambience, animalSound, hasVoice, heard, isMuted, layer, listen, music, playTune, playVoice, preload, reshuffle, sfx } from './audio';
 import {
-  BEDS, COIN_CAP, FEATURE, FOODS, LEVELS, PLUSH, PRODUCTS, SHOP_SIZE, SHOP_DEEP, shopSpan, herdOf, productsFor, slotsOf, LEVELS_PER_WORLD, LEVEL_BONUS, MAX_POOPS_CLEAN, PRICE, refund, SHOPS, SHOP_PRICE, SPECIES, START_COINS, TERRAINS,
-  TERRAIN_INFO, WISH_ORDER, WORLDS, migrateLevel, unlockedSpecies, worldOf,
+  BEDS, COIN_CAP, FEATURE, FOODS, LEVELS, PLUSH, PRODUCTS, SHOP_SIZE, SHOP_DEEP, RESIZED_V5, onEdge, shopSpan, herdOf, productsFor, slotsOf, LEVELS_PER_WORLD, LEVEL_BONUS, MAX_POOPS_CLEAN, PRICE, refund, SHOPS, SHOP_PRICE, SPECIES, START_COINS, TERRAINS,
+  TERRAIN_INFO, WORLDS, migrateLevel, unlockedSpecies, worldOf,
   type BedKind, type FenceNeed, type FoodId, type Goal, type Level, type ShopKind, type SpeciesId, type Terrain, type Variant,
-  type WishId, type WorldId, TOYS, type ToyKind, HOUR_SECONDS, hourAt, WAGE, TOY_OF, DECOR, DECORS, type DecorKind, PLAY, FENCE_COLORS, TROUGH, TROUGHS, type TroughKind, ALSO, AQUATIC, BONUS, bonusSpecies, TANK_WATER, LAND_PRICE, DAY_SECONDS, NIGHT_SECONDS, DUSK_SECONDS, GUESTS_HOME, STAFF_HOME, STAFF_BACK, VENDORS_BACK, LIGHT, SPACE, guestsAt, SERVES,
-  isPath, PATH_KINDS, PATH_FROM, TOY_FROM, TOY_PRICE, CLIMATE, palsOf, PETTABLE, PETTING_MIN, NATURES, pickRare, RARE_CHANCE, MUD_LOVERS, FERRIS, BUMPER_CARS, bumperCar, crowdLoad, CROWD_EASE,
-  EDGE_DECOR, SMALL_DECOR, PARK_GROUPS, ATTRACTIONS, parkShopGroup, PROP, PROPS, WILD_PROPS, PARK_PROPS, WILD_KINDS, wildRange, wildWant, type PropKind, type WildKind, DIRT_PER_USE, CART_PRICE, SUIT_COLORS, SEASONS, RAIN_EVERY, RAIN_SECONDS, RAINBOW_SECONDS, STALLS, type Nature, type Rare, type Season, type Sky, } from './data';
+  type WishId, type WorldId, TOYS, CARE_TOYS, type ToyKind, HOUR_SECONDS, hourAt, WAGE, TOY_LIKES, DECOR, DECORS, type DecorKind, PLAY, FENCE_COLORS, TROUGH, TROUGHS, type TroughKind, ALSO, AQUATIC, BONUS, bonusSpecies, TANK_WATER, LAND_PRICE, DAY_SECONDS, NIGHT_SECONDS, DUSK_SECONDS, GUESTS_HOME, STAFF_HOME, STAFF_BACK, VENDORS_BACK, LIGHT, SPACE, spaceNeed, guestsAt, SERVES,
+  isPath, PATH_KINDS, PATH_FROM, TOY_FROM, TOY_PRICE, CLIMATE, palsOf, PETTABLE, PETTING_MIN, NATURES, pickRare, RARE_CHANCE, MUD_LOVERS, crowdLoad, CROWD_EASE,
+  EDGE_DECOR, POLE_DECOR, LOW_POLES, SMALL_DECOR, PARK_GROUPS, ATTRACTIONS, parkShopGroup, PROP, PROPS, WILD_PROPS, PARK_PROPS, WILD_KINDS, wildRange, wildWant, type PropKind, type WildKind, DIRT_PER_USE, CART_PRICE, SUIT_COLORS, seasonOn, homeWorld, PALS, RAIN_EVERY, RAIN_SECONDS, RAINBOW_SECONDS, STALLS, type Nature, type Rare, type Season, type Sky, } from './data';
 import { CLIMB_SECONDS, PUSH, SWING, TETHER, TOY_PIVOT, UNDER, likesToy, rockAt, sinceHit, sway, swingAt, tetherAt } from './data';
 import { WAYFIND, canStray, wayfound, type WaySign } from './data';
 import { scares } from './data';
 import { MURK, murkAfter, murkLoad, murkyWater } from './data';
-import { SHOW_FENCES, SHOW_STARS, SHOW_TIME, newShow, showReady, showSoon, showTick, type ShowClock } from './data';
+import { SHOW_FENCES, SHOW_ROUTINE, SHOW_ROWS, SHOW_STARS, SHOW_TIME, newShow, showFinale, showMoves, showReady, showSoon, showTick, type ShowClock } from './data';
+import { TOSS_AFTER, TRAINER_AT, TRAINER_HAND, Trainer } from './showtime';
+import { CROSSING, FIREWORK, RAILS, SAFARI, TRAIN, TUBE, isRail } from './data';
+import { planRails, railLinks } from './rails';
 import { ESCAPE_WAY, escapeChance, escapeWay, pickEscaper, type EscapeWay } from './data';
-import { Grid, H, SIDES, W, edgeAlong, edgeKey, nearestEdge, tileIndex, tileXY, type Edge, type EdgeKind, type Region, type Side } from './grid';
-import { glassSides } from './grid';
+import { Grid, H, SIDES, W, edgeAlong, edgeKey, nearestEdge, nearestSpot, spotEdges, spotPos, spotTiles, tileIndex, tileXY, type Edge, type EdgeKind, type Region, type Side, type Spot } from './grid';
+import { bucketSides, glassSides, hangAt } from './grid';
 import { Hud, type GoalView, type ParkPanel, type ToolDef, type ToolOption } from './hud';
-import { ICON_IDS, cursor, icon, type IconId } from './icons';
-import { emptyStats, goalProgress, levelDone, type Stats } from './levels';
+import { ICON_IDS, cursor, icon, stacked, type IconId } from './icons';
+import { emptyStats, goalProgress, levelDone, pairKey, type Stats } from './levels';
 import { CHEERS, EVENT_SAYS, NAMED, PRAISE, callText, goalLine, say, textOf, voiceId, wishLine, type EventPart, type Line } from './lines';
 import { TEACHERS, type TeacherId } from './figures';
 import { MODEL_SCALE, hasSpecies, loadSpecies, modelReady, spawnModel, spawnStatic, speciesIcon } from './models';
-import { ENTRANCE, GuestManager, Train, Vendor, Worker, edgePose, edgeSides, shopCenter, shopTiles, type Guest, type GuestSave, type GuestWorld, type KeeperPoop, type KeeperTrough, type PetSpot, type ShopSpot, type VetJob, type WorkerRole, type WorkerWorld, type FixJob, type GuardJob } from './people';
-import { SIGHT, type GuestCue, type Sight } from './people';
-import { PEN } from './people';
-import { CableCar } from './people';
+import { ENTRANCE, GuestManager, Vendor, Worker, edgePose, edgeSides, shopCenter, shopTiles, type Guest, type GuestSave, type GuestWorld, type KeeperPoop, type KeeperTrough, type PetSpot, type ShopSpot, type VetJob, type WorkerRole, type WorkerWorld, type FixJob, type GuardJob } from './people';
+import { Jeep, SIGHT, setSink, type GuestCue, type GuestPoke, type GuestWish, type JeepRoute, type Sight } from './people';
+import { PEN, POKE_TIME } from './people';
+import { WalkFx } from './walkfx';
+import { CableCar, type TrainSeat } from './people';
 import { Clown } from './people';
 import { CLUES, FACE_PAINTS, PARADE, WAY, guessChoices, nearestTile, paintId, paradeLoop, paradeWait } from './guestfun';
 import { WayLine } from './guestui';
 import { STRINGS, glowSpots, stringLinks } from './strings';
 import { HISTORY, addSample, funBands, newHistory, tally, topCounts } from './parkstats';
 import { drum } from './audio';
-import { CABLE, cableChairs, cableFit, cableLength, cableOpen, cablePairs, cablePoles, cableSlot } from './cable';
+import { CABLE, cableChairs, cableCut, cableDrafts, cableFit, cableOpen, cablePairs, cablePath, cableRoute, cableSpot, cableValid, cableWait, type CableDraft, type P2 } from './cable';
 import { PARTY, partyClock, partyDone, partyDue, partyLoop } from './party';
 import { Road } from './road';
 import { ParkPlay, type ParkHost, type SnowSave } from './parkplay';
 import { isLamp } from './parkfun';
 import { STAR_EVERY, STAR_FACTORS, STAR_GOOD, STAR_TIP_GAP, nextStars, parkScore, scoreOf, smoothScore, starFactors, starGuests, weakest, type StarFactor, type StarInput } from './stars';
 import { guestCard } from './traits';
+import { CALM, Calm, alertGap, sizeOf, type Weight } from './calm';
 import { BOOK_HEART, KID_MOMENT, KID_MOMENTS, SPLAT_MELT, momentReady, type KidMoment } from './kids';
-import { DAY_HOUR, EDGE_SHIFT, View, toWorldX, toWorldZ, type TroughMesh } from './view';
-import { CARE_ACTIONS, CATCH, DUST, HOSE, TREAT, dustAfter, dustSpecks, flightTime, isCare, treatFor, treatReady, type CareAction, dusty } from './care';
+import { DAY_HOUR, EDGE_SHIFT, FENCE_TOP, View, toWorldX, toWorldZ, type FenceWobble, type ParkLight, type TroughMesh } from './view';
+import { CARE_ACTIONS, CATCH, DIRTY, DUST, HOSE, TREAT, dirtyMost, dustAfter, dustPace, dustSpecks, flightTime, isCare, muddyAfter, treatFor, treatReady, type CareAction, dusty } from './care';
 import { CareFx } from './carefx';
-import { WALK, type Box, type WalkGround } from './walk';
+import { WALK, type Body, type Box, type WalkGround } from './walk';
+import { AnimalPlay, type PlayHost } from './animalplay';
 import { WalkMode, tagHtml, type WalkTarget } from './walkmode';
 import { WalkHand } from './walkhand';
+import { WalkTool, type ToolJob } from './walktool';
+import { TOOL, litterTool, type ToolKind } from './tooluse';
 import { paintOf, walkOffer, walkPrice } from './held';
 import { BlobShadows } from './blobs';
+import { RIDE_GLOW, RIDE_TOP, isRide, newPose, newRide, planVisit, rideLocal, rideStep, rideWorld, visitPose, type Visit } from './rides';
+import { FLUME, FLUME_SPLASH_AT, balloonAt, isLap, lapTime, newSpot, shipAngle, swingerGo, trackDist, trackOf, trainCar, type LapKind, type RideState } from './rides';
 
 /** Wat je met de actieknop doet: poep vegen, een hek vasttimmeren of afval prikken; een dier een snoepje geven of wassen (care.ts); in de herfst harken, in de winter sneeuw rollen. */
 export type ActionId = 'broom' | 'hammer' | 'picker' | CareAction | 'rake' | 'snowball';
-export type ToolId = 'hand' | 'action' | 'terrain' | 'fence' | 'trough' | 'bed' | 'toy' | 'prop' | 'shop' | 'rides' | 'decor' | 'animal' | 'staff' | 'erase';
-type Verdict = 'good' | 'ok' | 'bad';
+export type ToolId = 'hand' | 'action' | 'terrain' | 'fence' | 'trough' | 'bed' | 'toy' | 'care' | 'prop' | 'shop' | 'rides' | 'decor' | 'animal' | 'staff' | 'erase';
+/** Wat een dier ergens van vindt: dit wilde ik (groen), prima maar niet nodig (geel), te veel (rood) of het doet me niets (grijs). */
+type Verdict = 'good' | 'ok' | 'bad' | 'none';
 type Sex = 'male' | 'female';
 
 /** Het snurken 's nachts: om de zoveel tellen (van, tot), hoe hard, en vanaf welke hoogte een dier groot snurkt. */
@@ -69,11 +85,18 @@ const SNORE = { gap: [2.5, 5], volume: 0.5, big: 1.3 };
 const TOOL_GROUPS: [string, ToolId[]][] = [
   ['do', ['hand', 'action', 'erase']],
   ['land', ['terrain', 'fence']],
-  ['animal', ['animal', 'trough', 'bed', 'toy', 'prop']],
+  ['animal', ['animal', 'trough', 'bed', 'toy', 'care', 'prop']],
   ['park', ['shop', 'rides', 'decor', 'staff']],
 ];
-/** Hoe snel een speeltoestel heen en weer gaat. */
-const PLAY_SPEED: Partial<Record<ShopKind, number>> = { swing: 2.6, seesaw: 3, springer: 6, trampoline: 5 };
+/** De tussenpaal van de kabelbaan: een keuze in de rij van de attracties, naast het huisje (zie placePylon). */
+const PYLON = 'cablepole';
+/**
+ * Een gebouw uit een ouder spel dat een andere maat heeft gekregen, zoekt een nieuwe plek: hooguit `reach` tegels
+ * van waar het stond. Een plek die niet aan het pad ligt telt als `loose` tegels verder weg (los van het pad mag
+ * het dus hooguit `reach` min `loose` tegels opschuiven), en een plek waar de voorkant niet naar het pad kijkt als
+ * `back` tegels verder.
+ */
+const RESETTLE = { reach: 8, loose: 4, back: 0.75 };
 /**
  * De geluidjes van de gasten: [hoe hard, hoeveel tellen het daarna stil blijft]. Wat vaak gebeurt (een hap, een
  * sprong op de trampoline) klinkt zacht en met een lange pauze, zodat een vol park niet één groot lawaai wordt.
@@ -90,8 +113,12 @@ const GUEST_SOUND: Partial<Record<GuestCue, [number, number]>> = {
 const TRICK_SOUND: Record<TrickSound, [string, number, number]> = {
   stomp: ['animal.stomp', 0.4, 1], trot: ['animal.stomp', 0.28, 1.35], clap: ['animal.clap', 0.4, 1], slide: ['animal.slide', 0.35, 1], fan: ['animal.fan', 0.4, 1], splash: ['animal.splash', 0.45, 1],
 };
+/** De kleur van de veertjes die een vogel verliest als hij over het hek fladdert (de rest: wit). */
+const FEATHER: Partial<Record<SpeciesId, number>> = {
+  duck: 0xd9cbb0, parrot: 0xe2412f, peacock: 0x2a6fb0, toucan: 0x2b2b2b, owl: 0xa07a52, flamingo: 0xf4a3b8,
+};
 const PAINT_TOOLS = new Set<ToolId>(['terrain', 'fence', 'erase', 'action']);
-const TROUGH_ICON: Record<TroughKind, IconId> = { wood: 'trough_empty', big: 'trough_big', silo: 'trough_silo' };
+const TROUGH_ICON: Record<TroughKind, IconId> = { wood: 'trough_empty', big: 'trough_big', silo: 'trough_silo', bucket: 'trough_bucket' };
 const ROLE_ICON: Record<WorkerRole, IconId> = { feed: 'feed', clean: 'broom', fix: 'hammer', vet: 'vet', guide: 'guide', photo: 'photo', guard: 'guard' };
 /** Vanaf wanneer je welk personeel kunt aannemen, en wie een karretje kan krijgen. */
 const STAFF_FROM: Record<WorkerRole, keyof typeof FEATURE> = { feed: 'keeper', clean: 'keeper', fix: 'wear', photo: 'photo', guide: 'guide', vet: 'vet', guard: 'guard' };
@@ -114,8 +141,33 @@ const ALERT_GAP = 60;
 const ALERT_AFTER = 30;
 const REPEAT_AFTER = 180;
 const PEN_CLOSED_SECONDS = 45;
-/** Zo lang moeten een jongen en een meisje samen blij zijn voor er een jong komt. */
-const BIRTH_SECONDS = 50;
+/**
+ * Zo lang moeten een jongen en een meisje samen blij zijn voor er een jong komt, en zo lang blijft het daarna rustig:
+ * samen eens in de vijf minuten. Vraagt het level om jongen, dan gaat het zoals vroeger, eens in de anderhalve minuut.
+ */
+const BIRTH_SECONDS = 200;
+const BIRTH_REST = 100;
+const BIRTH_FOR_GOAL: [number, number] = [50, 40];
+/** Na een kunstje kun je zo lang (tellen) met nog een tik een spelletje met het dier beginnen. */
+const PLAY_OFFER = 10;
+/** De loopstand: zo hoog zijn je ogen als je op een bankje zit. */
+const WALK_SIT_EYE = 0.42;
+/** Zo hoog staat het water in de vijver van de fontein: daar plonst het muntje van een wens in. */
+const WISH_WATER = 0.36;
+/** Een bezoek aan de wc in de loopstand, in tellen vanaf de tik: de deur gaat dicht, plassen, de scheet, doortrekken, de deur gaat open, je staat weer buiten. */
+const TOILET = { shut: 0.6, pee: 1.2, toot: 2.6, flush: 4, open: 4.9, out: 5.6 };
+/**
+ * De scheet op de wc (zie `toiletToot`): zo lang rammelt de deur (`loud`, zo lang als het geluid), na `end` tellen is
+ * alles weer weg, en elk wolkje leeft `life` tellen. Per wolkje: waar het onderin begint (naast het midden) en hoe ver
+ * het opzij drijft (in honderdsten van de breedte), hoe ver het opstijgt (honderdsten van de hoogte), hoe groot het
+ * is, wanneer het komt (tellen) en hoe ver het draait (graden).
+ */
+const TOOT: { loud: number; end: number; life: number; puffs: [x: number, drift: number, rise: number, size: number, at: number, spin: number][] } = {
+  loud: 1.1, end: 2.2, life: 1.35,
+  puffs: [[-6, -14, 46, 30, 0, -30], [5, 12, 52, 34, 0.08, 24], [-14, -22, 36, 24, 0.18, 40], [12, 20, 40, 26, 0.27, -36], [-2, -6, 62, 38, 0.37, 18], [8, 16, 30, 22, 0.5, -22], [-9, -12, 44, 28, 0.64, 30]],
+};
+/** Hoeveel zinnetjes er zijn bij elke reactie van een gast in de loopstand (walk.guest.<soort>.<n>). */
+const WALK_GUEST_LINES: Record<GuestPoke, number> = { dance: 2, jump: 2, spin: 2, laugh: 2, five: 2, clap: 2, bow: 2, wave: 2, selfie: 2, thumbs: 2, flex: 2, talk: 3 };
 /** Om de zoveel seconden wordt er een dier ziek of ontsnapt er een; vaker als het level erom vraagt. */
 const SICK_EVERY: [number, number] = [200, 320];
 const SICK_FOR_GOAL: [number, number] = [35, 55];
@@ -123,12 +175,22 @@ const ESCAPE_EVERY: [number, number] = [280, 420];
 const ESCAPE_FOR_GOAL: [number, number] = [45, 70];
 /** Staat er een dier achter het verkeerde hek, dan ontsnapt er veel vaker een. */
 const ESCAPE_WRONG: [number, number] = [80, 130];
+/** Is een hek kapot (een gat in het verblijf), dan loopt er nog sneller een dier door het gat naar buiten. */
+const ESCAPE_BROKEN: [number, number] = [45, 80];
+/** Is er een dier niet blij (bijvoorbeeld in een te klein verblijf), dan ontsnapt er ook wat eerder een. */
+const ESCAPE_SAD: [number, number] = [170, 250];
+/** Zo lang (in tellen) laat een schoonmaker een vies dier aan de speler over voor hij het zelf gaat wassen. */
+const WASH_AFTER = 90;
+/** Zo dicht bij een los ding (een lamp, een bankje, een bak) moet je tikken om het met de gum weg te halen (tegels). */
+const ERASE_REACH = 0.33;
+/** Zo dik is een paal voor wie rondloopt: je loopt er makkelijk omheen (de helft van de breedte, in tegels). */
+const POLE_HALF = 0.05;
 const MAX_LITTER = 8;
 /** Zoveel stuks afval kun je tegelijk in je handen hebben. */
 const MAX_CARRY = 5;
 const SEX_COLOR: Record<Sex, number> = { male: 0x4a90e2, female: 0xf06aa6 };
-const FENCE_KIND: Record<string, EdgeKind> = { fence: 1, gate: 2, wall: 3, net: 4, glass: 5, window: 6, picket: 7, petgate: 8 };
-const FENCE_SOUND = ['', 'fence', 'fence', 'stone', 'net', 'stone', 'stone', 'fence', 'fence'];
+const FENCE_KIND: Record<string, EdgeKind> = { fence: 1, gate: 2, wall: 3, net: 4, glass: 5, window: 6, picket: 7, petgate: 8, safarigate: 9 };
+const FENCE_SOUND = ['', 'fence', 'fence', 'stone', 'net', 'stone', 'stone', 'fence', 'fence', 'fence'];
 const NEED_ICON: Record<FenceNeed, IconId> = { wall: 'wall', net: 'net', glass: 'glass' };
 const PATH = TERRAINS.indexOf('path');
 const WATER = TERRAINS.indexOf('water');
@@ -138,59 +200,111 @@ const MUD = TERRAINS.indexOf('mud');
 type EventKind = 'schoolclass' | 'party' | 'celeb' | 'lost' | 'delivery' | 'photo' | 'build' | 'bedtime' | 'crates' | 'till' | 'mayor' | 'guess';
 type CardEvent = Exclude<EventKind, 'lost'>;
 const EVENT_KINDS: EventKind[] = ['schoolclass', 'party', 'celeb', 'lost', 'delivery', 'photo', 'build', 'bedtime', 'crates', 'till', 'mayor', 'guess'];
-/** Welk puzzeltje er bij een kaartje hoort, en hoe het eruitziet (zie MiniOptions). */
-type MiniSetup = Pick<MiniOptions, 'kind' | 'animals' | 'first' | 'sizeIcons' | 'guess'>;
+/**
+ * Een puzzeltje dat bij een kaartje kan horen, en hoe het eruitziet (zie MiniOptions). `says`: dit puzzeltje heeft een
+ * eigen vraag (een sleutel van EVENT_SAYS in lines.ts); zonder past het bij de gewone vraag van het evenement.
+ * `label`: een eigen naam op het kaartje (anders die van het evenement).
+ */
+type MiniSetup = Pick<MiniOptions, 'kind' | 'animals' | 'first' | 'things' | 'guess'> & { says?: string; label?: string };
+/** De plaatjes waarmee geteld, gerekend en gelegd wordt: voer voor de dieren, spullen van een feestje en van de bouwer. */
+const FEED_THINGS: IconId[] = ['crate', 'hay', 'fruit', 'veg', 'fish'];
+const PARTY_THINGS: IconId[] = ['balloon_red', 'cake', 'hat_party', 'balloon_blue', 'gift', 'balloon_yellow'];
+const BUILD_THINGS: IconId[] = ['log', 'nail', 'wallbrick', 'hammer', 'trowel'];
 /**
  * Elk evenement met een kaartje. `from`: vanaf welk level (een sleutel van FEATURE). `sound`: het geluid waarmee het
- * zich aankondigt. `mini`: het puzzeltje. `coins`: de munten als het lukt. `boost`: zoveel tellen meer gasten als het
- * lukt. Wie erbij praat en wat die zegt, staat in lines.ts (EVENT_SAYS).
+ * zich aankondigt. `minis`: de puzzeltjes die erbij passen; elke keer komt er een andere (zie pickMini). `coins`: de
+ * munten als het lukt. `boost`: zoveel tellen meer gasten als het lukt. Wie erbij praat en wat die zegt, staat in
+ * lines.ts (EVENT_SAYS).
  */
-const EVENTS: Record<CardEvent, { from: keyof typeof FEATURE; icon: IconId; sound: string; mini: MiniSetup; coins: number; boost?: number }> = {
+const EVENTS: Record<CardEvent, { from: keyof typeof FEATURE; icon: IconId; sound: string; minis: MiniSetup[]; coins: number; boost?: number }> = {
   // de klas: zie CLASS_TASKS voor wat ze kan vragen
-  schoolclass: { from: 'schoolclass', icon: 'schoolclass', sound: 'guest.kid', mini: { kind: 'sum' }, coins: 4 },
-  // de jarige: cadeautjes op volgorde
-  party: { from: 'party', icon: 'cake', sound: 'party', mini: { kind: 'order', sizeIcons: ['balloon_red', 'cake', 'hat_party', 'balloon_blue'] }, coins: 3 },
-  // de beroemde gast: een woord
-  celeb: { from: 'celeb', icon: 'star', sound: 'fanfare', mini: { kind: 'spell' }, coins: 2 },
-  // de vrachtwagen met voer: kisten tellen
-  delivery: { from: 'schoolclass', icon: 'truck', sound: 'train.toot', mini: { kind: 'sum' }, coins: 6 },
-  // de fotograaf van de krant: het woord onder de foto
-  photo: { from: 'celeb', icon: 'photo', sound: 'camera', mini: { kind: 'spell' }, coins: 0, boost: 150 },
-  // de bouwer is aan het timmeren: zijn spullen van klein naar groot
-  build: { from: 'window', icon: 'hammer', sound: 'fence', mini: { kind: 'order', first: 'size', sizeIcons: ['log', 'fence', 'hammer'] }, coins: 3 },
-  // de verzorger telt de dieren als het donker wordt
-  bedtime: { from: 'night', icon: 'moon', sound: 'animal.owl', mini: { kind: 'sum' }, coins: 3 },
-  // de verzorger heeft nieuwe kisten met voer: op volgorde zetten
-  crates: { from: 'cart', icon: 'crate', sound: 'place', mini: { kind: 'order', first: 'count', sizeIcons: ['crate', 'hay', 'fruit'] }, coins: 4 },
+  schoolclass: { from: 'schoolclass', icon: 'schoolclass', sound: 'guest.kid', minis: [{ kind: 'sum' }], coins: 4 },
+  // de jarige: cadeautjes op volgorde of tellen, of een spelletje op het feest
+  party: {
+    from: 'party', icon: 'cake', sound: 'party', coins: 3,
+    minis: [
+      { kind: 'order', things: PARTY_THINGS }, { kind: 'count', things: PARTY_THINGS, says: 'party.count' }, { kind: 'memory', things: PARTY_THINGS, says: 'party.game' },
+      { kind: 'pattern', things: PARTY_THINGS, says: 'party.game' }, { kind: 'scoops', says: 'party.scoops', label: 'event.scoops' },
+    ],
+  },
+  // de beroemde gast: een woord, of hij wil iets weten over de dieren
+  celeb: {
+    from: 'celeb', icon: 'star', sound: 'fanfare', coins: 2,
+    minis: [{ kind: 'spell' }, { kind: 'shadow', says: 'celeb.quiz' }, { kind: 'eat', says: 'celeb.quiz' }, { kind: 'sound', says: 'celeb.quiz' }, { kind: 'climate', says: 'celeb.quiz', label: 'event.climate' }],
+  },
+  // de vrachtwagen met voer: de kisten tellen, optellen, vergelijken of op volgorde zetten
+  delivery: {
+    from: 'schoolclass', icon: 'truck', sound: 'train.toot', coins: 6,
+    minis: [{ kind: 'count', things: FEED_THINGS }, { kind: 'sum', things: FEED_THINGS }, { kind: 'more', things: FEED_THINGS }, { kind: 'order', first: 'count', things: FEED_THINGS }],
+  },
+  // de fotograaf van de krant: het woord onder de foto, een veel te donkere foto, of zijn foto's liggen door elkaar
+  photo: { from: 'celeb', icon: 'photo', sound: 'camera', coins: 0, boost: 150, minis: [{ kind: 'spell' }, { kind: 'shadow', says: 'photo.shadow' }, { kind: 'memory', animals: true, says: 'photo.pairs' }] },
+  // de bouwer is aan het timmeren: zijn spullen van klein naar groot, tellen, of het rijtje van zijn hek
+  build: {
+    from: 'window', icon: 'hammer', sound: 'fence', coins: 3,
+    minis: [{ kind: 'order', first: 'size', things: BUILD_THINGS }, { kind: 'count', things: BUILD_THINGS, says: 'build.count' }, { kind: 'pattern', things: BUILD_THINGS, says: 'build.pattern' }],
+  },
+  // de verzorger telt de dieren als het donker wordt, of vraagt wie waar slaapt
+  bedtime: {
+    from: 'night', icon: 'moon', sound: 'animal.owl', coins: 3,
+    minis: [{ kind: 'count', animals: true }, { kind: 'sum', animals: true }, { kind: 'bed', says: 'bedtime.bed' }, { kind: 'tank', says: 'crates.tank', label: 'event.tank' }],
+  },
+  // de verzorger heeft nieuwe kisten met voer: op volgorde zetten, of welk dier eet wat
+  crates: {
+    from: 'cart', icon: 'crate', sound: 'place', coins: 4,
+    minis: [
+      { kind: 'order', first: 'count', things: ['crate', 'hay', 'fruit'] }, { kind: 'order', first: 'size', things: FEED_THINGS }, { kind: 'eat', says: 'crates.eat' },
+      { kind: 'climate', says: 'crates.climate', label: 'event.climate' }, { kind: 'tank', says: 'crates.tank', label: 'event.tank' },
+    ],
+  },
   // de kassier telt de munten in de kassa
-  till: { from: 'upkeep', icon: 'coin', sound: 'coin', mini: { kind: 'sum' }, coins: 5 },
-  // de burgemeester wil weten hoe een dier heet; daarna vertelt hij iedereen over het park
-  mayor: { from: 'tower', icon: 'mayor', sound: 'fanfare', mini: { kind: 'spell', animals: true }, coins: 0, boost: 120 },
+  till: {
+    from: 'upkeep', icon: 'coin', sound: 'coin', coins: 5,
+    minis: [{ kind: 'sum', things: ['coin'] }, { kind: 'count', things: ['coin'] }, { kind: 'more', things: ['coin'] }, { kind: 'pay', says: 'till.pay', label: 'event.pay' }, { kind: 'tickets', says: 'till.tickets', label: 'event.tickets' }],
+  },
+  // de burgemeester wil weten hoe een dier heet, of alles over de dieren; daarna vertelt hij iedereen over het park
+  mayor: {
+    from: 'tower', icon: 'mayor', sound: 'fanfare', coins: 0, boost: 120,
+    minis: [{ kind: 'spell', animals: true }, { kind: 'eat', says: 'mayor.quiz' }, { kind: 'bed', says: 'mayor.quiz' }, { kind: 'sound', says: 'mayor.quiz' }, { kind: 'sort', says: 'mayor.sort', label: 'event.sort' }, { kind: 'climate', says: 'mayor.quiz', label: 'event.climate' }],
+  },
   // een gast laat je raden wat zijn lievelingsdier is (de hints komen uit guessMini); goed: hij loopt er meteen heen
-  guess: { from: 'guess', icon: 'guess', sound: 'guest.kid', mini: { kind: 'guess' }, coins: 1 },
+  guess: { from: 'guess', icon: 'guess', sound: 'guest.kid', minis: [{ kind: 'guess' }], coins: 1 },
 };
 /** Wat een klas kan vragen. `guide`: de weg wijzen in het park zelf; de rest is een puzzeltje met een eigen kaartje. */
-type ClassTask = 'sum' | 'count' | 'draw' | 'line' | 'guide';
-const CLASS_TASKS: Record<Exclude<ClassTask, 'guide'>, { label: string; mini: MiniSetup }> = {
-  sum: { label: 'event.schoolclass', mini: { kind: 'sum' } },
+type ClassTask = 'sum' | 'count' | 'draw' | 'line' | 'quiz' | 'game' | 'guide';
+const CLASS_TASKS: Record<Exclude<ClassTask, 'guide'>, { label: string; minis: MiniSetup[] }> = {
+  // een som, met dingen of met de dieren uit het park
+  sum: { label: 'event.schoolclass', minis: [{ kind: 'sum' }, { kind: 'sum', animals: true }] },
   // zijn alle kinderen er nog?
-  count: { label: 'event.class.count', mini: { kind: 'sum' } },
-  // de naam van het dier bij de tekening
-  draw: { label: 'event.class.draw', mini: { kind: 'spell', animals: true } },
-  // de kinderen in de rij, van klein naar groot
-  line: { label: 'event.class.line', mini: { kind: 'order', first: 'size', sizeIcons: ['guest', 'cap_red', 'cap_blue'] } },
+  count: { label: 'event.class.count', minis: [{ kind: 'count', things: ['guest'] }, { kind: 'sum', things: ['guest'] }] },
+  // de naam van het dier bij de tekening, of van welk dier de getekende schaduw is
+  draw: { label: 'event.class.draw', minis: [{ kind: 'spell', animals: true }, { kind: 'shadow', says: 'class.shadow' }] },
+  // de kinderen in de rij, van klein naar groot, of een rijtje petjes dat verdergaat
+  line: {
+    label: 'event.class.line',
+    minis: [{ kind: 'order', first: 'size', things: ['guest', 'cap_red', 'cap_blue'] }, { kind: 'pattern', things: ['cap_red', 'cap_blue', 'guest'], says: 'class.row' }, { kind: 'tickets', says: 'class.tickets' }],
+  },
+  // de klas leert over de dieren: wat eet het, wie slaapt waar, van wie is de schaduw, wie maakt dit geluid
+  quiz: { label: 'event.class.quiz', minis: [{ kind: 'eat' }, { kind: 'bed' }, { kind: 'shadow' }, { kind: 'sound' }, { kind: 'climate' }] },
+  // een spelletje met de klas
+  game: { label: 'event.class.game', minis: [{ kind: 'memory', animals: true }, { kind: 'pattern' }, { kind: 'odd' }, { kind: 'more' }, { kind: 'sort', says: 'class.sort' }] },
 };
 /** De juf heeft een oranje vest aan, de meester een groene trui: zo lopen ze ook door het park. */
 const TEACHER_SHIRT: Record<TeacherId, number> = { teacher: 0xf08a24, master: 0x4f9a5a };
 const HOME = Object.fromEntries(LEVELS.map((l, i) => [l.reward, worldOf(i)])) as Record<SpeciesId, WorldId>;
 const between = ([lo, hi]: [number, number]): number => lo + Math.random() * (hi - lo);
+/** De rand bij een sleutel van edgeKey ('h12,7'). */
+const edgeOf = (key: string): Edge => {
+  const [x, y] = key.slice(1).split(',').map(Number);
+  return { o: key[0] as 'h' | 'v', x, y };
+};
 /** Het midden van het blok tegels waar een winkel op staat (bij iets op een rand: het midden van zijn tegel). */
 const blockCenter = (shop: ShopSpot): [number, number] => [shop.x + shopTiles(shop)[0] / 2, shop.y + shopTiles(shop)[1] / 2];
 /** Zoveel dieren in nood staan er hooguit in het lijstje links; daaronder komt de knop voor gasten die de weg kwijt zijn. */
 const NEEDS_SHOWN = 20;
 /** Bij welke winkel hoort een wens van een gast? */
 const NEED_KIND: Record<string, ShopKind> = {
-  food: 'foodstall', drink: 'drinkstall', toilet: 'toilet', icecream: 'icecream', balloon: 'balloon', hat: 'hats', souvenir: 'souvenir', play: 'playground', sit: 'bench', look: 'fountain', ride: 'carousel',
+  food: 'foodstall', drink: 'drinkstall', toilet: 'toilet', icecream: 'icecream', candy: 'candy', balloon: 'balloon', hat: 'hats', souvenir: 'souvenir', play: 'playground', sit: 'bench', look: 'fountain', ride: 'carousel',
   umbrella: 'umbrellas', shelter: 'shelter', paint: 'facepaint',
 };
 
@@ -219,13 +333,17 @@ const CUR: Record<string, string> = {
   staff: cursor('keeper'),
 };
 for (const id of [...TERRAINS, ...BEDS, ...SHOPS, ...TOYS, ...DECORS]) CUR[id] = cursor(id);
-for (const id of ['window', 'picket', 'petgate'] as const) CUR[id] = cursor(id);
+for (const id of ['window', 'picket', 'petgate', 'safarigate'] as const) CUR[id] = cursor(id);
+CUR[PYLON] = cursor(PYLON);
 CUR.rake = cursor('rake', 6, 40);
 CUR.snowball = cursor('snowball', 24, 27);
 
 export interface SaveData {
-  /** 1 = het spel met veertien levels, 2 = vijftig levels. */
-  v: 1 | 2 | 3 | 4;
+  /**
+   * 1 = het spel met veertien levels, 2 = vijftig levels, 3 = gebouwen van 2 bij 2, 4 = marktkramen van 2 bij 1,
+   * 5 = attracties in allerlei maten (zie RESIZED_V5 in data.ts).
+   */
+  v: 1 | 2 | 3 | 4 | 5;
   level: number;
   fed: number;
   cleaned: number;
@@ -234,7 +352,8 @@ export interface SaveData {
   vv: number[];
   /** `rot` (ook bij slaapplek, speelgoed en versiering): hoeveel kwartslagen het gedraaid staat. */
   troughs: { x: number; y: number; food: FoodId | null; amount: number; kind?: TroughKind; rot?: number }[];
-  animals: { species: SpeciesId; variant: Variant; gx: number; gy: number; hunger: number; name?: string; sick?: boolean; escaped?: boolean; nature?: Nature; rare?: Rare }[];
+  /** `dust` en `pace`: hoe stoffig het dier is en zijn eigen tempo daarin (zie care.ts). `seed`: zijn eigen getal, voor wat het het belangrijkst vindt. */
+  animals: { species: SpeciesId; variant: Variant; gx: number; gy: number; hunger: number; name?: string; sick?: boolean; escaped?: boolean; nature?: Nature; rare?: Rare; dust?: number; pace?: number; seed?: number }[];
   poops: { gx: number; gy: number }[];
   /** `keeper`, `feeder` en `cleaner` komen uit oudere spellen, toen een werker bij één verblijf hoorde. */
   pens?: { tile: number; name: string; color?: number; keeper?: boolean; feeder?: boolean; cleaner?: boolean; murk?: number }[];
@@ -242,17 +361,20 @@ export interface SaveData {
   staff?: { role: WorkerRole; gx: number; gy: number; suit?: number; cart?: boolean }[];
   beds?: { x: number; y: number; kind: BedKind; rot?: number }[];
   toys?: { x: number; y: number; kind: ToyKind; rot?: number }[];
-  decor?: { x: number; y: number; kind: DecorKind; edge?: 'h' | 'v'; rot?: number; q?: number }[];
+  /** `edge`: op een rand ('h', 'v') of op een hoek van een tegel ('c': alleen palen, zie POLE_DECOR). */
+  decor?: { x: number; y: number; kind: DecorKind; edge?: 'h' | 'v' | 'c'; rot?: number; q?: number }[];
   /** Natuur op een kwart tegel: `x`, `y` in vakjes (twee per tegel), `r` de draaiing in kwartslagen. */
   props?: { k: PropKind; x: number; y: number; r?: number }[];
-  shops?: { x: number; y: number; kind: ShopKind; sells?: string[]; edge?: 'h' | 'v'; turned?: boolean; face?: number; rot?: number; manual?: boolean; dirt?: number; link?: [number, number]; link2?: [number, number] }[];
+  /** `link`, `link2`, `via`, `via2`: de kabelbaan (zie CableEnd in cable.ts): de maatjes van een huisje en de tussenpalen op weg daarheen. */
+  shops?: { x: number; y: number; kind: ShopKind; sells?: string[]; edge?: 'h' | 'v'; turned?: boolean; face?: number; rot?: number; manual?: boolean; dirt?: number; link?: [number, number]; link2?: [number, number]; via?: [number, number][]; via2?: [number, number][] }[];
   sold?: Record<string, number>;
   soldAt?: Record<string, number>;
   soldAll?: number;
+  rides?: Record<string, number>;
   litter?: { gx: number; gy: number }[];
   /** De gasten die in het park liepen toen het spel werd bewaard. */
   guests?: GuestSave[];
-  /** Versleten houten hekken: per rand de fase (1, 2 of 3). */
+  /** Versleten hekken: per rand de fase (1, 2 of 3). */
   wear?: Record<string, number>;
   coins?: number;
   debt?: number;
@@ -282,6 +404,8 @@ export interface SaveData {
   parties?: number[];
   /** Sneeuwpoppen die de speler zelf heeft gebouwd (alleen in de winter). */
   snowmen?: SnowSave[];
+  /** De overwegen: per tegel welk soort pad eronder ligt (het nummer in TERRAINS). Zonder dit is het het gewone pad. */
+  cross?: [number, number][];
 }
 
 export const slotKey = (slot: number): string => `zoo-slot-${slot}`;
@@ -304,8 +428,8 @@ interface DecorObj {
   x: number;
   y: number;
   kind: DecorKind;
-  /** Een paal of bord staat op een rand van tegel (x, y): 'h' is de noordrand, 'v' de westrand. */
-  edge?: 'h' | 'v';
+  /** Een paal of bord staat op een rand van tegel (x, y): 'h' is de noordrand, 'v' de westrand. Een paal kan ook op de noordwesthoek staan: 'c'. */
+  edge?: 'h' | 'v' | 'c';
   mesh: THREE.Object3D;
   rot?: number;
   /** Iets kleins staat in een kwart van de tegel: 0 = noordwest, 1 = noordoost, 2 = zuidwest, 3 = zuidoost. */
@@ -417,6 +541,12 @@ const BALL = { gravity: 9, brake: 0.9, drag: 0.7, wall: 0.65, bounce: 0.5, home:
  * (`near`) en met een vrije tegel ernaast (`far`). Met `kick` keer die ruimte als snelheid rolt hij er net niet tegenaan.
  */
 const LOG = { pull: 4, damp: 2.4, near: 0.3, far: 0.8, kick: 3.8 };
+/** Zo hoog zitten je ogen boven een bankje of stoel als je in de loopstand ergens in zit (tegels). */
+const SIT_EYE = 0.38;
+/** In het treintje zit je zoveel hoger: anders kijk je tegen de achterkant van de locomotief aan. */
+const TRAIN_VIEW = 0.28;
+/** Zoveel tellen is een dier extra blij na een hapje van de trainer in de show. */
+const SHOW_GLEE = 20;
 interface ShopObj extends ShopSpot {
   mesh: THREE.Object3D;
   /** Hoe vies de kraam is (0 tot 1); bij 1 koopt de helft van de gasten er niets meer. */
@@ -427,18 +557,42 @@ interface ShopObj extends ShopSpot {
   /** Staat het niet aan een pad dat gasten kunnen bereiken? Dan hangt er een bordje boven. */
   off?: boolean;
   warn?: HTMLElement;
+  /** Een treinhalte waar geen trein komt: er ligt geen spoor langs (of te weinig). Dan hangt er een bordje met rails boven. */
+  noRails?: boolean;
+  railWarn?: HTMLElement;
   /** Het poppetje dat in de kraam werkt, als er een is. */
   vendor: Vendor | null;
+  /** De trainer op het podium van de tribune (zie showtime.ts). */
+  trainer?: Trainer;
   /**
-   * De tribune: de klok van de show, het hoeveelste kunstje, wanneer het volgende komt, en het bordje erboven als
-   * de dieren niet kunnen (sip of slapend).
+   * De tribune: de klok van de show, het hoeveelste kunstje, wanneer het volgende komt, over hoeveel tellen de
+   * trainer de hapjes loslaat (`toss`), en het bordje erboven als de dieren niet kunnen (sip of slapend).
    */
-  show?: { clock: ShowClock; n: number; next: number; badge: HTMLElement | null; mood: string };
+  show?: { clock: ShowClock; n: number; next: number; toss: number | null; badge: HTMLElement | null; mood: string };
   /** Een huisje van de kabelbaan: waar zijn maatje staat, ten opzichte van dit huisje (zie cablePairs). */
   link?: [number, number];
   /** Een tussenstation van de kabelbaan heeft een tweede maatje. */
   link2?: [number, number];
+  /**
+   * De tussenpalen van de kabel naar `link` en naar `link2`: de tegel van elke paal ten opzichte van dit huisje, op
+   * volgorde vanaf dit huisje. Staat er nog geen maatje, dan zijn het de palen van het stuk in aanbouw.
+   */
+  via?: [number, number][];
+  via2?: [number, number][];
 }
+/** Een tussenpaal van de kabelbaan: de tegel, bij welk huisje hij bewaard staat, in welk lijstje en de hoeveelste daarin. */
+interface Pylon {
+  x: number;
+  y: number;
+  house: ShopObj;
+  key: 'via' | 'via2';
+  i: number;
+}
+/** Een rijtje tussenpalen uit een bewaard spel: alleen wat echt een rijtje van twee getallen is. */
+const viaFrom = (list: unknown): [number, number][] | undefined => {
+  const ok = Array.isArray(list) ? list.filter(p => Array.isArray(p) && p.length === 2).map((p): [number, number] => [Number(p[0]), Number(p[1])]) : [];
+  return ok.length ? ok : undefined;
+};
 interface PoopObj {
   gx: number;
   gy: number;
@@ -470,7 +624,7 @@ const penCap = (region: Region): number => Math.max(2, Math.floor(region.tiles.l
 const NOBODY: Guest[] = [];
 
 export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
-  readonly grid = new Grid();
+  readonly grid = Object.assign(new Grid(), { tube: TUBE, walk: isPath });
   troughs: TroughObj[] = [];
   animals: Animal[] = [];
   poops: PoopObj[] = [];
@@ -490,6 +644,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** Verkocht in dit level: per ding (alleen als de gast er precies om vroeg), per soort kraam, en alles bij elkaar. */
   sold: Record<string, number> = {};
   soldAt: Record<string, number> = {};
+  /** Hoeveel gasten er in dit level een ritje maakten, per soort attractie (voor een doel als 'acht gasten in de zweefmolen'). */
+  rides: Record<string, number> = {};
   soldAll = 0;
   coins = START_COINS;
   /** Wat het park net heeft uitgegeven en nog niet heeft terugverdiend. */
@@ -497,7 +653,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   stats: Stats = emptyStats();
   tool: ToolId = 'hand';
 
-  private option = { trough: 'wood', action: 'broom', terrain: 'mud', fence: 'fence', fenceMode: 'box', bed: 'straw', toy: 'ball', prop: 'tuft', ride: 'slide', rideGroup: 'play', staff: 'feed', decor: 'tree', decorGroup: 'green', terrainGroup: 'pen', shop: 'foodstall', animal: '', sex: 'male', world: 'farm' };
+  private option = { trough: 'wood', action: 'broom', terrain: 'mud', fence: 'fence', fenceMode: 'box', bed: 'straw', toy: 'ball', care: 'lamp', prop: 'tuft', ride: 'slide', rideGroup: 'play', staff: 'feed', decor: 'tree', decorGroup: 'green', terrainGroup: 'pen', shop: 'foodstall', animal: '', sex: 'male', world: 'farm' };
   private puddles: { mesh: THREE.Mesh; life: number }[] = [];
   private bubbles = new Map<Animal, HTMLElement>();
   private guestBubbles = new Map<Guest, HTMLElement>();
@@ -512,10 +668,17 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private saveIn = 5;
   private zzzIn = 1.5;
   private chatterIn = 6;
-  /** Versleten houten hekken (rand -> fase 1, 2 of 3) en de verblijven waar er een helemaal kapot is. */
+  /**
+   * Versleten hekken (rand -> fase 1, 2 of 3; zie wear.ts), het soort hek dat daar stond toen het begon te slijten, en
+   * de verblijven waar een hek helemaal kapot is (met hoe je dat hek maakt).
+   */
   private wear = new Map<string, number>();
-  private broken = new Set<number>();
-  private wearIn = 70;
+  private wornKind = new Map<string, number>();
+  private broken = new Map<number, Mend>();
+  private wearIn = WEAR.first;
+  /** Waar water uit een gebarsten bak druppelt (aan de droge kant van het glas), en over hoeveel tellen de volgende druppels komen. */
+  private leaks: [number, number][] = [];
+  private leakIn = 0;
   /** Afval dat je hebt opgeraapt en nog naar een afvalbak moet. */
   private carry = 0;
   /** Dingen die even opveren omdat ze gebruikt worden. */
@@ -618,7 +781,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private handOn: { gx: number; gy: number; h: number } | null = null;
 
   // figuren
-  private lines: Line[] = [];
+  /** Wat de figuren nog te zeggen hebben, met de rust ertussen (zie calm.ts). */
+  private lines = new Calm<Line>();
   private said = new Map<string, number>();
   private quietUntil = 0;
   /** Tot dit moment komt er uit zichzelf geen nieuwe melding. */
@@ -646,9 +810,28 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private walk!: WalkMode;
   /** Wanneer een dier voor het laatst iets deed voor de loper. */
   private walkPoked = new WeakMap<Animal, number>();
+  /** Spelen met een dier in de loopstand (animalplay.ts), en wanneer een dier na een kunstje 'Speel met mij!' zei. */
+  private animalPlay!: AnimalPlay;
+  private playOffer = new WeakMap<Animal, number>();
   /** Wat de loper in zijn hand heeft (zie walkhand.ts), en wanneer hij voor het laatst iets kocht. */
   private hand!: WalkHand;
   private walkBoughtAt = -99;
+  /** Het gereedschap in je handen in de loopstand: de bezem, de prikker, de voeremmer en de tuinslang (walktool.ts). */
+  private walkTool!: WalkTool;
+  /** Wat je in de loopstand ziet gebeuren als je iets aantikt: een muntje, vlinders, iets wat in de bak vliegt (walkfx.ts). */
+  private walkFx!: WalkFx;
+  /**
+   * Het spoor (zie rails.ts). `crossLook`: per overweg welk soort pad eronder ligt. `railsKey`: het spoor en de haltes
+   * van de laatste keer dat de routes zijn uitgezocht; `railsIn`: over zoveel tellen wordt er weer gekeken of er iets
+   * veranderd is (ook een hek dwars over het spoor, of een pad naar een halte). `crossings`: de overwegen, en welke nu
+   * dicht zijn; `bellIn`: over zoveel tellen rinkelt daar de bel weer.
+   */
+  private crossLook = new Map<number, number>();
+  private railsKey = '';
+  private railsIn = 0;
+  private crossings: number[] = [];
+  private crossShut = new Set<number>();
+  private bellIn = 0;
 
   constructor(private view: View, private slot: number, data: SaveData | undefined, onHome: () => void, private player = data?.player ?? '') {
     this.park = new ParkPlay(this.parkHost());
@@ -664,12 +847,18 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       walk: () => this.walk.toggle(),
     });
     this.hud.onStars = () => this.showStars();
+    // wie in de glazen tunnel loopt, loopt lager: het beeld weet waar de tunnels liggen
+    setSink((gx, gy) => this.view.sink(gx, gy));
     this.guests = new GuestManager(this.view.scene, this);
     this.road = new Road(this.view.scene);
     this.blobs = new BlobShadows(this.view.scene);
-    const train = this.view.makeTrain();
-    this.guests.train = new Train([train.loco, ...train.wagons]);
+    this.view.crossLooks = this.crossLook;
     if (data) this.load(data);
+    // een ouder spel: daar reed het treintje nog over het pad. De bouwer zegt één keer dat het nu rails nodig heeft
+    if (data && !this.told.has('rails') && this.shops.some(s => s.kind === 'station') && !this.grid.terrain.some(isRail)) {
+      this.told.add('rails');
+      this.lines.push(say.trainOld());
+    }
     this.season = this.seasonNow();
     this.view.setSeason(this.season);
     this.park.restore(data?.snowmen);
@@ -684,18 +873,30 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.plantAll();
       this.lines.push(say.wildNew());
     }
+    // een ouder spel, van voor elke soort zijn eigen smaak had: de tuinman past het groen en de stenen in elk verblijf
+    // één keer gratis aan, en de verzorger vertelt dat de dieren kieskeuriger zijn geworden
+    if (data && !this.told.has('keys')) {
+      if (this.has('wild')) this.tuneWild();
+      if (this.has('fun') && this.animals.length) this.lines.push(say.keysNew());
+    }
+    this.told.add('keys');
     this.syncWear();
     this.syncLand();
     this.refreshGoals();
     this.refreshTools();
     this.attachInput(this.view.renderer.domElement);
     this.walk = new WalkMode(this.walkHost());
+    this.animalPlay = new AnimalPlay(this.playHost());
     this.hand = new WalkHand({
       view: this.view,
       float: (html, x, y, cls) => this.hud.float(html, x, y, cls),
       gait: () => this.walk.gait,
       pic: id => this.productIcon(id),
     });
+    this.walkTool = new WalkTool({ view: this.view, gait: () => this.walk.gait });
+    this.walkFx = new WalkFx(this.view);
+    // (het donkere vlak is er ook voor verstoppertje met een dier: dat moet er dus altijd zijn)
+    this.walkFade();
     addEventListener('pagehide', () => void this.save());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) void this.save();
@@ -727,7 +928,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         const x = Math.floor(gx), y = Math.floor(gy);
         if (!this.grid.inBounds(x, y) || this.grid.enclosureAt(x, y) || this.shopAt(x, y)) return null;
         const t = this.grid.terrain[tileIndex(x, y)];
-        return isPath(t) ? 'path' : t === grass ? 'grass' : null;
+        // (op het spoor en op een overweg niet: daar rijdt de trein)
+        return isRail(t) ? null : isPath(t) ? 'path' : t === grass ? 'grass' : null;
       },
       tilesNear: (gx, gy) => {
         const i = tileIndex(Math.floor(gx), Math.floor(gy));
@@ -767,6 +969,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (d.vv.length === (ow + 1) * oh)
       for (let y = 0; y < oh; y++) for (let x = 0; x <= ow; x++) this.grid.v[x + ox + (y + oy) * (W + 1)] = d.vv[x + y * (ow + 1)];
     for (const side of d.land ?? []) if (SIDES.includes(side)) this.grid.expand(side);
+    // onder elke overweg het soort pad dat er lag (zonder dit: het gewone pad)
+    for (const [tile, look] of d.cross ?? []) {
+      const at = tileIndex((tile % ow) + ox, Math.floor(tile / ow) + oy);
+      if (this.grid.terrain[at] === CROSSING && PATH_KINDS.includes(TERRAINS[look])) this.crossLook.set(at, look);
+    }
     this.grid.recompute();
     this.syncLand();
     this.savedLevel = migrateLevel(d.level, d.v ?? 1);
@@ -779,6 +986,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.tidied = d.tidied ?? 0;
     this.sold = d.sold ?? {};
     this.soldAt = d.soldAt ?? {};
+    this.rides = d.rides ?? {};
     this.soldAll = d.soldAll ?? 0;
     this.coins = d.coins ?? START_COINS;
     this.debt = d.debt ?? 0;
@@ -801,38 +1009,46 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (const b of d.decor ?? []) if (DECOR[b.kind]) this.addDecor(b.x + ox, b.y + oy, b.kind, b.edge, b.rot ?? (b.edge === 'v' ? 1 : 0), b.edge ? undefined : b.q);
     for (const p of d.props ?? []) if (PROP[p.k]) this.props.push({ kind: p.k, sx: p.x + ox * 2, sy: p.y + oy * 2, rot: p.r ?? 0 });
     this.syncProps();
-    // eerst de losse dingen (bankje, bloemen, afvalbak): die blijven staan waar ze stonden
-    // de speeltuin als één gebouw bestaat niet meer: in een ouder park wordt hij een glijbaan (even groot)
-    const stored = [...(d.shops ?? [])].map(sh => (sh.kind === 'playground' ? { ...sh, kind: 'slide' as ShopKind } : sh)).sort((p, q) => (SHOP_SIZE[p.kind] ?? 1) - (SHOP_SIZE[q.kind] ?? 1));
+    // eerst de losse dingen (bankje, bloemen, afvalbak) en de gebouwen die hun plek houden: die blijven staan waar
+    // ze stonden. Daarna de gebouwen die sinds dit spel bewaard is een andere maat hebben gekregen (zie `moves`):
+    // eerst wat in zijn oude blok past, dan de grote, de grootste eerst (die past op de minste plekken).
+    // de speeltuin als één gebouw bestaat niet meer: in een ouder park wordt hij een glijbaan
+    const version = d.v ?? 1;
+    const moves = (kind: ShopKind): boolean => !onEdge(kind) && (version < 3 || (version < 5 && RESIZED_V5.includes(kind)));
+    const area = (kind: ShopKind): number => shopSpan(kind)[0] * shopSpan(kind)[1];
+    const turn = (kind: ShopKind): number => (onEdge(kind) ? 0 : !moves(kind) ? 1 : area(kind) <= 4 ? 2 : 3 + 1 / area(kind));
+    const stored = [...(d.shops ?? [])].filter(sh => SHOP_SIZE[sh.kind]).map(sh => (sh.kind === 'playground' ? { ...sh, kind: 'slide' as ShopKind } : sh)).sort((p, q) => turn(p.kind) - turn(q.kind));
+    let refunded = false, moved = false;
     for (const sh of stored) {
-      const size = SHOP_SIZE[sh.kind];
-      if (!size) continue;
       let x = sh.x + ox, y = sh.y + oy;
-      if (size === 1) {
+      if (onEdge(sh.kind)) {
         // een bankje, bloembak of afvalbak staat op een rand; uit een ouder spel stond het nog op een tegel
         const spot = sh.edge ? { o: sh.edge, x, y } : this.edgeNear(x, y);
         if (spot && this.edgeFits(spot)) this.addShop(spot.x, spot.y, sh.kind, sh.sells, spot.o, sh.turned, undefined, undefined, sh.face).dirt = sh.dirt;
         else this.coins = Math.min(COIN_CAP, this.coins + SHOP_PRICE[sh.kind]);
         continue;
       }
-      if ((d.v ?? 1) < 3 && size > 1) {
-        // winkels waren eerst één tegel groot: zoek de dichtstbijzijnde plek van 2 bij 2, het liefst aan het pad;
-        // is er in de buurt geen plek, dan krijg je de munten terug
-        const near: [number, number][] = [];
-        for (let dy = -6; dy <= 5; dy++) for (let dx = -6; dx <= 5; dx++) near.push([x + dx, y + dy]);
-        near.sort((p, q) => Math.abs(p[0] + 0.5 - x) + Math.abs(p[1] + 0.5 - y) - Math.abs(q[0] + 0.5 - x) - Math.abs(q[1] + 0.5 - y));
-        const fits = near.filter(([ax, ay]) => this.shopFits(ax, ay, sh.kind));
-        const spot = fits.find(([ax, ay]) => this.touchesPath(ax, ay, ...shopSpan(sh.kind))) ?? fits[0];
+      let rot = sh.manual ? sh.rot : undefined;
+      if (moves(sh.kind)) {
+        // het gebouw was eerst kleiner (of juist groter): de dichtstbijzijnde plek waar het nu past, het liefst aan
+        // het pad. Is er in de buurt geen plek, dan krijg je de munten terug
+        const old = version < 3 ? 1 : 2;
+        const spot = this.resettle(sh.kind, x + old / 2, y + old / 2, sh.rot ?? 0, !!sh.manual);
         if (!spot) {
-          this.coins = Math.min(COIN_CAP, this.coins + SHOP_PRICE[sh.kind]);
+          // de volle prijs terug. Wat niet meer in de kas past, verdient het park snel terug: de gasten kopen dan
+          // een poos wat vaker (zie demand)
+          const price = SHOP_PRICE[sh.kind], room = Math.max(0, COIN_CAP - this.coins);
+          this.coins += Math.min(room, price);
+          this.debt += Math.max(0, price - room);
+          refunded = true;
           continue;
         }
+        moved = true;
         [x, y] = spot;
-      }
-      let rot = sh.manual ? sh.rot : undefined;
-      if (SHOP_DEEP[sh.kind]) {
+        if (SHOP_DEEP[sh.kind]) rot = sh.manual ? spot[2] : this.autoRot(x, y, sh.kind, spot[2]);
+      } else if (SHOP_DEEP[sh.kind]) {
         const was = sh.rot ?? 0;
-        if ((d.v ?? 1) === 3) {
+        if (version === 3 && STALLS.includes(sh.kind)) {
           // marktkramen waren eerst 2 bij 2: de kraam komt in de helft waar zijn voorkant was
           if (was === 0) y += 1;
           else if (was === 1) x += 1;
@@ -845,12 +1061,22 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // de kabelbaan: welk huisje bij welk hoort (een ouder spel heeft dit niet: dan staat er nog geen kabelbaan)
       if (sh.kind === 'cablecar' && Array.isArray(sh.link) && sh.link.length === 2) made.link = [Number(sh.link[0]), Number(sh.link[1])];
       if (sh.kind === 'cablecar' && Array.isArray(sh.link2) && sh.link2.length === 2) made.link2 = [Number(sh.link2[0]), Number(sh.link2[1])];
+      // en de tussenpalen (een spel van voor de tussenpalen heeft ze niet: dan hangt de kabel recht, zoals hij hing)
+      if (sh.kind === 'cablecar') [made.via, made.via2] = [viaFrom(sh.via), viaFrom(sh.via2)];
     }
+    // waar nu een groter gebouw staat, gaat het groen eronder weg; paste er een niet meer, dan zegt de bouwer dat één keer
+    if (moved) this.sweepProps();
+    if (refunded) this.lines.push(say.ridesBigger());
     this.syncLifts();
     for (const a of d.animals) {
       if (!modelReady(`${a.species}_${a.variant}`)) continue;
       const animal = this.addAnimal(a.species, a.variant, a.gx + ox, a.gy + oy, a.name, a.nature ?? 'plain', a.rare);
       animal.hunger = a.hunger;
+      // een dier uit een ouder spel begint ergens tussen schoon en een beetje stoffig: zo worden ze niet allemaal tegelijk vies
+      animal.dust = a.dust ?? Math.random() * 0.7;
+      if (a.pace) animal.dustRate = a.pace;
+      // een dier uit een ouder spel krijgt een eigen getal uit zijn naam: zo blijft het na elke keer laden hetzelfde dier
+      animal.seed = a.seed ?? [...`${a.name ?? ''}${a.species}${a.variant}`].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7) % 0x7fffffff;
       if (a.sick) animal.fallIll();
       animal.escaped = !!a.escaped;
     }
@@ -873,7 +1099,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   serialize(): SaveData {
     return {
-      v: 4,
+      v: 5,
       player: this.player || undefined,
       // wie al verder was dan de levels die er nu zijn, houdt dat level voor later
       level: this.level >= this.maxLevel ? Math.max(this.level, this.savedLevel) : this.level,
@@ -885,6 +1111,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       tidied: this.tidied,
       sold: this.sold,
       soldAt: this.soldAt,
+      rides: this.rides,
       soldAll: this.soldAll,
       coins: this.coins,
       debt: this.debt,
@@ -895,6 +1122,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       animals: this.animals.map(a => ({
         species: a.species, variant: a.variant, gx: a.gx, gy: a.gy, hunger: a.hunger, name: a.name, sick: a.sick || undefined, escaped: a.escaped || undefined,
         nature: a.nature === 'plain' ? undefined : a.nature, rare: a.rare ?? undefined,
+        dust: a.dust ? Math.round(a.dust * 1000) / 1000 : undefined, pace: Math.round(a.dustRate * 100) / 100, seed: a.seed,
       })),
       poops: this.poops.map(({ gx, gy }) => ({ gx, gy })),
       litter: this.litter.filter(p => !this.splats.has(p)).map(({ gx, gy }) => ({ gx, gy })),
@@ -906,7 +1134,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       toys: this.toys.map(({ x, y, kind, rot }) => ({ x, y, kind, rot: rot || undefined })),
       decor: this.decors.map(({ x, y, kind, edge, rot, q }) => ({ x, y, kind, edge, rot: rot || undefined, q })),
       props: this.props.map(p => ({ k: p.kind, x: p.sx, y: p.sy, r: p.rot || undefined })),
-      shops: this.shops.map(({ x, y, kind, sells, edge, turned, set, rot, manual, dirt, link, link2 }) => ({ x, y, kind, sells, edge, turned, face: set, rot, manual, dirt: dirt ? Math.round(dirt * 100) / 100 : undefined, link, link2 })),
+      shops: this.shops.map(({ x, y, kind, sells, edge, turned, set, rot, manual, dirt, link, link2, via, via2 }) => ({ x, y, kind, sells, edge, turned, face: set, rot, manual, dirt: dirt ? Math.round(dirt * 100) / 100 : undefined, link, link2, via, via2 })),
       gw: W,
       gh: H,
       land: SIDES.filter(side => this.grid.owns(side)),
@@ -918,6 +1146,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       stars: this.stars,
       parties: this.partiesDone.length ? this.partiesDone : undefined,
       snowmen: this.park.save(),
+      cross: this.crossLook.size ? [...this.crossLook].filter(([tile]) => this.grid.terrain[tile] === CROSSING) : undefined,
     };
   }
 
@@ -956,17 +1185,18 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const list = this.unlocked(TERRAINS.filter(k => !PATH_KINDS.includes(k)), ['grass', 'mud'], sp => SPECIES[sp].terrain);
     for (const k of TERRAINS) if (mix.has(k) && !list.includes(k)) list.push(k);
     list.sort((p, q) => TERRAINS.indexOf(p) - TERRAINS.indexOf(q));
-    // de paden komen er een voor een bij: eerst het gewone pad, later kiezels, een brug, planken, klinkers en meer
-    return [...list, ...PATH_KINDS.filter(k => (PATH_FROM[k] ?? 0) <= this.level)];
+    // de paden komen er een voor een bij: eerst het gewone pad, later kiezels, een brug, planken, klinkers en meer;
+    // en zodra de treinhalte er is ook de rails voor het treintje (een overweg ontstaat vanzelf, die kies je niet)
+    return [...list, ...PATH_KINDS.filter(k => (PATH_FROM[k] ?? 0) <= this.level), ...(this.has('station') ? (['rails'] as const) : [])];
   }
 
   /**
    * Grond staat in twee groepen: grond voor in de verblijven (waar de dieren van houden) en paden voor het park
-   * (waar de gasten over lopen). Zolang er nog geen pad is, is er maar één groep.
+   * (waar de gasten over lopen, en de rails voor het treintje). Zolang er nog geen pad is, is er maar één groep.
    */
   private terrainGroups(): { pen: Terrain[]; park: Terrain[] } {
-    const all = this.terrainOptions();
-    return { pen: all.filter(k => !PATH_KINDS.includes(k)), park: all.filter(k => PATH_KINDS.includes(k)) };
+    const all = this.terrainOptions(), park = (k: Terrain): boolean => PATH_KINDS.includes(k) || k === 'rails';
+    return { pen: all.filter(k => !park(k)), park: all.filter(park) };
   }
 
   private foodList(): FoodId[] {
@@ -987,9 +1217,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    * (zoals natuur) en de bloembak, wc's, bankjes en speeltoestellen (zoals een winkel). Dit zegt hoe je nu aan het
    * neerzetten bent, aan de hand van wat er bij Park gekozen is.
    */
-  private mode(): ToolId {
-    // de attracties hebben een eigen knop, maar je zet ze neer zoals een winkel
-    if (this.tool === 'rides') return 'shop';
+  private mode(): ToolId | 'pylon' {
+    // de attracties hebben een eigen knop, maar je zet ze neer zoals een winkel; de tussenpaal van de kabelbaan
+    // staat er als keuze tussen, maar is geen gebouw
+    if (this.tool === 'rides') return this.option.ride === PYLON ? 'pylon' : 'shop';
     if (this.tool !== 'decor') return this.tool;
     const id = this.option.decor;
     return id in PROP ? 'prop' : (SHOPS as string[]).includes(id) ? 'shop' : 'decor';
@@ -1018,7 +1249,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private fenceOptions(): string[] {
     const needs = new Set(this.species().map(sp => SPECIES[sp].need));
     return ['fence', ...(this.has('keeper') ? ['gate'] : []), ...(needs.has('wall') ? ['wall'] : []), ...(needs.has('net') ? ['net'] : []), ...(needs.has('glass') ? ['glass'] : []),
-      ...(this.has('window') ? ['window'] : []), ...(this.has('petting') ? ['picket', 'petgate'] : [])];
+      ...(this.has('window') ? ['window'] : []), ...(this.has('petting') ? ['picket', 'petgate'] : []),
+      // de safaripoort: een dubbele poort tussen twee verblijven, voor de jeep van de safaritrein
+      ...(this.has('safari') ? ['safarigate'] : [])];
   }
 
   /** De werelden waar je al een dier van hebt. */
@@ -1102,7 +1335,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.soldAll++;
     }
     if (product) this.floatAt(this.productIcon(product), cx - 0.4, cy, 1.5);
-    if (shop.kind === 'foodstall' || shop.kind === 'icecream') sfx('guest.yum', { volume: 0.5, every: 6, at: [cx, cy] });
+    if (shop.kind === 'foodstall' || shop.kind === 'icecream' || shop.kind === 'candy') sfx('guest.yum', { volume: 0.5, every: 6, at: [cx, cy] });
     this.earn(1, cx, cy);
     return true;
   }
@@ -1227,6 +1460,58 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.floatAt(icon('heart'), gx, gy, height);
   }
 
+  /**
+   * Een moment tijdens het ontsnappen: stof bij het afzetten en landen, een hek dat trilt of terugzwiept, veertjes.
+   * Een stenen muur en glas bewegen niet mee; een groot dier maakt meer stof en schudt harder aan het hek.
+   */
+  boltFx(animal: Animal, fx: BoltFx, gx: number, gy: number, height: number, ex: number, ey: number, nx: number, ny: number): void {
+    const size = Math.max(0.35, Math.min(1, animal.top / 1.3)), at: [number, number] = [gx, gy];
+    // het stuk hek: (ex, ey) is het midden ervan en (nx, ny) wijst recht naar buiten
+    const across = Math.abs(nx) > Math.abs(ny);
+    const e: Edge = across ? { o: 'v', x: Math.round(ex), y: Math.floor(ey) } : { o: 'h', x: Math.floor(ex), y: Math.round(ey) };
+    const out: 1 | -1 = (across ? nx : ny) > 0 ? 1 : -1, kind = this.grid.getEdge(e);
+    const rigid = kind === 3 || kind === 5 || kind === 6, net = kind === 4;
+    const [x, y] = [Math.floor(gx), Math.floor(gy)], ground = this.grid.inBounds(x, y) ? TERRAINS[this.grid.terrain[tileIndex(x, y)]] : 'grass';
+    const snowy = ground === 'snow' || ground === 'ice', wet = ground === 'water';
+    const dust = (n: number, k = 1): void => {
+      if (wet) this.view.splash(gx, gy);
+      else this.view.dust(gx, gy, n, size * k, snowy ? 0xf2f6fb : ground === 'mud' || ground === 'swamp' ? 0xa37d58 : undefined);
+    };
+    const wobble = (how: FenceWobble, k: number): void => {
+      if (!rigid) this.view.wobbleFence(e, how, out, Math.min(1, k * (net ? 1.3 : 1)));
+    };
+    if (fx === 'takeoff') {
+      dust(4, 0.8);
+      sfx('ride.boing', { volume: 0.3, rate: 1.5 - size * 0.6, every: 0.3, at });
+    } else if (fx === 'land') {
+      dust(6);
+      sfx('animal.stomp', { volume: 0.2 + size * 0.25, rate: 1.4 - size * 0.5, every: 0.3, at });
+    } else if (fx === 'rattle') {
+      wobble('rattle', 0.5 + size * 0.5);
+      sfx(net ? 'net' : rigid ? 'stone' : 'fence', { volume: 0.25, rate: 1.5, every: 0.15, at });
+    } else if (fx === 'flap' || fx === 'feathers') {
+      this.view.feathers(gx, gy, height, FEATHER[animal.species] ?? 0xf5f1e8, fx === 'feathers' ? 4 : 2);
+      if (fx === 'flap') sfx('animal.fan', { volume: 0.35, rate: 1.4, every: 0.3, at });
+    } else if (fx === 'paw') {
+      dust(3, 0.6);
+      this.trickSound(animal, 'stomp');
+    } else if (fx === 'ram') {
+      wobble('lean', size);
+      this.view.dust(ex, ey, 5, size);
+      sfx('ride.bump', { volume: 0.5 + size * 0.3, rate: 0.8, every: 0.3, at });
+    } else if (fx === 'smash') this.view.dust(ex, ey, 9, size * 1.2);
+    else if (fx === 'bend') {
+      wobble('bend', 0.4 + size * 0.5);
+      sfx('ride.creak', { volume: 0.35, rate: 1.2, every: 0.5, at });
+    } else if (fx === 'squeeze') {
+      wobble('rattle', 0.5);
+      sfx('guest.sniff', { volume: 0.2, rate: 1.4, every: 0.4, at });
+    } else if (fx === 'pop') {
+      dust(4, 0.7);
+      sfx('ride.boing', { volume: 0.25, rate: 1.8, every: 0.3, at });
+    }
+  }
+
   messSound(kind: 'poop' | 'pee'): void {
     // af en toe, niet elke keer: dieren plassen vaak
     if (kind === 'poop' ? Math.random() < 0.5 : Math.random() < 0.25) sfx(kind === 'poop' ? 'poop.plop' : 'pee.trickle', { volume: 0.3, every: kind === 'poop' ? 8 : 15 });
@@ -1239,11 +1524,16 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return this.goalOpen('fed') ? 2.5 : 1;
   }
 
-  /** Vraagt het level om iets te verkopen, dan krijgen gasten daar drie keer zo snel zin in: zo wacht je niet eindeloos. */
+  /**
+   * Vraagt het level om iets te verkopen, dan krijgen gasten daar drie keer zo snel zin in: zo wacht je niet eindeloos.
+   * Hetzelfde als het level om afval vraagt: afval komt van wie iets gegeten of gedronken heeft, dus dan krijgen de
+   * gasten sneller trek.
+   */
   craving(kind: ShopKind): number {
     const asked = this.levelDef()?.goals.some(g =>
       g.type === 'sold' && goalProgress(g, this.stats) < g.n && (g.product ? PRODUCTS.find(p => p.id === g.product)?.shop === kind : !g.shop || g.shop === kind));
-    return asked ? 3 : 1;
+    const snack = kind === 'foodstall' || kind === 'drinkstall' || kind === 'icecream' || kind === 'candy';
+    return asked || (snack && this.messy()) ? 3 : 1;
   }
 
   /** Hoeveel van dit soort kraam het park nodig heeft voor zoveel gasten als er kunnen komen. */
@@ -1302,6 +1592,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** Wat een gast op deze padtegel te zien krijgt: het leukste verblijf ernaast. */
   viewScore(tile: number): { score: number; x: number; y: number; species: string[] } | null {
+    // (op een overweg blijft niemand staan kijken)
+    if (isRail(this.grid.terrain[tile])) return null;
     const [x, y] = tileXY(tile);
     let best: { score: number; x: number; y: number; species: string[] } | null = null;
     for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
@@ -1397,12 +1689,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (option) this.fresh.delete(option);
     // een ander ding begint weer recht; kies je hetzelfde nog een keer, dan staat het zoals je het had gedraaid
     if (this.canSpin()) {
-      const key = `${id}:${(this.option as Record<string, string>)[id]}`;
+      const key = `${id}:${this.spinning()}`;
       if (key !== this.quarterKey) this.quarter = this.spins = 0;
       this.quarterKey = key;
     }
     this.hud.hideMenu();
     this.view.hideGhost();
+    this.showFaces(null);
     this.refreshTools(true);
   }
 
@@ -1416,7 +1709,20 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** Kun je wat je nu vasthebt draaien? Voerbak, slaapplek, speelgoed, alles van Park en alle winkels. */
   private canSpin(): boolean {
-    return this.tool === 'trough' || this.tool === 'bed' || this.tool === 'toy' || this.tool === 'prop' || this.tool === 'decor' || this.tool === 'shop' || this.tool === 'rides';
+    // (een tussenpaal van de kabelbaan is rond: daar valt niets aan te draaien)
+    if (this.mode() === 'pylon') return false;
+    return this.tool === 'trough' || this.tool === 'bed' || this.tool === 'toy' || this.tool === 'care' || this.tool === 'prop' || this.tool === 'decor' || this.tool === 'shop' || this.tool === 'rides';
+  }
+
+  /** Staat de tussenpaal van de kabelbaan in de rij van de attracties? Zodra er een huisje staat. En stond hij er de vorige keer? */
+  private pylonOffered = false;
+  private pylonTool(): boolean {
+    return this.shops.some(s => s.kind === 'cablecar');
+  }
+
+  /** Wat je nu vasthebt om neer te zetten: de keuze onder het gekozen gereedschap (bij Attracties heet dat rijtje `ride`). */
+  private spinning(): string {
+    return this.tool === 'rides' ? this.option.ride : (this.option as Record<string, string>)[this.tool] ?? '';
   }
 
   /** De draaiknop: het ding dat je gaat neerzetten draait een kwartslag; het voorbeeld laat meteen zien hoe het komt te staan. */
@@ -1424,7 +1730,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (!this.canSpin()) return;
     this.quarter = (this.quarter + 1) % 4;
     this.spins++;
-    this.hud.setSpin(true, this.spins, (this.option as Record<string, string>)[this.tool] ?? '');
+    this.hud.setSpin(true, this.spins, this.spinning());
     const box = this.view.renderer.domElement.getBoundingClientRect();
     const [cx, cy] = this.lastHover ?? [box.left + box.width / 2, box.top + box.height / 2];
     this.hover(cx, cy, false);
@@ -1477,11 +1783,17 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const stalls = this.shopOptions().filter(k => !ATTRACTIONS.includes(k) && !PLAY.includes(k));
     if (this.option.rideGroup === 'rides' ? !rides.length : !plays.length) this.option.rideGroup = plays.length ? 'play' : 'rides';
     const rideRow = this.option.rideGroup === 'rides' ? rides : plays;
-    pickFrom('ride', rideRow);
+    // staat er een huisje van de kabelbaan, dan staat de tussenpaal ernaast in de rij
+    this.pylonOffered = this.pylonTool();
+    const pylon = this.pylonOffered && rideRow.includes('cablecar');
+    if (!(pylon && this.option.ride === PYLON)) pickFrom('ride', rideRow);
     pickFrom('shop', stalls);
     pickFrom('fence', this.fenceOptions());
-    const toys = TOYS.filter(k => TOY_FROM[k] <= this.level);
+    // speelgoed onder Speelgoed; de warmtelamp, het ijsblok en het waterfilter onder Verzorging
+    const toys = TOYS.filter(k => TOY_FROM[k] <= this.level && !CARE_TOYS.includes(k));
+    const cares = CARE_TOYS.filter(k => TOY_FROM[k] <= this.level);
     pickFrom('toy', toys);
+    pickFrom('care', cares);
     // natuur is er meteen helemaal
     const propRow = WILD_PROPS;
     if (!propRow.includes(this.option.prop as PropKind)) this.option.prop = propRow[0];
@@ -1493,7 +1805,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     // de balk wordt alleen opnieuw opgebouwd als er echt iets anders in komt; bij een munt meer of minder
     // verandert alleen het prijskaartje, anders flikkeren de plaatjes van de dieren
     this.hud.setAfford(this.coins);
-    const key = [this.tool, this.linger, hint, this.level, this.season, ...Object.values(this.option), ...this.fresh].join('|');
+    // met Speelgoed of Natuur open: een hartje op wat een dier in je park nu nog mist
+    const wanted = new Set<string>();
+    if (this.tool === 'toy' || this.tool === 'care') for (const k of this.tool === 'care' ? cares : toys) if (this.animals.some(a => !a.escaped && this.toyVerdict(a, k) === 'good')) wanted.add(k);
+    if (this.tool === 'prop' && this.wantsWild()) for (const a of this.animals) if (a.wildAsk?.more) for (const k of propRow) if (PROP[k].wild === a.wildAsk.kind) wanted.add(k);
+    const key = [this.tool, this.linger, hint, this.level, this.season, ...Object.values(this.option), ...this.fresh, '/', ...wanted].join('|');
     if (!force && key === this.toolsKey) return;
     this.toolsKey = key;
 
@@ -1548,13 +1864,20 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       defs.push({
         ...opt('toy', 'ball', t('tool.toy')),
         fresh: toys.some(k => this.fresh.has(k)),
-        rows: [{ key: 'toy', active: this.option.toy, options: toys.map(k => ({ ...opt(k, k, t(`toy.${k}`), TOY_PRICE[k] ?? PRICE.toy), fresh: this.fresh.has(k) })) }],
+        rows: [{ key: 'toy', active: this.option.toy, options: toys.map(k => ({ ...opt(k, k, t(`toy.${k}`), TOY_PRICE[k] ?? PRICE.toy), fresh: this.fresh.has(k), wanted: wanted.has(k) })) }],
+      });
+    // verzorging: wat een dier nodig heeft maar geen speelgoed is (warm, koel, schoon water)
+    if (cares.length)
+      defs.push({
+        ...opt('care', 'lamp', t('tool.care')),
+        fresh: cares.some(k => this.fresh.has(k)),
+        rows: [{ key: 'care', active: this.option.care, options: cares.map(k => ({ ...opt(k, k, t(`toy.${k}`), TOY_PRICE[k] ?? PRICE.toy), fresh: this.fresh.has(k), wanted: wanted.has(k) })) }],
       });
     // natuur voor in de verblijven: graspollen, bloemetjes, stenen en bomen, per kwart tegel
     if (this.has('wild'))
       defs.push({
         ...opt('prop', 'tuft', t('tool.prop')),
-        rows: [{ key: 'prop', active: this.option.prop, options: propRow.map(k => ({ ...opt(k, PROP_ICON[k], t(`prop.${k}`), PROP[k].price), fresh: this.fresh.has(k) })) }],
+        rows: [{ key: 'prop', active: this.option.prop, options: propRow.map(k => ({ ...opt(k, PROP_ICON[k], t(`prop.${k}`), PROP[k].price), fresh: this.fresh.has(k), wanted: wanted.has(k) })) }],
       });
     if (this.has('decor')) {
       // een knop voor een versiering, voor klein spul of voor een gebouwtje: elk met zijn eigen plaatje, naam en prijs
@@ -1585,7 +1908,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         ...opt('rides', 'carousel', t('tool.rides')),
         fresh: [...rides, ...plays].some(k => this.fresh.has(k)),
         rows: [
-          { key: 'ride', active: this.option.ride, options: rideRow.map(k => ({ ...opt(k, k, t(`shop.${k}`), SHOP_PRICE[k]), fresh: this.fresh.has(k) })) },
+          {
+            key: 'ride', active: this.option.ride,
+            options: rideRow.flatMap(k => [
+              { ...opt(k, k, t(`shop.${k}`), SHOP_PRICE[k]), fresh: this.fresh.has(k) },
+              ...(pylon && k === 'cablecar' ? [{ ...opt(PYLON, PYLON, t('shop.cablepole'), CABLE.pylon), fresh: this.fresh.has(PYLON) }] : []),
+            ]),
+          },
           ...(rides.length && plays.length ? [{
             key: 'rideGroup', active: this.option.rideGroup,
             options: [
@@ -1617,7 +1946,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     defs.push(opt('erase', 'erase', t('tool.erase')));
     const grouped = TOOL_GROUPS.flatMap(([group, ids]) => ids.flatMap(id => defs.filter(d => d.id === id).map(d => ({ ...d, group }))));
     this.hud.setTools(grouped, this.tool, hint, this.linger);
-    this.hud.setSpin(this.canSpin() && !this.moving, this.spins, (this.option as Record<string, string>)[this.tool] ?? '');
+    this.hud.setSpin(this.canSpin() && !this.moving, this.spins, this.spinning());
+    this.hud.setFans((this.tool === 'toy' || this.tool === 'care') && !this.moving ? this.toyFans(this.toyChoice()) : '', this.toyChoice());
     // boven het gekozen hek hangen twee knoppen met het plaatje van dat hek: een heel hok slepen, of los plaatsen
     // (een poort, kijkruit of poortje zet je altijd los neer: daar valt niets te kiezen)
     const fenceKind = FENCE_KIND[this.option.fence], fenceIcon = icon(this.option.fence as IconId);
@@ -1677,9 +2007,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       case 'enclosure': return 'fence';
       case 'trough': return 'trough';
       case 'bed': return 'bed';
-      case 'path': return 'terrain';
+      case 'path':
+      case 'tunnel': return 'terrain';
+      case 'rode': return 'rides';
       case 'shop': return goal.shop && parkShopGroup(goal.shop) ? 'decor' : goal.shop && (ATTRACTIONS.includes(goal.shop) || PLAY.includes(goal.shop)) ? 'rides' : 'shop';
-      case 'animals': return 'animal';
+      case 'animals':
+      case 'together': return 'animal';
+      case 'toys': return 'toy';
       case 'cleaned':
       case 'tidy': return 'action';
       case 'fed':
@@ -1703,6 +2037,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       guests: icon('guest') + icon('smile_good', 'badge'),
       coins: icon('coin'),
       shop: icon(g.shop ?? 'foodstall'),
+      rode: icon(g.shop ?? 'ferris') + icon('guest', 'badge'),
+      tunnel: icon('seatunnel'),
       animals: g.species ? speciesIcon(g.species) : icon('paw'),
       happy: (g.species ? speciesIcon(g.species) : icon('paw')) + icon('heart', 'badge'),
       fed: icon(sp ? SPECIES[sp].food : 'veg'),
@@ -1715,6 +2051,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       keeper: icon('keeper'),
       tidy: icon('litter'),
       sold: (g.product ? this.productIcon(g.product) : icon(g.shop ?? 'coin')) + icon('coin', 'badge'),
+      // twee vriendjes samen: de ene kop groot, de andere klein erbij
+      together: (g.species ? speciesIcon(g.species) : icon('paw')) + (g.mate ? speciesIcon(g.mate, 'badge') : ''),
+      young: (g.species ? speciesIcon(g.species) : icon('paw')) + icon('born', 'badge'),
+      toys: icon('ball') + icon('tyre', 'badge'),
+      happyworld: icon(`world_${g.world ?? 'farm'}` as IconId) + icon('heart', 'badge'),
     };
     return { icon: html[g.type], label: textOf(t, line), n: g.n, who: line.who };
   }
@@ -1748,18 +2089,22 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return say.praise((this.level * 3 + 1) % PRAISE.length);
   }
 
-  private sayNow(line: Line): void {
+  /** Een figuur zegt dit nu. `again`: de speler vraagt er zelf om, dus het mag ook als het net nog klonk. */
+  private sayNow(line: Line, again = false): void {
+    const text = textOf(t, line);
+    // precies deze zin klonk net nog: niet nog een keer (zie calm.ts)
+    if (!again && this.lines.echo(text, this.clock)) return;
     this.said.set(line.id ?? line.key, this.clock);
     this.quietUntil = this.clock + 9;
-    const text = textOf(t, line);
+    this.lines.spoke(this.clock, sizeOf(text), text);
     const id = voiceId(line.who, text);
     const at = line.at, tap = at && at() ? () => this.showSpot(at) : null;
     // af en toe noemt het figuur de speler eerst bij zijn naam: "Senna, de gasten hebben honger."
     const call = this.player && !line.key.startsWith('name.') && !line.vars?.name ? voiceId(line.who, callText(t, this.player)) : '';
     if (call && this.clock - this.namedAt > 40 && Math.random() < 0.35 && hasVoice(call) && hasVoice(id)) {
       this.namedAt = this.clock;
-      this.hud.say(line.who, line.mood, `${this.player}, ${text.charAt(0).toLowerCase()}${text.slice(1)}`, playVoice([call, id]), tap);
-    } else this.hud.say(line.who, line.mood, text, playVoice(id), tap);
+      this.hud.say(line.who, line.mood, `${this.player}, ${text.charAt(0).toLowerCase()}${text.slice(1)}`, playVoice([call, id]), tap, () => playVoice([call, id]));
+    } else this.hud.say(line.who, line.mood, text, playVoice(id), tap, () => playVoice(id));
   }
 
   /** Een melding die over dit dier, deze gast of deze plek gaat: tik je erop, dan gaat het beeld erheen. */
@@ -1786,16 +2131,28 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** Een melding die mag wachten: alleen als het stil is en hij niet net al gezegd is. */
   private alert(line: Line, cooldown = REPEAT_AFTER): void {
     if (this.hud.speaking || this.lines.length || this.clock < Math.max(this.quietUntil, this.calmUntil) || this.celebrating) return;
+    // was het net druk, of is het nog maar kort stil? Dan wacht dit, behalve als het dringend is
+    const busy = this.lines.busy(this.clock);
+    if (line.mood !== 'urgent' && (busy >= CALM.alertBelow || !this.lines.rested('news', this.clock))) return;
     const last = this.said.get(line.id ?? line.key);
     if (last !== undefined && this.clock - last < cooldown) return;
-    this.calmUntil = this.clock + ALERT_GAP;
+    this.calmUntil = this.clock + alertGap(ALERT_GAP, busy);
     this.sayNow(line);
   }
 
-  /** Leuk nieuws dat in de rij mag: hooguit eens in de zoveel seconden, anders hoor je bij elk jong een stem. */
-  private mention(line: Line, gap = 120): void {
-    if (this.clock - (this.said.get(line.id ?? line.key) ?? -999) < gap || this.lines.some(l => l.key === line.key)) return;
-    this.lines.push(line);
+  /**
+   * Leuk nieuws dat in de rij mag: hooguit eens in de zoveel seconden, anders hoor je bij elk jong een stem. Het is
+   * een nieuwtje: wacht het te lang omdat het druk is, dan gaat het stil naar het meldingenvenster (zie calm.ts).
+   */
+  private mention(line: Line, gap = 120, weight: Weight = 'news'): void {
+    if (this.clock - (this.said.get(line.id ?? line.key) ?? -999) < gap || this.lines.has(l => l.key === line.key)) return;
+    this.lines.push(line, weight);
+  }
+
+  /** Een bericht dat niet gezegd is omdat het te druk was: het staat wel in het meldingenvenster, zonder geluid. */
+  private noteQuietly(line: Line): void {
+    const text = textOf(t, line), id = voiceId(line.who, text), at = line.at;
+    this.hud.note(line.who, line.mood, text, at && at() ? () => this.showSpot(at) : null, () => playVoice(id));
   }
 
   private introduceLevel(): void {
@@ -1841,7 +2198,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   private explainGoal(i: number): void {
     const g = this.levelDef()?.goals[i];
-    if (g) this.sayNow(goalLine(t, g));
+    if (g) this.sayNow(goalLine(t, g), true);
   }
 
   // ------------------------------------------------------------ verblijven
@@ -1876,7 +2233,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** Personeel zet je neer in het park, buiten de verblijven: daar begint de werker te lopen. */
   private placeStaff(x: number, y: number): void {
-    if (!this.grid.inBounds(x, y) || this.grid.enclosureAt(x, y) || this.taken(x, y)) return this.nope(x + 0.5, y + 0.5);
+    if (!this.grid.inBounds(x, y) || this.grid.enclosureAt(x, y) || this.taken(x, y) || isRail(this.grid.terrain[tileIndex(x, y)])) return this.nope(x + 0.5, y + 0.5);
     const role = this.option.staff as WorkerRole;
     this.addWorker(role, x + 0.5, y + 0.5).plop();
     if (this.staffGhost) this.staffGhost.worker.mesh.visible = false;
@@ -1924,7 +2281,12 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       { icon: icon('gate'), text: t('guide.staff.3') },
       { icon: icon('coin'), text: t('guide.staff.4') },
     ], t('guide.ok'));
-    this.sayNow(say.staffHow());
+    this.sayNow(say.staffHow(), true);
+  }
+
+  /** De naam van het park op het bord boven de ingang: met de naam van de speler, als die is ingevuld. */
+  parkName(): string {
+    return this.player ? t('park.sign.named', { name: this.player }) : t('park.sign');
   }
 
   // --- wat het personeel van het park moet weten
@@ -1948,7 +2310,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const spot = this.glassSpot(pen);
       if (spot) this.murky.set(pen, { gx: spot[0], gy: spot[1], tank: pen });
     }
-    return [...this.poops, ...this.litter, ...this.grime.values(), ...this.murky.values()];
+    // een dier dat al een poos vies is en dat de speler nog niet gewassen heeft: de schoonmaker neemt de slang mee
+    const unwashed = this.animals.filter(a => !a.escaped && !a.sick && dusty(a.dust) && this.clock - (this.dirtySince.get(a) ?? this.clock) >= WASH_AFTER);
+    return [...this.poops, ...this.litter, ...this.grime.values(), ...this.murky.values(), ...unwashed];
   }
 
   /**
@@ -1980,8 +2344,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (const key of [...this.fixTargets.keys()]) if (!this.wear.has(key)) this.fixTargets.delete(key);
     for (const key of this.wear.keys()) {
       if (this.fixTargets.has(key)) continue;
-      const o = key[0] as 'h' | 'v', [x, y] = key.slice(1).split(',').map(Number);
-      this.fixTargets.set(key, { e: { o, x, y }, gx: o === 'h' ? x + 0.5 : x, gy: o === 'h' ? y : y + 0.5 });
+      const e = edgeOf(key);
+      this.fixTargets.set(key, { e, gx: e.o === 'h' ? e.x + 0.5 : e.x, gy: e.o === 'h' ? e.y : e.y + 0.5 });
     }
     return [...this.fixTargets.values()];
   }
@@ -1995,11 +2359,26 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return !this.taken(x, y);
   }
 
+  /** Waar de voerder staat om deze bak te vullen: naast de bak, of bij een voeremmer buiten tegen het glas. */
+  fillSpots(trough: KeeperTrough): number[] {
+    const tr = trough as TroughObj;
+    if (tr.kind === 'bucket') {
+      const side = this.bucketSides(tr.x, tr.y).find(s => s.rot === tr.rot);
+      return side && this.walkable(side.out) ? [side.out] : [];
+    }
+    return this.grid.neighbors(tileIndex(tr.x, tr.y)).filter(i => this.walkable(i));
+  }
+
   workerFill(trough: KeeperTrough, food: FoodId): void {
     if (this.troughs.includes(trough as TroughObj)) this.keeperFill(trough, food);
   }
 
   workerClean(mess: KeeperPoop): void {
+    if (mess instanceof Animal) {
+      // een vies dier: de schoonmaker spuit het schoon vanaf waar hij staat
+      if (this.animals.includes(mess) && dusty(mess.dust)) this.washed(mess, { gx: mess.gx, gy: mess.gy + 1.5 });
+      return;
+    }
     const grimy = (mess as { shop?: ShopObj }).shop;
     if (grimy) return this.cleanShop(grimy, false);
     const tank = (mess as { tank?: Pen }).tank;
@@ -2151,6 +2530,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   private gridChanged(): void {
+    // de verblijven krijgen nieuwe nummers: wat per verblijf onthouden was, klopt niet meer
+    this.wildSpotCache = null;
     this.syncPens(true);
     this.syncWear();
     this.poseEdgeDecors();
@@ -2158,42 +2539,92 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** Tekent de hekken opnieuw met hun slijtage en houdt bij welke verblijven een kapot hek hebben. */
   private syncWear(): void {
-    const wood = new Set(this.grid.edges().filter(x => x.kind === 1).map(x => edgeKey(x.e)));
-    for (const key of [...this.wear.keys()]) if (!wood.has(key)) this.wear.delete(key);
+    const kinds = new Map<string, number>(this.grid.edges().map(x => [edgeKey(x.e), x.kind]));
+    for (const key of [...this.wear.keys()]) {
+      const kind = kinds.get(key) ?? 0;
+      // het hek is weg, slijt niet (een poort), of er staat nu een ander soort hek: dat is weer heel
+      if (!wears(kind) || (this.wornKind.get(key) ?? kind) !== kind) this.wear.delete(key);
+      else this.wornKind.set(key, kind);
+    }
+    for (const key of [...this.wornKind.keys()]) if (!this.wear.has(key)) this.wornKind.delete(key);
     // elk verblijf kleurt zijn eigen hek; een hek tussen twee verblijven krijgt de kleur van het laatste
     const tints = new Map<string, number>();
     for (const pen of this.pens) if (pen.color) for (const e of this.grid.borderEdges(pen.region)) tints.set(edgeKey(e), pen.color);
     this.view.syncFences(this.grid, this.wear, tints);
     this.syncTanks();
-    this.broken = new Set(this.grid.enclosures().filter(r => this.grid.borderEdges(r).some(e => this.wear.get(edgeKey(e)) === 3)).map(r => r.id));
+    this.broken = new Map();
+    for (const region of this.grid.enclosures()) {
+      const gone = this.grid.borderEdges(region).find(e => this.wear.get(edgeKey(e)) === WEAR.broken);
+      const mend = gone && MEND[this.grid.getEdge(gone)];
+      if (mend) this.broken.set(region.id, mend);
+    }
+    // uit een gebarsten ruit met water erachter druppelt het: de plek aan de droge kant van het glas
+    this.leaks = [];
+    for (const [key, phase] of this.wear) {
+      if (this.wornKind.get(key) !== 5 || !needsGame(phase)) continue;
+      const e = edgeOf(key);
+      const sides: [number, number][] = e.o === 'h' ? [[e.x, e.y - 1], [e.x, e.y]] : [[e.x - 1, e.y], [e.x, e.y]];
+      const wet = sides.map(([x, y]) => this.grid.inBounds(x, y) && this.tankTiles.has(tileIndex(x, y)));
+      if (wet[0] === wet[1]) continue;
+      const [dx, dy] = sides[wet[0] ? 1 : 0], [mx, my] = e.o === 'h' ? [e.x + 0.5, e.y] : [e.x, e.y + 0.5];
+      this.leaks.push([mx + (dx + 0.5 - mx) * 0.4, my + (dy + 0.5 - my) * 0.4]);
+    }
   }
 
   brokenPen(regionId: number): boolean {
     return this.broken.has(regionId);
   }
 
-  /** Een houten hek slijt een stapje: meestal een hek dat al versleten is, soms een nieuw. Hooguit vier tegelijk. */
+  /**
+   * Een hek slijt een stapje (zie wearStep in wear.ts): meestal een hek dat al versleten is, soms een nieuw. Elk soort
+   * hek doet mee (hout, het witte hekje, steen, net en glas), maar alleen om een verblijf waar dieren wonen.
+   */
   private wearFence(): void {
-    const worn = [...this.wear.entries()].filter(([, phase]) => phase < 3).map(([key]) => key);
-    if (worn.length && (this.wear.size >= 4 || Math.random() < 0.6)) {
-      const key = worn[Math.floor(Math.random() * worn.length)];
-      this.wear.set(key, this.wear.get(key)! + 1);
-    } else if (this.wear.size < 4) {
-      const edges = this.pens.filter(p => this.animalsIn(p.region.id).length).flatMap(p => this.grid.borderEdges(p.region)).filter(e => this.grid.getEdge(e) === 1 && !this.wear.has(edgeKey(e)));
-      if (!edges.length) return;
-      this.wear.set(edgeKey(edges[Math.floor(Math.random() * edges.length)]), 1);
-    } else return;
+    const fresh = this.pens.filter(p => this.animalsIn(p.region.id).length).flatMap(p => this.grid.borderEdges(p.region)).filter(e => wears(this.grid.getEdge(e)) && !this.wear.has(edgeKey(e))).map(edgeKey);
+    const step = wearStep(this.wear, fresh);
+    if (!step) return;
+    this.wear.set(step.key, step.phase);
     this.syncWear();
   }
 
-  /** Een tik met de hamer timmert een versleten hek weer vast. */
+  /**
+   * Een versleten hek is weer heel: na één tik met de hamer, na het spelletje, of door de klusser. Het gereedschap van
+   * dat soort hek zweeft op (hamer, troffel, knoop of lijm).
+   */
   private repair(e: Edge): void {
+    const mend = MEND[this.grid.getEdge(e)] ?? 'wood';
     this.wear.delete(edgeKey(e));
     this.syncWear();
-    sfx('fence');
+    sfx(MEND_SOUND[mend]);
     const [x, y] = e.o === 'h' ? [e.x + 0.5, e.y] : [e.x, e.y + 0.5];
-    this.floatAt(icon('hammer'), x, y, 0.6);
+    this.floatAt(icon(MEND_ICON[mend]), x, y, 0.6);
     this.floatAt(icon('sparkle'), x, y, 0.3);
+  }
+
+  /**
+   * Een tik met de hamer op een versleten hek. Licht versleten (fase 1): één tik en het zit weer vast, zodat je er
+   * met de hamer zo een paar achter elkaar meepakt. Los of kapot: het spelletje van dat soort hek (zie fixgame.ts). Is
+   * dat af, dan is het hek weer heel; klik je het weg, dan blijft het zoals het was. Ligt er al een kaart (je sleept
+   * met de hamer over nog een hek), dan gebeurt er niets. De bouwer leest de uitleg voor.
+   */
+  private mend(e: Edge): void {
+    const key = edgeKey(e), kind = this.grid.getEdge(e), how = MEND[kind], phase = this.wear.get(key);
+    if (!how || !phase || this.playing()) return;
+    if (!needsGame(phase)) return this.repair(e);
+    this.hud.hush();
+    // het hek krijgt in de tekening de kleur die het in het park heeft
+    const pen = this.pens.find(p => p.color && this.grid.borderEdges(p.region).some(b => edgeKey(b) === key));
+    const tint = pen?.color ? (FENCE_COLORS as Record<number, number[]>)[kind]?.[pen.color] : undefined;
+    const sides: [number, number][] = e.o === 'h' ? [[e.x, e.y - 1], [e.x, e.y]] : [[e.x - 1, e.y], [e.x, e.y]];
+    playFix({
+      mend: how, phase, white: kind === 7,
+      color: tint === undefined ? undefined : `#${tint.toString(16).padStart(6, '0')}`,
+      tank: sides.some(([x, y]) => this.grid.inBounds(x, y) && this.tankTiles.has(tileIndex(x, y))),
+      say: text => void playVoice(voiceId('builder', text)),
+      onDone: fixed => {
+        if (fixed && this.wear.has(key) && this.grid.getEdge(e) === kind) this.repair(e);
+      },
+    });
   }
 
   /** Afval prikken: het gaat mee tot je op een afvalbak tikt. */
@@ -2307,9 +2738,33 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return this.shops.find(s => !s.edge && x >= s.x && x < s.x + shopTiles(s)[0] && y >= s.y && y < s.y + shopTiles(s)[1]);
   }
 
+  /**
+   * Het hoge toestel waar dit punt van het scherm op valt, ook als de grond eronder een andere tegel is: het rad van
+   * het reuzenrad en de top van de toren steken ver boven hun eigen tegels uit, en juist daar tik je op. Staan er
+   * twee achter elkaar, dan telt het voorste.
+   */
+  private tallShopUnder(cx: number, cy: number): ShopObj | undefined {
+    let best: ShopObj | undefined, least = Infinity;
+    for (const s of this.shops) {
+      const top = RIDE_TOP[s.kind];
+      if (!top || s.edge) continue;
+      const far = this.view.boxUnder(cx, cy, s.x, s.y, shopTiles(s)[0], shopTiles(s)[1], top);
+      if (far >= 0 && far < least) {
+        best = s;
+        least = far;
+      }
+    }
+    return best;
+  }
+
   /** Het bankje, de bloembak of de afvalbak op deze rand. */
   private edgeItemAt(e: Edge): ShopObj | undefined {
     return this.shops.find(s => s.edge === e.o && s.x === e.x && s.y === e.y);
+  }
+
+  /** Staat er iets op deze rand: een hek, een bankje of bak, of een paal, bord of heg? */
+  private edgeUsed(e: Edge): boolean {
+    return this.grid.getEdge(e) !== 0 || !!this.edgeItemAt(e) || !!this.edgeDecorAt(e);
   }
 
   /** Aan welke kant van de rand ligt het pad? 1 = zuid of oost, -1 = noord of west, 0 = aan geen of aan beide kanten. */
@@ -2330,7 +2785,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (!sides.length) return false;
     const free = (i: number): boolean => {
       const [x, y] = tileXY(i);
-      return !this.grid.enclosureAt(x, y) && !this.shopAt(x, y) && this.grid.terrain[i] !== WATER;
+      return !this.grid.enclosureAt(x, y) && !this.shopAt(x, y) && this.grid.terrain[i] !== WATER && !isRail(this.grid.terrain[i]);
     };
     const fence = this.grid.getEdge(e);
     if (fence !== 0) return fence !== 2 && fence !== 8 && sides.length === 2 && sides.filter(free).length === 1;
@@ -2409,6 +2864,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     // de tribune kijkt naar het water: haar rug (waar de bankjes naartoe kijken) tegen de bak van glas
     const pool = kind === 'show' ? this.showPool(x, y, ...shopSpan(kind, like)) : null;
     if (pool) return (pool.side + 2) % 4;
+    // de treinhalte kijkt met zijn perron naar het spoor; ligt er nog geen spoor, dan naar het pad
+    const rails = kind === 'station' ? this.railSides(x, y, ...shopSpan(kind, like)) : null;
+    if (rails?.some(n => n > 0)) return rails.reduce((best, n, r) => (n > rails[best] ? r : best), 0);
     const sides = this.pathSides(x, y, ...shopSpan(kind, like));
     const turns = SHOP_DEEP[kind] ? [like % 2, (like % 2) + 2] : [0, 1, 2, 3];
     return turns.reduce((best, r) => (sides[r] > sides[best] ? r : best), turns[0]);
@@ -2416,7 +2874,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** Hoeveel tegels pad er tegen elke kant van een blok aan liggen: [zuid, oost, noord, west]. */
   private pathSides(x: number, y: number, w: number, h: number): number[] {
-    const onPath = (tx: number, ty: number): number => (this.grid.inBounds(tx, ty) && isPath(this.grid.terrain[tileIndex(tx, ty)]) ? 1 : 0);
+    // (een overweg telt niet: daar kun je niet blijven staan)
+    const onPath = (tx: number, ty: number): number => (this.grid.inBounds(tx, ty) && isPath(this.grid.terrain[tileIndex(tx, ty)]) && !isRail(this.grid.terrain[tileIndex(tx, ty)]) ? 1 : 0);
     const sides = [0, 0, 0, 0];
     for (let i = 0; i < w; i++) {
       sides[0] += onPath(x + i, y + h);
@@ -2425,6 +2884,22 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (let i = 0; i < h; i++) {
       sides[1] += onPath(x + w, y + i);
       sides[3] += onPath(x - 1, y + i);
+    }
+    return sides;
+  }
+
+  /** Hoeveel tegels spoor er tegen elke kant van een blok aan liggen (zonder hek ertussen): [zuid, oost, noord, west]. */
+  private railSides(x: number, y: number, w: number, h: number): number[] {
+    const rail = (fx: number, fy: number, dx: number, dy: number): number =>
+      this.grid.inBounds(fx + dx, fy + dy) && isRail(this.grid.terrain[tileIndex(fx + dx, fy + dy)]) && this.grid.canStep(fx, fy, dx, dy) ? 1 : 0;
+    const sides = [0, 0, 0, 0];
+    for (let i = 0; i < w; i++) {
+      sides[0] += rail(x + i, y + h - 1, 0, 1);
+      sides[2] += rail(x + i, y, 0, -1);
+    }
+    for (let i = 0; i < h; i++) {
+      sides[1] += rail(x + w - 1, y + i, 1, 0);
+      sides[3] += rail(x, y + i, -1, 0);
     }
     return sides;
   }
@@ -2448,14 +2923,59 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   private taken(x: number, y: number): boolean {
-    return !!(this.troughAt(x, y) || this.bedAt(x, y) || this.toyAt(x, y) || this.decorAt(x, y) || this.shopAt(x, y));
+    return !!(this.troughAt(x, y) || this.bedAt(x, y) || this.toyAt(x, y) || this.decorAt(x, y) || this.shopAt(x, y) || this.pylonAt(x, y));
   }
 
   private addTrough(x: number, y: number, food: FoodId | null, amount: number, kind: TroughKind = 'wood', rot = 0): TroughObj {
     const tr: TroughObj = { x, y, food, amount, kind, rot, mesh: this.view.makeTrough(x, y, kind, rot) };
+    if (kind === 'bucket') tr.hang = hangAt(x, y, rot);
     this.view.fillTrough(tr.mesh, food, amount);
     this.troughs.push(tr);
     return tr;
+  }
+
+  /**
+   * De kanten van tegel (x, y) waar een voeremmer aan het glas kan hangen (zie bucketSides in grid.ts), de beste kant
+   * eerst: waar de voerder buiten kan staan, en het liefst op een pad.
+   */
+  private bucketSides(x: number, y: number): { rot: number; out: number }[] {
+    const score = (i: number): number => (this.walkable(i) ? 2 : 0) + (isPath(this.grid.terrain[i]) ? 1 : 0);
+    return bucketSides(this.grid, x, y).sort((a, b) => score(b.out) - score(a.out));
+  }
+
+  /** De stand van een voeremmer op deze tegel: `want` als die kant glas heeft, anders de beste kant; null zonder glas. */
+  private bucketRot(x: number, y: number, want?: number): number | null {
+    const sides = this.bucketSides(x, y);
+    return sides.find(s => s.rot === want)?.rot ?? sides[0]?.rot ?? null;
+  }
+
+  /**
+   * Een voerbak in het water van een aquarium hangt als voeremmer aan het glas. Verandert het hek of het water, dan
+   * hangt de emmer aan een andere kant, of wordt hij weer een gewone bak als er geen glas meer is. Zo worden ook
+   * voerbakken uit een ouder spel, die in het water stonden, een emmer.
+   */
+  private fitBuckets(): void {
+    for (const tr of this.troughs) {
+      const wet = this.tankTiles.has(tileIndex(tr.x, tr.y));
+      // een bak die midden in het water staat (uit een ouder spel) schuift naar de dichtstbijzijnde vrije plek aan het glas
+      if (wet && tr.kind !== 'bucket' && this.bucketRot(tr.x, tr.y) === null) {
+        const region = this.grid.regionOf[tileIndex(tr.x, tr.y)];
+        const spots = [...this.tankTiles]
+          .map(i => tileXY(i))
+          .filter(([sx, sy]) => this.grid.regionOf[tileIndex(sx, sy)] === region && !this.taken(sx, sy) && this.bucketRot(sx, sy) !== null)
+          .sort((a, b) => Math.hypot(a[0] - tr.x, a[1] - tr.y) - Math.hypot(b[0] - tr.x, b[1] - tr.y));
+        if (spots.length) [tr.x, tr.y] = spots[0];
+      }
+      const rot = this.tankTiles.has(tileIndex(tr.x, tr.y)) ? this.bucketRot(tr.x, tr.y, tr.kind === 'bucket' ? tr.rot : undefined) : null;
+      if (rot === null ? tr.kind !== 'bucket' : tr.kind === 'bucket' && tr.rot === rot) continue;
+      this.view.scene.remove(tr.mesh.group);
+      tr.kind = rot === null ? 'wood' : 'bucket';
+      tr.rot = rot ?? 0;
+      tr.hang = rot === null ? undefined : hangAt(tr.x, tr.y, rot);
+      tr.amount = Math.min(tr.amount, TROUGH[tr.kind].portions);
+      tr.mesh = this.view.makeTrough(tr.x, tr.y, tr.kind, tr.rot);
+      this.view.fillTrough(tr.mesh, tr.food, tr.amount);
+    }
   }
 
   /** Wat er op deze tegel staat (palen en borden op een rand tellen niet: die nemen geen tegel in). */
@@ -2474,7 +2994,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** Staat er op dit vakje (een kwart tegel) al iets? Een gebouw, voerbak of grote versiering vult de hele tegel. */
   private cellTaken(cx: number, cy: number): boolean {
     const x = cx >> 1, y = cy >> 1, q = (cx & 1) + (cy & 1) * 2;
-    if (this.troughAt(x, y) || this.bedAt(x, y) || this.toyAt(x, y) || this.shopAt(x, y)) return true;
+    // (ook een tussenpaal van de kabelbaan houdt zijn tegel bezet: daar komt geen graspol of boom tegenaan)
+    if (this.troughAt(x, y) || this.bedAt(x, y) || this.toyAt(x, y) || this.shopAt(x, y) || this.pylonAt(x, y)) return true;
     return this.decors.some(d => !d.edge && d.x === x && d.y === y && (d.q === undefined || d.q === q));
   }
 
@@ -2484,7 +3005,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   /** Waar een versiering staat: midden op de tegel, of op de rand (naast het hek, als daar een hek staat). */
-  private decorPos(d: { x: number; y: number; edge?: 'h' | 'v'; q?: number }): [number, number] {
+  private decorPos(d: { x: number; y: number; kind?: DecorKind; edge?: 'h' | 'v' | 'c'; q?: number }): [number, number] {
+    if (d.edge === 'c') return [d.x, d.y];
     const shift = this.decorShift(d) * EDGE_SHIFT, [qx, qy] = quarterAt(d.edge ? undefined : d.q);
     return [d.x + (d.edge === 'v' ? shift : qx), d.y + (d.edge === 'h' ? shift : qy)];
   }
@@ -2492,10 +3014,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /**
    * Staat er een hek op de rand van deze versiering, dan schuift hij een stukje op, zodat hij naast het hek staat
    * en binnen de tegel blijft: naar de kant buiten het verblijf (1 = zuid of oost, -1 = noord of west). Zonder
-   * hek staat hij midden op de rand (0).
+   * hek staat hij midden op de rand (0). Een paal (lamp, vlag) schuift niet op: die staat precies op het hek.
    */
-  private decorShift(d: { x: number; y: number; edge?: 'h' | 'v' }): number {
-    if (!d.edge || this.grid.getEdge({ o: d.edge, x: d.x, y: d.y }) === 0) return 0;
+  private decorShift(d: { x: number; y: number; kind?: DecorKind; edge?: 'h' | 'v' | 'c' }): number {
+    if (!d.edge || d.edge === 'c' || (d.kind && POLE_DECOR.includes(d.kind)) || this.grid.getEdge({ o: d.edge, x: d.x, y: d.y }) === 0) return 0;
     const free = (x: number, y: number): boolean => this.grid.inBounds(x, y) && !this.grid.enclosureAt(x, y);
     // de tegel aan de zuid- of oostkant is tegel (x, y) zelf; aan de andere kant ligt zijn buur
     if (free(d.x, d.y)) return 1;
@@ -2504,8 +3026,64 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** Er is een hek bij gekomen of weggehaald: wat op een rand staat, schuift naast het hek of weer terug. */
   private poseEdgeDecors(): void {
-    for (const d of this.decors) if (d.edge) this.view.poseDecor(d.mesh, d.x, d.y, d.edge, this.decorShift(d));
+    for (const d of this.decors) if (d.edge) this.view.poseDecor(d.mesh, d.x, d.y, d.edge, this.decorShift(d), this.decorLift(d));
     this.syncStrings();
+  }
+
+  /**
+   * Een lage lamp staat bovenop het hek, anders zie je hem niet: zo hoog is het hek op zijn plek (op een hoek de
+   * paal, midden op een rand de bovenste lat). Zonder hek, of bij een hoge paal: 0.
+   */
+  private decorLift(d: { x: number; y: number; kind?: DecorKind; edge?: 'h' | 'v' | 'c' }): number {
+    if (!d.edge || !d.kind || !LOW_POLES.includes(d.kind)) return 0;
+    let top = 0;
+    for (const e of spotEdges({ o: d.edge, x: d.x, y: d.y })) top = Math.max(top, FENCE_TOP[this.grid.getEdge(e)]?.[d.edge === 'c' ? 0 : 1] ?? 0);
+    return top;
+  }
+
+  /** De paal of het bord op deze plek (een rand of een hoek). */
+  private spotDecorAt(spot: Spot): DecorObj | undefined {
+    return this.decors.find(b => b.edge === spot.o && b.x === spot.x && b.y === spot.y);
+  }
+
+  /**
+   * Mag hier een paal (lamp, vlag, slingerpaal)? Op een hoek van een tegel of midden op een rand, en niet dubbel.
+   * Staat er een hek, dan staat de paal precies op het hek (niet in een poort: daar moet je doorheen). Zonder hek
+   * niet in een verblijf, niet midden in een gebouw, en niet midden op een rand tussen twee padtegels of op het
+   * spoor: daar lopen de gasten (en jij, als je rondloopt) en rijdt de trein. Op de hoek van een tegel staat een
+   * paal nooit in de weg.
+   */
+  private poleFits(spot: Spot): boolean {
+    if (!this.grid.validSpot(spot) || this.spotDecorAt(spot)) return false;
+    if (spot.o !== 'c' && this.edgeItemAt({ o: spot.o, x: spot.x, y: spot.y })) return false;
+    const tiles = spotTiles(spot).filter(([x, y]) => this.grid.inBounds(x, y));
+    if (!tiles.length) return false;
+    // midden in een gebouw: alle tegels eromheen horen bij hetzelfde gebouw
+    const shops = tiles.map(([x, y]) => this.shopAt(x, y));
+    if (shops[0] && shops.length === spotTiles(spot).length && shops.every(sh => sh === shops[0])) return false;
+    const fences = spotEdges(spot).map(e => this.grid.getEdge(e)).filter(k => k !== 0);
+    if (fences.length) return spot.o === 'c' || (fences[0] !== 2 && fences[0] !== 8);
+    if (tiles.some(([x, y]) => this.grid.enclosureAt(x, y))) return false;
+    // (ook niet midden op een rand waar het spoor overheen loopt)
+    return spot.o === 'c' || !tiles.every(([x, y]) => isPath(this.grid.terrain[tileIndex(x, y)]) || isRail(this.grid.terrain[tileIndex(x, y)]));
+  }
+
+  /** Hoe een paal gedraaid staat: op een rand kijkt hij naar het pad of naar jou toe, op een hoek zoals de draaiknop staat. */
+  private poleRot(spot: Spot, gx: number, gy: number): number {
+    return spot.o === 'c' ? this.quarter : this.edgeRot({ o: spot.o, x: spot.x, y: spot.y }, this.edgeSide({ o: spot.o, x: spot.x, y: spot.y }, gx, gy));
+  }
+
+  /** Een lamp, vlag of slingerpaal neerzetten op de plek het dichtst bij je vinger: een hoek van de tegel of het midden van een rand. */
+  private placePole(gx: number, gy: number): void {
+    const kind = this.option.decor as DecorKind, spot = nearestSpot(gx, gy);
+    if (!spot) return;
+    const [cx, cy] = spotPos(spot);
+    if (!this.poleFits(spot)) return this.nope(cx, cy);
+    if (!this.pay(DECOR[kind].price, cx, cy)) return;
+    this.addDecor(spot.x, spot.y, kind, spot.o, this.poleRot(spot, gx, gy));
+    sfx('place');
+    this.floatAt(icon('sparkle'), cx, cy, 0.6);
+    // palen zet je vaak met een paar achter elkaar neer (een rij lantaarns langs het pad): de knop blijft aan
   }
 
   /**
@@ -2517,11 +3095,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (!this.grid.validEdge(e) || this.edgeItemAt(e) || this.edgeDecorAt(e)) return false;
     const fence = this.grid.getEdge(e);
     if (fence !== 0) {
-      if (fence === 2 || fence === 8 || kind === 'arch') return false;
-      return edgeSides({ x: e.x, y: e.y, edge: e.o }).some(i => !this.grid.enclosureAt(...tileXY(i)) && !this.shopAt(...tileXY(i)) && this.grid.terrain[i] !== WATER);
+      if (fence === 2 || fence === 8 || fence === 9 || kind === 'arch') return false;
+      return edgeSides({ x: e.x, y: e.y, edge: e.o }).some(i => !this.grid.enclosureAt(...tileXY(i)) && !this.shopAt(...tileXY(i)) && this.grid.terrain[i] !== WATER && !isRail(this.grid.terrain[i]));
     }
     const sides = edgeSides({ x: e.x, y: e.y, edge: e.o }).map(i => tileXY(i));
     if (!sides.length || sides.some(([x, y]) => !this.grid.inBounds(x, y) || this.grid.enclosureAt(x, y))) return false;
+    // langs het spoor mag het; dwars over het spoor (spoor aan beide kanten) of tegen een overweg niet
+    const ground = sides.map(([x, y]) => this.grid.terrain[tileIndex(x, y)]);
+    if (ground.every(isRail) || ground.includes(CROSSING)) return false;
     const [a, b] = sides.map(([x, y]) => this.shopAt(x, y));
     return !(a && a === b);
   }
@@ -2530,7 +3111,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private placeDecorOnEdge(e: Edge | null, side: 1 | -1 = 1): void {
     const kind = this.option.decor as DecorKind;
     if (!e) return;
-    const [cx, cy] = this.decorPos({ x: e.x, y: e.y, edge: e.o });
+    const [cx, cy] = this.decorPos({ x: e.x, y: e.y, kind, edge: e.o });
     if (!this.edgeDecorFits(e)) return this.nope(cx, cy);
     if (!this.pay(DECOR[kind].price, cx, cy)) return;
     this.addDecor(e.x, e.y, kind, e.o, this.edgeRot(e, side));
@@ -2541,10 +3122,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.backToHand();
   }
 
-  private addDecor(x: number, y: number, kind: DecorKind, edge?: 'h' | 'v', rot = 0, q?: number): DecorObj {
+  private addDecor(x: number, y: number, kind: DecorKind, edge?: 'h' | 'v' | 'c', rot = 0, q?: number): DecorObj {
     // iets kleins staat in zijn kwart van de tegel: een halve tegel van het midden af
     const [qx, qy] = quarterAt(q);
-    const decor: DecorObj = { x, y, kind, edge, rot, q, mesh: this.view.makeDecor(x + qx - 0.5, y + qy - 0.5, kind, edge, rot, this.decorShift({ x, y, edge })) };
+    const decor: DecorObj = { x, y, kind, edge, rot, q, mesh: this.view.makeDecor(x + qx - 0.5, y + qy - 0.5, kind, edge, rot, this.decorShift({ x, y, kind, edge }), this.decorLift({ x, y, kind, edge })) };
     this.decors.push(decor);
     if (kind === 'bunting' || kind === 'lightstring') this.syncStrings();
     if (kind === 'pond') this.syncPonds();
@@ -2564,7 +3145,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private decorFits(x: number, y: number, q?: number): boolean {
     if (!this.grid.inBounds(x, y) || this.grid.enclosureAt(x, y)) return false;
     const terrain = this.grid.terrain[tileIndex(x, y)];
-    if (isPath(terrain) || terrain === WATER) return false;
+    if (isPath(terrain) || terrain === WATER || isRail(terrain)) return false;
     if (q === undefined) return !this.taken(x, y);
     const cx = x * 2 + (q & 1), cy = y * 2 + (q >> 1);
     return !this.cellTaken(cx, cy) && !this.propCells.has(this.cellKey(cx, cy));
@@ -2670,6 +3251,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.propCells.clear();
     this.solid.clear();
     this.wildCache = null;
+    this.wildSpotCache = null;
     for (const p of this.props) {
       const n = PROP[p.kind].size;
       for (let dy = 0; dy < n; dy++) for (let dx = 0; dx < n; dx++) this.propCells.set(this.cellKey(p.sx + dx, p.sy + dy), p);
@@ -2706,7 +3288,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         if (park && this.grid.enclosureAt(x, y)) return false;
         const terrain = this.grid.terrain[tileIndex(x, y)];
         // klein spul voor het park (een bloempot, een kabouter) mag ook op het pad staan, in een hoekje van de tegel
-        if ((isPath(terrain) && !park) || terrain === WATER) return false;
+        if ((isPath(terrain) && !park) || terrain === WATER || isRail(terrain)) return false;
       }
     return true;
   }
@@ -2734,6 +3316,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const [min, max] = want[wild], n = have[wild];
       this.react(a, n > max ? 'bad' : n - 1 < min ? 'good' : 'ok', true);
     }
+    this.hoverFaces(gx, gy);
   }
 
   private removeProp(p: PropObj): void {
@@ -2749,7 +3332,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       for (let dy = 0; dy < n; dy++)
         for (let dx = 0; dx < n; dx++) {
           const x = (p.sx + dx) >> 1, y = (p.sy + dy) >> 1, terrain = this.grid.terrain[tileIndex(x, y)];
-          if (this.cellTaken(p.sx + dx, p.sy + dy) || (isPath(terrain) && PROP[p.kind].group !== 'park') || terrain === WATER) return true;
+          if (this.cellTaken(p.sx + dx, p.sy + dy) || (isPath(terrain) && PROP[p.kind].group !== 'park') || terrain === WATER || isRail(terrain)) return true;
         }
       return false;
     });
@@ -2808,6 +3391,27 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (const pen of this.pens) for (let i = 0; i < 60 && this.plantOne(pen.region); i++);
   }
 
+  /** Haalt uit dit verblijf één ding weg waar een dier te veel van heeft (een plant of steen eerder dan een boom). Geeft false als niemand iets te veel vindt. */
+  private trimOne(region: Region): boolean {
+    const animals = this.animalsIn(region.id);
+    for (const a of animals) a.checkWishes(this);
+    const ask = animals.map(a => a.wildAsk).find(q => q && !q.more);
+    if (!ask) return false;
+    const inside = new Set(region.tiles);
+    const mine = this.props.filter(p => PROP[p.kind].wild === ask.kind && inside.has(tileIndex(p.sx >> 1, p.sy >> 1)));
+    if (!mine.length) return false;
+    const small = mine.filter(p => PROP[p.kind].size === 1), pool = small.length ? small : mine;
+    const gone = pool[Math.floor(Math.random() * pool.length)];
+    this.props = this.props.filter(p => p !== gone);
+    this.syncProps();
+    return true;
+  }
+
+  /** In elk verblijf net zo lang iets erbij zetten of weghalen tot de natuur klopt met wat de dieren daar willen. */
+  private tuneWild(): void {
+    for (const pen of this.pens) for (let i = 0; i < 80 && (this.plantOne(pen.region) || this.trimOne(pen.region)); i++);
+  }
+
   /** De watertegels in bakken van glas: daar staat het water hoog en zwemmen de dieren erin. */
   private tankTiles = new Set<number>();
   /** De verblijven met een bak van glas vol water: daar kan het water vies worden. */
@@ -2818,7 +3422,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (const pen of this.pens) {
       if (this.grid.penKind(pen.region) !== 5) continue;
       const before = tiles.length;
-      for (const i of pen.region.tiles) if (this.grid.terrain[i] === WATER) {
+      // (ook boven de glazen tunnel staat het water: die ligt eronder)
+      for (const i of pen.region.tiles) if (this.grid.terrain[i] === WATER || this.grid.terrain[i] === TUBE) {
         tiles.push(i);
         murk.push(pen.murk);
       }
@@ -2826,6 +3431,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     }
     this.tankTiles = new Set(tiles);
     this.view.syncTanks(tiles.map(i => tileXY(i)), TANK_WATER, murk);
+    this.fitBuckets();
   }
 
   /** Hoe vies het water in dit verblijf is; 0 als het geen bak van glas is. */
@@ -3035,7 +3641,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (this.grid.regionOf[i] !== this.grid.regionOf[home] || this.solid.has(i)) return false;
     if ((this.grid.terrain[i] === WATER) !== (this.grid.terrain[home] === WATER)) return false;
     // gewone lussen: dit loopt elk beeldje, en dan maken we liever niets nieuws aan
-    for (const tr of this.troughs) if (tr.x === x && tr.y === y) return false;
+    for (const tr of this.troughs) if (tr.x === x && tr.y === y && !tr.hang) return false;
     for (const b of this.beds) if (b.x === x && b.y === y) return false;
     for (const k of this.toys) if (k.x === x && k.y === y) return false;
     return true;
@@ -3246,6 +3852,44 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return this.has('fun');
   }
 
+  /** Hoeveel levels er gehaald zijn: daar hangt aan welk speelgoed er al te koop is. */
+  levelsDone(): number {
+    return this.level;
+  }
+
+  /**
+   * De dag van vandaag, voor wat elk dier het belangrijkst vindt (zie wishOrder in data.ts): vanaf FEATURE.moods kiest
+   * elk dier dat elke dag opnieuw. Daarvoor (op de boerderij) is de volgorde vast: null.
+   */
+  wishDay(): number | null {
+    return this.has('moods') ? this.dayNumber() : null;
+  }
+
+  /** De bomen, planten en stenen per verblijf (zie wildSpots); leeg na elke verandering aan de natuur of de hekken. */
+  private wildSpotCache: Map<number, WildSpot[]> | null = null;
+
+  /** De bomen, planten en stenen in dit verblijf: daar lopen de dieren af en toe naartoe. */
+  wildSpots(regionId: number): readonly WildSpot[] {
+    const cache = this.wildSpotCache ?? (this.wildSpotCache = new Map());
+    let list = cache.get(regionId);
+    if (!list) {
+      list = [];
+      for (const p of this.props) {
+        const wild = PROP[p.kind].wild;
+        if (!wild || this.grid.regionOf[tileIndex(p.sx >> 1, p.sy >> 1)] !== regionId) continue;
+        const [gx, gy] = this.propCenter(p);
+        list.push({ gx, gy, kind: wild, solid: PROP[p.kind].size === 2 });
+      }
+      cache.set(regionId, list);
+    }
+    return list;
+  }
+
+  /** Een dier schuurt tegen een boom, snoept van een plant of snuffelt aan een steen: een paar blaadjes of stofjes. */
+  nibbled(gx: number, gy: number, kind: WildKind): void {
+    this.view.burst(gx, gy, kind === 'tree' ? 0.7 : 0.15, kind === 'stone' ? 0xb9b2a4 : 0x6fb44c, kind === 'tree' ? 4 : 3);
+  }
+
   // ------------------------------------------------------------ dag en nacht
   /** Hoe donker het is: 0 overdag, 1 in de nacht, met een schemering ertussen. Voor FEATURE.night is het altijd dag. */
   private night = 0;
@@ -3264,7 +3908,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     sfx(a.top >= SNORE.big ? 'snore.big' : 'snore.small', { volume: SNORE.volume, rate: a.young ? 1.25 : 0.9 + Math.random() * 0.2, every: 0.5, at: [a.gx, a.gy] });
   }
   private nightTold = false;
-  private lightList: { gx: number; gy: number; r: number }[] = [];
+  private lightList: ParkLight[] = [];
 
   private darkness(): number {
     if (!this.has('night')) return 0;
@@ -3321,9 +3965,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   /** Alles wat licht geeft: lantaarns, kampvuren, winkels en speeltoestellen, en de ingang. */
-  private lights(): { gx: number; gy: number; r: number }[] {
+  private lights(): ParkLight[] {
     const [ex, ey] = tileXY(ENTRANCE);
-    const list = [{ gx: ex + 0.5, gy: ey + 0.5, r: LIGHT.entrance }];
+    const list: ParkLight[] = [{ gx: ex + 0.5, gy: ey + 0.5, r: LIGHT.entrance }];
     for (const d of this.decors) {
       const [gx, gy] = this.decorPos(d);
       const r = (LIGHT as Record<string, number>)[d.kind];
@@ -3336,9 +3980,31 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       if (!this.party && !this.park.lit(poles[i].d)) continue;
       for (const [gx, gy] of glowSpots(poles[i].x, poles[i].y, poles[j].x, poles[j].y)) list.push({ gx, gy, r: STRINGS.glowR });
     }
-    for (const s of this.shops) if (!s.edge) list.push({ gx: blockCenter(s)[0], gy: blockCenter(s)[1], r: LIGHT.shop });
+    for (const s of this.shops) if (!s.edge) this.shopLights(s, list);
+    // de koplamp van elk treintje, en de rode lampen van een overweg die dicht is
+    for (const train of this.guests.trains) if (train.running && !train.asleep) list.push({ gx: train.headX, gy: train.headY, r: TRAIN.light });
+    for (const tile of this.crossShut) list.push({ gx: tileXY(tile)[0] + 0.5, gy: tileXY(tile)[1] + 0.5, r: TRAIN.gateLight });
     this.road.lights(list);
     return this.party ? this.partyLights(list) : list;
+  }
+
+  /**
+   * Het licht van een gebouw: een cirkel om zijn midden, groter naarmate het gebouw breder is. Een lang gebouw (het
+   * reuzenrad) krijgt een rij cirkels naast elkaar, zodat het over zijn hele lengte verlicht is.
+   */
+  private shopLights(s: ShopObj, list: ParkLight[]): void {
+    const [w, h] = shopTiles(s), [cx, cy] = blockCenter(s);
+    const short = Math.min(w, h), long = Math.max(w, h), n = Math.max(1, Math.round(long / short));
+    const r = LIGHT.shop + (short - 2) * 0.5, reach = (long - short) / 2;
+    for (let i = 0; i < n; i++) {
+      const off = n > 1 ? -reach + (2 * reach * i) / (n - 1) : 0;
+      list.push({ gx: cx + (w > h ? off : 0), gy: cy + (w > h ? 0 : off), r });
+    }
+    // wat hoog boven de grond uitsteekt (het rad, de top van de toren) heeft daar zijn eigen gloed
+    for (const [x, high, z, far] of (s.ride && RIDE_GLOW[s.kind]) || []) {
+      const [gx, gy] = rideWorld(x, z, cx, cy, s.rot ?? 0);
+      list.push({ gx, gy, r: far, h: high });
+    }
   }
 
   isNight(): boolean {
@@ -3349,7 +4015,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   dark(tile: number): boolean {
     if (!this.isNight()) return false;
     const [x, y] = tileXY(tile);
-    return !this.lightList.some(l => Math.hypot(l.gx - x - 0.5, l.gy - y - 0.5) <= l.r);
+    // (een licht hoog in de lucht, zoals de lampjes van het reuzenrad, verlicht de grond niet)
+    return !this.lightList.some(l => !l.h && Math.hypot(l.gx - x - 0.5, l.gy - y - 0.5) <= l.r);
   }
 
   /** Elk beeldje: de schemering, het geluid van de nacht en het donkere vlak met gaten bij elk licht. */
@@ -3361,7 +4028,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (shut !== this.wasShut) {
       this.wasShut = shut;
       // (niet meteen bij het openen van het spel)
-      if (this.clock > 3) this.mention({ who: 'director', mood: 'happy', key: shut ? 'say.park.closed' : 'say.park.open' }, 30);
+      if (this.clock > 3) this.mention({ who: 'director', mood: 'happy', key: shut ? 'say.park.closed' : 'say.park.open' }, 30, 'extra');
     }
     // het licht en de lucht kleuren mee met de klok; voor de nacht in het spel is het altijd middag
     this.view.setDayTime(this.has('night') ? this.hourNow() : DAY_HOUR);
@@ -3402,10 +4069,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const turn = edge ? undefined : rot ?? this.autoRot(x, y, kind);
     const [w, h] = edge ? [1, 1] : shopSpan(kind, turn ?? 0);
     const shop: ShopObj = {
-      x, y, kind, size: SHOP_SIZE[kind], w, h, sells: sells?.length ? [...sells] : this.products(kind).slice(0, slotsOf(kind)),
+      x, y, kind, size: SHOP_SIZE[kind], w, h, sells: sells?.length ? [...sells] : this.products(kind).slice(0, slotsOf(kind)), ride: isRide(kind) ? newRide(kind) : undefined,
       mesh: this.view.makeShop(x, y, kind, edge && { o: edge, face: face! }, turn), vendor: Vendor.of(kind), edge, face, turned: turned || undefined, set: edge ? set : undefined, rot: turn, manual: manual || undefined,
     };
     if (shop.vendor) shop.mesh.add(shop.vendor.mesh);
+    if (kind === 'show') {
+      shop.trainer = new Trainer();
+      shop.mesh.add(shop.trainer.mesh);
+    }
     this.shops.push(shop);
     return shop;
   }
@@ -3416,6 +4087,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     a.name = name || this.animalName(a);
     a.nature = nature ?? (Math.random() < 0.5 ? 'plain' : NATURES[1 + Math.floor(Math.random() * (NATURES.length - 1))]);
     if (rare) a.setRare(rare);
+    // elk dier wordt in zijn eigen tempo vies, en een nieuw dier begint niet helemaal schoon
+    a.dustRate = dustPace(Math.random());
+    a.dust = Math.random() * 0.25;
     this.view.scene.add(a.model.root);
     this.animals.push(a);
     this.bubbles.set(a, this.hud.makeBubble());
@@ -3533,9 +4207,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.pulse(tr.mesh.group, 0.12, 0.5);
   }
 
-  private floatAt(html: string, gx: number, gy: number, height = 0.4, cls = ''): void {
+  private floatAt(html: string, gx: number, gy: number, height = 0.4, cls = '', ms?: number): void {
     const s = this.view.toScreen(gx, gy, height);
-    this.hud.float(html, s.x, s.y, cls);
+    this.hud.float(html, s.x, s.y, cls, ms);
   }
 
   /** Dat kan hier niet: een kruisje en een geluidje. */
@@ -3554,7 +4228,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** Mag er op deze tegel een dier staan? */
   private canHost(x: number, y: number, mover?: Animal): boolean {
     const region = this.grid.enclosureAt(x, y);
-    if (!region || this.troughAt(x, y)) return false;
+    if (!region || (this.troughAt(x, y) && !this.troughAt(x, y)!.hang)) return false;
     if ((this.penAt(x, y)?.closedUntil ?? 0) > this.clock) return false;
     return this.animalsIn(region.id).filter(a => a !== mover && !a.young).length < penCap(region);
   }
@@ -3562,11 +4236,23 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private placeTrough(x: number, y: number): void {
     const region = this.grid.enclosureAt(x, y);
     if (!region) return this.nope(x + 0.5, y + 0.5);
-    const kind = this.option.trough as TroughKind;
+    // in het water van een aquarium wordt het een voeremmer aan het glas: een bak zou zinken, en de voerder kan er
+    // dan niet bij. Midden in het water, waar geen glas is, kan dat niet.
+    const wet = this.tankTiles.has(tileIndex(x, y));
+    const kind: TroughKind = wet ? 'bucket' : (this.option.trough as TroughKind);
+    const rot = wet ? this.bucketRot(x, y, this.quarter) : this.quarter;
+    if (rot === null) {
+      this.nope(x + 0.5, y + 0.5);
+      return this.mention(say.bucketGlass(), 20);
+    }
     if (this.taken(x, y) || !this.pay(TROUGH[kind].price, x + 0.5, y + 0.5)) return;
     // de eerste voerbak in een verblijf is precies wat de dieren nodig hebben (groen); een bak extra is prima (geel)
     const first = !this.troughs.some(tr => this.grid.regionOf[tileIndex(tr.x, tr.y)] === region.id);
-    this.addTrough(x, y, null, 0, kind, this.quarter);
+    this.addTrough(x, y, null, 0, kind, rot);
+    if (wet && !this.told.has('bucket')) {
+      this.told.add('bucket');
+      this.lines.push(say.bucketNew());
+    }
     this.uncover(x, y);
     sfx('place');
     this.floatAt(icon('sparkle'), x + 0.5, y + 0.5);
@@ -3601,29 +4287,119 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   /** Speelgoed of een plant in een verblijf: daar worden alle dieren in dat verblijf blij van. */
+  /** Wat je met Speelgoed of Verzorging in de hand hebt. */
+  private toyChoice(): ToyKind {
+    return (this.tool === 'care' ? this.option.care : this.option.toy) as ToyKind;
+  }
+
   private placeToy(x: number, y: number): void {
     const region = this.grid.enclosureAt(x, y);
     if (!region) return this.nope(x + 0.5, y + 0.5);
-    const kind = this.option.toy as ToyKind;
+    const kind = this.toyChoice();
     // het waterfilter hoort in een bak van glas, in het water
     if (kind === 'filter' && !this.tankTiles.has(tileIndex(x, y))) return this.nope(x + 0.5, y + 0.5);
     if (this.taken(x, y) || !this.pay(TOY_PRICE[kind] ?? PRICE.toy, x + 0.5, y + 0.5)) return;
+    // elk dier laat zien wat het ervan vindt: groen als het hier nog om vroeg (dan speelt het meteen), geel als het
+    // het leuk vindt maar al genoeg had, grijs als het er niets mee doet
+    const here = this.animalsIn(region.id), verdicts = here.map(a => this.toyVerdict(a, kind));
     this.addToy(x, y, kind, this.quarter);
     this.uncover(x, y);
     sfx('place');
     this.floatAt(icon('sparkle'), x + 0.5, y + 0.5);
-    // elk dier laat zien wat het ervan vindt: groen als dit zijn lievelingsding is (dan speelt het meteen), anders geel
-    for (const a of this.animalsIn(region.id)) {
-      const fav = likesToy(a.species, kind) || CLIMATE[a.species] === kind || (kind === 'filter' && AQUATIC.includes(a.species));
-      if (fav) a.emote(kind === 'filter' ? 'Happy' : 'Play', 2);
-      this.react(a, fav ? 'good' : 'ok', true);
-    }
+    here.forEach((a, i) => {
+      a.checkWishes(this);
+      if (verdicts[i] === 'good') a.emote(kind === 'filter' ? 'Happy' : 'Play', 2);
+      this.react(a, verdicts[i], true);
+    });
+    this.showFaces(null);
     this.backToHand();
   }
 
   /**
-   * Een winkel mag overal buiten de verblijven staan, behalve op het pad of in het water. Een gebouw heeft 2 bij 2
-   * tegels nodig; een marktkraam 2 bij 1, of 1 bij 2 als hij een kwartslag gedraaid staat (`rot`).
+   * Het strookje boven het gekozen speelgoed in de balk: de soorten uit je park die dit ding leuk vinden, met een
+   * hartje bij de soort die het het liefst heeft (zijn lievelingsding). Leeg als geen van je dieren er iets mee doet.
+   */
+  private toyFans(kind: ToyKind): string {
+    const here = [...new Set(this.animals.map(a => a.species))];
+    const fans = here.filter(sp => likesToy(sp, kind) || CLIMATE[sp] === kind || (kind === 'filter' && AQUATIC.includes(sp)));
+    // de soort met dit ding als lievelingsding eerst
+    fans.sort((p, q) => Number(TOY_LIKES[q][0] === kind) - Number(TOY_LIKES[p][0] === kind));
+    if (!fans.length) return here.length ? icon('smile_none') : '';
+    return icon('smile_good') + fans.slice(0, 7).map(sp => `<span class="fan">${speciesIcon(sp)}${TOY_LIKES[sp][0] === kind ? icon('heart', 'fav') : ''}</span>`).join('');
+  }
+
+  /**
+   * Wat een dier ervan zou vinden als dit speelgoed in zijn verblijf komt. Groen: het staat in zijn lijstje en het
+   * wil er nog iets bij (of het is de warmte, de kou of het waterfilter dat nog ontbreekt). Geel: het vindt het leuk,
+   * maar het staat er al of het heeft genoeg. Grijs: dit dier doet er niets mee.
+   */
+  private toyVerdict(a: Animal, kind: ToyKind): Verdict {
+    const regionId = this.grid.regionOf[a.tile];
+    const here = this.toys.some(toy => toy.kind === kind && this.grid.regionOf[tileIndex(toy.x, toy.y)] === regionId);
+    if (CLIMATE[a.species] === kind) return here || !this.has('climate') ? 'ok' : 'good';
+    if (kind === 'filter') return !AQUATIC.includes(a.species) ? 'none' : here ? 'ok' : 'good';
+    if (!likesToy(a.species, kind)) return 'none';
+    return !here && this.has('fun') && a.funShort > 0 ? 'good' : 'ok';
+  }
+
+  /**
+   * Wat een dier ervan zou vinden als er hier nog een boom, plant of steen bij komt. Groen: daar had het te weinig
+   * van. Geel: het klopte al, en het blijft kloppen. Rood: dan staat er te veel. Grijs: het maakt dit dier niet uit.
+   */
+  private propVerdict(a: Animal, kind: PropKind): Verdict {
+    const wild = PROP[kind].wild, region = this.grid.regions[this.grid.regionOf[a.tile]];
+    if (!wild || !region || !this.wantsWild() || this.petRegions.has(region.id)) return 'none';
+    const have = this.wildIn(region), want = wildRange(a.species, have.land);
+    if (!want || !have.land) return 'none';
+    const [min, max] = want[wild], n = have[wild];
+    return n < min ? 'good' : n + 1 > max ? 'bad' : 'ok';
+  }
+
+  /**
+   * De smileys boven de dieren terwijl je met speelgoed of natuur boven hun verblijf hangt: zo zie je vóór het
+   * neerzetten welk dier het wil. `list` leeg of null: weg ermee.
+   */
+  private faces = new Map<Animal, { el: HTMLElement; verdict: Verdict }>();
+  private showFaces(list: { a: Animal; verdict: Verdict }[] | null): void {
+    const keep = new Set((list ?? []).map(f => f.a));
+    for (const [a, f] of this.faces) {
+      if (keep.has(a)) continue;
+      f.el.remove();
+      this.faces.delete(a);
+    }
+    for (const { a, verdict } of list ?? []) {
+      let f = this.faces.get(a);
+      if (!f) {
+        f = { el: this.hud.makeBadge('', 'face'), verdict: 'ok' };
+        f.el.hidden = false;
+        f.el.dataset.verdict = '';
+        this.faces.set(a, f);
+      }
+      if (f.el.dataset.verdict !== verdict) {
+        f.el.dataset.verdict = f.verdict = verdict;
+        f.el.innerHTML = icon(`smile_${verdict}`);
+      }
+    }
+    this.placeFaces();
+  }
+
+  /** Elk beeldje: de smileys blijven boven hun dier hangen. */
+  private placeFaces(): void {
+    for (const [a, f] of this.faces) {
+      if (!this.animals.includes(a)) {
+        f.el.remove();
+        this.faces.delete(a);
+        continue;
+      }
+      const p = this.view.toScreen(a.px, a.py, a.top + 0.35);
+      f.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
+    }
+  }
+
+  /**
+   * Een winkel mag overal buiten de verblijven staan, behalve op het pad of in het water. Hoeveel tegels een gebouw
+   * nodig heeft, hangt af van het soort en van hoe het gedraaid staat (`rot`, zie shopSpan): een marktkraam 2 bij 1,
+   * het reuzenrad 8 bij 2. Er mag ook niets op een rand binnen het blok staan: geen los hek, bankje, paal of heg.
    */
   private shopFits(x: number, y: number, kind: ShopKind, rot = 0): boolean {
     const [w, h] = shopSpan(kind, rot);
@@ -3631,51 +4407,254 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       for (let tx = x; tx < x + w; tx++) {
         if (!this.grid.inBounds(tx, ty) || this.grid.enclosureAt(tx, ty) || this.taken(tx, ty)) return false;
         const terrain = this.grid.terrain[tileIndex(tx, ty)];
-        if (isPath(terrain) || terrain === WATER) return false;
+        if (isPath(terrain) || terrain === WATER || isRail(terrain)) return false;
+        // de randen binnen het blok: de westrand van elke tegel behalve de eerste kolom, en de noordrand behalve de eerste rij
+        if (tx > x && this.edgeUsed({ o: 'v', x: tx, y: ty })) return false;
+        if (ty > y && this.edgeUsed({ o: 'h', x: tx, y: ty })) return false;
+        // en de hoekpunten binnen het blok: daar kan een lamp of vlag staan
+        if (tx > x && ty > y && this.spotDecorAt({ o: 'c', x: tx, y: ty })) return false;
       }
     // de tribune moet met haar rug tegen de glazen bak van de dolfijnen of orka's staan
     if (kind === 'show' && !this.showPool(x, y, w, h)) return false;
-    // het tweede huisje van de kabelbaan staat in een rechte lijn met het eerste, niet te dichtbij en niet te ver
+    // het station van de safaritrein moet tegen een verblijf aan staan: daar rijdt de jeep doorheen
+    if (kind === 'safari' && !this.safariPen(x, y, w, h)) return false;
+    // het huisje van de kabelbaan dat erbij komt, moet passen achter het stuk waar het bij hoort (het huisje dat
+    // wacht, of de laatste tussenpaal): niet te dichtbij, niet te ver weg en niet met een te scherpe bocht
     const open = kind === 'cablecar' ? this.cableOpen({ x, y }) : null;
-    if (open && cableFit(open, { x, y }) !== 'ok') return false;
+    // (en er hoort minstens één tussenpaal tussen twee huisjes: zonder paal past het tweede huisje nergens)
+    if (open && (open.pts.length < 2 || cableFit(open.pts, cableSpot({ x, y }), true, open.before) !== 'ok')) return false;
     return true;
   }
 
+  /**
+   * Een gebouw uit een ouder spel heeft een andere maat gekregen. Geeft de plek het dichtst bij waar het stond (het
+   * midden van zijn oude blok: `cx`, `cy`) waar het nu past: [linkerbovenhoek x, y, draaiing]. Een plek aan het pad
+   * wint het van een plek die iets dichterbij is maar los staat, en het liefst kijkt de voorkant naar het pad. Wat
+   * niet vierkant is, mag daarvoor ook een kwartslag draaien, tenzij de speler het zelf gedraaid had (`fixed`).
+   * Is er binnen RESETTLE.reach tegels niets vrij, dan null.
+   */
+  private resettle(kind: ShopKind, cx: number, cy: number, rot: number, fixed: boolean): [number, number, number] | null {
+    const turns = fixed || !SHOP_DEEP[kind] ? [rot] : [rot, (rot + 2) % 4, (rot + 1) % 4, (rot + 3) % 4];
+    const reach = RESETTLE.reach;
+    let best: [number, number, number] | null = null, least = Infinity;
+    for (const turn of turns) {
+      const [w, h] = shopSpan(kind, turn);
+      const x0 = Math.round(cx - w / 2), y0 = Math.round(cy - h / 2);
+      for (let dy = -reach; dy <= reach; dy++)
+        for (let dx = -reach; dx <= reach; dx++) {
+          const x = x0 + dx, y = y0 + dy, far = Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
+          if (far > reach || far >= least || !this.shopFits(x, y, kind, turn)) continue;
+          const sides = this.pathSides(x, y, w, h);
+          const cost = far + (sides.some(n => n > 0) ? 0 : RESETTLE.loose) + (sides[turn] > 0 ? 0 : RESETTLE.back);
+          // (een plek los van het pad mag alleen als hij vlakbij is: anders staat het gebouw straks ergens achteraf)
+          if (cost < least && cost <= reach + RESETTLE.back) [best, least] = [[x, y, turn], cost];
+        }
+    }
+    return best;
+  }
+
   // ------------------------------------------------------------ de kabelbaan
-  /** Het huisje van de kabelbaan dat nog op zijn maatje wacht (het volgende huisje hoort daarbij), of null. */
-  private cableOpen(at?: { x: number; y: number }): ShopObj | null {
-    return cableOpen(this.shops.filter(s => s.kind === 'cablecar'), at);
+  /** De huisjes van de kabelbaan. */
+  private cableHouses(): ShopObj[] {
+    return this.shops.filter(s => s.kind === 'cablecar');
+  }
+
+  /**
+   * Het stuk kabelbaan waar een nieuw huisje (of, met `pylon`, een nieuwe tussenpaal) op tegel `at` bij hoort: het
+   * huisje dat nog op zijn maatje wacht met de palen die er al staan, of een eindhuisje waar het achter past (zie
+   * cableOpen in cable.ts). Of null: dan begint een huisje een nieuwe kabelbaan.
+   *
+   * Tussen twee huisjes staat altijd minstens één tussenpaal (er komen geen palen meer vanzelf). Een nieuw huisje
+   * haakt daarom niet meer zomaar aan een eindhuisje vast: dat begint met een paal. Zonder paal begint het een eigen
+   * kabelbaan. (Het huisje dat nog wacht en nog geen paal heeft, komt wel terug: shopFits zegt dan nee, zie poleFirst.)
+   */
+  private cableOpen(at?: { x: number; y: number }, pylon = false): CableDraft<ShopObj> | null {
+    const houses = this.cableHouses(), open = cableOpen(houses, at, pylon);
+    if (open && !pylon && open.pts.length < 2 && cablePairs(houses).some(p => p.includes(open.from))) return null;
+    return open;
+  }
+
+  /** Wacht er een huisje op zijn maatje zonder dat er al een tussenpaal staat? Dan moet er eerst een paal komen. */
+  private poleFirst(): boolean {
+    const open = this.cableOpen();
+    return !!open && open.pts.length < 2;
   }
 
   private liftKey = '';
   private liftCheck = 0;
+  /** De tussenpalen van alle kabelbanen (ook van wat nog in aanbouw is), en per tegel welke paal er staat. */
+  private pylons: Pylon[] = [];
+  private pylonTiles = new Map<number, Pylon>();
+  /** Het beeld van wat nog in aanbouw is: de tussenpalen zonder kabel en het stippellijntje erlangs. */
+  private cableDraft: THREE.Object3D | null = null;
+
+  /** De tussenpaal op deze tegel. */
+  private pylonAt(x: number, y: number): Pylon | undefined {
+    return this.pylonTiles.size && this.grid.inBounds(x, y) ? this.pylonTiles.get(tileIndex(x, y)) : undefined;
+  }
 
   /**
-   * Zorgt dat er bij elk paar huisjes een kabelbaan hangt, en haalt de kabel weg als een huisje weg is. Verandert
-   * er niets aan de huisjes, dan gebeurt er niets.
+   * De tussenpaal onder de vinger: zijn voet, of ergens langs de paal zelf (hij is hoog en dun: je tikt er vaak
+   * halverwege op, en dan ligt het punt op de grond daaronder een paar tegels verder).
+   */
+  private pylonUnder(cx: number, cy: number): Pylon | undefined {
+    let best: Pylon | undefined, bestD = Math.max(16, 0.26 * this.pxPerTile());
+    for (const p of this.pylons) {
+      const a = this.view.toScreen(p.x + 0.5, p.y + 0.5, 0), b = this.view.toScreen(p.x + 0.5, p.y + 0.5, CABLE.high + 0.3);
+      const ux = b.x - a.x, uy = b.y - a.y, t = Math.max(0, Math.min(1, ((cx - a.x) * ux + (cy - a.y) * uy) / (ux * ux + uy * uy || 1)));
+      const d = Math.hypot(cx - a.x - ux * t, cy - a.y - uy * t);
+      if (d < bestD) [best, bestD] = [p, d];
+    }
+    return best;
+  }
+
+  /**
+   * Mag er op deze tegel een tussenpaal staan? Net als een lantaarn staat hij langs het pad: op een tegel naast een
+   * pad (ook schuin ernaast), niet op het pad zelf en nooit in een verblijf. Ook niet waar al iets staat, niet in het
+   * water, niet onder een boom of op een rots en niet midden in de ingang.
+   */
+  private pylonFits(x: number, y: number): boolean {
+    if (!this.grid.inBounds(x, y) || this.taken(x, y)) return false;
+    const tile = tileIndex(x, y);
+    return this.grid.terrain[tile] !== WATER && !this.tankTiles.has(tile) && !this.solid.has(tile) && tile !== ENTRANCE && this.pylonByPath(x, y);
+  }
+
+  /** Ligt deze tegel langs een pad (ernaast of schuin ernaast), zonder zelf pad, spoor of verblijf te zijn? */
+  private pylonByPath(x: number, y: number): boolean {
+    const terrain = this.grid.terrain[tileIndex(x, y)];
+    if (isPath(terrain) || isRail(terrain) || this.grid.enclosureAt(x, y)) return false;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if ((!dx && !dy) || !this.grid.inBounds(x + dx, y + dy)) continue;
+        const near = this.grid.terrain[tileIndex(x + dx, y + dy)];
+        if (isPath(near) && !isRail(near)) return true;
+      }
+    return false;
+  }
+
+  /**
+   * Een tussenpaal neerzetten: hij komt achter het stuk dat in aanbouw is, of begint een nieuw stuk bij een
+   * eindhuisje. De knop blijft aan, want je zet er vaak een paar achter elkaar.
+   */
+  private placePylon(x: number, y: number): void {
+    const open = this.cableOpen({ x, y }, true), free = this.pylonFits(x, y);
+    if (!open || !free || cableFit(open.pts, cableSpot({ x, y }, true), false, open.before) !== 'ok') {
+      // de tegel is vrij, maar de paal staat te dichtbij, te ver weg of de bocht is te scherp: de bouwer zegt hoe het moet.
+      // Staat hij in een verblijf of niet langs een pad, dan zegt de bouwer dat
+      if (free) this.alert(say.cableWhere(), 25);
+      else if (this.grid.inBounds(x, y) && !this.taken(x, y) && !this.pylonByPath(x, y)) this.alert(say.cablePath(), 25);
+      return this.nope(x + 0.5, y + 0.5);
+    }
+    if (!this.pay(CABLE.pylon, x + 0.5, y + 0.5)) return;
+    const key = open.slot === 'link' ? 'via' : 'via2';
+    (open.from[key] ??= []).push([x - open.from.x, y - open.from.y]);
+    this.syncLifts();
+    this.uncover(x, y);
+    sfx('place');
+    this.floatAt(icon('sparkle'), x + 0.5, y + 0.5, 0.8);
+  }
+
+  /** Het punt naast huisje `e` op zijn andere kabel (niet die naar `skip`): daar mag een kabel niet over terug (zie cableFit). */
+  private cableBefore(e: ShopObj, skip: ShopObj | undefined, pairs: [ShopObj, ShopObj][]): P2 | undefined {
+    for (const [p, q] of pairs) {
+      if ((p !== e && q !== e) || p === skip || q === skip) continue;
+      const route = cableRoute(p, q);
+      return p === e ? route[1] : route[route.length - 2];
+    }
+    return undefined;
+  }
+
+  /**
+   * De gum op een tussenpaal: alleen die paal gaat weg, als de kabel daarna nog klopt (het stuk tussen de twee punten
+   * ernaast niet te lang, de bochten niet te scherp). Anders kan het niet. Wie in een stoeltje zat, stapt uit.
+   */
+  private erasePylon(pylon: Pylon): void {
+    const { house, key, i } = pylon, pairs = cablePairs(this.cableHouses()), to = house[key === 'via' ? 'link' : 'link2'];
+    // het maatje aan het eind van deze kabel, als de kabel al af is
+    const mate = to ? pairs.map(([p, q]) => (p === house ? q : q === house ? p : undefined)).find(o => o && o.x === house.x + to[0] && o.y === house.y + to[1]) : undefined;
+    const left = (house[key] ?? []).filter((_, k) => k !== i);
+    // de laatste paal van een kabel die af is: die blijft, want tussen twee huisjes hoort minstens één tussenpaal
+    if (mate && !left.length) {
+      this.alert(say.cableNeedPole(), 25);
+      return this.nope(pylon.x + 0.5, pylon.y + 0.5, 1.2);
+    }
+    const pts: P2[] = [cableSpot(house), ...left.map(([dx, dy]) => cableSpot({ x: house.x + dx, y: house.y + dy }, true)), ...(mate ? [cableSpot(mate)] : [])];
+    if (!cableValid(pts, !mate, this.cableBefore(house, mate, pairs), mate && this.cableBefore(mate, house, pairs))) {
+      // zonder deze paal wordt het stuk te lang of de bocht te scherp: de bouwer zegt het
+      this.alert(say.cableWhere(), 25);
+      return this.nope(pylon.x + 0.5, pylon.y + 0.5, 1.2);
+    }
+    house[key] = left.length ? left : undefined;
+    sfx('erase');
+    this.earn(refund(CABLE.pylon), pylon.x + 0.5, pylon.y + 0.5);
+    this.syncLifts();
+  }
+
+  /**
+   * Een huisje van de kabelbaan is weggehaald: zijn kabels gaan ook weg, met hun tussenpalen (daar krijg je de helft
+   * van terug, zoals van alles), en wie erin zat, stapt uit.
+   */
+  private cableGone(house: ShopObj): void {
+    const pylons = cableCut([...this.cableHouses(), house], house);
+    if (pylons) this.earn(refund(CABLE.pylon) * pylons, ...shopCenter(house));
+    this.syncLifts();
+  }
+
+  /**
+   * Zorgt dat er bij elk paar huisjes een kabelbaan hangt langs zijn tussenpalen, dat de palen van een stuk in
+   * aanbouw er staan en dat elk huisje weet waar zijn kabels heen gaan. Is er een huisje of een paal weg, dan gaat
+   * die kabel weg (of hangt hij opnieuw, zonder die paal). Verandert er niets, dan gebeurt er niets.
    */
   private syncLifts(): void {
-    const pairs = cablePairs(this.shops.filter(s => s.kind === 'cablecar'));
-    const key = pairs.map(([p, q]) => `${p.x},${p.y}>${q.x},${q.y}`).join(';');
+    const houses = this.cableHouses(), pairs = cablePairs(houses);
+    const routes = pairs.map(([p, q]) => cableRoute(p, q)), drafts = cableDrafts(houses);
+    const key = `${routes.map(r => r.join(' ')).join(';')}|${drafts.map(r => r.join(' ')).join(';')}|${houses.map(h => `${h.x},${h.y}`).join(';')}`;
     if (key === this.liftKey) return;
     this.liftKey = key;
+    this.pylons = [];
+    this.pylonTiles.clear();
+    for (const house of houses)
+      for (const list of ['via', 'via2'] as const)
+        (house[list] ?? []).forEach(([dx, dy], i) => {
+          const pylon: Pylon = { x: house.x + dx, y: house.y + dy, house, key: list, i };
+          this.pylons.push(pylon);
+          this.pylonTiles.set(tileIndex(pylon.x, pylon.y), pylon);
+        });
+    // dezelfde huisjes langs dezelfde punten: die kabel blijft hangen
+    const same = (lift: CableCar, i: number): boolean => lift.a === pairs[i][0] && lift.b === pairs[i][1] && lift.path.pts.join(' ') === routes[i].join(' ');
     const keep: CableCar[] = [];
     for (const lift of this.guests.lifts) {
-      if (pairs.some(([p, q]) => lift.a === p && lift.b === q)) keep.push(lift);
+      if (pairs.some((_, i) => same(lift, i))) keep.push(lift);
       else {
         lift.drop();
         this.view.scene.remove(lift.model.group);
         lift.model.group.traverse(o => (o as THREE.Mesh).geometry?.dispose());
       }
     }
-    for (const [p, q] of pairs) {
-      if (keep.some(l => l.a === p && l.b === q)) continue;
-      const len = cableLength(p, q), ux = Math.sign(q.x - p.x), uy = Math.sign(q.y - p.y), [ax, ay] = shopCenter(p);
-      // een paal staat niet midden in een gebouw: daar hangt de kabel gewoon wat verder door
-      const poles = cablePoles(len).filter(t => !this.shopAt(Math.floor(ax + ux * t), Math.floor(ay + uy * t)));
-      keep.push(new CableCar(p, q, this.view.makeCable(len, poles, cableChairs(len), ax, ay, ux, uy)));
-    }
+    pairs.forEach(([p, q], i) => {
+      if (keep.some(l => same(l, i))) return;
+      // er komen geen palen vanzelf onder de kabel: alleen de tussenpalen die de speler zelf neerzet staan er
+      // (zie placePylon). Zonder tussenpaal hangt de kabel vrij tussen de twee huisjes
+      const path = cablePath(routes[i]);
+      const model = this.view.makeCable(path, [], cableChairs(path.len));
+      keep.push(new CableCar(p, q, model, path));
+    });
     this.guests.lifts = keep;
+    if (this.cableDraft) {
+      this.view.scene.remove(this.cableDraft);
+      this.cableDraft.traverse(o => (o as THREE.Mesh).geometry?.dispose());
+    }
+    this.cableDraft = drafts.length ? this.view.makeCableDraft(drafts) : null;
+    // elk huisje: waar zijn kabels heen gaan. Daar staat geen hoekpaal, en daar wacht niemand op het perron
+    for (const house of houses) {
+      const dirs: P2[] = [];
+      routes.forEach((r, i) => {
+        const [from, to] = pairs[i][0] === house ? [r[0], r[1]] : [r[r.length - 1], r[r.length - 2]];
+        if (pairs[i].includes(house)) dirs.push([(to[0] - from[0]) / Math.hypot(to[0] - from[0], to[1] - from[1]), (to[1] - from[1]) / Math.hypot(to[0] - from[0], to[1] - from[1])]);
+      });
+      house.spots = dirs.length ? cableWait(dirs) : undefined;
+      this.view.cableHouse(house.mesh, dirs);
+    }
   }
 
   /** Rijdt de kabelbaan bij dit huisje, en mag je nu instappen? */
@@ -3696,12 +4675,24 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.earn(CABLE.price, cx, cy);
   }
 
-  /** Elk beeldje: de kabelbanen bijhouden, en de eerste keer dat er een opengaat zegt de gastvrouw het. */
+  /**
+   * Elk beeldje: de kabelbanen bijhouden. De eerste keer dat de tussenpaal naast het huisje in de rij staat, zegt de
+   * bouwer waar hij voor is; en de eerste keer dat er een kabelbaan opengaat, zegt de gastvrouw het.
+   */
   private updateLifts(dt: number): void {
     this.liftCheck -= dt;
     if (this.liftCheck <= 0) {
       this.liftCheck = 1;
       this.syncLifts();
+      // de knop van de tussenpaal komt en gaat met het eerste huisje (ook na het weghalen met de gum)
+      if (this.pylonOffered !== this.pylonTool()) this.refreshTools(true);
+    }
+    if (this.pylonOffered && !this.told.has('cable.pole')) {
+      this.told.add('cable.pole');
+      this.lines.push(say.cablePole());
+      // en er staat een sterretje op de knop tot je hem gekozen hebt (na het eerste huisje staat hij meestal al aan)
+      if (this.mode() !== 'pylon') this.fresh.add(PYLON);
+      this.refreshTools(true);
     }
     if (this.told.has('cable.first')) return;
     const open = this.guests.lifts.find(l => l.boarding);
@@ -3711,18 +4702,144 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.lines.push(this.lineAbout(say.cableFirst(), { gx: cx, gy: cy }));
   }
 
+  // ------------------------------------------------------------ het spoor en de treintjes
   /**
-   * De bak van glas met dolfijnen of orka's die tegen dit blok aan ligt, en aan welke kant (0 = zuid, 1 = oost,
-   * 2 = noord, 3 = west). Daar kijkt de tribune naartoe.
+   * Wat er op tegel (x, y) komt te liggen als je er deze grond op legt: [het nummer in TERRAINS, het soort pad onder
+   * een overweg (anders -1)]. Rails op een pad, of een pad op rails, wordt een overweg. Null: dat kan hier niet. Rails
+   * mogen niet in een verblijf, in het water, op een brug of waar iets staat (ook niet langs een bankje op de rand).
    */
-  private showPool(x: number, y: number, w: number, h: number): { side: number; region: Region } | null {
-    // dolfijnen en orka's wonen in een bak van glas; zeehonden achter een gewoon hek. Glas gaat voor
-    return glassSides(this.grid, x, y, w, h).find(g => this.showDolphins(g.region.id).length)
-      ?? glassSides(this.grid, x, y, w, h, SHOW_FENCES).find(g => this.showDolphins(g.region.id).some(a => a.species === 'seal')) ?? null;
+  private groundFor(x: number, y: number, terrain: Terrain): [number, number] | null {
+    const kind = TERRAINS.indexOf(terrain);
+    if (!this.grid.inBounds(x, y)) return [kind, -1];
+    const i = tileIndex(x, y), now = this.grid.terrain[i];
+    if (terrain === 'seatunnel') {
+      // de glazen tunnel ligt alleen in een bak van glas (onder het water), niet waar een voerbak, koraal of speelgoed staat
+      const pen = this.grid.enclosureAt(x, y);
+      return pen && this.grid.penKind(pen) === 5 && !this.taken(x, y) ? [kind, -1] : null;
+    }
+    if (terrain === 'rails') {
+      if (isRail(now)) return [now, this.crossLook.get(i) ?? -1];
+      if (this.grid.enclosureAt(x, y) || this.taken(x, y) || now === WATER || TERRAINS[now] === 'bridge' || this.edgeInWay(x, y, isPath(now))) return null;
+      return isPath(now) ? [CROSSING, now] : [RAILS, -1];
+    }
+    if (isRail(now) && PATH_KINDS.includes(terrain) && terrain !== 'bridge') return now === RAILS && this.edgeInWay(x, y, true) ? null : [CROSSING, kind];
+    return [kind, -1];
   }
 
-  /** De dolfijnen en orka's in dit verblijf. */
-  private showDolphins(regionId: number): Animal[] {
+  /**
+   * Staat er op een rand van deze tegel iets wat het spoor in de weg staat? Een bankje of bak altijd; een paal, bord
+   * of heg als aan de andere kant van die rand ook spoor ligt, of als hier een overweg komt (`crossing`).
+   */
+  private edgeInWay(x: number, y: number, crossing: boolean): boolean {
+    const edges: [Edge, number, number][] = [[{ o: 'h', x, y }, x, y - 1], [{ o: 'h', x, y: y + 1 }, x, y + 1], [{ o: 'v', x, y }, x - 1, y], [{ o: 'v', x: x + 1, y }, x + 1, y]];
+    return edges.some(([e, nx, ny]) => !!this.edgeItemAt(e) || (!!this.edgeDecorAt(e) && (crossing || (this.grid.inBounds(nx, ny) && isRail(this.grid.terrain[tileIndex(nx, ny)])))));
+  }
+
+  /**
+   * Legt grond neer op tegel (x, y) (zie groundFor): het nummer in TERRAINS, en bij een overweg het soort pad eronder.
+   * Geeft terug of er iets veranderd is; dan gaan het beeld, de gebouwen, de natuur en het spoor mee.
+   */
+  private layGround(x: number, y: number, kind: number, look = -1): boolean {
+    if (!this.grid.inBounds(x, y)) return false;
+    const i = tileIndex(x, y), was = this.grid.terrain[i], under = kind === CROSSING ? look : -1;
+    if (was === kind && (this.crossLook.get(i) ?? -1) === under) return false;
+    this.grid.setTerrain(x, y, kind);
+    if (under >= 0) this.crossLook.set(i, under);
+    else this.crossLook.delete(i);
+    this.view.paintTerrain(this.grid);
+    this.faceEdgeItems();
+    this.sweepProps();
+    // een tunnel erbij of weg, of een pad tegen een tunnel aan: het glas bij de ingang en het water in de bak gaan mee
+    if (kind === TUBE || was === TUBE || this.besideTube(x, y)) this.syncWear();
+    if (!isRail(was) && !isRail(kind)) return true;
+    this.syncRails(true);
+    // de eerste overweg: de bouwer vertelt wat de spoorbomen doen
+    if (kind === CROSSING && was !== CROSSING && !this.told.has('crossing')) {
+      this.told.add('crossing');
+      this.lines.push(say.trainCrossing());
+    }
+    return true;
+  }
+
+  /** Ligt er naast deze tegel een stuk glazen tunnel? */
+  private besideTube(x: number, y: number): boolean {
+    return [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => this.grid.inBounds(x + dx, y + dy) && this.grid.terrain[tileIndex(x + dx, y + dy)] === TUBE);
+  }
+
+  /**
+   * Zoekt de routes van de treintjes opnieuw uit als het spoor, een hek erover of een halte veranderd is; anders
+   * gebeurt er niets. Elk spoor met een halte ernaast krijgt een trein (zie planRails); een halte waar geen trein
+   * komt, krijgt een bordje. `now`: meteen kijken, er is net iets gebouwd. Anders kijkt updateRails om de halve tel.
+   */
+  private syncRails(now = false): void {
+    if (!now && this.railsIn > 0) return;
+    this.railsIn = TRAIN.check;
+    // een hek dwars over het spoor, of tussen een overweg en het pad, laat het anders aansluiten: het beeld kijkt mee
+    this.view.paintRails(this.grid);
+    const links = railLinks(this.grid), stations = this.shops.filter(s => s.kind === 'station');
+    const crossings: number[] = [];
+    let key = stations.map(s => `${s.x},${s.y}`).join(';') + '|';
+    for (let i = 0; i < links.length; i++) {
+      if (!links[i]) continue;
+      key += `${i}.${links[i]},`;
+      if (this.grid.terrain[i] === CROSSING) crossings.push(i);
+    }
+    if (key === this.railsKey) return;
+    this.railsKey = key;
+    this.crossings = crossings;
+    for (const tile of this.crossShut) if (!crossings.includes(tile)) this.crossShut.delete(tile);
+    const plan = planRails(this.grid, links, stations.map(s => ({ x: s.x, y: s.y, w: shopTiles(s)[0], h: shopTiles(s)[1] })));
+    this.guests.layRails(plan.routes, stations, n => this.view.makeTrain(n));
+    stations.forEach((s, k) => {
+      s.noRails = plan.served[k] < 0;
+    });
+    // de eerste trein die rijdt: tjoeke tjoek!
+    if (plan.routes.length && !this.told.has('train.go')) {
+      this.told.add('train.go');
+      this.lines.push(say.trainGo());
+    }
+  }
+
+  /** Elk beeldje: de routes bijhouden, de spoorbomen, de bel bij een overweg die dichtgaat, en de fluit en het geratel van de treinen. */
+  private updateRails(dt: number): void {
+    this.railsIn -= dt;
+    this.syncRails();
+    const shut = this.guests.shut;
+    this.view.stepCrossings(shut, dt);
+    for (const tile of this.crossings) {
+      if (!!shut[tile] === this.crossShut.has(tile)) continue;
+      if (shut[tile]) this.crossShut.add(tile);
+      else this.crossShut.delete(tile);
+    }
+    // ting-ting: zolang er een overweg dicht is, rinkelt daar de bel (om de zoveel tellen, niet elk beeldje)
+    this.bellIn -= dt;
+    if (this.bellIn <= 0 && this.crossShut.size) {
+      this.bellIn = TRAIN.bell;
+      for (const tile of this.crossShut) sfx('road.bell', { volume: 0.22, rate: 0.85, every: TRAIN.bell / 2, at: [tileXY(tile)[0] + 0.5, tileXY(tile)[1] + 0.5] });
+    }
+    for (const train of this.guests.trains) {
+      if (train.arrived) sfx('train.toot', { volume: 0.3, every: 4, at: [train.headX, train.headY] });
+      if (train.departed) sfx('road.car', { volume: 0.18, rate: 0.7, every: 6, at: [train.gx, train.gy] });
+    }
+  }
+
+  /** Komt er op deze tegel een trein aan, of staat er een? Dan steekt niemand het spoor over. */
+  railShut(tile: number): boolean {
+    return this.guests.shut[tile] === 1;
+  }
+
+  /**
+   * Het verblijf met dieren die een show kunnen geven (zie SHOW_STARS) dat tegen dit blok aan ligt, en aan welke
+   * kant (0 = zuid, 1 = oost, 2 = noord, 3 = west). Daar kijkt de tribune naartoe.
+   */
+  private showPool(x: number, y: number, w: number, h: number): { side: number; region: Region } | null {
+    // dolfijnen en orka's wonen in een bak van glas; de andere sterren achter een gewoon hek. Glas gaat voor
+    return glassSides(this.grid, x, y, w, h).find(g => this.showAnimals(g.region.id).length)
+      ?? glassSides(this.grid, x, y, w, h, SHOW_FENCES).find(g => this.showAnimals(g.region.id).some(a => !AQUATIC.includes(a.species))) ?? null;
+  }
+
+  /** De dieren in dit verblijf die een show kunnen geven. */
+  private showAnimals(regionId: number): Animal[] {
     return this.animalsIn(regionId).filter(a => SHOW_STARS.includes(a.species) && !a.escaped);
   }
 
@@ -3786,32 +4903,51 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (!this.shopFits(x, y, kind, turn)) {
       // de tribune past wel, maar staat niet bij de dolfijnen: de bouwer zegt waar hij moet
       if (kind === 'show' && this.shopFits(x, y, 'tower', turn)) this.alert(say.showWhere(), 25);
-      // het huisje van de kabelbaan past wel, maar staat niet in een rechte lijn met het eerste (of te dichtbij of te ver)
-      if (kind === 'cablecar' && this.shopFits(x, y, 'tower', turn)) this.alert(say.cableWhere(), 25);
+      // het station van de safaritrein past wel, maar staat niet tegen een verblijf aan
+      if (kind === 'safari' && this.shopFits(x, y, 'tower', turn)) this.alert(say.safariWhere(), 25);
+      // het huisje van de kabelbaan past wel, maar staat te dichtbij of te ver van het stuk waar het bij hoort (of de bocht is te scherp)
+      // (of er staat nog geen tussenpaal: die moet er eerst komen, en de knop staat alvast klaar)
+      if (kind === 'cablecar' && this.shopFits(x, y, 'tower', turn)) {
+        if (this.poleFirst()) {
+          // (de bouwer zegt het meteen, ook als er net iets anders gezegd is: anders snap je niet waarom het niet past)
+          if (this.clock - (this.said.get('say.cable.needpole') ?? -999) > 10) this.sayNow(say.cableNeedPole());
+          this.option.ride = PYLON;
+          this.refreshTools(true);
+        } else this.alert(say.cableWhere(), 25);
+      }
       return this.nope(cx, cy);
     }
     if (!this.pay(SHOP_PRICE[kind], cx, cy)) return;
-    const partner = kind === 'cablecar' ? this.cableOpen({ x, y }) : null;
-    const slot = partner ? cableSlot(partner, this.shops.filter(s => s.kind === 'cablecar')) : 'link';
+    const open = kind === 'cablecar' ? this.cableOpen({ x, y }) : null;
     // zelf gedraaid met de draaiknop? Dan blijft het zo staan; anders kijkt het vanzelf naar het pad
     // (een marktkraam houdt de stand waarin je hem neerzet, en draait uit zichzelf hooguit een halve slag)
     const made = this.quarter ? this.addShop(x, y, kind, undefined, undefined, undefined, turn, true)
       : this.addShop(x, y, kind, undefined, undefined, undefined, SHOP_DEEP[kind] ? turn : undefined);
     if (kind === 'cablecar') {
-      // het tweede huisje: de twee horen nu bij elkaar en de kabel komt ertussen. Het eerste: de bouwer legt uit
-      if (partner) {
-        made.link = [partner.x - x, partner.y - y];
-        partner[slot] = [x - partner.x, y - partner.y];
-        this.syncLifts();
-      } else if (this.shops.filter(s => s.kind === 'cablecar').length === 1) this.sayNow(say.cableOne());
+      // het tweede huisje: de twee horen nu bij elkaar en de kabel komt ertussen, langs de tussenpalen die er al
+      // stonden (die blijven bewaard bij het huisje dat wachtte). Het eerste: de bouwer legt uit
+      if (open) {
+        made.link = [open.from.x - x, open.from.y - y];
+        open.from[open.slot] = [x - open.from.x, y - open.from.y];
+      } else if (this.cableHouses().length === 1) this.sayNow(say.cableOne());
+      this.syncLifts();
     }
     this.sweepProps();
     sfx('place');
     this.floatAt(icon('sparkle'), cx, cy, 0.8);
-    // één halte: de trein wacht nog; bij de tweede gaat hij rijden
+    // een huisje dat op zijn maatje wacht: nu komt er eerst een tussenpaal, dus die knop staat meteen aan
+    if (kind === 'cablecar' && !open) {
+      this.option.ride = PYLON;
+      this.fresh.delete(PYLON);
+      return this.refreshTools(true);
+    }
+    // een halte zonder spoor: de bouwer legt één keer uit dat het treintje rails nodig heeft
     if (kind === 'station') {
-      const n = this.shops.filter(sh => sh.kind === 'station').length;
-      if (n <= 2) this.sayNow(n === 1 ? say.trainOne() : say.trainGo());
+      this.syncRails(true);
+      if (made.noRails && !this.told.has('rails')) {
+        this.told.add('rails');
+        this.sayNow(say.trainOne());
+      }
     }
     this.backToHand();
   }
@@ -3870,7 +5006,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (this.has('safe') && (prey || hunter)) {
       for (const p of prey ? others.filter(o => scares(species, o.species)) : [a]) this.fright(p);
       this.sayNow(say.scared(t, prey ? prey.species : species, prey ? species : hunter!.species));
-    } else if ((SPACE[species] ?? 0) > region.tiles.length) {
+    } else if (SPACE[species] && spaceNeed([...others, a]) > region.tiles.length) {
       this.floatAt(icon('grow'), a.gx, a.gy, a.top + 0.8);
       this.sayNow(wishLine(t, 'space', species, null, false));
     }
@@ -3935,7 +5071,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const species = a.species;
     this.removeAnimal(a);
     if (pen) pen.closedUntil = this.clock + PEN_CLOSED_SECONDS;
-    this.lines = [];
+    this.lines.clear();
     sfx('sad');
     this.sayNow(say.taken(t, species));
     // wie het niet meer bijhoudt, krijgt de tip om hulp aan te nemen
@@ -3946,6 +5082,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    * Een blije jongen en een blij meisje van dezelfde soort krijgen na een poosje een jong.
    * Zijn er al twee jongen, dan is de oudste groot genoeg en verhuist naar een andere dierentuin.
    */
+  /** Hoe lang een blij paar van deze soort moet wachten op een jong, en hoe lang het daarna rustig blijft. */
+  birthPace(sp: string): [number, number] {
+    const level = this.levelDef();
+    const asks = !!level?.goals.some(g => goalProgress(g, this.stats) < g.n && (g.type === 'born' || (g.type === 'young' && g.species === sp)));
+    return asks ? BIRTH_FOR_GOAL : [BIRTH_SECONDS, BIRTH_REST];
+  }
+
   private checkBirths(): void {
     for (const pen of this.pens) {
       if (pen.closedUntil) continue;
@@ -3959,8 +5102,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
           continue;
         }
         pen.love[sp] = (pen.love[sp] ?? 0) + 0.4;
-        if (pen.love[sp] < BIRTH_SECONDS) continue;
-        pen.love[sp] = -40; // even rust voor het volgende jong
+        const [need, rest] = this.birthPace(sp);
+        if (pen.love[sp] < need) continue;
+        pen.love[sp] = -rest; // even rust voor het volgende jong
         const young = same.filter(a => a.young);
         if (young.length >= 2) {
           // een jong met een zeldzame kleur blijft het langst
@@ -4019,11 +5163,24 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private letEscape(forGoal: boolean, only?: Animal, how?: EscapeWay): void {
     // een zeedier springt nooit uit zijn bak
     const options = (only ? [only] : this.animals).filter(a => !a.sick && !a.escaped && !a.led && ESCAPE_WAY[a.species] && this.grid.enclosureAt(...tileXY(a.tile)));
-    const a = pickEscaper(options.map(item => ({ item, chance: escapeChance(item.species, !!item.needsFence, item.happy) })), forGoal);
+    const a = pickEscaper(options.map(item => ({ item, chance: escapeChance(item.species, !!item.needsFence, item.happy, item.fenceBroken) })), forGoal);
     if (!a) return;
     const region = this.grid.enclosureAt(...tileXY(a.tile))!;
-    const way = how ?? escapeWay(a.species, !!a.needsFence) ?? 'slip';
+    // is er een hek kapot, dan loopt het dier gewoon door dat gat naar buiten
+    const hole = (e: Edge): boolean => this.wear.get(edgeKey(e)) === WEAR.broken;
     const inside = new Set(region.tiles);
+    // wie duwt, duwt het hek altijd echt kapot: dus alleen tegen een hek dat kapot kan (hout, net, glas, het witte
+    // hekje). Zit het dier alleen achter steen, poorten of ruiten, dan wringt het zich ergens door in plaats van te duwen
+    const breakable = region.tiles.some(i => {
+      const [x, y] = tileXY(i);
+      return [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => {
+        const nx = x + dx, ny = y + dy;
+        if (!this.grid.inBounds(nx, ny) || inside.has(tileIndex(nx, ny)) || this.grid.enclosureAt(nx, ny) || this.taken(nx, ny)) return false;
+        return pushable(this.grid.getEdge(dx ? { o: 'v', x: x + Math.max(0, dx), y } : { o: 'h', x, y: y + Math.max(0, dy) }));
+      });
+    });
+    const wanted = how ?? escapeWay(a.species, !!a.needsFence) ?? 'slip';
+    const way: EscapeWay = a.fenceBroken && !how ? 'slip' : wanted === 'push' && !breakable ? 'slip' : wanted;
     let best: { x: number; y: number; d: number; e: Edge; score: number } | null = null;
     for (const i of region.tiles) {
       const [x, y] = tileXY(i);
@@ -4032,9 +5189,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         if (!this.grid.inBounds(nx, ny) || inside.has(tileIndex(nx, ny)) || this.grid.enclosureAt(nx, ny) || this.taken(nx, ny)) continue;
         const e: Edge = dx ? { o: 'v', x: x + Math.max(0, dx), y } : { o: 'h', x, y: y + Math.max(0, dy) };
         const kind = this.grid.getEdge(e);
-        // het hek dicht bij het dier; wie duwt, kiest liefst hout (dat valt om), wie glipt liefst een poort
-        const likes = (way === 'push' && kind === 1) || (way === 'slip' && (kind === 2 || kind === 8));
-        const score = Math.hypot(x + 0.5 - a.gx, y + 0.5 - a.gy) + Math.random() * 0.8 - (likes ? 1.5 : 0);
+        if (way === 'push' && !pushable(kind)) continue;
+        // het hek dicht bij het dier; wie glipt, kiest liefst een poort
+        const likes = (way === 'push' && pushable(kind)) || (way === 'slip' && (kind === 2 || kind === 8));
+        const score = Math.hypot(x + 0.5 - a.gx, y + 0.5 - a.gy) + Math.random() * 0.8 - (likes ? 1.5 : 0) - (hole(e) ? 40 : 0);
         if (!best || score < best.score) best = { x: nx, y: ny, d: dx + dy, e, score };
       }
     }
@@ -4043,7 +5201,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     a.homeTile = a.tile;
     a.fledFence = a.needsFence;
     const hit = a.escape(best.x + 0.5, best.y + 0.5, way, mid);
-    if (way === 'push' && this.grid.getEdge(e) === 1) this.pushes.push({ a, e, out: best.d > 0 ? 1 : -1, at: this.clock + hit });
+    if (way === 'push' && pushable(this.grid.getEdge(e))) this.pushes.push({ a, e, out: best.d > 0 ? 1 : -1, at: this.clock + hit });
     sfx('alarm');
     animalSound(a.species, a.young, 1, [a.gx, a.gy]);
     this.floatAt(icon('catch'), a.gx, a.gy, a.top + 0.25);
@@ -4053,14 +5211,20 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     }
   }
 
-  /** Het sterke dier duwt tegen het hek: dat stuk valt om en is kapot, tot de klusser of jij het weer maakt. */
+  /**
+   * Het sterke dier duwt tegen het hek: dat stuk is kapot, tot de klusser of jij het weer maakt. Een houten hek valt om
+   * (de planken kantelen naar buiten); een net scheurt en glas breekt, daar spatten alleen de stukjes weg.
+   */
   private knockDown(e: Edge, out: 1 | -1): void {
-    this.wear.set(edgeKey(e), 3);
+    const kind = this.grid.getEdge(e), mend = MEND[kind] ?? 'wood';
+    this.wear.set(edgeKey(e), WEAR.broken);
     this.syncWear();
-    this.view.topple(e, out);
-    sfx('fence', { volume: 1.2, rate: 0.7 });
     const [x, y] = e.o === 'h' ? [e.x + 0.5, e.y] : [e.x, e.y + 0.5];
-    this.view.burst(x, y, 0.15, 0xc9b28a, 8);
+    if (mend === 'wood') {
+      this.view.topple(e, out, kind === 7);
+      this.view.burst(x, y, 0.15, 0xc9b28a, 8);
+    } else this.view.burst(x, y, 0.5, mend === 'net' ? 0x3f7f6b : 0xd9f2ff, 10);
+    sfx(mend === 'net' ? 'net' : mend === 'glass' ? 'stone' : 'fence', { volume: 1.2, rate: 0.7 });
     this.floatAt(icon('hammer'), x, y, 0.7);
   }
 
@@ -4142,19 +5306,23 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     }
     if (this.has('escape')) {
       // vraagt het level erom, of staat er een dier achter het verkeerde hek, dan hoef je er niet lang op te wachten
+      // een kapot hek of een dier dat niet blij is (bijvoorbeeld in een te klein verblijf) maakt het ook eerder
       const goal = this.goalOpen('caught');
-      const wrong = this.animals.some(a => a.needsFence && !a.escaped && ESCAPE_WAY[a.species]);
-      if (goal) this.escapeIn = Math.min(this.escapeIn, ESCAPE_FOR_GOAL[1]);
-      else if (wrong) this.escapeIn = Math.min(this.escapeIn, ESCAPE_WRONG[1]);
+      const can = this.animals.filter(a => !a.escaped && !a.sick && ESCAPE_WAY[a.species]);
+      const broken = can.some(a => a.fenceBroken);
+      const wrong = can.some(a => a.needsFence);
+      const sad = can.some(a => !a.happy);
+      const pace = goal ? ESCAPE_FOR_GOAL : broken ? ESCAPE_BROKEN : wrong ? ESCAPE_WRONG : sad ? ESCAPE_SAD : ESCAPE_EVERY;
+      this.escapeIn = Math.min(this.escapeIn, pace[1]);
       this.escapeIn -= dt;
       if (this.escapeIn <= 0) {
-        this.escapeIn = between(goal ? ESCAPE_FOR_GOAL : wrong ? ESCAPE_WRONG : ESCAPE_EVERY);
+        this.escapeIn = between(pace);
         if (!this.animals.some(a => a.escaped)) this.letEscape(goal);
       }
     }
     // een sterk dier dat het hek omduwt: het hek valt pas om als het dier ertegenaan duwt
     if (this.pushes.length) {
-      for (const p of this.pushes) if (this.clock >= p.at && p.a.escaped && p.a.bolting && this.grid.getEdge(p.e) === 1) this.knockDown(p.e, p.out);
+      for (const p of this.pushes) if (this.clock >= p.at && p.a.escaped && p.a.bolting && pushable(this.grid.getEdge(p.e))) this.knockDown(p.e, p.out);
       this.pushes = this.pushes.filter(p => this.clock < p.at);
     }
     // het oor van de speler: het midden van het beeld. Ingezoomd hoor je alleen wat daar vlakbij is, maar wel goed;
@@ -4185,9 +5353,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (this.has('wear')) {
       this.wearIn -= dt;
       if (this.wearIn <= 0) {
-        this.wearIn = 50 + Math.random() * 40;
+        this.wearIn = wearGap();
         this.wearFence();
       }
+    }
+    // uit een gebarsten bak druppelt water, tot het glas gelijmd is
+    if (this.leaks.length && (this.leakIn -= dt) <= 0) {
+      this.leakIn = WEAR.leak;
+      for (const [gx, gy] of this.leaks) this.view.splash(gx, gy);
     }
     this.shuffleIn -= dt;
     if (this.shuffleIn <= 0) {
@@ -4213,7 +5386,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // bij het voer staat klein het plaatje van de knop Voerbak: daar zet je het neer
       case 'food': return icon(info.food) + `<i class="from">${icon('trough_empty')}</i>`;
       case 'bed': return icon(info.bed);
-      case 'fun': return toyIcon(TOY_OF[a.species] ?? 'ball');
+      // het liefste ding uit zijn lijstje dat er nog niet staat; moeten er meer bij, dan staat erbij hoeveel
+      case 'fun': return toyIcon(a.funAsk ?? TOY_LIKES[a.species][0] ?? 'ball') + (a.funShort > 1 ? `<i class="count">+${a.funShort}</i>` : '');
       case 'climate': return toyIcon(CLIMATE[a.species] ?? 'lamp');
       // te weinig bomen, planten of stenen: erbij staat hoeveel er nog bij moeten; te veel: hoeveel eraf
       case 'wild': {
@@ -4225,8 +5399,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // bij een groepsdier staat erbij hoeveel er nog bij moeten
       case 'friend': return speciesIcon(a.species) + (a.lonely > 1 ? `<i class="count">+${a.lonely}</i>` : icon('plus', 'badge'));
       // een zeedier in vies water: een vieze druppel; anders de poep
-      // een stoffig dier: het dier met de slang erbij
-      case 'clean': return this.murkyFor(a) ? icon('murky') : this.dustOnly(a) ? speciesIcon(a.species) + icon('hose', 'badge') : icon('poop');
+      // een vies dier: zijn kop vol moddervlekken, met stanklijntjes en vliegjes; klein erbij de slang, want daar was je het mee
+      case 'clean': return this.murkyFor(a) ? icon('murky') : this.justDusty(a) ? stacked(speciesIcon(a.species), 'dirt') + `<i class="from">${icon('hose')}</i>` : icon('poop');
       // bang: de kop van het roofdier, met een uitroepteken
       case 'safe': return speciesIcon(a.scaredOf ?? 'lion') + icon('scared', 'badge');
     }
@@ -4237,7 +5411,12 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    * ongelukkig, maar het wordt er nooit voor opgehaald.
    */
   private dustOnly(a: Animal): boolean {
-    return a.unmet === 'clean' && dusty(a.dust) && !this.murkyFor(a) && this.poopsIn(this.grid.regionOf[a.tile]) <= MAX_POOPS_CLEAN;
+    return a.unmet === 'clean' && this.justDusty(a);
+  }
+
+  /** Het hok is schoon, maar het dier zelf is vies. */
+  private justDusty(a: Animal): boolean {
+    return dusty(a.dust) && !this.murkyFor(a) && this.poopsIn(this.grid.regionOf[a.tile]) <= MAX_POOPS_CLEAN;
   }
 
   /** Zwemt dit zeedier in vies water? */
@@ -4259,6 +5438,28 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const inside = tr.food && tr.amount ? (tr.amount > 4 ? `${icon(tr.food)}<b>${tr.amount}</b>` : icon(tr.food).repeat(tr.amount)) : icon(TROUGH_ICON[tr.kind]);
     const wanted = this.animalsIn(this.grid.regionOf[tileIndex(tr.x, tr.y)]).map(a => SPECIES[a.species].food);
     this.hud.showMenu(s.x, s.y, t('tool.trough'), this.foodOptions(wanted), id => this.feed(tr, id as FoodId), inside);
+  }
+
+  /**
+   * Speelgoed in het menu van het dier: een vakje voor elk ding dat het in dit verblijf wil. Wat er al staat uit zijn
+   * lijstje is groen; daarna, rood, de liefste dingen die er nog niet staan. Zo zie je precies wat er nog bij moet.
+   */
+  private funChips(a: Animal): string {
+    const got = a.funGot.slice(0, a.funNeed);
+    const missing = TOY_LIKES[a.species].filter(kind => TOY_FROM[kind] <= this.level && !a.funGot.includes(kind)).slice(0, a.funShort);
+    return [...got.map(kind => `<span class="wish ok">${toyIcon(kind)}${meter(1)}</span>`), ...missing.map(kind => `<span class="wish no">${toyIcon(kind)}${meter(0.12)}</span>`)].join('');
+  }
+
+  /**
+   * Onder de wensen: het hele lijstje met speelgoed dat deze soort leuk vindt (wat je al hebt vrijgespeeld), met een
+   * hartje bij het lievelingsding en een vinkje bij wat er al in het verblijf staat. Zo weet je welk dier wat wil.
+   */
+  private likesRow(a: Animal): string {
+    if (!this.has('fun')) return '';
+    const liked = TOY_LIKES[a.species].filter(kind => TOY_FROM[kind] <= this.level);
+    if (!liked.length) return '';
+    return `<span class="likes" title="${t('animal.likes')}">${icon('heart', 'lead')}` +
+      liked.map(kind => `<span class="like${a.funGot.includes(kind) ? ' got' : ''}">${icon(kind as IconId)}${a.funGot.includes(kind) ? icon('check', 'tick') : ''}</span>`).join('') + '</span>';
   }
 
   /**
@@ -4291,7 +5492,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const region = this.grid.regionOf[a.tile];
       const poops = this.poops.filter(p => this.grid.regionOf[tileIndex(Math.floor(p.gx), Math.floor(p.gy))] === region).length;
       const water = AQUATIC.includes(a.species) ? 1 - this.murkIn(region) : 1;
-      return Math.max(0.08, Math.min(water, 1 - poops / (MAX_POOPS_CLEAN + 2)));
+      // de vacht: het balkje zakt naarmate het dier stoffiger wordt, zodat je het ziet aankomen
+      const fur = 1 - Math.max(0, (a.dust - DUST.shows) / (1 - DUST.shows));
+      return Math.max(0.08, Math.min(water, fur, 1 - poops / (MAX_POOPS_CLEAN + 2)));
     }
     return ok ? 1 : 0.12;
   }
@@ -4306,7 +5509,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       '<span class="live"><canvas class="portrait3d" width="144" height="144"></canvas><b class="doing"></b></span>' +
       icon(sexOf(a) === 'male' ? 'boy' : 'girl') +
       (a.rare ? icon('rare') : '') + (a.nature !== 'plain' ? `<span class="wish ok" title="${t(`nature.${a.nature}`)}">${icon(`nature_${a.nature}` as IconId)}</span>` : '') +
-      '<span class="needs">' + WISH_ORDER.filter(k => (k !== 'health' || a.sick) && (k !== 'safe' || !wishes.safe) && (k !== 'fun' || (this.has('fun') && !!TOY_OF[a.species])) && (k !== 'space' || !!SPACE[a.species]) && (k !== 'climate' || (this.has('climate') && !!CLIMATE[a.species])) && (k !== 'wild' || (this.has('wild') && !!wildWant(a.species)))).map(k =>
+      // de wensen staan in de volgorde van dit dier: wat het vandaag het belangrijkst vindt, staat vooraan
+      '<span class="needs">' + a.wishes.filter(k => (k !== 'health' || a.sick) && (k !== 'safe' || !wishes.safe) && (k !== 'fun' || (this.has('fun') && a.funNeed > 0)) && (k !== 'space' || !!SPACE[a.species]) && (k !== 'climate' || (this.has('climate') && !!CLIMATE[a.species])) && (k !== 'wild' || (this.has('wild') && !!wildWant(a.species)))).map(k =>
         // bij de grond staat elk stukje van de mix apart: zo zie je wat er nog bij moet
         k === 'terrain'
           ? [SPECIES[a.species].terrain, ...(ALSO[a.species] ?? [])].map((kind, i) => {
@@ -4314,7 +5518,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
             return `<span class="wish ${ok ? 'ok' : 'no'}">${icon(kind)}${meter(ok ? 1 : 0.12)}</span>`;
           }).join('')
           : k === 'wild' ? this.wildChips(a)
-          : `<span class="wish ${wishes[k] ? 'ok' : 'no'}">${this.wishIcon(a, k)}${meter(this.wishLevel(a, k, wishes[k]))}</span>`).join('') + '</span>';
+          : k === 'fun' ? this.funChips(a)
+          : `<span class="wish ${wishes[k] ? 'ok' : 'no'}">${this.wishIcon(a, k)}${meter(this.wishLevel(a, k, wishes[k]))}</span>`).join('') + '</span>' +
+      this.likesRow(a);
     const opt = (id: string, ic: IconId, key: string): ToolOption => ({ id, icon: icon(ic), label: t(key) });
     const items = [opt('pet', 'pet', 'animal.pet'), opt('fact', 'fact', 'animal.fact'), opt('rename', 'nametag', 'animal.rename'), opt('sedate', 'sleep', 'animal.sedate'), opt('move', 'move', 'animal.move'), opt('away', 'empty', 'animal.away')];
     if (a.sick) items.unshift(opt('vet', 'vet', 'animal.vet'));
@@ -4437,7 +5643,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       `<span class="wish ${guest.fun >= 0.3 ? 'ok' : 'no'}">${icon(guest.fun >= 0.55 ? 'smile_good' : guest.fun >= 0.3 ? 'smile_ok' : 'smile_bad')}${meter(guest.fun)}</span>` +
       (guest.fav ? `<span class="wish ${guest.favSeen ? 'ok' : 'no'}">${speciesIcon(guest.fav)}${icon('heart', 'badge')}</span>` : '') +
       need(guest.hunger, 'foodstall') + need(guest.thirst, 'drinkstall') + need(guest.bladder, 'toilet') + need(guest.tired, 'bench') +
-      want(guest.treat, 'icecream') + want(guest.balloon, 'balloon') + want(guest.gift, 'souvenir') + want(guest.playful, 'slide') + want(guest.hat, 'hats') +
+      want(guest.treat, 'icecream') + want(guest.sweet, 'candy') + want(guest.balloon, 'balloon') + want(guest.gift, 'souvenir') + want(guest.playful, 'slide') + want(guest.hat, 'hats') +
       want(guest.curious, 'fountain') + want(guest.rideWish, 'carousel') + (guest.child && !guest.painted ? want(guest.paintWish, 'facepaint') : '') +
       '</span>' + facts;
     this.hud.showMenu(s.x, s.y, card.name || t('guest.title'), [{ id: 'wave', icon: icon('hand'), label: t('guest.wave') }], () => this.waveTo(guest), header, 'guest');
@@ -4499,6 +5705,18 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   /** Onder de muis: het voorbeeld van wat je gaat plaatsen en de cursor die bij de handeling hoort. */
+  /**
+   * Met speelgoed of natuur in de hand boven een verblijf: boven elk dier daar hangt een smiley die laat zien wat het
+   * ervan zou vinden. Ergens anders, of met iets anders in de hand: geen smileys.
+   */
+  private hoverFaces(gx: number, gy: number): void {
+    const mode = this.moving ? '' : this.mode();
+    const region = mode === 'toy' || mode === 'care' || mode === 'prop' ? this.grid.enclosureAt(Math.floor(gx), Math.floor(gy)) : null;
+    if (!region) return this.showFaces(null);
+    const toy = this.toyChoice(), prop = mode === 'prop' ? this.propKind() : null;
+    this.showFaces(this.animalsIn(region.id).map(a => ({ a, verdict: prop ? this.propVerdict(a, prop) : this.toyVerdict(a, toy) })).filter(f => !f.a.escaped));
+  }
+
   private hover(cx: number, cy: number, dragging: boolean): void {
     this.view.hideGhost();
     this.lastHover = [cx, cy];
@@ -4508,7 +5726,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.hoverPen = null;
     this.hoverAt = null;
     const g = this.view.groundPoint(cx, cy);
-    if (!g) return;
+    if (!g) return this.showFaces(null);
+    this.hoverFaces(g.gx, g.gy);
     const x = Math.floor(g.gx), y = Math.floor(g.gy);
     const inside = this.grid.inBounds(x, y);
     const free = inside && !this.taken(x, y);
@@ -4523,7 +5742,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     switch (this.mode()) {
       case 'terrain': {
         const terrain = this.option.terrain as Terrain;
-        if (inside) this.view.ghostTile(x, y, TERRAIN_INFO[terrain].colors[0]);
+        // (rood waar het niet kan: rails in een verblijf, in het water of onder een gebouw)
+        if (inside) this.view.ghostTile(x, y, this.groundFor(x, y, terrain) ? TERRAIN_INFO[terrain].colors[0] : 0xe0584f);
         return this.hud.setCursor(CUR[terrain]);
       }
       case 'fence': {
@@ -4538,18 +5758,27 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         return this.hud.setCursor(CUR[this.option.fence]);
       }
       case 'trough':
-        if (free) this.view.ghostTrough(x, y, !!this.grid.enclosureAt(x, y), this.quarter);
+        if (free && this.tankTiles.has(tileIndex(x, y))) {
+          // in het water van een aquarium: het voorbeeld is de voeremmer, aan het glas waar hij komt te hangen
+          const rot = this.bucketRot(x, y, this.quarter);
+          this.view.ghostTrough(x, y, rot !== null, rot ?? this.quarter, true);
+        } else if (free) this.view.ghostTrough(x, y, !!this.grid.enclosureAt(x, y), this.quarter);
         return this.hud.setCursor(inside && this.troughAt(x, y) ? CUR.feed : CUR.trough);
       case 'bed':
         if (free) this.view.ghostBed(x, y, this.option.bed as BedKind, !!this.grid.enclosureAt(x, y), this.quarter);
         return this.hud.setCursor(CUR[this.option.bed]);
       case 'toy':
-        if (free) this.view.ghostToy(x, y, this.option.toy as ToyKind, !!this.grid.enclosureAt(x, y), this.quarter);
-        return this.hud.setCursor(CUR[this.option.toy]);
+      case 'care':
+        if (free) this.view.ghostToy(x, y, this.toyChoice(), !!this.grid.enclosureAt(x, y), this.quarter);
+        return this.hud.setCursor(CUR[this.toyChoice()]);
       case 'decor':
-        if (EDGE_DECOR.includes(this.option.decor as DecorKind)) {
+        if (POLE_DECOR.includes(this.option.decor as DecorKind)) {
+          // een paal hangt boven de dichtstbijzijnde hoek of het midden van de dichtstbijzijnde rand
+          const kind = this.option.decor as DecorKind, spot = nearestSpot(g.gx, g.gy);
+          if (spot && this.grid.validSpot(spot)) this.view.ghostDecor(spot.x, spot.y, kind, this.poleFits(spot), spot.o, this.poleRot(spot, g.gx, g.gy), 0, this.decorLift({ x: spot.x, y: spot.y, kind, edge: spot.o }));
+        } else if (EDGE_DECOR.includes(this.option.decor as DecorKind)) {
           const e = nearestEdge(g.gx, g.gy);
-          if (e && this.grid.validEdge(e)) this.view.ghostDecor(e.x, e.y, this.option.decor as DecorKind, this.edgeDecorFits(e), e.o, this.edgeRot(e, this.edgeSide(e, g.gx, g.gy)), this.decorShift({ x: e.x, y: e.y, edge: e.o }));
+          if (e && this.grid.validEdge(e)) this.view.ghostDecor(e.x, e.y, this.option.decor as DecorKind, this.edgeDecorFits(e), e.o, this.edgeRot(e, this.edgeSide(e, g.gx, g.gy)), this.decorShift({ x: e.x, y: e.y, kind: this.option.decor as DecorKind, edge: e.o }));
         } else if (inside) {
           // iets kleins hangt boven het kwart onder je vinger
           const q = this.decorQuarter(this.option.decor as DecorKind, g.gx, g.gy), [qx, qy] = quarterAt(q);
@@ -4564,7 +5793,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       }
       case 'staff': {
         const role = this.option.staff as WorkerRole;
-        const ok = inside && !this.grid.enclosureAt(x, y) && !this.taken(x, y);
+        const ok = inside && !this.grid.enclosureAt(x, y) && !this.taken(x, y) && !isRail(this.grid.terrain[tileIndex(x, y)]);
         if (inside) this.view.ghostTile(x, y, ok ? 0x8fd16a : 0xe0584f);
         // een doorzichtige werker hangt spartelend boven de plek tot je hem neerzet
         if (this.staffGhost && this.staffGhost.role !== role) {
@@ -4584,7 +5813,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       }
       case 'shop': {
         const kind = this.shopKind();
-        if (SHOP_SIZE[kind] === 1) {
+        if (onEdge(kind)) {
           const e = this.itemEdge(g.gx, g.gy);
           // het voorbeeld staat al zoals het komt: naar het pad, of anders naar de kant waar je bent
           if (e) this.view.ghostShop(e.x, e.y, kind, this.edgeFits(e), { o: e.o, face: this.faceFor(e, this.edgeSide(e, g.gx, g.gy)) * this.flip });
@@ -4593,10 +5822,19 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         const [ax, ay, rot] = this.shopPose(g, kind);
         const fits = this.shopFits(ax, ay, kind, rot);
         this.view.ghostShop(ax, ay, kind, fits, undefined, rot);
-        // het tweede huisje van de kabelbaan: de kabel als lijn, groen als hij past en rood als niet
+        // het volgende huisje van de kabelbaan: de kabel als lijn vanaf het laatste punt (het huisje dat wacht of de
+        // laatste tussenpaal), groen als hij past en rood als niet
         const open = kind === 'cablecar' ? this.cableOpen({ x: ax, y: ay }) : null;
-        if (open) this.view.ghostCable(open.x + 1, open.y + 1, ax + 1, ay + 1, fits);
+        if (open) this.view.ghostCable(...open.pts[open.pts.length - 1], ax + 1, ay + 1, fits);
         return this.hud.setCursor(CUR[this.shopKind()]);
+      }
+      case 'pylon': {
+        // een tussenpaal van de kabelbaan: de paal op de tegel onder je vinger, en de kabel als lijn vanaf het laatste punt
+        const open = inside ? this.cableOpen({ x, y }, true) : null;
+        const fits = !!open && this.pylonFits(x, y) && cableFit(open.pts, cableSpot({ x, y }, true), false, open.before) === 'ok';
+        if (inside) this.view.ghostPylon(x, y, fits);
+        if (open) this.view.ghostCable(...open.pts[open.pts.length - 1], x + 0.5, y + 0.5, fits);
+        return this.hud.setCursor(CUR[PYLON]);
       }
       case 'animal': {
         const sex = this.option.sex as Sex;
@@ -4604,12 +5842,24 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         return this.hud.setCursor(CUR.animal);
       }
       case 'erase': {
+        // een tussenpaal van de kabelbaan onder de gum: die licht rood op (zie erasePylon)
+        const pylon = this.pylonUnder(cx, cy);
+        if (pylon) {
+          this.view.ghostPylon(pylon.x, pylon.y, false);
+          return this.hud.setCursor(CUR.erase);
+        }
+        // eerst wat er los op of voor een hek staat (een lamp, een bankje, een bak), dan pas het hek zelf
+        const loose = this.eraseLoose(g.gx, g.gy);
         const e = nearestEdge(g.gx, g.gy, 0.3);
-        const item = e && this.edgeItemAt(e), post = e && this.edgeDecorAt(e);
-        if (e && this.grid.getEdge(e) !== 0) this.view.ghostFence(e, this.grid.getEdge(e), false);
-        else if (item) this.view.ghostShop(item.x, item.y, item.kind, false, { o: item.edge!, face: item.face ?? 1 });
-        else if (post) this.view.ghostDecor(post.x, post.y, post.kind, false, post.edge, post.rot ?? 0, this.decorShift(post));
-        else if (inside && this.troughAt(x, y)) this.view.ghostTrough(x, y, false, this.troughAt(x, y)!.rot ?? 0);
+        const item = loose?.item, post = loose?.decor;
+        if (item) this.view.ghostShop(item.x, item.y, item.kind, false, { o: item.edge!, face: item.face ?? 1 });
+        else if (post?.edge) this.view.ghostDecor(post.x, post.y, post.kind, false, post.edge, post.rot ?? 0, this.decorShift(post), this.decorLift(post));
+        else if (post) {
+          const [qx, qy] = quarterAt(post.q);
+          this.view.ghostDecor(post.x + qx - 0.5, post.y + qy - 0.5, post.kind, false, undefined, post.rot ?? 0);
+        }
+        else if (e && this.grid.getEdge(e) !== 0) this.view.ghostFence(e, this.grid.getEdge(e), false);
+        else if (inside && this.troughAt(x, y)) this.view.ghostTrough(x, y, false, this.troughAt(x, y)!.rot ?? 0, this.troughAt(x, y)!.kind === 'bucket');
         else if (inside && this.bedAt(x, y)) this.view.ghostBed(x, y, this.bedAt(x, y)!.kind, false, this.bedAt(x, y)!.rot ?? 0);
         else if (inside && this.toyAt(x, y)) this.view.ghostToy(x, y, this.toyAt(x, y)!.kind, false, this.toyAt(x, y)!.rot ?? 0);
         else if (inside && this.decorAt(x, y)) {
@@ -4620,6 +5870,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         else {
           const p = this.propUnder(g.gx, g.gy);
           if (p) this.view.ghostProp(p.kind, ...this.propCenter(p), p.rot, false);
+          // anders het spoor op deze tegel
+          else if (inside && isRail(this.grid.terrain[tileIndex(x, y)])) this.view.ghostTile(x, y, 0xe0584f);
         }
         return this.hud.setCursor(CUR.erase);
       }
@@ -4658,6 +5910,12 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
           if (!this.toyAt(x, y) && !this.bedAt(x, y)) this.hoverPen = this.penAt(x, y) ?? null;
           return this.hud.setCursor(CUR.menu);
         }
+        // boven het stuk van een hoog toestel dat boven zijn tegels uitsteekt (het rad, de toren): ook daar kun je tikken
+        const tall = inside && (this.toyAt(x, y) || this.decorAt(x, y, g.gx, g.gy)) ? undefined : this.tallShopUnder(cx, cy);
+        if (tall) {
+          this.hoverAt = { at: () => [tall.x, tall.y], w: shopTiles(tall)[0], h: shopTiles(tall)[1] };
+          return this.hud.setCursor(CUR.menu);
+        }
         return this.hud.setCursor(CUR.grab);
     }
   }
@@ -4686,7 +5944,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         if (litter) this.pickUp(litter);
       } else {
         const worn = this.wornAt(g.gx, g.gy);
-        if (worn) this.repair(worn);
+        if (worn) this.mend(worn);
       }
       return;
     }
@@ -4694,11 +5952,16 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const terrain = this.option.terrain as Terrain;
       // geen pad door een kraam heen
       if (PATH_KINDS.includes(terrain) && this.grid.inBounds(x, y) && this.shopAt(x, y)) return;
-      if (!this.grid.setTerrain(x, y, TERRAINS.indexOf(terrain))) return;
-      sfx('paint', { volume: 0.5, every: 0.09 });
-      this.view.paintTerrain(this.grid);
-      this.faceEdgeItems();
-      this.sweepProps();
+      // rails over een pad (of een pad over rails) wordt een overweg; rails mogen niet overal liggen
+      const lay = this.groundFor(x, y, terrain);
+      if (!lay) {
+        if (first) this.nope(x + 0.5, y + 0.5);
+        // de tunnel hoort in een bak van glas: de bouwer zegt het
+        if (first && terrain === 'seatunnel') this.alert(say.tunnelWhere(), 25);
+        return;
+      }
+      if (!this.layGround(x, y, lay[0], lay[1])) return;
+      sfx(terrain === 'rails' ? 'fence' : 'paint', { volume: 0.5, every: 0.09 });
       const region = this.grid.enclosureAt(x, y);
       if (region)
         for (const a of this.animalsIn(region.id)) {
@@ -4723,6 +5986,17 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         this.gridChanged();
       }
     } else if (this.tool === 'erase') {
+      // een tik op een tussenpaal van de kabelbaan: alleen die paal gaat weg (als de kabel dan nog klopt)
+      const pylon = first ? this.pylonUnder(cx, cy) : undefined;
+      if (pylon) return this.erasePylon(pylon);
+      // een tik: eerst wat er los op of voor een hek staat (een lamp, een vlag, een bankje, een bak), dan pas het hek
+      const loose = first ? this.eraseLoose(g.gx, g.gy) : null;
+      if (loose) {
+        sfx('erase');
+        if (loose.decor) this.removeDecor(loose.decor);
+        else if (loose.item) this.removeShop(loose.item);
+        return;
+      }
       const e = along ? edgeAlong(g.gx, g.gy, along, 0.3) : nearestEdge(g.gx, g.gy, 0.3);
       if (e && this.grid.getEdge(e) !== 0 && (!along || this.covered(e, g.gx, g.gy))) {
         this.grid.setEdge(e, 0);
@@ -4734,9 +6008,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         if (animal) return this.askAway(animal);
       }
       if (!first || !this.grid.inBounds(x, y)) return;
-      const near = nearestEdge(g.gx, g.gy, 0.3);
-      const tr = this.troughAt(x, y), bed = this.bedAt(x, y), shop = (near && this.edgeItemAt(near)) || this.shopAt(x, y), toy = this.toyAt(x, y);
-      const decor = !shop ? (near && this.edgeDecorAt(near)) || this.decorAt(x, y, g.gx, g.gy) : undefined;
+      const tr = this.troughAt(x, y), bed = this.bedAt(x, y), shop = this.shopAt(x, y), toy = this.toyAt(x, y);
+      const decor = !shop ? this.decorAt(x, y, g.gx, g.gy) : undefined;
       if (tr || bed || shop || toy || decor) sfx('erase');
       else {
         // niets groots op deze tegel: dan het graspolletje, de steen of de boom onder de gum
@@ -4744,18 +6017,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         if (p) {
           sfx('erase');
           this.removeProp(p);
+        } else if (isRail(this.grid.terrain[tileIndex(x, y)])) {
+          // en anders het spoor: er blijft gras liggen, of op een overweg het pad dat eronder lag
+          sfx('erase');
+          this.layGround(x, y, this.grid.terrain[tileIndex(x, y)] === CROSSING ? this.crossLook.get(tileIndex(x, y)) ?? PATH : TERRAINS.indexOf('grass'));
         }
         return;
       }
-      if (decor) {
-        this.view.scene.remove(decor.mesh);
-        this.decors = this.decors.filter(k => k !== decor);
-        this.syncStrings();
-        // de vijvers ernaast krijgen hun ronde rand terug
-        if (decor.kind === 'pond') this.syncPonds();
-        this.earn(refund(DECOR[decor.kind].price), x + 0.5, y + 0.5);
-        return;
-      }
+      if (decor) return this.removeDecor(decor);
       if (tr) {
         this.view.scene.remove(tr.mesh.group);
         this.troughs = this.troughs.filter(k => k !== tr);
@@ -4769,16 +6038,53 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         this.view.scene.remove(toy.mesh);
         this.toys = this.toys.filter(k => k !== toy);
         this.earn(refund(TOY_PRICE[toy.kind] ?? PRICE.toy), x + 0.5, y + 0.5);
-      } else if (shop) {
-        this.view.scene.remove(shop.mesh);
-        shop.warn?.remove();
-        shop.show?.badge?.remove();
-        this.shops = this.shops.filter(k => k !== shop);
-        this.earn(refund(SHOP_PRICE[shop.kind]), ...shopCenter(shop));
-        // een huisje van de kabelbaan weg: de kabel gaat ook weg, en wie erin zat, stapt uit
-        if (shop.kind === 'cablecar') this.syncLifts();
-      }
+      } else if (shop) this.removeShop(shop);
     }
+  }
+
+  /**
+   * Wat de gum als eerste weghaalt bij een tik: het losse ding dat het dichtst bij je vinger staat. Dat is een paal of
+   * bord op een rand of hoek, iets kleins in een kwart van een tegel, of een bankje, bloembak of afvalbak. Staat er
+   * zoiets binnen bereik, dan gaat dat eerst weg en het hek erachter pas bij de volgende tik.
+   */
+  private eraseLoose(gx: number, gy: number): { decor?: DecorObj; item?: ShopObj } | null {
+    let decor: DecorObj | undefined, item: ShopObj | undefined, best = ERASE_REACH;
+    for (const d of this.decors) {
+      // iets groots midden op een tegel komt pas daarna (met de tegel zelf)
+      if (!d.edge && d.q === undefined) continue;
+      const [x, y] = this.decorPos(d), dist = Math.hypot(x - gx, y - gy);
+      if (dist < best) [decor, item, best] = [d, undefined, dist];
+    }
+    for (const sh of this.shops) {
+      if (!sh.edge) continue;
+      const [x, y] = edgePose(sh), dist = Math.hypot(x - gx, y - gy);
+      if (dist < best) [decor, item, best] = [undefined, sh, dist];
+    }
+    return decor ? { decor } : item ? { item } : null;
+  }
+
+  /** Een versiering weghalen: je krijgt de helft van de prijs terug. */
+  private removeDecor(decor: DecorObj): void {
+    this.view.scene.remove(decor.mesh);
+    this.decors = this.decors.filter(k => k !== decor);
+    this.syncStrings();
+    // de vijvers ernaast krijgen hun ronde rand terug
+    if (decor.kind === 'pond') this.syncPonds();
+    this.earn(refund(DECOR[decor.kind].price), ...this.decorPos(decor));
+  }
+
+  /** Een winkel, attractie, bankje of bak weghalen: je krijgt de helft van de prijs terug. */
+  private removeShop(shop: ShopObj): void {
+    this.view.scene.remove(shop.mesh);
+    shop.warn?.remove();
+    shop.railWarn?.remove();
+    shop.show?.badge?.remove();
+    this.shops = this.shops.filter(k => k !== shop);
+    this.earn(refund(SHOP_PRICE[shop.kind]), ...shopCenter(shop));
+    // een huisje van de kabelbaan weg: de kabel gaat ook weg met zijn tussenpalen, en wie erin zat, stapt uit
+    if (shop.kind === 'cablecar') this.cableGone(shop);
+    // een treinhalte weg: de trein zoekt een nieuwe route, of rijdt niet meer
+    if (shop.kind === 'station') this.syncRails(true);
   }
 
   /** Het hok dat je aan het slepen bent (in tegels, van hoek tot en met hoek) en de tegels daarvan. */
@@ -4801,7 +6107,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const g = this.view.groundPoint(cx, cy), L = this.line;
     if (!g || !L) return;
     const kind = FENCE_KIND[this.option.fence];
-    if (kind === 2 || kind === 6 || kind === 8) return;
+    if (kind === 2 || kind === 6 || kind === 8 || kind === 9) return;
     // met losse hekken sleep je geen hok
     if (this.option.fenceMode !== 'box') return;
     const land = this.grid.land;
@@ -4876,6 +6182,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const x = g ? Math.floor(g.gx) : -1, y = g ? Math.floor(g.gy) : -1;
     const inside = this.grid.inBounds(x, y);
 
+    // een tik op het stuk van een hoog toestel dat tot boven de rand van het park uitsteekt (het rad achteraan)
+    const over = !inside && this.tool === 'hand' && !this.moving ? this.tallShopUnder(cx, cy) : undefined;
+    if (over) return this.shopMenu(over);
     // een tik op grond die te koop is: het koopmenu
     if (!inside && g && !this.moving) {
       const side = this.plotAt(g.gx, g.gy);
@@ -4971,16 +6280,18 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const guest = this.pick(this.guests.guests, cx, cy, q => q.height * 0.6, 0.4);
       if (guest) return this.guestMenu(guest);
     }
+    if (this.mode() === 'decor' && g && POLE_DECOR.includes(this.option.decor as DecorKind)) return this.placePole(g.gx, g.gy);
     if (this.mode() === 'decor' && g && EDGE_DECOR.includes(this.option.decor as DecorKind)) {
       const e = nearestEdge(g.gx, g.gy);
       return this.placeDecorOnEdge(e, e ? this.edgeSide(e, g.gx, g.gy) : 1);
     }
     if (this.mode() === 'shop' && g) {
       const kind = this.shopKind();
-      const e = SHOP_SIZE[kind] === 1 ? this.itemEdge(g.gx, g.gy) : null;
-      return SHOP_SIZE[kind] === 1 ? this.placeOnEdge(e, e ? this.edgeSide(e, g.gx, g.gy) : 1) : this.placeShop(...this.shopPose(g, kind));
+      const e = onEdge(kind) ? this.itemEdge(g.gx, g.gy) : null;
+      return onEdge(kind) ? this.placeOnEdge(e, e ? this.edgeSide(e, g.gx, g.gy) : 1) : this.placeShop(...this.shopPose(g, kind));
     }
     if (this.mode() === 'prop' && g) return this.placeProp(g.gx, g.gy);
+    if (this.mode() === 'pylon' && g) return this.placePylon(x, y);
     if (!inside) return;
     const tr = this.troughAt(x, y);
     if (tr) return this.troughMenu(tr);
@@ -4988,7 +6299,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (stall && this.tool === 'hand') return (stall.dirt ?? 0) >= 1 ? this.pointTo('broom', x + 0.5, y + 0.5) : this.shopMenu(stall);
     if (this.tool === 'trough') return this.placeTrough(x, y);
     if (this.tool === 'bed') return this.placeBed(x, y);
-    if (this.tool === 'toy') return this.placeToy(x, y);
+    if (this.tool === 'toy' || this.tool === 'care') return this.placeToy(x, y);
     if (this.mode() === 'decor') return this.placeDecor(x, y, g?.gx, g?.gy);
     if (this.tool === 'staff') return this.placeStaff(x, y);
     if (this.tool === 'animal') return this.placeAnimal(x, y);
@@ -4999,7 +6310,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const decor = this.decorAt(x, y, g?.gx, g?.gy);
     if (decor && this.tool === 'hand') return this.pokeDecor(decor);
     const pen = this.penAt(x, y);
-    if (pen) this.penMenu(pen);
+    if (pen) return this.penMenu(pen);
+    // niets op deze tegel zelf: dan misschien het stuk van een hoog toestel dat boven zijn tegels uitsteekt
+    const tall = this.tool === 'hand' ? this.tallShopUnder(cx, cy) : undefined;
+    if (tall) this.shopMenu(tall);
   }
 
   private attachInput(canvas: HTMLCanvasElement): void {
@@ -5019,6 +6333,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     canvas.addEventListener('pointerleave', () => {
       this.hoverPen = null;
       this.hoverAt = null;
+      this.showFaces(null);
       this.view.hideGhost();
       if (this.staffGhost) this.staffGhost.worker.mesh.visible = false;
     });
@@ -5138,7 +6453,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    * Het feest dat nu bezig is: voor welk level, wanneer het begon en ophoudt (speltijd), het rondje van de gasten,
    * per verblijf de plek op het pad ervoor, wanneer de dieren weer naar het hek komen en wanneer de volgende plop komt.
    */
-  private party: { due: number; from: number; until: number; loop: number[]; fronts: Map<Pen, { tile: number; x: number; y: number }>; animalsAt: number; popAt: number; test: boolean } | null = null;
+  private party: { due: number; from: number; until: number; loop: number[]; fronts: Map<Pen, { tile: number; x: number; y: number }>; animalsAt: number; popAt: number; test: boolean; fired?: boolean } | null = null;
   /** Op welke dag de directeur vertelde dat er feest is, en wanneer hij op de gong wees. */
   private partyToldDay = -1;
   private gongToldDay = -1;
@@ -5177,7 +6492,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const early = phase === 'wait' || phase === 'gong' || (phase === 'start' && this.clock < 3);
     if (due && early && this.partyToldDay !== day) {
       this.partyToldDay = day;
-      this.lines.push(say.partyToday());
+      this.lines.push(say.partyToday(), 'news');
     }
     const gong = (phase === 'gong' || phase === 'start') && this.partyToldDay === day;
     this.placeGong(gong, gong);
@@ -5243,6 +6558,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     // alles wat verkocht wordt kost 1 munt (zie sell): dat staat achter elk balkje
     const sold = topCounts(this.soldAt, 6).map(([kind, n]) => ({ icon: ICON_IDS.includes(kind as IconId) ? icon(kind as IconId) : icon('cart'), n, tail: `<span class="price">1${icon('coin')}</span>` }));
     if (this.has('paths')) out.push({ icon: icon('cart'), title: t('park.sold'), empty: t('park.none'), rows: sold });
+    // wat de gasten nu missen: welke kraam er nog bij moet, wat er niet te koop is en waar het te druk is
+    if (this.has('paths') && guests.length) out.push({ icon: icon('question'), title: t('park.missed'), empty: t('park.missed.none'), rows: this.missedRows() });
     const favs = topCounts(tally(guests.map(q => q.fav)), 5).map(([sp, n]) => ({ icon: speciesIcon(sp), n }));
     if (guests.length) out.push({ icon: icon('heart'), title: t('park.favs'), empty: t('park.none'), rows: favs });
     if (guests.length) {
@@ -5289,7 +6606,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** Voor elk verblijf met dieren: de padtegel waar je het best kijkt (het dichtst bij het midden van het verblijf). */
   private partyFronts(): Map<Pen, { tile: number; x: number; y: number }> {
-    const out = new Map<Pen, { tile: number; x: number; y: number }>(), paths = [...this.pathTiles()];
+    // (niet op een overweg: daar vier je geen feest)
+    const out = new Map<Pen, { tile: number; x: number; y: number }>(), paths = [...this.pathTiles()].filter(tile => !isRail(this.grid.terrain[tile]));
     if (!paths.length) return out;
     for (const pen of this.pens) {
       if (!this.animalsIn(pen.region.id).length) continue;
@@ -5309,7 +6627,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   private startParty(due: number): void {
     // wat nog over de gong gezegd zou worden, hoeft niet meer
-    this.lines = this.lines.filter(l => l.key !== 'say.party.today' && l.key !== 'say.party.gong');
+    this.lines.drop(l => l.key === 'say.party.today' || l.key === 'say.party.gong');
     const fronts = this.partyFronts(), [ex, ey] = tileXY(ENTRANCE);
     // het rondje: langs alle verblijven en langs de poort, met de klok mee
     const loop = partyLoop([{ tile: ENTRANCE, x: ex + 0.5, y: ey + 0.5 }, ...fronts.values()]);
@@ -5325,6 +6643,20 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.guests.startParty(loop);
     this.guests.cheer();
     this.lines.unshift(say.partyStart());
+  }
+
+  /**
+   * Vuurwerk boven het park, `seconds` tellen lang: de gasten juichen en de directeur zegt er iets bij. De pijlen en
+   * de knallen komen uit het beeld (View.fireworks); hier komt het geluid erbij.
+   */
+  private startFireworks(seconds: number): void {
+    this.view.onFirework = (what, gx, gy, big) => {
+      if (what === 'launch') sfx('firework.launch', { volume: 0.35, every: 0.12, at: [gx, gy] });
+      else sfx(big ? 'firework.big' : 'firework.bang', { volume: big ? 0.8 : 0.6, every: 0.08, at: [gx, gy] });
+    };
+    this.view.fireworks(seconds);
+    for (const g of this.guests.guests) this.cheer(g);
+    this.lines.push(seconds >= FIREWORK.finale ? say.fireworkFinale() : say.fireworkWorld(), 'news');
   }
 
   /** Tijdens het feest: de klok loopt langzamer, de lampen kleuren, de dieren komen naar het hek en aan het eind confetti. */
@@ -5343,7 +6675,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         for (const a of this.animalsIn(pen.region.id)) if (Math.random() < 0.7) a.partyShow(this, at.x, at.y);
       }
     }
-    // de laatste tellen: zachte plopjes confetti boven de poort
+    // de laatste tellen: vuurwerk (vanaf het level waarin het vrijkomt), en zachte plopjes confetti boven de poort
+    if (p.until - this.clock < PARTY.fireworks && !p.fired && this.level >= FIREWORK.from) {
+      p.fired = true;
+      this.startFireworks(FIREWORK.party);
+    }
     if (p.until - this.clock < PARTY.fireworks && this.clock >= p.popAt) {
       p.popAt = this.clock + 0.4 + Math.random() * 0.4;
       const [gx, gy] = this.view.gongSpot();
@@ -5377,8 +6713,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   /** Tijdens het feest geven ook de slingers met vlaggetjes licht, en schijnt elk licht wat verder. */
-  private partyLights(list: { gx: number; gy: number; r: number }[]): { gx: number; gy: number; r: number }[] {
-    const out = list.map(l => ({ gx: l.gx, gy: l.gy, r: l.r * 1.3 }));
+  private partyLights(list: ParkLight[]): ParkLight[] {
+    const out = list.map((l): ParkLight => ({ gx: l.gx, gy: l.gy, r: l.r * 1.3, h: l.h }));
     for (const d of this.decors) {
       if (d.kind !== 'bunting') continue;
       const [gx, gy] = this.decorPos(d);
@@ -5419,6 +6755,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** Een modderliefhebber die net gewassen is: wanneer hij weer in de modder gaat rollen. */
   private mudBack = new Map<Animal, number>();
   private careTidy = 0;
+  /** Wanneer er voor het laatst een dier vies werd, en sinds wanneer elk vies dier vies is (voor de schoonmaker). */
+  private dirtyAt = -DIRTY.gap;
+  private dirtySince = new Map<Animal, number>();
   /** Met een muis (niet op een tablet) licht het dier onder de muis al op. */
   private careMouse = typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches;
 
@@ -5529,7 +6868,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** Schoon! Het dier schudt zich droog, met spetters en sterretjes, en is een poosje extra blij. */
   private washed(a: Animal, from: { gx: number; gy: number }): void {
-    const dirty = a.dust >= DUST.shows;
+    const dirty = a.dust >= DUST.shows || a.muddy >= DUST.shows;
     a.shakeDry(this, from.gx, from.gy);
     a.glee = HOSE.glee;
     if (dirty) a.neglect = Math.max(0, a.neglect - HOSE.neglect);
@@ -5603,16 +6942,39 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       else if (a.rollAt(this, tileXY(spot)[0] + 0.5, tileXY(spot)[1] + 0.5)) this.mudBack.delete(a);
       else this.mudBack.set(a, this.clock + 5);
     }
-    // stof (vanaf FEATURE.hose): langzaam vies, een modderliefhebber sneller en vooral als hij in de modder rolt
-    if (this.has('hose'))
+    // stof (vanaf FEATURE.hose): elk dier wordt in zijn eigen tempo vies; een modderliefhebber iets sneller
+    if (this.has('hose')) {
+      let dirty = 0;
+      const waiting: Animal[] = [];
       for (const a of this.animals) {
-        a.dust = dustAfter(a.dust, dt, { species: a.species, aquatic: a.aquatic, swimming: a.swimming, rolling: a.rolling });
-        // regen spoelt het stof er langzaam af (een dier onder een dak niet, maar dat maakt voor een kind niets uit)
-        if (this.raining()) a.dust = Math.max(0, a.dust - dt / DUST.rain);
-        const n = dustSpecks(a.dust);
+        // tot een dier aan de beurt is, blijft het net niet vies genoeg om gewassen te moeten worden
+        a.dust = dustAfter(a.dust, dt, { aquatic: a.aquatic, swimming: a.swimming, pace: a.dustRate, room: false });
+        // wie in de modder rolt, krijgt modder op zijn vacht: dat zie je, maar gewassen hoeft het er niet voor
+        a.muddy = muddyAfter(a.muddy, dt, { species: a.species, swimming: a.swimming, rolling: a.rolling });
+        // een bui spoelt er wat stof en modder af (een dier onder een dak niet, maar dat maakt voor een kind niets uit)
+        if (this.raining()) {
+          a.dust = Math.max(0, a.dust - dt / DUST.rain);
+          if (!a.rolling) a.muddy = Math.max(0, a.muddy - dt / 30);
+        }
+        if (dusty(a.dust)) {
+          dirty++;
+          if (!this.dirtySince.has(a)) this.dirtySince.set(a, this.clock);
+        } else {
+          this.dirtySince.delete(a);
+          if (a.dust >= DUST.held - 1e-6 && !a.escaped) waiting.push(a);
+        }
+        const n = dustSpecks(Math.max(a.dust, a.muddy));
         if (n || fx) this.fx.setDust(a, n);
         if (a.dust >= DUST.puffs && !a.sleeping && Math.random() < dt * 0.25) this.view.burst(a.px, a.py, a.top * 0.5, 0xb8ab94, 3);
       }
+      // er mag er een bij: een gok uit de dieren die al zo ver zijn, zodat het niet steeds dezelfde is
+      if (waiting.length && dirty < dirtyMost(this.animals.length) && this.clock - this.dirtyAt >= DIRTY.gap) {
+        const a = waiting[Math.floor(Math.random() * waiting.length)];
+        a.dust = DUST.dirty;
+        this.dirtyAt = this.clock;
+        this.dirtySince.set(a, this.clock);
+      }
+    }
     this.careFx?.update(dt);
     // dieren die weg zijn: niets meer van bewaren
     this.careTidy -= dt;
@@ -5620,6 +6982,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.careTidy = 5;
       for (const a of this.treatAt.keys()) if (!this.animals.includes(a)) this.treatAt.delete(a);
       for (const a of this.mudBack.keys()) if (!this.animals.includes(a)) this.mudBack.delete(a);
+      for (const a of this.dirtySince.keys()) if (!this.animals.includes(a)) this.dirtySince.delete(a);
       for (const a of fx?.dusted() ?? []) if (!this.animals.includes(a)) fx!.forget(a);
     }
   }
@@ -5722,7 +7085,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       }
       tile = nearestTile(front, g.gx, g.gy, Infinity, tileXY);
     } else tile = nearestTile(paths, g.gx, g.gy, WAY.near, tileXY);
-    if (tile === null) return null;
+    // (niet naar een overweg: daar blijft niemand staan)
+    if (tile === null || isRail(this.grid.terrain[tile])) return null;
     const view = this.viewScore(tile);
     const here = region ? this.animalsIn(region.id).map(a => a.species as string) : view?.species ?? [];
     return { tile, view, fav: !!guest.fav && here.includes(guest.fav) };
@@ -5824,7 +7188,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private updateParade(dt: number): void {
     const p = this.parade;
     if (!p) return;
-    p.clown.update(dt);
+    p.clown.update(dt, this.guests.shut);
     if (p.clown.gone) {
       this.view.scene.remove(p.clown.mesh);
       this.parade = null;
@@ -5887,10 +7251,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return this.timeBase + this.clock;
   }
 
-  /** Elk seizoen duurt één dag in het spel (een dag en een nacht: ongeveer dertien minuten). Voor FEATURE.season is het altijd zomer. */
+  /** Elk seizoen duurt een paar dagen in het spel (SEASON_DAYS: ruim een half uur). Voor FEATURE.season is het altijd zomer. */
   private seasonNow(): Season {
-    if (!this.has('season')) return 'summer';
-    return SEASONS[Math.floor(this.now() / (DAY_SECONDS + NIGHT_SECONDS)) % SEASONS.length];
+    return this.has('season') ? seasonOn(this.dayNumber()) : 'summer';
   }
 
   /** Regent het (en is het geen sneeuw)? Dan worden gasten nat en schuilen de dieren. */
@@ -5938,7 +7301,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const { x0, y0, x1, y1 } = this.grid.land;
     for (let tries = 0; tries < 40 && spots.length < 12; tries++) {
       const x = x0 + Math.floor(Math.random() * (x1 - x0)), y = y0 + Math.floor(Math.random() * (y1 - y0));
-      if (!this.taken(x, y) && this.grid.terrain[tileIndex(x, y)] !== WATER) spots.push([x, y]);
+      if (!this.taken(x, y) && this.grid.terrain[tileIndex(x, y)] !== WATER && !isRail(this.grid.terrain[tileIndex(x, y)])) spots.push([x, y]);
     }
     for (const [x, y] of spots) {
       const gx = x + 0.3 + Math.random() * 0.4, gy = y + 0.3 + Math.random() * 0.4;
@@ -5953,7 +7316,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.season = season;
       this.view.setSeason(season);
       // een nieuw seizoen: de directeur zegt het (niet bij het laden van een spel)
-      if (this.seasonTold) this.lines.push(say.season(season));
+      if (this.seasonTold) this.lines.push(say.season(season), 'news');
       this.view.paintTerrain(this.grid);
     }
     this.seasonTold = true;
@@ -5964,7 +7327,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         if (this.rainLeft <= 0 && this.season !== 'winter' && this.night < 0.3 && Math.random() < 0.55) {
           // de bui is voorbij en de zon schijnt: een regenboog, en de gasten kijken ernaar
           this.rainbow = RAINBOW_SECONDS;
-          this.mention(say.rainbow(), 300);
+          this.mention(say.rainbow(), 300, 'extra');
           for (const g of this.guests.guests) {
             g.fun = Math.min(1, g.fun + 0.08);
             if (Math.random() < 0.5) g.greet();
@@ -6106,6 +7469,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       changed: (on: boolean) => this.walkChanged(on),
       use: () => void this.hand.use(),
       key: (code: string) => this.hand.key(code),
+      outIcon: () => icon('stepout'),
+      bodies: () => this.walkBodies(),
     };
   }
 
@@ -6120,7 +7485,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       return !ground.boxes(x, y).length;
     };
     const paths: number[] = [];
-    for (let i = 0; i < this.grid.terrain.length; i++) if (isPath(this.grid.terrain[i]) && this.grid.inBounds(...tileXY(i)) && free(i)) paths.push(i);
+    // (niet op een overweg: daar rijdt het treintje)
+    for (let i = 0; i < this.grid.terrain.length; i++) if (isPath(this.grid.terrain[i]) && !isRail(this.grid.terrain[i]) && this.grid.inBounds(...tileXY(i)) && free(i)) paths.push(i);
     const [cx, cy] = this.view.center();
     const mid = nearestTile(paths, cx, cy, 6, tileXY);
     if (mid !== null) return [tileXY(mid)[0] + 0.5, tileXY(mid)[1] + 0.5, this.view.viewYaw];
@@ -6134,9 +7500,43 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return [tileXY(any)[0] + 0.5, tileXY(any)[1] + 0.5, this.view.viewYaw];
   }
 
+  /** De vier randen van de tegel waar je staat (steeds dezelfde vier dingen, zodat er per beeldje niets bij komt). */
+  private gateEdges: Edge[] = [{ o: 'h', x: 0, y: 0 }, { o: 'h', x: 0, y: 0 }, { o: 'v', x: 0, y: 0 }, { o: 'v', x: 0, y: 0 }];
+  /** Zit je in de loopstand op een bankje? Dan zie je je eigen benen (zie WalkFx.sit). */
+  private onBench = false;
+
+  /** In de loopstand: sta je vlak voor een poort, dan zwaait hij voor je open (van je af) en valt hij achter je weer dicht. */
+  private walkGates(): void {
+    const [gx, gy] = this.walk.at, x = Math.floor(gx), y = Math.floor(gy), es = this.gateEdges;
+    es[0].x = es[1].x = es[2].x = x;
+    es[0].y = es[2].y = es[3].y = y;
+    es[1].y = y + 1;
+    es[3].x = x + 1;
+    for (const e of es) {
+      if (!this.grid.inBounds(x, y) || this.grid.getEdge(e) !== 2) continue;
+      const across = e.o === 'h' ? gy - e.y : gx - e.x, along = e.o === 'h' ? gx - e.x - 0.5 : gy - e.y - 0.5;
+      if (Math.abs(across) > 0.62 || Math.abs(along) > 0.5) continue;
+      if (this.view.swingGate(e, across < 0 ? 1 : -1)) sfx('place', { volume: 0.3, rate: 1.5, every: 0.3 });
+    }
+  }
+
   /**
-   * Waar de loper niet doorheen kan: buiten het park, in een verblijf, in het water, door een gebouw of kraam, een
-   * versiering of een boom of rots van de natuur, en niet door een hek, bankje, paal of bord op de rand van een tegel.
+   * De dieren waar je in de loopstand omheen loopt: elk een rondje, zo dik als het dier ongeveer is. Het dier waar je
+   * mee speelt telt niet mee: dat komt juist naar je toe.
+   */
+  private walkBodies(): Body[] {
+    const [wx, wy] = this.walk.at, out: Body[] = [];
+    for (const a of this.animals) {
+      if (a.playing || Math.abs(a.px - wx) > 2 || Math.abs(a.py - wy) > 2) continue;
+      out.push([a.px, a.py, Math.max(0.16, Math.min(0.6, a.info.length * MODEL_SCALE * 0.32))]);
+    }
+    return out;
+  }
+
+  /**
+   * Waar de loper niet doorheen kan: buiten het park, in het water, door een gebouw of kraam, een versiering of een
+   * boom of rots van de natuur, een voerbak of slaapplek, en niet door een hek, bankje, paal of bord op de rand van een
+   * tegel. Een verblijf in kan wel: door de poort (of het hekje van de kinderboerderij), en dan loop je tussen de dieren.
    */
   private walkGround(): WalkGround {
     const g = this.grid, blocks = new Map<number, Box[]>();
@@ -6147,7 +7547,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     };
     const { x0, y0, x1, y1 } = g.land;
     for (let y = y0; y < y1; y++)
-      for (let x = x0; x < x1; x++) if (g.enclosureAt(x, y) || g.terrain[tileIndex(x, y)] === WATER) add(x, y, [x, y, x + 1, y + 1]);
+      for (let x = x0; x < x1; x++) if (g.terrain[tileIndex(x, y)] === WATER || (g.tube >= 0 && g.terrain[tileIndex(x, y)] === g.tube)) add(x, y, [x, y, x + 1, y + 1]);
+    // in een verblijf: om de voerbakken en slaapplekken heen (een voeremmer hangt aan het glas)
+    for (const tr of this.troughs) if (!tr.hang) add(tr.x, tr.y, [tr.x + 0.18, tr.y + 0.18, tr.x + 0.82, tr.y + 0.82]);
+    for (const b of this.beds) add(b.x, b.y, [b.x + 0.15, b.y + 0.15, b.x + 0.85, b.y + 0.85]);
     for (const shop of this.shops) {
       if (shop.edge) continue;
       const [w, h] = shopTiles(shop);
@@ -6158,22 +7561,36 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       if (d.edge) continue;
       if (d.q === undefined) add(d.x, d.y, [d.x + 0.12, d.y + 0.12, d.x + 0.88, d.y + 0.88]);
       else {
-        const [qx, qy] = quarterAt(d.q);
-        add(d.x, d.y, [d.x + qx - 0.16, d.y + qy - 0.16, d.x + qx + 0.16, d.y + qy + 0.16]);
+        // een lamp uit een ouder spel staat nog in een kwart van de tegel: dat is maar een dunne paal
+        const [qx, qy] = quarterAt(d.q), half = POLE_DECOR.includes(d.kind) ? POLE_HALF : 0.16;
+        add(d.x, d.y, [d.x + qx - half, d.y + qy - half, d.x + qx + half, d.y + qy + half]);
       }
     }
     for (const i of this.solid) {
       const [x, y] = tileXY(i);
       add(x, y, [x + 0.15, y + 0.15, x + 0.85, y + 0.85]);
     }
-    // op de rand: palen, borden, heggen en bankjes. Onder de bloemenboog loop je door
+    // op de rand: borden, heggen en bankjes. Onder de bloemenboog loop je door, en een paal (lamp, vlag) is zo dun
+    // dat je er gewoon langs loopt: die staat op de hoek of de rand van een tegel, nooit midden op het pad
     const walls = new Set<string>();
-    for (const d of this.decors) if (d.edge && d.kind !== 'arch') walls.add(`${d.edge}${d.x},${d.y}`);
+    for (const d of this.decors) {
+      if (!d.edge || d.kind === 'arch') continue;
+      if (d.edge !== 'c' && !POLE_DECOR.includes(d.kind)) {
+        walls.add(`${d.edge}${d.x},${d.y}`);
+        continue;
+      }
+      const [px, py] = this.decorPos(d), box: Box = [px - POLE_HALF, py - POLE_HALF, px + POLE_HALF, py + POLE_HALF];
+      for (const [tx, ty] of spotTiles({ o: d.edge, x: d.x, y: d.y })) if (g.inBounds(tx, ty)) add(tx, ty, box);
+    }
     for (const shop of this.shops) if (shop.edge) walls.add(`${shop.edge}${shop.x},${shop.y}`);
     const none: Box[] = [];
     return {
       boxes: (x, y) => (g.inBounds(x, y) ? blocks.get(tileIndex(x, y)) ?? none : [[x, y, x + 1, y + 1]]),
-      wall: (o, x, y) => g.getEdge({ o, x, y }) !== 0 || walls.has(`${o}${x},${y}`),
+      // een poort (en het hekje van de kinderboerderij) kun je door: zo kom je een verblijf in
+      wall: (o, x, y) => {
+        const kind = g.getEdge({ o, x, y });
+        return (kind !== 0 && kind !== 2 && kind !== 8) || walls.has(`${o}${x},${y}`);
+      },
     };
   }
 
@@ -6185,10 +7602,17 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (const a of this.animals) {
       if (!near(a.px, a.py)) continue;
       const kind = t(`species.${a.species}`);
+      // een vies dier wil eerst gewassen worden: dan pak je de tuinslang
+      const dirty = (): boolean => this.walkDirty(a);
       out.push({
         gx: a.px, gy: a.py, h: a.top * 0.5, r: Math.max(0.25, Math.min(1, a.info.length * MODEL_SCALE * 0.5)), top: a.top + 0.1, id: a,
-        tag: () => tagHtml(a.name || kind, speciesIcon(a.species, 'tiny'), a.name ? kind : ''),
-        poke: () => this.walkPoke(a),
+        tag: () => {
+          if (dirty()) return tagHtml(a.name || kind, icon('hose', 'tiny'), t('walk.wash'));
+          // na een kunstje: 'Speel met mij!' met een balletje, zolang je met nog een tik een spelletje kunt beginnen
+          const offer = this.playOffer.get(a), play = offer !== undefined && this.clock - offer < PLAY_OFFER && !this.animalPlay.on;
+          return play ? tagHtml(a.name || kind, icon('ball', 'tiny'), t('play.offer')) : tagHtml(a.name || kind, speciesIcon(a.species, 'tiny'), a.name ? kind : '');
+        },
+        poke: () => (dirty() ? this.walkWash(a) : this.walkPoke(a)),
       });
     }
     for (const g of this.guests.guests) {
@@ -6196,20 +7620,51 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       out.push({
         gx: g.gx, gy: g.gy, h: g.height * 0.7, r: 0.2, top: g.height + 0.25, id: g,
         tag: () => tagHtml(this.guestName(g), icon('guest', 'tiny'), ''),
-        poke: () => this.waveTo(g),
+        poke: () => this.walkGuest(g),
+      });
+    }
+    // op de rand: een bankje (zitten), bloemen (ruiken) en een prullenbak (als je iets vasthoudt)
+    for (const shop of this.shops) {
+      if (!shop.edge || (shop.kind !== 'bench' && shop.kind !== 'flowers' && !(shop.kind === 'bin' && this.hand.held))) continue;
+      const [bx, by] = edgePose(shop);
+      if (!near(bx, by)) continue;
+      out.push({
+        gx: bx, gy: by, h: 0.3, r: 0.4, top: 0.9, id: shop,
+        tag: () => tagHtml(t(`shop.${shop.kind}`), icon(shop.kind as IconId, 'tiny'), ''),
+        poke: () => (shop.kind === 'bench' ? this.walkBench(shop) : shop.kind === 'flowers' ? this.walkSmell(shop) : this.walkToss(shop)),
+      });
+    }
+    // in een verblijf: de voerbakken (bijvullen) en de poepjes en het afval (opruimen)
+    for (const tr of this.troughs) {
+      const [tx, ty] = tr.hang ?? [tr.x + 0.5, tr.y + 0.5];
+      if (!near(tx, ty)) continue;
+      out.push({
+        gx: tx, gy: ty, h: 0.15, r: 0.35, top: 0.7, id: tr,
+        tag: () => tagHtml(t(`trough.${tr.kind}`), icon(tr.food ?? 'feed', 'tiny'), tr.food ? `${tr.amount}/${TROUGH[tr.kind].portions}` : ''),
+        poke: () => this.walkFeed(tr),
+      });
+    }
+    for (const p of [...this.poops, ...this.litter]) {
+      if (!near(p.gx, p.gy)) continue;
+      const poop = this.poops.includes(p);
+      out.push({
+        gx: p.gx, gy: p.gy, h: 0.05, r: 0.22, top: 0.45, id: p,
+        tag: () => tagHtml(t(poop ? 'walk.poop' : 'walk.litter'), icon(poop ? 'poop' : 'litter', 'tiny'), ''),
+        poke: () => this.walkTidy(p),
       });
     }
     // een kraam: je ziet wat hij verkoopt, en een tik koopt het (de wc: even plassen)
     for (const shop of this.shops) {
       if (shop.edge) continue;
-      const offer = walkOffer(shop.kind, shop.sells, this.level);
-      if (!shop.sells.length && !offer.length && shop.kind !== 'toilet') continue;
+      const offer = walkOffer(shop.kind, shop.sells, this.level), ride = this.walkRide(shop);
+      if (!shop.sells.length && !offer.length && shop.kind !== 'toilet' && shop.kind !== 'fountain' && !ride) continue;
       const [cx, cy] = blockCenter(shop);
       if (!near(cx, cy)) continue;
       const pics = (offer.length ? offer : shop.sells).slice(0, 5);
       out.push({
         gx: cx, gy: cy, h: 0.7, r: Math.max(shop.w ?? shop.size, shop.h ?? shop.size) * 0.45, top: 1.7, id: shop,
-        tag: () => tagHtml(t(`shop.${shop.kind}`), pics.map(id => this.productIcon(id, 'tiny')).join(''), ''),
+        // iets waar je in kunt: het plaatje van het ding zelf; een kraam: wat hij verkoopt
+        tag: () => tagHtml(t(`shop.${shop.kind}`), ride ? icon(shop.kind as IconId, 'tiny') : pics.map(id => this.productIcon(id, 'tiny')).join(''), ''),
         poke: () => this.walkShop(shop),
       });
     }
@@ -6224,17 +7679,440 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   /**
-   * Je tikt in de loopstand een dier aan: het laat zich horen, kijkt je aan, komt naar het hek en doet zijn kunstje,
-   * met een hartje. Een slapend dier slaapt gewoon door. Hooguit eens per WALK.again tellen.
+   * Je tikt in de loopstand een dier aan (van buiten het hek, of in het verblijf zelf): het laat zich horen, komt naar
+   * je toe en doet elke keer iets anders (dansen, een salto, rondjes rennen, dood spelen; zie `Animal.poked`), met een
+   * hartje en sterretjes. Een slapend dier slaapt gewoon door. Hooguit eens per WALK.again tellen.
    */
   private walkPoke(a: Animal): void {
+    // tijdens een spelletje doet aantikken niets (het spelletje vangt de tikken zelf op)
+    if (this.animalPlay.on) return;
+    // het dier zei net 'Speel met mij!': nu begint een spelletje, elke keer een ander
+    const offer = this.playOffer.get(a);
+    if (offer !== undefined && this.clock - offer > 0.5 && this.clock - offer < PLAY_OFFER) {
+      this.playOffer.delete(a);
+      if (this.animalPlay.start(a)) {
+        this.view.poof(a.px, a.py, a.top * 0.6, Math.max(0.7, Math.min(1.6, a.top * 1.6)));
+        sfx('chime', { volume: 0.4 });
+        return;
+      }
+    }
     if (this.clock - (this.walkPoked.get(a) ?? -99) < WALK.again) return;
     this.walkPoked.set(a, this.clock);
     if (a.sleeping) return this.floatAt(icon('sleep', 'tiny'), a.px, a.py, a.top);
     const [gx, gy] = this.walk.at;
-    const glad = a.visitor(this, gx, gy);
+    const move = a.poked(this, gx, gy);
     animalSound(a.species, a.young, 0.8, [a.gx, a.gy]);
-    if (glad) this.floatAt(icon('heart'), a.px, a.py, a.top + 0.15);
+    // een licht pof-wolkje met sterretjes: je ziet meteen dat je het dier hebt aangetikt
+    this.view.poof(a.px, a.py, a.top * 0.6, Math.max(0.7, Math.min(1.6, a.top * 1.6)));
+    if (!move) return;
+    this.floatAt(icon('heart'), a.px, a.py, a.top + 0.15);
+    if (move !== 'come') this.floatAt(icon('sparkle'), a.px + 0.2, a.py, a.top + 0.35);
+    // daarna wil het spelen: in het wolkje staat 'Speel met mij!', en nog een tik begint een spelletje
+    if (this.animalPlay.next(a)) this.playOffer.set(a, this.clock);
+  }
+
+  /** Wat een spelletje met een dier (animalplay.ts) van het park nodig heeft. */
+  private playHost(): PlayHost {
+    return {
+      scene: this.view.scene,
+      world: this,
+      eye: this.view.eyeCam,
+      walker: () => [...this.walk.at, this.walk.facing] as [number, number, number],
+      turn: (dx, dy) => this.walk.look(dx, dy),
+      toScreen: (gx, gy, h) => this.view.toScreen(gx, gy, h),
+      groundPoint: (x, y) => this.view.groundPoint(x, y),
+      poof: (gx, gy, h, size, color) => this.view.poof(gx, gy, h, size, color),
+      dust: (gx, gy, n, size, color) => this.view.dust(gx, gy, n, size, color),
+      puff: (gx, gy, n, size) => {
+        // stof in de kleur van de grond: wit op sneeuw en ijs, bruin in de modder; in het water spat het
+        const x = Math.floor(gx), y = Math.floor(gy), ground = this.grid.inBounds(x, y) ? TERRAINS[this.grid.terrain[tileIndex(x, y)]] : 'grass';
+        if (ground === 'water' || ground === 'seatunnel') this.view.splash(gx, gy);
+        else this.view.dust(gx, gy, n, size, ground === 'snow' || ground === 'ice' ? 0xf2f6fb : ground === 'mud' || ground === 'swamp' ? 0xa37d58 : undefined);
+      },
+      water: (gx, gy) => {
+        const x = Math.floor(gx), y = Math.floor(gy);
+        if (!this.grid.inBounds(x, y)) return null;
+        const tile = tileIndex(x, y), ground = TERRAINS[this.grid.terrain[tile]];
+        return ground === 'water' || ground === 'seatunnel' ? (this.inTank(tile) ? TANK_WATER : 0) : null;
+      },
+      shadow: (gx, gy, up, size) => this.blobs.spot(toWorldX(gx), toWorldZ(gy), up, size),
+      bump: (gx, gy) => {
+        const x = Math.floor(gx), y = Math.floor(gy);
+        const thing = this.beds.find(b => b.x === x && b.y === y) ?? this.troughs.find(tr => !tr.hang && tr.x === x && tr.y === y) ?? this.toys.find(toy => toy.x === x && toy.y === y);
+        if (thing) this.pulse('group' in thing.mesh ? thing.mesh.group : thing.mesh, 0.14, 0.5);
+      },
+      tufts: (gx, gy, h, color, n) => this.view.feathers(gx, gy, h, color, n),
+      float: (text, gx, gy, h, cls) => this.floatAt(text, gx, gy, h, cls),
+      toss: (a, from) => {
+        const seconds = flightTime(Math.hypot(a.px - from[0], a.py - from[1]));
+        const height = a.awaitTreat(from[0], from[1], seconds - CATCH.up / 2);
+        sfx('tap', { rate: 1.3 });
+        this.fx.throwTreat(treatFor(a.species), from, () => [a.px, a.py, height], seconds, () => {
+          sfx('guest.bite', { volume: 0.5, every: 0.3, at: [a.gx, a.gy] });
+          this.floatAt(icon('heart'), a.px, a.py, a.top + 0.15);
+        });
+      },
+      sound: a => animalSound(a.species, a.young, 0.9, [a.gx, a.gy]),
+      pen: a => this.grid.enclosureAt(...tileXY(a.tile))?.tiles ?? [],
+      hideSpots: a => {
+        const region = this.grid.enclosureAt(...tileXY(a.tile));
+        if (!region) return [];
+        const inside = new Set(region.tiles), out: [number, number][] = [];
+        const add = (x: number, y: number): void => {
+          if (inside.has(tileIndex(x, y)) && !out.some(([ox, oy]) => Math.floor(ox) === x && Math.floor(oy) === y)) out.push([x + 0.5, y + 0.5]);
+        };
+        for (const b of this.beds) add(b.x, b.y);
+        for (const tr of this.troughs) if (!tr.hang) add(tr.x, tr.y);
+        for (const toy of this.toys) add(toy.x, toy.y);
+        for (const i of this.solid) add(...tileXY(i));
+        return out;
+      },
+      won: a => {
+        a.glee = Math.max(a.glee, TREAT.glee);
+        a.neglect = Math.max(0, a.neglect - TREAT.neglect);
+        this.react(a, 'good', true);
+        for (let i = 0; i < 3; i++) this.floatAt(icon('heart'), a.px + (i - 1) * 0.25, a.py, a.top + 0.2 + i * 0.1);
+      },
+      say: text => void playVoice(voiceId('keeper', text)),
+    };
+  }
+
+  /**
+   * Je tikt in de loopstand een gast aan: hij blijft staan, kijkt je aan en doet elke keer iets anders (dansen,
+   * springen, een pirouette, een high five, een selfie; zie `Guest.poked`), met een zinnetje dat erbij past en een
+   * licht pof-wolkje. Kan hij nu niet (in een attractie, op de wc), dan zwaait hij alleen terug.
+   */
+  private walkGuest(guest: Guest): void {
+    const [px, py] = this.walk.at;
+    const kind = guest.poked(px, py);
+    if (!kind) return this.waveTo(guest);
+    this.view.poof(guest.gx, guest.gy, guest.height * 0.7, 0.8);
+    const n = WALK_GUEST_LINES[kind], nr = 1 + Math.floor(Math.random() * n), line = t(`walk.guest.${kind}.${nr}`);
+    if (kind === 'talk') {
+      // kletsen: een praatwolkje met een plaatje van waar hij het over heeft (zijn lievelingsdier, een ijsje, de zon)
+      // en het zinnetje eronder; het blijft staan zolang hij praat
+      const pic = nr === 1 ? (guest.fav ? speciesIcon(guest.fav) : icon('paw')) : icon(nr === 2 ? 'icecream' : 'sun');
+      return this.floatAt(`${pic}<span>${line}</span>`, guest.gx, guest.gy, guest.height + 0.03, 'talk', POKE_TIME.talk * 1000);
+    }
+    this.floatAt(line, guest.gx, guest.gy, guest.height + 0.45, 'word');
+    this.floatAt(icon('heart'), guest.gx, guest.gy, guest.height + 0.15);
+  }
+
+  /**
+   * Op een bankje gaan zitten: je ogen zakken naar zithoogte en kijken dezelfde kant op als het bankje. Je zit aan de
+   * kant die het dichtst bij je is. Opstaan met de knop onderin (of even duwen), net als uit een attractie.
+   */
+  private walkBench(shop: ShopObj): void {
+    if (this.walk.seated) return;
+    const [bx, by, rot] = edgePose(shop), [wx, wy] = this.walk.at;
+    const sides = [-0.2, 0.2].map(lx => [bx + lx * Math.cos(rot) - 0.02 * Math.sin(rot), by - lx * Math.sin(rot) - 0.02 * Math.cos(rot)] as const);
+    const [sx, sy] = sides.sort((a, b) => Math.hypot(a[0] - wx, a[1] - wy) - Math.hypot(b[0] - wx, b[1] - wy))[0];
+    const sat = this.walk.sit({
+      // je leunt een beetje achterover (je kijkt wat omhoog), en je hoofd deint rustig mee
+      pose: () => (this.shops.includes(shop) ? [sx, sy, WALK_SIT_EYE, rot, 0.05 + Math.sin(this.clock * 0.9) * 0.012] : null),
+      // opstaan: weer op de plek waar je stond voor je ging zitten
+      exit: () => [wx, wy, rot],
+      // (tik je een poepje of een voerbak aan, dan sta je vanzelf op)
+      loose: true,
+      left: () => {
+        this.onBench = false;
+      },
+    });
+    this.onBench = sat;
+    if (sat) sfx('guest.aah', { volume: 0.6 });
+  }
+
+  /** Aan de bloemen ruiken: een snuifje, een hartje en "mmm". */
+  private walkSmell(shop: ShopObj): void {
+    const [bx, by] = edgePose(shop);
+    if (this.clock - this.walkBoughtAt < 1.5) return;
+    this.walkBoughtAt = this.clock;
+    sfx('guest.sniff', { volume: 0.7 });
+    // je buigt voorover naar de bloemen, en er dwarrelen vlinders en bloemblaadjes op
+    this.walkFx.bow(1.5, 0.3, 0.2);
+    this.walkFx.flutter(bx, by, 0.3);
+    this.floatAt(t('walk.smell'), bx, by, 0.9, 'word');
+    this.floatAt(icon('heart'), bx, by, 0.6);
+  }
+
+  /** In de prullenbak gooien wat je vasthoudt: het vliegt met een boog in de bak, en de bak veert ervan. */
+  private walkToss(shop: ShopObj): void {
+    const [bx, by] = edgePose(shop), thing = this.hand.toss();
+    if (!thing) return;
+    sfx('tap', { volume: 0.5, rate: 1.3 });
+    this.walkFx.fling(thing, [bx, by, 0.52], () => {
+      sfx('place', { volume: 0.6, rate: 0.8 });
+      if (this.shops.includes(shop)) this.pulse(shop.mesh, 0.14, 0.45);
+      this.floatAt(icon('sparkle'), bx, by, 0.7);
+      this.floatAt(t('walk.toss'), bx, by, 1, 'word');
+    });
+  }
+
+  /** Een muntje in de fontein gooien en een wens doen: een plons, een glinster en sterretjes. */
+  private walkWish(shop: ShopObj): void {
+    const [cx, cy] = blockCenter(shop);
+    if (this.clock - this.walkBoughtAt < 2) return;
+    this.walkBoughtAt = this.clock;
+    sfx('coin', { volume: 0.5 });
+    // het muntje valt tussen jou en het midden in het water: daar zie je het het best
+    const [wx, wy] = this.walk.at, d = Math.hypot(wx - cx, wy - cy) || 1, sx = cx + ((wx - cx) / d) * 0.72, sy = cy + ((wy - cy) / d) * 0.72;
+    this.walkFx.tossCoin([sx, sy, WISH_WATER], () => {
+      sfx('park.splash', { volume: 0.6 });
+      this.view.burst(sx, sy, WISH_WATER, 0xd6f1ff, 6);
+      this.walkFx.ripple(sx, sy, WISH_WATER, 0.42);
+      this.view.poof(cx, cy, 1.3, 1);
+      this.floatAt(t('walk.wish'), cx, cy, 1.4, 'word');
+    });
+  }
+
+  /**
+   * Een voerbak bijvullen vanuit de loopstand: met het voer dat de dieren in dat verblijf lusten (in de kinderboerderij
+   * wat er al in zat, of hooi). Zonder dieren valt er niets te voeren.
+   */
+  private walkFeed(tr: TroughObj): void {
+    const here = this.animalsIn(this.grid.regionOf[tileIndex(tr.x, tr.y)]);
+    if (!here.length) return this.floatAt(t('walk.empty'), tr.x + 0.5, tr.y + 0.5, 0.8, 'word');
+    const counts = new Map<FoodId, number>();
+    for (const a of here) counts.set(SPECIES[a.species].food, (counts.get(SPECIES[a.species].food) ?? 0) + 1);
+    const food = [...counts].sort((p, q) => q[1] - p[1])[0][0];
+    // je ziet de voeremmer in je handen: het voer valt eruit, in de bak (of in de emmer aan het glas)
+    const [tx, ty] = tr.hang ?? [tr.x + 0.5, tr.y + 0.5];
+    this.walkWork('bucket', {
+      food,
+      at: () => [tx, ty, tr.hang ? 0.45 : 0.18],
+      hit: () => {
+        if (this.troughs.includes(tr)) this.feed(tr, food);
+      },
+    });
+  }
+
+  /**
+   * Werken met gereedschap in de loopstand: je loopt er vanzelf naartoe (tot TOOL[kind].reach tegels, of tot een hek
+   * je tegenhoudt), pakt het gereedschap en doet het werk. Je ziet het in je handen (walktool.ts). Tijdens een
+   * spelletje met een dier, of als je al bezig bent, gebeurt er niets.
+   */
+  private walkWork(kind: ToolKind, job: ToolJob): void {
+    if (this.animalPlay.on || this.walkTool.busy || this.walk.busy) return;
+    const [gx, gy, h] = job.at(), done = job.done;
+    this.walk.approach(gx, gy, h, TOOL[kind].reach, TOOL[kind].near, () => {
+      const mine: ToolJob = {
+        ...job,
+        done: () => {
+          done?.();
+          this.walk.settle();
+        },
+      };
+      if (!this.walkTool.use(kind, mine)) this.walk.settle();
+    });
+  }
+
+  /**
+   * Een poepje, afval of een vlek opruimen in de loopstand. Een poepje en een vlek (een gevallen ijsje) veeg je weg
+   * met de bezem: twee halen, stof, en bij de tweede haal is het weg. Ander afval prik je op met de prikker: het
+   * hangt aan de punt, je tilt het op en stopt het in je zak.
+   */
+  private walkTidy(p: PoopObj): void {
+    const poop = this.poops.includes(p);
+    const there = (): boolean => (poop ? this.poops : this.litter).includes(p);
+    if (!poop && litterTool(this.splats.has(p)) === 'picker') {
+      this.walkWork('picker', {
+        at: () => [p.gx, p.gy, 0.03],
+        hit: () => {
+          // (misschien was de schoonmaker je net voor)
+          if (!there()) return;
+          const mine = p.mesh.clone();
+          this.cleanLitter(p);
+          return mine;
+        },
+      });
+      return;
+    }
+    this.walkWork('broom', {
+      at: () => [p.gx, p.gy, 0.02],
+      touch: (dx, dy) => {
+        if (!there()) return;
+        // de eerste haal: stof, en het schuift een stukje mee met de borstel
+        sfx('sweep', { volume: 0.5, rate: 1.15, every: 0.1 });
+        this.view.dust(p.gx, p.gy, 3, 0.45);
+        p.mesh.position.x += dx * 0.07;
+        p.mesh.position.z += dy * 0.07;
+      },
+      hit: () => {
+        if (!there()) return;
+        this.view.dust(p.gx, p.gy, 5, 0.65);
+        if (poop) this.cleanPoop(p);
+        else this.cleanLitter(p);
+      },
+    });
+  }
+
+  /** Wil dit dier nu gewassen worden (en kan dat)? Dan pak je in de loopstand de tuinslang als je het aantikt. */
+  private walkDirty(a: Animal): boolean {
+    return this.has('hose') && dusty(a.dust) && a.careable && !a.sleeping && !this.animalPlay.on;
+  }
+
+  /**
+   * Een vies dier wassen met de tuinslang, in de loopstand: je gaat er een eindje vandaan staan, het water maakt een
+   * boog uit de spuitkop in je hand, het dier staat stil onder de straal en schudt zich daarna droog (zie `soak`).
+   */
+  private walkWash(a: Animal): void {
+    this.walkWork('hose', {
+      at: () => [a.px, a.py, a.top * 0.55],
+      spray: (from, dt) => {
+        if (!this.animals.includes(a)) return;
+        const to: [number, number, number] = [a.px, a.py, a.top * 0.55], was = dusty(a.dust);
+        this.fx.spray(from, to, dt, true);
+        sfx('pour', { volume: 0.3, every: 0.7, at: [to[0], to[1]] });
+        if (Math.random() < dt * 8) this.view.burst(to[0], to[1], to[2], 0xd6f1ff, 2);
+        this.soak(a, dt, { gx: from[0], gy: from[1] });
+        if (was && !dusty(a.dust)) this.floatAt(t('walk.washed'), a.px, a.py, a.top + 0.5, 'word');
+      },
+      done: () => this.careFx?.stopSpray(),
+    });
+  }
+
+  /**
+   * Naar de wc: je loopt naar de deur, die zwaait voor je dicht (je bent binnen), je hoort plassen, dan een harde
+   * scheet waar de deur van rammelt, en doortrekken. Daarna stap je opgelucht weer naar buiten, met je rug naar de
+   * deur. Met de knop onderin ben je eerder klaar.
+   */
+  private walkToilet(shop: ShopObj): void {
+    if (this.walk.seated) return;
+    const [w, h] = shopTiles(shop), [wx, wy] = this.walk.at;
+    // de deur: het punt op de rand van de wc dat het dichtst bij je is
+    const dx = Math.max(shop.x, Math.min(shop.x + w, wx)), dy = Math.max(shop.y, Math.min(shop.y + h, wy));
+    let ox = wx - dx, oy = wy - dy;
+    // sta je er al bijna tegenaan, dan is het de kant van de wc waar je staat
+    if (Math.hypot(ox, oy) < 0.05) [ox, oy] = [wx - (shop.x + w / 2), wy - (shop.y + h / 2)];
+    const len = Math.hypot(ox, oy) || 1;
+    ox /= len;
+    oy /= len;
+    const inYaw = Math.atan2(-ox, -oy), outYaw = Math.atan2(ox, oy), start = performance.now() / 1000;
+    const door = this.toiletDoor(), ease = (k: number): number => k * k * (3 - 2 * k), T = TOILET;
+    let peed = false, tooted = false, flushed = false, shut = false, opened = false;
+    door.hidden = false;
+    preload('toilet.fart');
+    const sat = this.walk.sit({
+      pose: () => {
+        if (!this.shops.includes(shop)) return null;
+        const t = performance.now() / 1000 - start;
+        // naar de deur lopen, de deur zwaait achter je dicht (je staat binnen, bij een lampje), en hij gaat weer open;
+        // van de scheet rammelt hij even in zijn scharnieren
+        const swing = t < T.shut ? 0 : t < T.shut + 0.4 ? ease((t - T.shut) / 0.4) : t < T.open ? 1 : t < T.open + 0.4 ? 1 - ease((t - T.open) / 0.4) : 0;
+        door.style.setProperty('--shut', (swing - this.toiletToot(door, t - T.toot)).toFixed(3));
+        if (t > T.shut + 0.35 && !shut) {
+          shut = true;
+          sfx('place', { volume: 0.5, rate: 0.7 });
+        }
+        if (t > T.open && !opened) {
+          opened = true;
+          sfx('tap', { volume: 0.6, rate: 0.8 });
+        }
+        if (t > T.pee && !peed) {
+          peed = true;
+          sfx('toilet.pee', { volume: 0.6 });
+        }
+        if (t > T.toot && !tooted) {
+          tooted = true;
+          sfx('toilet.fart', { volume: 1.4 });
+        }
+        if (t > T.flush && !flushed) {
+          flushed = true;
+          sfx('flush', { volume: 0.6 });
+        }
+        if (t > T.out) return null;
+        if (t < 1) {
+          const k = Math.min(1, t / 0.9), e = k * k * (3 - 2 * k);
+          return [wx + (dx + ox * 0.12 - wx) * e, wy + (dy + oy * 0.12 - wy) * e, WALK.eye, inYaw];
+        }
+        return [dx + ox * 0.35, dy + oy * 0.35, WALK.eye, t < T.open ? inYaw : outYaw];
+      },
+      exit: () => [dx + ox * 0.45, dy + oy * 0.45, outYaw],
+      left: () => {
+        door.hidden = true;
+        this.toiletToot(door, -1);
+        sfx('guest.phew', { volume: 0.7 });
+        this.floatAt(t('walk.phew'), dx + ox * 0.6, dy + oy * 0.6, 1, 'word');
+      },
+    });
+    if (!sat) door.hidden = true;
+  }
+
+  /**
+   * De deur van de wc, van binnen gezien: een houten deur met een hartje erin die voor je dichtzwaait (hoe ver, zegt
+   * `--shut`, van 0 tot 1) en daarna weer open. Binnen is het schemerig, met een lampje boven je. Maakt hem één keer aan.
+   */
+  private toiletDoor(): HTMLElement {
+    let el = document.getElementById('walkdoor');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'walkdoor';
+      el.hidden = true;
+      el.innerHTML = `<div class="wd-leaf"><i class="wd-heart"></i><i class="wd-knob"></i></div><div class="wd-glow"></div><div class="wd-toot" hidden>${'<i></i>'.repeat(TOOT.puffs.length)}<b></b></div>`;
+      document.body.append(el);
+    }
+    return el;
+  }
+
+  /**
+   * De scheet op de wc, van binnen gezien, `s` tellen nadat hij begon: je veert ervan op, de deur rammelt in zijn
+   * scharnieren, het lampje zwaait en flakkert, er walmen groene wolkjes omhoog en er staat een woord bij. Na een
+   * paar tellen is alles weer weg. Het antwoord is hoe ver de deur nu naar je toe bolt (om van `--shut` af te halen).
+   */
+  private toiletToot(door: HTMLElement, s: number): number {
+    const box = door.querySelector<HTMLElement>('.wd-toot'), leaf = door.querySelector<HTMLElement>('.wd-leaf');
+    if (!box || !leaf) return 0;
+    if (s < 0 || s >= TOOT.end) {
+      if (!box.hidden) {
+        box.hidden = true;
+        leaf.style.translate = '';
+        door.style.removeProperty('--sway');
+      }
+      return 0;
+    }
+    const word = box.querySelector<HTMLElement>('b')!;
+    if (box.hidden) {
+      box.hidden = false;
+      word.textContent = t('walk.toot');
+    }
+    const smooth = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
+    // het rammelen: meteen hard, en het dooft uit met het geluid. Wie liever weinig beweging ziet, krijgt alleen de wolkjes.
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const shake = calm || s >= TOOT.loud ? 0 : Math.min(1, s / 0.04) * (1 - s / TOOT.loud) ** 1.3;
+    // je veert op van de klap: het beeld zakt even en stuitert na (de deur schuift alleen naar de scharnieren toe, zo komt er geen kier)
+    const hop = calm ? 0 : 1.5 * Math.exp(-s * 5) * Math.abs(Math.cos(s * 11));
+    leaf.style.translate = `${(-shake * (0.5 + 0.5 * Math.sin(s * 83)) * 0.9).toFixed(2)}vh ${(hop + shake * Math.cos(s * 67) * 0.5).toFixed(2)}vh`;
+    door.style.setProperty('--sway', (calm ? 0 : Math.sin(s * 8) * 8 * Math.exp(-s * 1.5)).toFixed(2));
+    box.style.background = `rgba(14, 8, 2, ${(shake * 0.3 * (0.5 + 0.5 * Math.sin(s * 61))).toFixed(3)})`;
+    // de wolkjes: ze komen na elkaar van onderen, dijen uit en lossen op
+    box.querySelectorAll<HTMLElement>('i').forEach((puff, i) => {
+      const [x, drift, rise, size, at, spin] = TOOT.puffs[i], k = (s - at) / TOOT.life;
+      if (k <= 0 || k >= 1) {
+        puff.style.opacity = '0';
+        return;
+      }
+      const e = 1 - (1 - k) ** 2.2;
+      puff.style.width = `${size}vmin`;
+      puff.style.opacity = (Math.min(1, k * 7) * (1 - smooth((k - 0.5) / 0.5))).toFixed(2);
+      puff.style.transform = `translate(calc(-50% + ${(x + drift * e + Math.sin(k * 7 + i) * 1.2).toFixed(2)}vw), ${(-rise * e).toFixed(2)}vh) scale(${(0.3 + 0.9 * e).toFixed(3)}) rotate(${(spin * k).toFixed(1)}deg)`;
+    });
+    // het woord: het plopt erin, trilt mee en vervaagt
+    const pop = Math.min(1, s / 0.16);
+    word.style.opacity = (Math.min(1, s / 0.05) * (1 - smooth((s - TOOT.loud) / 0.4))).toFixed(2);
+    word.style.transform = `translate(-50%, -50%) translate(${(shake * Math.sin(s * 90) * 0.7).toFixed(2)}vh, ${(-s * 2.5).toFixed(2)}vh) rotate(${(-8 + shake * Math.sin(s * 53) * 3).toFixed(1)}deg) scale(${(pop * (1 + 0.3 * Math.sin(pop * Math.PI))).toFixed(3)})`;
+    return shake * 0.08 * (0.5 + 0.5 * Math.sin(s * 47));
+  }
+
+  /** Een zwart vlak over het beeld, om even 'binnen' te zijn (de wc). Maakt het één keer aan. */
+  private walkFade(): HTMLElement {
+    let el = document.getElementById('walkfade');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'walkfade';
+      Object.assign(el.style, { position: 'fixed', inset: '0', background: '#1a1410', opacity: '0', pointerEvents: 'none', zIndex: '5', transition: 'opacity 0.08s linear' });
+      document.body.append(el);
+    }
+    return el;
   }
 
   /**
@@ -6243,14 +8121,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    */
   private walkShop(shop: ShopObj): void {
     const [cx, cy] = blockCenter(shop);
-    if (shop.kind === 'toilet') {
-      if (this.clock - this.walkBoughtAt < 2) return;
-      this.walkBoughtAt = this.clock;
-      sfx('flush', { volume: 0.6 });
-      setTimeout(() => sfx('guest.phew', { volume: 0.7 }), 900);
-      this.floatAt(t('walk.phew'), cx, cy, 1.4, 'word');
-      return;
-    }
+    const ride = this.walkRide(shop);
+    if (ride) return ride();
+    if (shop.kind === 'toilet') return this.walkToilet(shop);
+    if (shop.kind === 'fountain') return this.walkWish(shop);
     const offer = walkOffer(shop.kind, shop.sells, this.level);
     if (!offer.length) return;
     if (offer.length === 1) return this.walkBuy(shop, offer[0]);
@@ -6259,6 +8133,178 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       return face ? t(`paint.${face}`) : this.productName(id);
     };
     this.hand.ask(offer.map(id => ({ id, label: label(id) })), [cx, cy], id => this.walkBuy(shop, id));
+  }
+
+  /**
+   * Kun je hier in de loopstand in of op gaan zitten? Dan geeft dit terug wat een tik doet (instappen); anders null.
+   * De tribune: je gaat op het bovenste bankje zitten en kijkt naar de show. Een treinhalte: je wacht op het perron
+   * en rijdt mee. Een huisje van de kabelbaan: je stapt in het eerste vrije stoeltje.
+   */
+  private walkRide(shop: ShopObj): (() => void) | null {
+    if (shop.kind === 'show') return () => this.walkWatch(shop);
+    if (shop.kind === 'station') return () => this.walkTrain(shop);
+    if (shop.kind === 'cablecar') return () => this.walkLift(shop);
+    // een attractie of speeltoestel (bij de fontein valt niets in te stappen: daar kijk je gewoon naar)
+    if (shop.ride && isRide(shop.kind) && shop.kind !== 'fountain') return () => this.walkVisit(shop);
+    return null;
+  }
+
+  /**
+   * Zelf op een attractie of speeltoestel: precies hetzelfde bezoek als een gast (zie planVisit en visitPose in
+   * rides.ts), maar door je eigen ogen. Je loopt naar je zitje, wacht op het bakje of tot het ritje begint, rijdt
+   * mee en loopt terug naar waar je stond. Draait de draaimolen al of zit alles vol, dan wacht je op je beurt. In
+   * het restaurant ga je aan een tafel zitten en krijg je daar iets te eten of te drinken.
+   */
+  private walkVisit(shop: ShopObj): void {
+    const ride = shop.ride, kind = shop.kind;
+    if (this.walk.seated || !ride || !isRide(kind)) return;
+    const from = this.walk.at, [cx, cy] = blockCenter(shop), rot = shop.rot ?? 0, turn = (rot * Math.PI) / 2;
+    const [fx, fz] = rideLocal(from[0], from[1], cx, cy, rot), pose = newPose();
+    const me = { shop: shop as ShopSpot, seat: -1, on: false };
+    let visit: Visit | null = null, served = false;
+    const sat = this.walk.sit({
+      pose: () => {
+        if (!this.shops.includes(shop)) return null;
+        if (!visit) {
+          visit = planVisit(kind, ride, shop.used ?? 0, fx, fz);
+          // nog niet aan de beurt: wachten waar je staat, met je neus naar het toestel
+          if (!visit) return [from[0], from[1], WALK.eye, Math.atan2(cx - from[0], cy - from[1])];
+          me.seat = visit.seat;
+          shop.used = (shop.used ?? 0) | (1 << visit.seat);
+        }
+        const p = visitPose(pose, visit, ride);
+        if (p.done) return null;
+        me.on = p.on;
+        // in het restaurant krijg je aan tafel iets te eten of te drinken (één munt, net als bij een kraam)
+        if (kind === 'restaurant' && p.on && !served) {
+          served = true;
+          const menu = walkOffer(kind, shop.sells, this.level);
+          if (menu.length) this.walkBuy(shop, menu[Math.floor(Math.random() * menu.length)]);
+        }
+        const [gx, gy] = rideWorld(p.x, p.z, cx, cy, rot);
+        // staand zijn je ogen zo hoog als bij het lopen, zittend een stuk lager; helt het zitje, dan kijk je mee
+        return [gx, gy, p.h + WALK.eye + (SIT_EYE - WALK.eye) * p.sit, p.face + turn, -p.pitch];
+      },
+      exit: () => [from[0], from[1]],
+      left: () => {
+        if (this.guests.walker === me) this.guests.walker = null;
+      },
+    });
+    if (!sat) return;
+    this.guests.walker = me;
+    if (!visit) this.floatAt(icon('clock'), cx, cy, 1.8);
+  }
+
+  /**
+   * Waar je in de loopstand weer op de grond staat bij dit gebouw: de vrije tegel pad ertegenaan die het dichtst bij
+   * (nx, ny) ligt, of anders een andere vrije tegel ernaast. Null: er is nergens plek (dan sta je waar je vandaan kwam).
+   */
+  private walkDoor(shop: ShopSpot, nx: number, ny: number): [number, number] | null {
+    const ground = this.walkGround(), [w, h] = shopTiles(shop);
+    let best: [number, number] | null = null, score = Infinity;
+    for (const i of this.around(shop.x, shop.y, w, h)) {
+      const [x, y] = tileXY(i);
+      if (ground.boxes(x, y).length) continue;
+      // niet op de rails of een overweg; en liever op het pad dan in het gras
+      if (isRail(this.grid.terrain[i])) continue;
+      const d = Math.hypot(x + 0.5 - nx, y + 0.5 - ny) + (isPath(this.grid.terrain[i]) ? 0 : 50);
+      if (d < score) [best, score] = [[x + 0.5, y + 0.5], d];
+    }
+    return best;
+  }
+
+  /** Het lukt nu niet (de trein rijdt niet, de kabelbaan is dicht, alles zit vol): een klokje of kruisje boven het ding. */
+  private walkNope(shop: ShopSpot, pic: IconId = 'cross'): void {
+    const [cx, cy] = blockCenter(shop);
+    this.floatAt(icon(pic), cx, cy, 1.8);
+    sfx('nope', { every: 0.3 });
+  }
+
+  /**
+   * Meerijden met het treintje: je wacht op het perron tot de trein bij deze halte stilstaat, stapt in en rijdt mee,
+   * net zo lang als je wilt. Stap je uit, dan sta je bij de halte waar de trein het dichtst bij is.
+   */
+  private walkTrain(shop: ShopObj): void {
+    if (this.walk.seated) return;
+    const train = this.guests.trains.find(k => k.running && k.serves(shop));
+    if (!train) return this.walkNope(shop);
+    // 's nachts slaapt de trein bij een halte: staat hij ergens anders, dan komt hij voorlopig niet
+    if (train.asleep && !train.stoppedAt(shop)) return this.walkNope(shop, 'sleep');
+    const from = this.walk.at, [cx, cy] = blockCenter(shop), seat: TrainSeat = { gx: 0, gy: 0, h: 0, heading: 0 };
+    // waar je op de trein wacht: op het pad bij de halte
+    const [wx, wy] = this.walkDoor(shop, from[0], from[1]) ?? from;
+    let aboard = false;
+    const sat = this.walk.sit({
+      pose: () => {
+        if (!train.running || (!aboard && (!this.shops.includes(shop) || (train.asleep && !train.stoppedAt(shop))))) return null;
+        if (!aboard && train.stoppedAt(shop) && train.walkerOn()) {
+          aboard = true;
+          sfx('train.toot', { volume: 0.3, every: 2 });
+        }
+        // nog aan het wachten: kijken naar waar de trein vandaan komt
+        if (!aboard) return [wx, wy, WALK.eye, Math.atan2(train.headX - wx, train.headY - wy)];
+        // je zit wat hoger dan een gast: zo kijk je net over het dak van de locomotief heen
+        train.seatPos(train.walkerSeat, seat);
+        return [seat.gx, seat.gy, seat.h + SIT_EYE + TRAIN_VIEW, seat.heading];
+      },
+      exit: () => {
+        const stop = aboard ? train.nearestStation() ?? shop : shop;
+        return this.walkDoor(stop, ...(aboard ? blockCenter(stop) : from)) ?? [from[0], from[1]];
+      },
+      left: () => void (train.walkerSeat = -1),
+    });
+    if (sat && !train.stoppedAt(shop)) this.floatAt(icon('clock'), cx, cy, 1.8);
+  }
+
+  /**
+   * Meerijden met de kabelbaan: je wacht op het perron op het eerste vrije stoeltje, zweeft naar het andere huisje en
+   * stapt daar uit. Stap je onderweg uit, dan sta je bij het huisje waar je heen ging.
+   */
+  private walkLift(shop: ShopObj): void {
+    if (this.walk.seated) return;
+    const lift = this.guests.lifts.find(l => l.serves(shop) && l.walker.seat < 0 && !l.walker.wait);
+    if (!lift) return this.walkNope(shop);
+    const from = this.walk.at, me = lift.walker, [cx, cy] = blockCenter(shop), other = lift.a === shop ? lift.b : lift.a, [ox, oy] = blockCenter(other);
+    Object.assign(me, { wait: shop, seat: -1, to: null, off: null });
+    let rode = false;
+    this.walk.sit({
+      pose: () => {
+        if (!this.guests.lifts.includes(lift) || me.off) return null;
+        if (me.seat < 0) {
+          // de kabelbaan gaat dicht terwijl je nog wacht: dan stap je gewoon weer af
+          if (!lift.boarding) return null;
+          // op het perron: kijken langs de kabel, naar het andere huisje
+          return [cx, cy, CABLE.low - CABLE.hang + SIT_EYE, Math.atan2(ox - cx, oy - cy)];
+        }
+        rode = true;
+        const c = lift.seatSpot(me.seat), side = me.seat % 2 ? 0.12 : -0.12, len = Math.hypot(c.mx, c.my) || 1;
+        // twee plekken naast elkaar: een stukje links of rechts van de kabel, dwars op de rijrichting
+        return [c.gx + (c.my / len) * side, c.gy - (c.mx / len) * side, c.h - CABLE.hang + SIT_EYE, Math.atan2(c.mx, c.my)];
+      },
+      exit: () => {
+        const house = me.off ?? (rode ? me.to ?? shop : shop);
+        return this.walkDoor(house, ...(house === shop ? from : blockCenter(house))) ?? [from[0], from[1]];
+      },
+      left: () => void Object.assign(me, { wait: null, seat: -1, to: null, off: null }),
+    });
+  }
+
+  /**
+   * Op de tribune gaan zitten, met je gezicht naar het verblijf. Is er geen show bezig, dan begint er zo een (als de
+   * dieren kunnen). Uitstappen: je staat weer waar je vandaan kwam.
+   */
+  private walkWatch(shop: ShopObj): void {
+    if (this.walk.seated) return;
+    const from = this.walk.at, row = SHOW_ROWS[SHOW_ROWS.length - 1], [cx, cy] = blockCenter(shop);
+    const sat = this.walk.sit({
+      pose: () => {
+        if (!this.shops.includes(shop)) return null;
+        const turn = ((shop.rot ?? 0) * Math.PI) / 2, cos = Math.cos(turn), sin = Math.sin(turn), x = 0.26, z = row.z;
+        return [cx + x * cos + z * sin, cy - x * sin + z * cos, row.h + SIT_EYE, turn + Math.PI];
+      },
+      exit: () => [from[0], from[1]],
+    });
+    if (sat && this.showState(shop).clock.phase === 'wait') this.showNow(shop);
   }
 
   /**
@@ -6286,8 +8332,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** De loopstand gaat aan (menu's en wat je aan het slepen was gaan weg) of uit. De eerste keer legt de gastvrouw het uit. */
   private walkChanged(on: boolean): void {
-    // weer omhoog: wat je vasthield of droeg, wordt opgeruimd
-    if (!on) return this.hand.clear();
+    // weer omhoog: wat je vasthield of droeg, wordt opgeruimd, en een spelletje met een dier stopt
+    if (!on) {
+      this.animalPlay?.stop();
+      this.walkTool?.clear();
+      this.walkFx?.clear();
+      return this.hand.clear();
+    }
     this.hud.hideMenu();
     this.menuPen = null;
     this.hoverPen = null;
@@ -6304,6 +8355,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (!this.told.has('walk')) {
       this.told.add('walk');
       this.lines.push(say.walkNew());
+    } else if (!this.told.has('walkride') && this.shops.some(shop => !shop.edge && this.walkRide(shop))) {
+      // de eerste keer dat er iets staat waar je in kunt (en je het lopen al kent): je mag zelf instappen
+      this.told.add('walkride');
+      this.lines.push(say.walkRide());
     }
   }
 
@@ -6448,8 +8503,213 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return Math.min(0.3, seen.size * 0.05);
   }
 
-  trainRuns(): boolean {
-    return !!this.guests.train?.running;
+  rode(shop: ShopSpot): void {
+    this.rides[shop.kind] = (this.rides[shop.kind] ?? 0) + 1;
+  }
+
+  /** De attractie waar dit level nog ritjes in vraagt: dan krijgen gasten sneller zin in een ritje en gaan ze het liefst daarheen. */
+  askedRide(): ShopKind | null {
+    const goal = this.levelDef()?.goals.find(g => g.type === 'rode' && goalProgress(g, this.stats) < g.n);
+    return goal?.shop && this.shops.some(s => s.kind === goal.shop) ? goal.shop : null;
+  }
+
+  trainRuns(shop: ShopSpot): boolean {
+    return this.guests.trains.some(train => train.serves(shop));
+  }
+
+  // ------------------------------------------------------------ het geluid van de grote attracties
+  /** Wat er bij elke attractie net te horen was: of het ritje bezig was, de vorige stand van het schip, en of de plons al klonk. */
+  private heard = new WeakMap<object, { on: boolean; was: number; wet: boolean }>();
+  private trackSpot = newSpot();
+
+  /**
+   * Het geluid bij een ritje: een bel bij het vertrek, en dan per attractie wat erbij hoort. De zweefmolen heeft een
+   * draaiorgeltje, het schip zoeft elke keer dat het onderlangs komt, de brander van de ballon blaast, de ketting
+   * van de achtbaan en de band van de wildwaterbaan tikken omhoog, de achtbaan raast in de afdaling en de boomstam
+   * plonst in het water. Je hoort het alleen als de attractie in beeld is.
+   */
+  private rideSound(shop: ShopObj, kind: LapKind, s: RideState): void {
+    const at = shopCenter(shop) as [number, number], t = lapTime(kind, s);
+    let memo = this.heard.get(shop);
+    if (!memo) this.heard.set(shop, (memo = { on: false, was: 0, wet: false }));
+    if (t > 0 && !memo.on) sfx('ride.bell', { volume: 0.5, at });
+    memo.on = t > 0;
+    if (t <= 0) {
+      memo.wet = false;
+      memo.was = 0;
+      return;
+    }
+    if (kind === 'swinger') {
+      if (swingerGo(s) > 0.4) sfx('ride.organ', { volume: 0.35, every: 5.2, at });
+    } else if (kind === 'ship') {
+      // onderlangs: hoe harder het schip gaat, hoe harder het zoeft
+      const a = shipAngle(s), fast = Math.min(1, Math.abs(a - memo.was) / 0.05);
+      if (a * memo.was < 0 && fast > 0.3) sfx('ride.swoosh', { volume: 0.25 + 0.45 * fast, every: 0.6, at });
+      memo.was = a;
+    } else if (kind === 'airballoon') {
+      if (balloonAt(s)[4] > 0.5) sfx('ride.burner', { volume: 0.4, every: 1.3, at });
+    } else {
+      const p = trainCar(this.trackSpot, kind, 0, s);
+      // omhoog aan de ketting (of de band): tik, tik, tik
+      if (p.dh > 0.25 && p.speed < 1.6) sfx('ride.chain', { volume: 0.3, every: 0.42, at });
+      if (kind === 'coaster' && p.speed > 3.2) sfx('ride.rush', { volume: 0.4, every: 1.5, at });
+      if (kind === 'flume' && !memo.wet && trackDist(trackOf('flume'), t) >= FLUME_SPLASH_AT - FLUME.gap * 0.2) {
+        memo.wet = true;
+        sfx('ride.bigsplash', { volume: 0.8, at });
+      }
+    }
+  }
+
+  /** In de glazen tunnel hoor je af en toe zacht bubbelend water, als er iemand doorheen loopt. */
+  private bubbleIn = 2;
+  private tunnelSound(dt: number): void {
+    this.bubbleIn -= dt;
+    if (this.bubbleIn > 0) return;
+    this.bubbleIn = 2.2 + Math.random() * 1.6;
+    const guest = this.guests.guests.find(g => this.grid.terrain[g.tile] === TUBE);
+    if (guest) sfx('tunnel.bubbles', { volume: 0.35, at: [guest.gx, guest.gy] });
+  }
+
+  // ------------------------------------------------------------ de safaritrein
+  /** Het verblijf naast dit station waar de jeep doorheen rijdt, en de tegel in dat verblijf waar hij staat te wachten. */
+  private safariPen(x: number, y: number, w: number, h: number): { region: Region; start: number } | null {
+    let best: { region: Region; start: number } | null = null;
+    const look = (tx: number, ty: number): void => {
+      const region = this.grid.enclosureAt(tx, ty);
+      // (niet in een bak van glas: daar zwemmen de dieren)
+      if (!region || this.grid.penKind(region) === 5 || this.jeepBlocked(tileIndex(tx, ty))) return;
+      if (!best || region.tiles.length > best.region.tiles.length) best = { region, start: tileIndex(tx, ty) };
+    };
+    for (let tx = x; tx < x + w; tx++) {
+      look(tx, y - 1);
+      look(tx, y + h);
+    }
+    for (let ty = y; ty < y + h; ty++) {
+      look(x - 1, ty);
+      look(x + w, ty);
+    }
+    return best;
+  }
+
+  /** Kan de jeep niet over deze tegel: er staat iets, er ligt water of er staat een boom of rots? */
+  private jeepBlocked(tile: number): boolean {
+    const [x, y] = tileXY(tile);
+    return this.taken(x, y) || this.solid.has(tile) || this.grid.terrain[tile] === WATER || this.grid.terrain[tile] === TUBE;
+  }
+
+  /**
+   * Het rondje van de jeep bij dit station: van de tegel naast het station naar de verste hoek, dan naar een tweede
+   * hoek ver van allebei, en terug. Zit er een safaripoort in het hek, dan rijdt hij daar doorheen het volgende
+   * verblijf in (bijvoorbeeld van de zebra's naar de leeuwen): alle verblijven die zo aan elkaar zitten doen mee. Hij
+   * rijdt om voerbakken, slaapplekken, speelgoed, bomen en water heen. De hoeken zijn afgerond. Null: er ligt geen
+   * verblijf naast, of het is te klein.
+   */
+  jeepRoute(shop: ShopSpot): JeepRoute | null {
+    const pen = this.safariPen(shop.x, shop.y, shop.w ?? shop.size, shop.h ?? shop.size);
+    if (!pen) return null;
+    const { start } = pen, DIRS: [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    // waar de jeep kan komen: de vrije tegels van dit verblijf en van elk verblijf achter een safaripoort (geen bak van glas)
+    const glass = new Map<number, boolean>();
+    const free = (tile: number): boolean => {
+      const [x, y] = tileXY(tile), region = this.grid.enclosureAt(x, y);
+      if (!region) return false;
+      if (!glass.has(region.id)) glass.set(region.id, this.grid.penKind(region) === 5);
+      return !glass.get(region.id) && !this.jeepBlocked(tile);
+    };
+    const next = (tile: number): number[] => {
+      const [x, y] = tileXY(tile), out: number[] = [];
+      for (const [dx, dy] of DIRS) if (this.grid.jeepStep(x, y, dx, dy) && free(tileIndex(x + dx, y + dy))) out.push(tileIndex(x + dx, y + dy));
+      return out;
+    };
+    // hoe ver elke tegel van `from` ligt (en via welke tegel je er komt)
+    const spread = (from: number): { dist: Map<number, number>; via: Map<number, number> } => {
+      const dist = new Map<number, number>([[from, 0]]), via = new Map<number, number>(), queue = [from];
+      for (let head = 0; head < queue.length; head++)
+        for (const n of next(queue[head]))
+          if (!dist.has(n)) {
+            dist.set(n, dist.get(queue[head])! + 1);
+            via.set(n, queue[head]);
+            queue.push(n);
+          }
+      return { dist, via };
+    };
+    /** De route van `from` (het begin van `map`) naar `to`. */
+    const walk = (map: { via: Map<number, number> }, from: number, to: number): number[] => {
+      const out = [to];
+      for (let k = to; k !== from; ) {
+        k = map.via.get(k)!;
+        out.push(k);
+      }
+      return out.reverse();
+    };
+    const fromStart = spread(start);
+    if (fromStart.dist.size < SAFARI.least) return null;
+    let a = start;
+    for (const [tile, d] of fromStart.dist) if (d > fromStart.dist.get(a)!) a = tile;
+    const fromA = spread(a);
+    let b = a, far = -1;
+    for (const [tile, d] of fromA.dist) {
+      const least = Math.min(d, fromStart.dist.get(tile) ?? 0);
+      if (least > far) [b, far] = [tile, least];
+    }
+    const tiles = [...walk(fromStart, start, a), ...walk(fromA, a, b).slice(1), ...walk(fromStart, start, b).reverse().slice(1)];
+    if (tiles.length < 5) return null;
+    // de middens van de tegels, met elke hoek twee keer afgesneden: zo rijdt de jeep in ronde bochten
+    let pts: [number, number][] = tiles.map(i => [tileXY(i)[0] + 0.5, tileXY(i)[1] + 0.5]);
+    for (let pass = 0; pass < 2; pass++) {
+      const round: [number, number][] = [pts[0]];
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [px, py] = pts[i], [qx, qy] = pts[i + 1];
+        round.push([px + (qx - px) * 0.25, py + (qy - py) * 0.25], [px + (qx - px) * 0.75, py + (qy - py) * 0.75]);
+      }
+      round.push(pts[pts.length - 1]);
+      pts = round;
+    }
+    // hoeveel dieren de gasten onderweg zien: in alle verblijven waar de jeep doorheen komt
+    const regions = new Set(tiles.map(i => this.grid.regionOf[i]));
+    return { key: tiles.join(','), pts: pts.flat(), animals: [...regions].reduce((n, id) => n + this.animalsIn(id).length, 0) };
+  }
+
+  jeepRuns(shop: ShopSpot): boolean {
+    return !this.closed() && !this.goingHome() && this.guests.jeeps.some(jeep => jeep.shop === shop && jeep.runs);
+  }
+
+  /** De jeep rijdt hier langs: de dieren in de buurt kijken op. */
+  jeepPass(gx: number, gy: number): void {
+    for (const a of this.animals) if (Math.hypot(a.gx - gx, a.gy - gy) < SAFARI.near) a.lookAt(gx, gy);
+  }
+
+  /** Bij elk station van de safaritrein hoort een jeep; is het station weg, dan verdwijnt hij (wie erin zat, stapt uit). */
+  private jeepCheck = 0;
+  private updateJeeps(dt: number): void {
+    this.jeepCheck -= dt;
+    if (this.jeepCheck <= 0) {
+      this.jeepCheck = 1;
+      const stations = this.shops.filter(s => s.kind === 'safari');
+      for (const jeep of this.guests.jeeps)
+        if (!stations.includes(jeep.shop as ShopObj)) {
+          jeep.empty(this, this.guests.reached);
+          this.view.scene.remove(jeep.model);
+        }
+      this.guests.jeeps = this.guests.jeeps.filter(jeep => stations.includes(jeep.shop as ShopObj));
+      for (const shop of stations) if (!this.guests.jeeps.some(jeep => jeep.shop === shop)) this.guests.jeeps.push(new Jeep(shop, this.view.makeJeep()));
+      // een station zonder verblijf ernaast (of met een te klein verblijf): een bordje erboven, en de bouwer legt het één keer uit
+      const idle = stations.find(shop => !this.jeepRoute(shop));
+      if (idle && !this.told.has('safari')) {
+        this.told.add('safari');
+        this.lines.push(say.safariWhere());
+      }
+    }
+    // de safaripoort zwaait open als de jeep eraan komt, met zwaailichten en een piepje
+    for (const at of this.view.liftSafariGates(this.guests.jeeps.filter(jeep => jeep.driving).flatMap(jeep => [jeep.gx, jeep.gy]), dt)) sfx('gate.open', { volume: 0.6, at });
+    for (const jeep of this.guests.jeeps) {
+      if (jeep.departed) {
+        jeep.departed = false;
+        sfx('ride.horn', { volume: 0.6, at: [jeep.gx, jeep.gy] });
+      }
+      // het brommen van de motor, zolang hij rijdt
+      if (jeep.driving) sfx('ride.jeep', { volume: 0.25 + 0.2 * jeep.pace, every: 1.9, at: [jeep.gx, jeep.gy] });
+    }
   }
 
   // ------------------------------------------------------------ de dierenshow
@@ -6467,7 +8727,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   private showState(shop: ShopObj): NonNullable<ShopObj['show']> {
-    return (shop.show ??= { clock: newShow(), n: 0, next: 0, badge: null, mood: '' });
+    return (shop.show ??= { clock: newShow(), n: 0, next: 0, toss: null, badge: null, mood: '' });
   }
 
   /** Kan er nu een show zijn? Het park is open en de gasten gaan nog niet naar huis. */
@@ -6475,11 +8735,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return this.has('paths') && !shop.off && !this.closed() && !this.goingHome();
   }
 
-  /** De bak bij de tribune en hoe het met de dolfijnen en orka's daarin gaat. */
+  /** Het verblijf bij de tribune en hoe het met de dieren van de show daarin gaat. */
   private showCast(shop: ShopObj): { pool: { side: number; region: Region } | null; stars: Animal[]; ready: ReturnType<typeof showReady> } {
     const pool = this.showPool(shop.x, shop.y, ...shopTiles(shop));
-    const stars = pool ? this.showDolphins(pool.region.id) : [];
-    // overdag liggen dolfijnen vaak even te rusten: bij de bel worden ze wakker. Alleen 's nachts slapen ze echt
+    const stars = pool ? this.showAnimals(pool.region.id) : [];
+    // overdag liggen de dieren vaak even te rusten: bij de bel worden ze wakker. Alleen 's nachts slapen ze echt
     return { pool, stars, ready: showReady(stars.map(a => ({ happy: a.happy, sick: a.sick, sleeping: a.sleeping && this.isNight() }))) };
   }
 
@@ -6505,16 +8765,55 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return `<b class="ask">${icon('clock')} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b>`;
   }
 
+  /** Het speelgoed voor het kunstje met speelgoed: de hoepel of de bal als die er is, anders iets wat dit dier leuk vindt. */
+  private showToy(a: Animal, regionId: number): ToyObj | null {
+    const here = this.toys.filter(toy => this.grid.regionOf[tileIndex(toy.x, toy.y)] === regionId);
+    return here.find(toy => (toy.kind === 'hoop' || toy.kind === 'ball') && likesToy(a.species, toy.kind)) ?? here.find(toy => likesToy(a.species, toy.kind)) ?? null;
+  }
+
+  /** Waar de trainer van deze tribune staat: op het podium aan de kant van het verblijf (`side`: 0 = zuid, 1 = oost, 2 = noord, 3 = west). */
+  private trainerSpot(shop: ShopObj, side: number): [number, number, number] {
+    const [cx, cy] = blockCenter(shop), [dx, dy] = [[0, 1], [1, 0], [0, -1], [-1, 0]][side], reach = -TRAINER_AT.z;
+    return [cx + dx * reach, cy + dy * reach, TRAINER_HAND];
+  }
+
+  /** De trainer gooit elk dier van de show een hapje toe: ze springen op en vangen het in de lucht. */
+  private showTreats(shop: ShopObj, side: number, stars: Animal[]): void {
+    const from = this.trainerSpot(shop, side);
+    for (const a of stars) {
+      if (!a.careable || a.sleeping) continue;
+      const seconds = flightTime(Math.hypot(a.px - from[0], a.py - from[1]));
+      const height = a.awaitTreat(from[0], from[1], seconds - CATCH.up / 2);
+      this.fx.throwTreat(treatFor(a.species), from, () => [a.px, a.py, height], seconds, () => {
+        if (!this.animals.includes(a)) return;
+        // gevangen: het dier is er een poosje extra blij van
+        a.glee = Math.max(a.glee, SHOW_GLEE);
+        sfx('guest.bite', { volume: 0.4, every: 0.3, at: [a.gx, a.gy] });
+      });
+    }
+    sfx('tap', { rate: 1.3, volume: 0.5, at: [from[0], from[1]] });
+  }
+
+  /** De finale: confetti boven het podium en het verblijf, en de gasten op de tribune juichen. */
+  private showBang(shop: ShopObj, side: number, stars: Animal[]): void {
+    const [cx, cy] = blockCenter(shop), [tx, ty] = this.trainerSpot(shop, side);
+    for (let k = 0; k < 5; k++) this.view.burst(tx + (Math.random() - 0.5) * 2, ty + (Math.random() - 0.5) * 0.6, 1.3 + Math.random() * 0.8, PARTY.colors[k % PARTY.colors.length], 8);
+    for (const a of stars) this.view.burst(a.px, a.py, a.top + 0.3, PARTY.colors[Math.floor(Math.random() * PARTY.colors.length)], 6);
+    sfx('cheer', { volume: 0.45, every: 2, at: [cx, cy] });
+    this.guests.cheerNear(cx, cy, 2.5);
+  }
+
   /**
-   * Elk beeldje: de klok van de show bij elke tribune. Als het tijd is, klinkt de bel en komen de gasten in de buurt
-   * zitten; daarna doen de dolfijnen en orka's om de beurt kunstjes (door de hoepel als die er is). Kunnen ze niet
+   * Elk beeldje: de klok van de show bij elke tribune. Als het tijd is, klinkt de bel, zwaait de trainer en komen de
+   * gasten in de buurt zitten. Daarna loopt het programma (zie SHOW_ROUTINE): de trainer geeft een sein en de dieren
+   * doen hun kunstje, samen of om de beurt, vangen een hapje en sluiten af met een finale. Kunnen ze niet
    * (verdrietig, ziek of in slaap), dan gaat de show niet door en staat er een sip gezichtje of zzz boven de tribune.
    */
   private updateShows(dt: number): void {
     for (const shop of this.shops) {
       if (shop.kind !== 'show') continue;
       const s = this.showState(shop), open = this.showOpen(shop), { pool, stars, ready } = this.showCast(shop);
-      const [cx, cy] = blockCenter(shop);
+      const [cx, cy] = blockCenter(shop), trainer = shop.trainer;
       // de bankjes kijken naar het water (ook in een geladen spel, waar de dieren pas na de tribune terugkomen)
       const facing = pool ? (pool.side + 2) % 4 : null;
       if (facing !== null && !shop.manual && shop.rot !== facing) {
@@ -6527,6 +8826,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         sfx('alarm', { volume: 0.6, at: [cx, cy] });
         this.floatAt(icon('show'), cx, cy, 1.9);
         this.guests.callToShow(shop, SHOW_TIME.reach);
+        trainer?.cue('call');
         // wie lag te rusten, staat op voor de show
         stars.forEach((a, i) => a.dawn(0.3 + i * 0.4));
         // de eerste keer roept de gastvrouw het ook nog
@@ -6537,22 +8837,36 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       } else if (what === 'tricks') {
         s.n = 0;
         s.next = 0;
+        s.toss = null;
       } else if (what === 'end') {
-        // klaar: applaus
+        // klaar: applaus, en de trainer buigt
         sfx('cheer', { volume: 0.5, every: 2, at: [cx, cy] });
         this.guests.cheerNear(cx, cy, 2.5);
-      } else if (what === 'skip') sfx('sad', { volume: 0.4, at: [cx, cy] });
+        trainer?.cue('bow');
+      } else if (what === 'skip') {
+        sfx('sad', { volume: 0.4, at: [cx, cy] });
+        trainer?.cue('idle');
+      }
       if (s.clock.phase === 'tricks' && pool) {
         s.next -= dt;
         if (s.next <= 0) {
-          s.next = SHOW_TIME.trick;
-          // de hoepel voor de dolfijnen, de bal voor de zeehonden
-          const hoop = this.toys.find(toy => (toy.kind === 'hoop' || toy.kind === 'ball') && this.grid.regionOf[tileIndex(toy.x, toy.y)] === pool.region.id) ?? null;
-          // elk dier een ander kunstje: de een springt, de ander draait een rondje
-          stars.forEach((a, i) => a.showTrick(this, s.n + i, hoop, cx, cy));
+          // het volgende kunstje van het programma: de trainer geeft het sein
+          const act = SHOW_ROUTINE[s.n % SHOW_ROUTINE.length], moves = showMoves(s.n, stars.length);
+          s.next = act.secs;
+          trainer?.cue(act.cue);
+          // een hapje gooit de trainer zelf (even later, als hij heeft uitgehaald); de rest doen de dieren
+          if (act.move === 'fish') s.toss = TOSS_AFTER;
+          else stars.forEach((a, i) => a.showTrick(this, moves[i], moves[i] === 'toy' ? this.showToy(a, pool.region.id) : null, cx, cy));
+          if (showFinale(s.n)) this.showBang(shop, pool.side, stars);
           s.n++;
         }
+        if (s.toss !== null && (s.toss -= dt) <= 0) {
+          s.toss = null;
+          this.showTreats(shop, pool.side, stars);
+        }
       }
+      // de trainer staat op het podium zolang het park open is en er dieren voor een show zijn
+      trainer?.update(dt, open && !!pool && ready !== 'none');
       // het bordje boven de tribune: sip (of zzz) als de dieren nu niet kunnen
       const mood = ready === 'ok' || !open ? '' : ready === 'sleep' ? 'sleep' : 'smile_bad';
       if (mood !== s.mood) {
@@ -6590,7 +8904,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.sightsAt = this.clock;
     for (const s of this.sightList) s.gone = true;
     const list: Sight[] = [];
-    const add = (ref: object, kind: string, x: number, y: number, tiles: number[], rot: number): void => {
+    const add = (ref: object, kind: string, x: number, y: number, around: number[], rot: number): void => {
+      // (niet vanaf een overweg: daar blijft niemand staan)
+      const tiles = around.filter(i => !isRail(this.grid.terrain[i]));
       let s = this.sightOf.get(ref);
       if (!s) this.sightOf.set(ref, (s = { ref, kind, x, y, tiles, rot, n: 0, used: 0, gone: false }));
       s.x = x;
@@ -6603,7 +8919,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (const d of this.decors) {
       if (!SIGHT[d.kind]) continue;
       const [x, y] = this.decorPos(d);
-      add(d, d.kind, x, y, d.edge ? edgeSides(d) : this.grid.neighbors(tileIndex(d.x, d.y)), d.rot ?? 0);
+      add(d, d.kind, x, y, d.edge ? spotTiles({ o: d.edge, x: d.x, y: d.y }).filter(([tx, ty]) => this.grid.inBounds(tx, ty)).map(([tx, ty]) => tileIndex(tx, ty)) : this.grid.neighbors(tileIndex(d.x, d.y)), d.rot ?? 0);
     }
     for (const sh of this.shops) {
       if (!sh.edge || (sh.kind !== 'flowers' && sh.kind !== 'bin')) continue;
@@ -6693,7 +9009,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         const sides: [number, number][] = e.o === 'h' ? [[e.x, e.y - 1], [e.x, e.y]] : [[e.x - 1, e.y], [e.x, e.y]];
         const [a, b] = sides.map(([x, y]) => (this.grid.inBounds(x, y) ? tileIndex(x, y) : -1));
         const inn = inside.has(a) ? a : b, out = inn === a ? b : a;
-        if (out < 0 || !isPath(this.grid.terrain[out]) || !free.length) continue;
+        // (een poortje dat op een overweg uitkomt telt niet: daar kun je niet staan wachten)
+        if (out < 0 || !isPath(this.grid.terrain[out]) || isRail(this.grid.terrain[out]) || !free.length) continue;
         const old = this.petSpots.find(sp => sp.inn === inn && sp.out === out);
         if (old) {
           old.region = pen.region.id;
@@ -6774,6 +9091,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (!this.guests.open || crowd < 4 || this.celebrating || this.offer || this.guideAsk || this.classDue) return;
     this.eventIn -= dt;
     if (this.eventIn > 0) return;
+    // er wordt nog gepraat of het was net druk: de gebeurtenis komt zo, als het weer rustig is
+    if (this.hud.speaking || this.lines.length || this.lines.busy(this.clock) >= CALM.eventBelow) {
+      this.eventIn = CALM.eventRetry;
+      return;
+    }
     this.eventIn = 150 + Math.random() * 130;
     const busyPens = this.pens.filter(p => this.animalsIn(p.region.id).length).length;
     // de verzorger telt de dieren alleen als het donker wordt
@@ -6789,7 +9111,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (kind === 'lost') {
       const pair = this.guests.spawnLost();
       if (!pair) return;
-      this.mention(this.lineAbout(say.lost(), pair.child), 60);
+      this.mention(this.lineAbout(say.lost(), pair.child), 60, 'soon');
       this.marked = null;
       this.view.flyTo(pair.child.gx, pair.child.gy);
       return;
@@ -6810,8 +9132,12 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.offerEvent(kind, group);
   }
 
-  /** Een zin bij een evenement: nooit dezelfde variant als de vorige keer. `teacher`: wie er praat bij een klas. */
-  private eventLine(id: string, part: EventPart, teacher?: TeacherId): Line {
+  /**
+   * Een zin bij een evenement: nooit dezelfde variant als de vorige keer. `teacher`: wie er praat bij een klas.
+   * `says`: het puzzeltje heeft eigen zinnen; heeft het er geen voor dit moment, dan klinkt die van het evenement.
+   */
+  private eventLine(event: string, part: EventPart, teacher?: TeacherId, says?: string): Line {
+    const id = says && EVENT_SAYS[says]?.[part] ? says : event;
     const n = EVENT_SAYS[id][part], key = `${id}.${part}`;
     let i = Math.floor(Math.random() * n);
     // dezelfde als de vorige keer? Dan een van de andere
@@ -6824,7 +9150,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private classTask(): { task: ClassTask; species: SpeciesId | null } {
     const species = this.guideSpecies();
     // de allereerste klassen vragen iets eenvoudigs: een som, of de weg
-    const tasks: ClassTask[] = this.level > FEATURE.schoolclass ? ['sum', 'count', 'draw', 'line'] : ['sum'];
+    const tasks: ClassTask[] = this.level > FEATURE.schoolclass ? ['sum', 'count', 'draw', 'line', 'quiz', 'game'] : ['sum'];
     // de weg wijzen telt dubbel: dat spel is in het park zelf en mag vaak komen
     if (species) tasks.push('guide', 'guide');
     const fresh = tasks.filter(k => k !== this.lastTask);
@@ -6843,32 +9169,68 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     // een klas komt elke keer met iets anders
     const { task, species } = kind === 'schoolclass' ? this.classTask() : { task: null, species: null };
     const plan = task && task !== 'guide' ? CLASS_TASKS[task] : null;
-    const mini = (kind === 'guess' && who ? this.guessMini(who) : null) ?? plan?.mini ?? def.mini;
+    // de weg wijzen is in het park zelf: daar hoort geen puzzeltje bij
+    const { says, label, ...mini } = task === 'guide' ? def.minis[0] : (kind === 'guess' && who ? this.guessMini(who) : null) ?? this.pickMini(plan ? `class.${task}` : kind, plan?.minis ?? def.minis);
     const picture = icon(def.icon);
-    const line = this.eventLine(task ? `class.${task}` : kind, 'ask', who ? this.classTeacher.get(who) : undefined);
+    const line = this.eventLine(task ? `class.${task}` : kind, 'ask', who ? this.classTeacher.get(who) : undefined, says);
     // gaat het over gasten in het park, dan brengt een tik op de vraag je naar ze toe
     const ask = who ? this.lineAbout(line, who) : line;
     sfx(def.sound, { volume: 0.5 });
-    this.lines.push(ask);
+    // de vraag hoort bij het kaartje dat nu in beeld komt
+    this.lines.push(ask, 'soon');
     if (!this.told.has('event')) {
       this.told.add('event');
       this.lines.push(say.eventNew());
     }
     this.offer = { kind, who, until: this.clock + 50, ask };
-    this.hud.showOffer(picture, t(plan?.label ?? `event.${kind}`), () => {
+    this.hud.showOffer(picture, t(plan?.label ?? label ?? `event.${kind}`), () => {
+      // er ligt al een kaart met een spelletje: het kaartje wacht tot die klaar is
+      if (this.playing()) return;
       this.closeOffer();
+      // zolang je de kisten telt, blijft de vrachtwagen bij de poort staan
+      if (kind === 'delivery') this.road.callTruck();
       if (species && who) return this.startGuide(species, who);
       this.hud.hush();
-      // wie om hulp vroeg, leest ook de uitleg van het puzzeltje voor
-      playMini({ ...mini, picture, say: text => void playVoice(voiceId(line.who, text)), onDone: r => this.endEvent(kind, who, r.skipped ? 'skip' : r.won ? 'won' : 'lost') });
+      // wie om hulp vroeg, leest ook de uitleg van het puzzeltje voor; de vragen gaan het liefst over je eigen dieren
+      playMini({
+        ...mini, picture, park: this.parkSpecies(), sound: sp => animalSound(sp, false, 1), say: text => void playVoice(voiceId(line.who, text)),
+        onDone: r => this.endEvent(kind, who, r.skipped ? 'skip' : r.won ? 'won' : 'lost', false, says),
+      });
     }, () => this.closeOffer());
+  }
+
+  /** Bij elk kaartje de puzzeltjes die al geweest zijn, en de soort van het laatste puzzeltje: zo is het steeds iets anders. */
+  private usedMinis = new Map<string, MiniSetup[]>();
+  private lastMiniKind: MiniKind | '' = '';
+
+  /** Kiest het puzzeltje voor dit kaartje (`key`: het evenement of wat de klas vraagt). Zonder geluid komt er geen geluidspuzzel. */
+  private pickMini(key: string, minis: MiniSetup[]): MiniSetup {
+    const used = this.usedMinis.get(key) ?? [];
+    const mini = pickSetup(minis, used, this.lastMiniKind, m => this.miniFits(m.kind));
+    // allemaal geweest: dan begint het rondje opnieuw, met dit puzzeltje als laatste
+    this.usedMinis.set(key, minis.every(m => m === mini || used.includes(m)) ? [mini] : [...used, mini]);
+    this.lastMiniKind = mini.kind;
+    return mini;
+  }
+
+  /**
+   * Kan dit puzzeltje nu? Zonder geluid geen 'welk dier maakt dit geluid'; warm of koud pas als je de warmtelamp en het
+   * ijsblok kent; het aquarium poetsen alleen als er een aquarium met dieren is.
+   */
+  private miniFits(kind: MiniKind): boolean {
+    if (kind === 'sound') return !isMuted();
+    if (kind === 'climate') return this.has('climate');
+    if (kind === 'tank') return this.animals.some(a => AQUATIC.includes(a.species));
+    return true;
   }
 
   /** Het kaartje is aangetikt, weggeklikt of te lang blijven liggen. Wegklikken: het evenement gaat gewoon door, zonder beloning. */
   private closeOffer(): void {
     // stond de vraag nog in de rij, dan hoeft hij niet meer te klinken
     const ask = this.offer?.ask;
-    this.lines = this.lines.filter(l => l !== ask);
+    // de vrachtwagen met voer hoeft niet langer te wachten (wie het kaartje aantikt, houdt hem weer vast: zie offerEvent)
+    if (this.offer?.kind === 'delivery') this.road.releaseTruck();
+    this.lines.drop(l => l === ask);
     this.offer = null;
     this.hud.hideOffer();
   }
@@ -6918,7 +9280,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    * (munten, een blije klas die vaker terugkomt, of een tijdje meer gasten). Niet gelukt: een sip geluidje en geen
    * beloning. Weggeklikt: er gebeurt niets.
    */
-  private endEvent(kind: CardEvent, who: Guest | null, how: 'won' | 'lost' | 'skip', guided = false): void {
+  private endEvent(kind: CardEvent, who: Guest | null, how: 'won' | 'lost' | 'skip', guided = false, says?: string): void {
+    if (kind === 'delivery') this.road.releaseTruck();
     if (how === 'skip') return;
     const def = EVENTS[kind];
     const here = who && this.guests.guests.includes(who) ? who : null;
@@ -6926,8 +9289,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const gx = here ? here.gx : ex + 0.5, gy = here ? here.gy : ey + 0.5;
     const won = how === 'won';
     // bij een klas zegt de juf of de meester van die klas hoe het ging
-    const says = kind === 'schoolclass' ? (guided ? 'class.guide' : 'class') : kind;
-    const line = this.eventLine(says, won ? 'good' : 'bad', who ? this.classTeacher.get(who) : undefined);
+    const event = kind === 'schoolclass' ? (guided ? 'class.guide' : 'class') : kind;
+    const line = this.eventLine(event, won ? 'good' : 'bad', who ? this.classTeacher.get(who) : undefined, says);
     this.sayNow(here ? this.lineAbout(line, here) : line);
     if (!won) {
       sfx('sad', { volume: 0.4 });
@@ -7036,20 +9399,31 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const [first] = group;
     if (first) this.floatAt(icon('heart'), first.gx, first.gy, first.height + 0.3);
     const sp = view.species[Math.floor(Math.random() * view.species.length)] as SpeciesId | undefined;
-    if (sp && !this.hud.speaking && !this.lines.length && Math.random() < 0.5) this.sayNow(say.fact(sp));
+    // een weetje, maar alleen als het rustig is
+    if (sp && !this.hud.speaking && !this.lines.length && this.lines.busy(this.clock) < 1 && Math.random() < 0.5) this.sayNow(say.fact(sp));
   }
 
   // ------------------------------------------------------------ dokter, weetjes, vieze kramen en dingen aantikken
-  /** De dokter: eerst de thermometer, dan een pleister, dan een drankje. Daarna is het dier beter. */
+  /** Ligt er een kaart met een spelletje over het park (een puzzeltje, de dokter of een hek maken)? Dan staat het park stil en komt er geen kaart bij. */
+  private playing(): boolean {
+    return miniOpen() || cardOpen();
+  }
+
+  /**
+   * De dokter: een paar kleine spelletjes met het zieke dier (zie vetgame.ts), elke keer andere. Zijn ze gedaan, dan is
+   * het dier beter; klik je de kaart weg, dan blijft het ziek. De verzorger leest de uitleg van elk spelletje voor.
+   */
   private vetGame(a: Animal): void {
-    if (!this.told.has('vet')) {
-      this.told.add('vet');
-      this.sayNow(say.vetHow());
-    }
+    if (this.playing()) return;
+    this.hud.hush();
     animalSound(a.species, a.young, 0.6, [a.gx, a.gy]);
-    const step = (id: string): { id: string; icon: string; label: string } => ({ id, icon: icon(id as IconId), label: t(`vet.${id}`) });
-    this.hud.showVet(t('vet.title'), speciesIcon(a.species), [step('thermo'), step('plaster'), step('syrup')], () => {
-      if (this.animals.includes(a) && a.sick) this.heal(a);
+    playVet({
+      picture: speciesIcon(a.species),
+      say: text => void playVoice(voiceId('keeper', text)),
+      voice: () => animalSound(a.species, a.young, 0.8),
+      onDone: cured => {
+        if (cured && this.animals.includes(a) && a.sick) this.heal(a);
+      },
     });
   }
 
@@ -7118,7 +9492,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       }
       return;
     }
-    if (this.celebrating || this.hud.menuOpen || this.hud.speaking || this.moving || this.clock - this.lastInput < HAND_AFTER || this.clock - this.handAt < HAND_GAP) return;
+    // de hand wacht ook tot de rij met berichten leeg is: hij praat er niet doorheen
+    if (this.celebrating || this.hud.menuOpen || this.hud.speaking || this.lines.length || this.moving || this.clock - this.lastInput < HAND_AFTER || this.clock - this.handAt < HAND_GAP) return;
     // nog nooit op een dier getikt? Dan wijst het handje een dier aan dat iets mist, en de verzorger legt het uit
     if (!this.told.has('tapAnimal') && this.tool === 'hand') {
       const sad = this.animals.find(x => !x.happy && !x.escaped && !x.sick && x.unmet && this.grid.enclosureAt(...tileXY(x.tile)));
@@ -7221,6 +9596,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.hud.setStars(shown);
       this.view.setEntranceStars(shown);
     }
+    // het naambord boven de ingang (doet niets als de naam al klopt)
+    this.view.setParkName(this.parkName());
   }
 
   /** Tik op de sterren: met plaatjes zien wat goed gaat (groen) en wat beter kan (oranje). */
@@ -7250,13 +9627,16 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     stats.sold = this.sold;
     stats.soldAt = this.soldAt;
     stats.soldAll = this.soldAll;
+    stats.rode = { ...this.rides };
+    stats.tunnels = this.grid.terrain.reduce((n, kind) => n + (kind === TUBE ? 1 : 0), 0);
     stats.keepers = this.workers.length;
     // een kraam telt pas als hij aan het pad staat, anders kan er niemand bij
     for (const s of this.shops) {
       const atPath = s.edge ? edgeSides(s).some(i => isPath(this.grid.terrain[i])) : this.touchesPath(s.x, s.y, ...shopTiles(s));
       // werkt het ook echt? Alleen als gasten erbij kunnen: het pad ernaast moet aan de ingang vastzitten
       const around = s.edge ? edgeSides(s) : this.around(s.x, s.y, ...shopTiles(s));
-      s.off = this.has('paths') && this.guests.open && !around.some(i => this.guests.reaches(i));
+      // (een overweg telt niet: daar kun je niet blijven staan)
+      s.off = this.has('paths') && this.guests.open && !around.some(i => this.guests.reaches(i) && !isRail(this.grid.terrain[i]));
       if (atPath) stats.shops[s.kind] = (stats.shops[s.kind] ?? 0) + 1;
       // een kraam verkoopt altijd iets: staat er niets aan, dan het eerste wat kan
       if (!s.sells.length) s.sells = this.products(s.kind).slice(0, slotsOf(s.kind));
@@ -7272,7 +9652,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       if (a.happy) {
         stats.happy[a.species] = (stats.happy[a.species] ?? 0) + 1;
         stats.happyAll++;
+        const world = homeWorld(a.species);
+        stats.happyWorld[world] = (stats.happyWorld[world] ?? 0) + 1;
       }
+      if (a.young && !a.escaped && this.grid.enclosureAt(x, y)) stats.young[a.species] = (stats.young[a.species] ?? 0) + 1;
       if (a.happy && !was) {
         this.floatAt(icon('heart'), a.gx, a.gy, a.top);
         sfx('heart', { volume: 0.5, every: 1.5 });
@@ -7319,6 +9702,18 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (crowd.lacking.astray) needs.push({ icon: icon('signpost'), badge: icon('question') });
     this.hud.setNeeds(needs);
     stats.kinds = Object.values(stats.happy).filter(n => n >= 2).length;
+    // vriendjes die samen in één verblijf wonen, van elk minstens één blij dier
+    const blije = new Map<number, Set<SpeciesId>>();
+    for (const a of this.animals) {
+      if (!a.happy) continue;
+      const id = this.grid.regionOf[a.tile];
+      if (!blije.has(id)) blije.set(id, new Set());
+      blije.get(id)!.add(a.species);
+    }
+    for (const kinds of blije.values())
+      for (const [p, q] of PALS) if (kinds.has(p) && kinds.has(q)) stats.together[pairKey(p, q)] = (stats.together[pairKey(p, q)] ?? 0) + 1;
+    // hoeveel soorten speelgoed er in de verblijven staan (de warmtelamp, het ijsblok en het filter zijn geen speelgoed)
+    stats.toyKinds = new Set(this.toys.filter(toy => toy.kind !== 'lamp' && toy.kind !== 'icebox' && toy.kind !== 'filter' && this.grid.enclosureAt(toy.x, toy.y)).map(toy => toy.kind)).size;
     this.stats = stats;
     if (taken.length) {
       const first = taken[0];
@@ -7341,7 +9736,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const dust = wish === 'clean' && !a.escaped && this.dustOnly(a);
       // vies water: na de melding vertelt de verzorger dat een waterfilter helpt (als die er nog niet in staat)
       if (murky && this.said.has('alert.murky') && !this.toys.some(toy => toy.kind === 'filter' && this.grid.regionOf[tileIndex(toy.x, toy.y)] === this.grid.regionOf[a.tile])) this.mention(say.filterTip(), 600);
-      this.alert(this.lineAbout(a.escaped ? say.escaped(t, a.species, a.fledFence) : murky ? say.murky() : dust ? say.dusty() : wish === 'enclosure' && a.fenceBroken ? say.broken() : wish === 'safe' && a.scaredOf ? say.scared(t, a.species, a.scaredOf) : wishLine(t, wish, a.species, a.needsFence, a.neglect > NEGLECT_WARN, a.wildAsk ? `${a.wildAsk.group}.${a.wildAsk.more ? 'more' : 'less'}` : undefined), a));
+      this.alert(this.lineAbout(a.escaped ? say.escaped(t, a.species, a.fledFence) : murky ? say.murky() : dust ? say.dusty() : wish === 'enclosure' && a.fenceBroken ? say.broken(this.broken.get(this.grid.regionOf[a.tile])) : wish === 'safe' && a.scaredOf ? say.scared(t, a.species, a.scaredOf) : wishLine(t, wish, a.species, a.needsFence, a.neglect > NEGLECT_WARN, a.wildAsk ? `${a.wildAsk.group}.${a.wildAsk.more ? 'more' : 'less'}` : undefined, a.funAsk ?? TOY_LIKES[a.species][0]), a));
       if (a.neglect > NEGLECT_WARN * 1.5 && !this.hud.speaking) this.callForHelp('name.help.1');
     }
     // de gastvrouw let op de gasten
@@ -7411,7 +9806,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (this.celebrating) return;
     if (levelDone(level, stats)) {
       this.celebrating = true;
-      this.lines = [];
+      this.lines.clear();
       // feest: de dieren van het verblijf waar het om ging dansen, en de gasten er vlak omheen juichen mee
       for (const pen of this.partyPens(level)) {
         for (const a of this.animalsIn(pen.region.id)) a.cheer();
@@ -7424,13 +9819,17 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const done = this.praise();
       // wat er naast het dier nog vrijkomt: iets voor het park of een nieuw speeltoestel
       const soon: string[] = [...TROUGHS.filter(k => TROUGH[k].from === this.level + 1), ...DECORS.filter(k => DECOR[k].from === this.level + 1), ...SHOPS.filter(k => FEATURE[k] === this.level + 1),
-        ...TOYS.filter(k => TOY_FROM[k] === this.level + 1 && TOY_FROM[k] > FEATURE.fun), ...PATH_KINDS.filter(k => k !== 'path' && PATH_FROM[k] === this.level + 1),
+        ...TOYS.filter(k => TOY_FROM[k] === this.level + 1 && TOY_FROM[k] > FEATURE.fun), ...PATH_KINDS.filter(k => k !== 'path' && PATH_FROM[k] === this.level + 1), ...(FEATURE.station === this.level + 1 ? ['rails'] : []),
         ...PARK_PROPS.filter(k => PROP[k].from === this.level + 1), ...CARE_ACTIONS.filter(k => FEATURE[k] === this.level + 1)];
       sfx('fanfare');
       this.hud.showLevelDone(this.level + 1, speciesIcon(level.reward), t(`species.${level.reward}`), textOf(t, done), () => {
         void ready.then(() => {
           this.level++;
           this.fresh = new Set(soon);
+          // een hele wereld af: vuurwerk boven het park. Na het allerlaatste level een grote show
+          if (this.level % LEVELS_PER_WORLD === 0) this.startFireworks(this.level >= LEVELS.length ? FIREWORK.finale : FIREWORK.world);
+          // de glazen tunnel komt vrij: de bouwer legt uit waar hij hoort
+          if (this.level === PATH_FROM.seatunnel) this.lines.push(say.tunnelNew());
           this.fed = 0;
           this.cleaned = 0;
           this.born = 0;
@@ -7439,6 +9838,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
           this.tidied = 0;
           this.sold = {};
           this.soldAt = {};
+          this.rides = {};
           this.soldAll = 0;
           this.celebrating = false;
           this.option.animal = level.reward;
@@ -7504,14 +9904,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const key = g.wish.kind + (g.wish.product ?? '');
       if (bubble.dataset.wish !== key) {
         bubble.dataset.wish = key;
-        bubble.innerHTML =
-          g.wish.kind === 'fav' && g.fav ? speciesIcon(g.fav) + icon('heart', 'badge')
-          : g.wish.kind === 'dark' ? icon('lantern')
-          : g.wish.kind === 'astray' ? icon('question') + icon('signpost', 'badge')
-          : g.wish.kind === 'wide' ? icon('wide')
-          : g.wish.kind === 'pet' ? icon('petting')
-          : g.wish.product ? this.productIcon(g.wish.product)
-          : icon(NEED_KIND[g.wish.kind] ?? 'smile_bad');
+        bubble.innerHTML = this.guestWishIcon(g.wish, g.fav);
       }
       bubble.classList.toggle('lacking', g.wish.lacking);
       bubble.hidden = false;
@@ -7519,16 +9912,60 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     }
   }
 
+  /** Het plaatje van een wens van een gast: in het wolkje boven zijn hoofd en in het overzicht bij de poort. */
+  private guestWishIcon(wish: GuestWish, fav: string | null = null): string {
+    return wish.kind === 'fav' && fav ? speciesIcon(fav) + icon('heart', 'badge')
+      : wish.kind === 'dark' ? icon('lantern')
+      : wish.kind === 'astray' ? icon('question') + icon('signpost', 'badge')
+      : wish.kind === 'wide' ? icon('wide')
+      : wish.kind === 'pet' ? icon('petting')
+      : wish.product ? this.productIcon(wish.product)
+      : icon(NEED_KIND[wish.kind] ?? 'smile_bad');
+  }
+
+  /**
+   * Wat de gasten die nu in het park zijn missen, voor het overzicht bij de poort: per ding hoeveel gasten het willen,
+   * met erachter wat er aan de hand is. Er is nog geen kraam voor (erbij bouwen), de kraam verkoopt het niet, of het
+   * is er te druk (een kraam erbij). Het meest gemiste staat bovenaan.
+   */
+  private missedRows(): { icon: string; n: number; tail?: string; color?: string }[] {
+    const seen = new Map<string, { icon: string; n: number; why: 'build' | 'sell' | 'busy' | 'other' }>();
+    for (const q of this.guests.guests) {
+      const w = q.wish;
+      if (!w?.lacking || w.kind === 'fav' || w.kind === 'pet') continue;
+      const kind = NEED_KIND[w.kind];
+      const why = w.busy ? 'busy' : w.product && kind && this.shops.some(sh => sh.kind === kind) ? 'sell' : kind ? 'build' : 'other';
+      const key = `${why}:${w.product ?? w.kind}`;
+      const row = seen.get(key) ?? { icon: this.guestWishIcon(w, q.fav), n: 0, why };
+      row.n++;
+      seen.set(key, row);
+    }
+    const color = { build: '#f08a24', sell: '#4a90e2', busy: '#e0584f', other: '#9a8f80' };
+    return [...seen.values()]
+      .sort((p, q) => q.n - p.n)
+      .slice(0, 6)
+      .map(r => ({ icon: r.icon, n: r.n, color: color[r.why], tail: r.why === 'other' ? undefined : `<span class="tag ${r.why}">${t(`park.missed.${r.why}`)}</span>` }));
+  }
+
   update(dt: number): void {
-    // tijdens een puzzeltje staat het park even stil: een kind mag er rustig over doen
-    if (miniOpen()) return;
+    // tijdens een puzzeltje, bij de dokter en bij het maken van een hek staat het park even stil: een kind mag er rustig over doen
+    if (this.playing()) return;
     this.wildCache = null;
     this.clock += dt;
     // de loopstand: lopen en kijken, voor de camera beweegt; zolang je loopt komt het hulphandje niet
     this.walk.update(dt);
+    if (this.walk.on) this.animalPlay.update(dt);
+    else if (this.animalPlay.on) this.animalPlay.stop();
     this.hud.setWalk(this.has('paths'), this.walk.on);
     if (this.walk.on) this.lastInput = this.clock;
     this.view.update(dt);
+    // het gereedschap in je handen: na de camera, zodat de punt precies op het ding in de wereld staat. Wat je van een
+    // kraam vasthoudt, zakt zolang uit beeld.
+    this.walkTool.update(dt, this.walk.on && this.view.walkDown);
+    this.walkFx.update(dt);
+    if (this.walk.on && this.view.walkDown) this.walkGates();
+    this.walkFx.sit(this.walk.on && this.view.walkDown && this.walk.seated && this.onBench, dt);
+    this.hand.away = this.walkTool.shown;
     this.hand.update(dt, this.walk.on && this.view.walkDown, this.walk.at);
     this.updateNight();
     this.updateParty(dt);
@@ -7592,6 +10029,15 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     } else this.view.highlight(lit ? lit.region.tiles : null, lit ? this.grid.borderEdges(lit.region) : [], this.menuPen ? 1 : 0.6, this.clock);
     for (const a of this.animals) a.update(dt, this);
     this.updateCare(dt);
+    // eerst de attracties een stukje verder, dan de gasten: wie erop zit, zit zo precies op zijn zitje
+    // als het park dicht is en iedereen slaapt, vallen de attracties stil (zie rideStep); om zeven uur gaan ze weer
+    const rest = this.closed();
+    for (const shop of this.shops) {
+      if (!shop.ride) continue;
+      rideStep(shop.kind, shop.ride, dt, shop.aboard ?? 0, rest, shop.used ?? 0);
+      if (isLap(shop.kind)) this.rideSound(shop, shop.kind, shop.ride);
+    }
+    this.tunnelSound(dt);
     this.guests.update(dt);
     this.road.update(dt, this.night);
     this.animateToys(dt);
@@ -7606,7 +10052,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.hour = hour;
       this.payWages();
     }
-    if (this.guests.train?.arrived) sfx('train.toot', { volume: 0.3, every: 4 });
+    this.updateRails(dt);
     const vendorsHome = this.vendorsHome();
     for (const shop of this.shops) {
       shop.vendor?.update(dt, (shop.busyNow ?? 0) > 0, vendorsHome);
@@ -7621,46 +10067,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         shop.dirtShown = dirty;
         this.view.setShopDirt(shop.mesh, dirty);
       }
-      if (shop.kind === 'ferris') {
-        // het reuzenrad draait altijd rustig rond
-        shop.spin = ((shop.spin ?? 0) + dt * FERRIS.speed) % (Math.PI * 2);
-        const wheel = shop.mesh.userData.moving as THREE.Object3D | undefined;
-        if (wheel) wheel.rotation.z = shop.spin;
-        continue;
-      }
-      if (shop.kind === 'bumper') {
-        // de botsauto's rijden hard met iemand erin en kruipen als ze leeg zijn
-        shop.spin = (shop.spin ?? 0) + dt * (shop.busyNow ? 1 : 0.3);
-        const cars = (shop.mesh.userData.cars ?? []) as THREE.Object3D[];
-        for (let i = 0; i < Math.min(cars.length, BUMPER_CARS); i++) {
-          const [cx, cz, heading] = bumperCar(i, shop.spin);
-          cars[i].position.set(cx, 0.05, cz);
-          cars[i].rotation.y = heading;
-        }
-        continue;
-      }
-      // de draaimolen draait, de waterstraal van de fontein gaat op en neer
-      const moving = shop.mesh.userData.moving as THREE.Object3D | undefined;
-      const speed = PLAY_SPEED[shop.kind];
-      if (speed) {
-        // speeltoestellen wiegen zachtjes als er niemand op zit en gaan flink heen en weer met een kind erop
-        shop.spin = ((shop.spin ?? 0) + dt * speed) % (Math.PI * 2);
-        shop.amp = (shop.amp ?? 0.12) + ((shop.busyNow ? 1 : 0.12) - (shop.amp ?? 0.12)) * Math.min(1, dt * 2.5);
-        const swing = Math.sin(shop.spin) * shop.amp;
-        if (moving && shop.kind === 'swing') moving.rotation.x = swing * 0.55;
-        else if (moving && shop.kind === 'seesaw') moving.rotation.z = swing * 0.3;
-        else if (moving && shop.kind === 'springer') moving.rotation.x = swing * 0.3;
-        continue;
-      }
-      if (!moving) continue;
-      if (shop.kind === 'carousel') {
-        shop.spin = ((shop.spin ?? 0) + dt * 1.1) % (Math.PI * 2);
-        moving.rotation.y = shop.spin;
-      } else moving.scale.y = 1 + 0.25 * Math.sin(this.clock * 5 + shop.x);
+      // een attractie of speeltoestel: het beeld volgt de stand die het spel hierboven al een stukje verder zette (zie rides.ts)
+      if (shop.ride) this.view.animateRide(shop.mesh, shop.kind, shop.ride);
     }
     this.events(dt);
     this.updateShows(dt);
     this.updateLifts(dt);
+    this.updateJeeps(dt);
     this.updateGuestFun(dt);
 
     for (const p of this.puddles) {
@@ -7676,7 +10089,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.evaluate();
     }
 
-    if (this.lines.length && !this.hud.speaking && !this.celebrating) this.sayNow(this.lines.shift()!);
+    // de rij: na elk bericht een adempauze, die langer is naarmate er net meer gezegd is (zie calm.ts)
+    const turn = this.lines.next(this.clock, this.hud.speaking, this.celebrating);
+    for (const line of turn.missed) this.noteQuietly(line);
+    if (turn.say) this.sayNow(turn.say);
 
     this.zzzIn -= dt;
     if (this.zzzIn <= 0) {
@@ -7690,6 +10106,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const s = this.view.toScreen(a.px, a.py, a.top);
       bubble.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
     }
+    this.placeFaces();
     this.guestBubblesUpdate();
     this.kidsUpdate();
     this.updateLive();
@@ -7714,10 +10131,28 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const s = this.view.toScreen(cx, cy, shop.edge ? 0.62 : 1.9);
       shop.warn.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
     }
+    // en boven een treinhalte waar geen trein komt (terwijl het pad er wel ligt): een bordje met rails en een kruisje
+    for (const shop of this.shops) {
+      if (shop.kind !== 'station') continue;
+      const lone = !!shop.noRails && !shop.off;
+      if (!lone) {
+        if (shop.railWarn) shop.railWarn.hidden = true;
+        continue;
+      }
+      if (!shop.railWarn) {
+        shop.railWarn = this.hud.makeBubble();
+        shop.railWarn.classList.add('nopath');
+        shop.railWarn.innerHTML = icon('rails') + icon('cross', 'badge');
+      }
+      shop.railWarn.hidden = false;
+      const [cx, cy] = shopCenter(shop);
+      const s = this.view.toScreen(cx, cy, 1.9);
+      shop.railWarn.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
+    }
     for (const pen of this.pens) {
       if (pen.closedUntil && pen.closedUntil <= this.clock) {
         pen.closedUntil = 0;
-        this.lines.push(say.reopen(pen.name));
+        this.lines.push(say.reopen(pen.name), 'news');
       }
       pen.sign.hidden = !pen.closedUntil;
       if (!pen.closedUntil) continue;

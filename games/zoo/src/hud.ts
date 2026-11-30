@@ -21,6 +21,8 @@ export interface ToolOption {
   per?: boolean;
   /** Net vrijgespeeld: er staat een sterretje op tot je het gekozen hebt. */
   fresh?: boolean;
+  /** Een dier in je park vraagt hierom: er staat een hartje op. */
+  wanted?: boolean;
   /** Geen knop maar een kopje in de rij (bijvoorbeeld de wereld waar de dieren erna bij horen). */
   divider?: boolean;
   /** Munten die je ervoor terugkrijgt. */
@@ -52,7 +54,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = '
 
 function button(opt: ToolOption, cls: string): HTMLButtonElement {
   const price = opt.gain ? `<i class="price gain">+${opt.gain}</i>` : opt.price ? `<i class="price${opt.cant ? ' cant' : ''}">${opt.price}${opt.per ? t('per.hour') : ''}</i>` : '';
-  const b = el('button', `tool ${cls} ${opt.tone ?? ''}`, `${opt.icon}<b>${opt.label}</b>${price}${opt.fresh ? `<i class="new">${icon('star')}</i>` : ''}`);
+  const b = el('button', `tool ${cls} ${opt.tone ?? ''}`, `${opt.icon}<b>${opt.label}</b>${price}${opt.fresh ? `<i class="new">${icon('star')}</i>` : ''}${opt.wanted ? `<i class="want">${icon('heart')}</i>` : ''}`);
   b.dataset.id = opt.id;
   if (opt.price) b.dataset.price = String(opt.price);
   return b;
@@ -74,6 +76,12 @@ export class Hud {
   private goalRows: { fill: HTMLElement; count: HTMLElement; row: HTMLElement; n: number }[] = [];
   private mouthTimer = 0;
   private voice: Voice | null = null;
+  /** De laatste meldingen, de nieuwste eerst: terug te lezen in het venster onder de knop met het praatwolkje. */
+  private log: { who: FigureId; mood: Mood; text: string; tap: (() => void) | null; again: (() => Voice | null) | null; at: number }[] = [];
+  /** Hoeveel meldingen er zijn bijgekomen sinds het venster voor het laatst open was. */
+  private unread = 0;
+  private inboxBtn = el('button', 'tool small', `${icon('inbox')}<i class="count" hidden></i>`);
+  private inbox = el('div', '');
 
   private need = el('div', '');
   private needKey = '';
@@ -81,7 +89,7 @@ export class Hud {
   private offer = el('div', '');
   /** Het handje dat wijst waar je kunt tikken. */
   private hand = el('div', '', `<i class="ring"></i><span class="arm">${icon('hand')}</span>`);
-  /** Wat er gebeurt als je naast de kaart tikt (alleen bij de dierenarts). */
+  /** Wat er gebeurt als je naast de kaart tikt. */
   private overlayTap: (() => void) | null = null;
 
   constructor(private on: { tool(id: string, row?: string, option?: string): void; home(): void; goal(index: number): void; need(index: number): void; turn(dir: 1 | -1): void; spin(): void; walk(): void }) {
@@ -111,6 +119,19 @@ export class Hud {
       this.hush();
       go?.();
     });
+    // de meldingen terugzien: een knop met een praatwolkje rechtsboven, met een venster eronder
+    this.inboxBtn.id = 'inbox';
+    this.inboxBtn.setAttribute('aria-label', t('inbox'));
+    this.inboxBtn.title = t('inbox');
+    this.inboxBtn.addEventListener('click', () => (this.inbox.hidden ? this.openInbox() : this.closeInbox()));
+    this.inbox.id = 'inboxpanel';
+    this.inbox.hidden = true;
+    document.getElementById('ui')!.append(this.inboxBtn, this.inbox);
+    // ergens anders tikken doet het venster dicht
+    document.addEventListener('pointerdown', e => {
+      const at = e.target as Node;
+      if (!this.inbox.hidden && !this.inbox.contains(at) && !this.inboxBtn.contains(at)) this.closeInbox();
+    }, true);
     // twee pijlen rechtsboven: het beeld een kwartslag naar links of naar rechts draaien
     for (const dir of [-1, 1] as const) {
       const b = el('button', 'tool small', icon('camturn'));
@@ -147,9 +168,15 @@ export class Hud {
       showSound();
     });
     showSound();
-    // elke knop geeft een tikje
+    // elke knop geeft een tikje; de knoppen onderin (kiezen wat je gaat neerzetten) een eigen, heel klein klikje
     document.addEventListener('click', e => {
-      if ((e.target as HTMLElement).closest?.('button')) sfx('tap', { volume: 0.7 });
+      const b = (e.target as HTMLElement).closest?.('button');
+      if (!b) return;
+      // (alleen de eerste klik van het geluid: het is een klik-klak)
+      if (b.closest('#toolbar')) return sfx('ui.click', { volume: 0.4, every: 0.03, from: 0.04, cut: 0.075 });
+      // het ding zelf gekozen: nu kun je het neerzetten, en dat klinkt net iets hoger
+      if (b.closest('#options')) return sfx('ui.click', { volume: 0.45, rate: 1.25, every: 0.03, from: 0.04, cut: 0.075 });
+      sfx('tap', { volume: 0.7 });
     }, true);
   }
 
@@ -270,6 +297,38 @@ export class Hud {
     this.pick.style.left = `${Math.max(6, Math.min(innerWidth - b.width - 6, r.left + r.width / 2 - b.width / 2))}px`;
     this.pick.style.top = `${Math.max(6, top - b.height - 10)}px`;
   }
+  /** Het strookje boven het gekozen speelgoed: de dieren uit je park die dat ding leuk vinden. */
+  private fans = el('div', '');
+  private fansAt = '';
+
+  /**
+   * Het strookje met dieren boven het gekozen ding in de balk tonen (`html`: hun plaatjes; `anchor`: die keuze) of
+   * weghalen (leeg). Het hangt boven de draaiknop, zodat het er niet doorheen staat.
+   */
+  setFans(html: string, anchor = ''): void {
+    if (!this.fans.id) {
+      this.fans.id = 'fans';
+      document.getElementById('ui')!.append(this.fans);
+    }
+    this.fans.hidden = !html;
+    this.fans.innerHTML = html;
+    this.fansAt = anchor;
+    this.placeFans();
+  }
+
+  /** Zet het strookje recht boven het gekozen ding: boven de draaiknop als die er is, anders boven de bovenste rij. */
+  private placeFans(): void {
+    if (!this.fans.id || this.fans.hidden) return;
+    const at = this.options.querySelector<HTMLElement>(`[data-option="${this.fansAt}"].on`) ?? this.toolbar.querySelector<HTMLElement>('.tool.on');
+    if (!at) return;
+    const b = this.fans.getBoundingClientRect(), r = at.getBoundingClientRect();
+    const tops = [...this.options.querySelectorAll<HTMLElement>('.tool')].map(k => k.getBoundingClientRect()).filter(k => k.width > 0).map(k => k.top);
+    let top = tops.length ? Math.min(...tops) : r.top;
+    if (!this.spinBtn.hidden) top = Math.min(top, this.spinBtn.getBoundingClientRect().top);
+    this.fans.style.left = `${Math.max(6, Math.min(innerWidth - b.width - 6, r.left + r.width / 2 - b.width / 2))}px`;
+    this.fans.style.top = `${Math.max(6, top - b.height - 8)}px`;
+  }
+
   /** Het ding in de balk onderaan waar de draaiknop boven hangt. */
   private spinAt: HTMLElement | null = null;
 
@@ -293,7 +352,7 @@ export class Hud {
   private placeSpin(): void {
     this.placePick();
     const at = this.spinAt;
-    if (!at || !at.isConnected || this.spinBtn.hidden) return;
+    if (!at || !at.isConnected || this.spinBtn.hidden) return this.placeFans();
     const b = this.spinBtn.getBoundingClientRect();
     const boxes = [...this.options.querySelectorAll<HTMLElement>('.tool')].map(k => k.getBoundingClientRect()).filter(k => k.width > 0);
     if (boxes.length) {
@@ -305,11 +364,12 @@ export class Hud {
       const mid = chosen ? r.left + r.width / 2 : (Math.min(...row.map(k => k.left)) + Math.max(...row.map(k => k.right))) / 2;
       this.spinBtn.style.left = `${Math.max(6, Math.min(innerWidth - b.width - 6, mid - b.width / 2))}px`;
       this.spinBtn.style.top = `${Math.max(6, top - b.height - 10)}px`;
-      return;
+      return this.placeFans();
     }
     const r = at.getBoundingClientRect();
     this.spinBtn.style.left = `${Math.max(6, Math.min(innerWidth - b.width - 6, r.left + r.width / 2 - b.width / 2))}px`;
     this.spinBtn.style.top = `${r.top - b.height - 12}px`;
+    this.placeFans();
   }
 
   /** `open`: de knop waarvan de keuzerij open blijft staan terwijl het handje aan staat (net iets neergezet). */
@@ -354,6 +414,12 @@ export class Hud {
           line.append(o);
         }
         this.options.append(line);
+        // veel knoppen (of past de rij niet op het scherm): twee rijen onder elkaar in plaats van één lange
+        const n = line.children.length;
+        if (n >= 12 || (n >= 6 && line.scrollWidth > line.clientWidth + 2)) {
+          line.classList.add('two');
+          line.style.setProperty('--cols', String(Math.ceil(n / 2)));
+        }
       }
     }
     // dezelfde rij als net: weer op dezelfde plek; een nieuwe rij: de gekozen knop in beeld
@@ -486,12 +552,12 @@ export class Hud {
   }
 
   /** Plaatje of woord dat even omhoog zweeft. */
-  float(html: string, x: number, y: number, cls = ''): void {
+  float(html: string, x: number, y: number, cls = '', ms = 1200): void {
     const f = el('div', `float ${cls}`, html);
     f.style.left = `${x}px`;
     f.style.top = `${y}px`;
     this.layer.append(f);
-    setTimeout(() => f.remove(), 1200);
+    setTimeout(() => f.remove(), ms);
   }
 
   // ------------------------------------------------------------ het wijzende handje
@@ -542,82 +608,6 @@ export class Hud {
       then?.();
     });
     return go;
-  }
-
-  /**
-   * De dierenarts: het zieke dier in het midden en eronder de stappen op volgorde. Alleen de stap die aan de beurt is
-   * licht op. Een tik op een andere knop schudt alleen even; fout gaan kan niet. Na de laatste stap is het dier weer
-   * blij, gaat de kaart dicht en volgt `done`. Naast de kaart tikken sluit hem zonder `done`.
-   */
-  showVet(title: string, animalIcon: string, steps: { id: string; icon: string; label: string }[], done: () => void): void {
-    const card = el('div', 'card vet');
-    const head = el('div', 'big');
-    head.textContent = title;
-    const patient = el('div', 'patient sick', `<span class="pic">${animalIcon}</span>`);
-    const pic = patient.firstElementChild as HTMLElement;
-    const row = el('div', 'steps');
-    let at = 0;
-    const cured = (): void => {
-      // vanaf nu is het dier beter: naast de kaart tikken breekt niets meer af
-      this.overlayTap = null;
-      setTimeout(() => {
-        patient.classList.replace('sick', 'well');
-        for (let i = 0; i < 6; i++) {
-          const spark = el('i', 'spark', icon(i % 2 ? 'sparkle' : 'heart'));
-          const a = (i * 60 - 90) * (Math.PI / 180);
-          spark.style.setProperty('--x', `${Math.round(Math.cos(a) * 96)}px`);
-          spark.style.setProperty('--y', `${Math.round(Math.sin(a) * 96)}px`);
-          spark.style.setProperty('--d', `${i * 0.05}s`);
-          patient.append(spark);
-        }
-      }, 350);
-      setTimeout(() => {
-        // staat er intussen een andere kaart, dan blijft die open
-        if (card.isConnected) this.overlay.hidden = true;
-        done();
-      }, 1250);
-    };
-    const buttons = steps.map((step, i) => {
-      const b = el('button', 'tool vetstep', `${step.icon}<b></b><i class="tick">${icon('check')}</i>`);
-      b.querySelector('b')!.textContent = step.label;
-      b.setAttribute('aria-label', step.label);
-      b.dataset.step = step.id;
-      b.classList.toggle('now', i === 0);
-      b.addEventListener('animationend', e => {
-        if (e.target === b) b.classList.remove('no');
-      });
-      b.addEventListener('click', () => {
-        if (i < at) return;
-        if (i > at) {
-          // nog niet aan de beurt: even schudden
-          b.classList.remove('no');
-          void b.offsetWidth;
-          b.classList.add('no');
-          return;
-        }
-        at++;
-        sfx('place');
-        b.classList.replace('now', 'done');
-        // het ding vliegt van de knop naar het dier
-        const from = b.getBoundingClientRect(), to = patient.getBoundingClientRect();
-        const fly = el('i', 'fly', step.icon);
-        fly.style.setProperty('--dx', `${Math.round(from.left + from.width / 2 - to.left - to.width / 2)}px`);
-        fly.style.setProperty('--dy', `${Math.round(from.top + from.height / 2 - to.top - to.height / 2)}px`);
-        patient.append(fly);
-        setTimeout(() => fly.remove(), 700);
-        // bij elke stap krijgt het dier wat meer kleur
-        pic.style.setProperty('--sick', String(1 - at / steps.length));
-        if (at < steps.length) buttons[at].classList.add('now');
-        else cured();
-      });
-      row.append(b);
-      return b;
-    });
-    card.append(head, patient, row);
-    this.openCard(card, () => {
-      this.overlay.hidden = true;
-    });
-    if (!steps.length) cured();
   }
 
   /**
@@ -741,8 +731,9 @@ export class Hud {
    * Een figuur zegt iets. Met een ingesproken zin beweegt het mondje mee met het geluid en gaat het
    * venster dicht als de zin uit is; zonder stem praat het figuur op een klokje.
    */
-  say(who: FigureId, mood: Mood, text: string, voice: Voice | null = null, onTap: (() => void) | null = null): void {
+  say(who: FigureId, mood: Mood, text: string, voice: Voice | null = null, onTap: (() => void) | null = null, again: (() => Voice | null) | null = null, remember = true): void {
     this.hush();
+    if (remember) this.note(who, mood, text, onTap, again);
     // `onTap`: de melding gaat over een plek in het park; tik erop en het beeld gaat erheen
     this.speechTap = onTap;
     this.speech.querySelector<HTMLElement>('.goto')!.hidden = !onTap;
@@ -780,6 +771,71 @@ export class Hud {
         if (ms > talkMs + 3000) this.hush();
       }
     }, 65);
+  }
+
+  /**
+   * Bewaart een melding voor het venster. Dezelfde zin vlak achter elkaar staat er maar één keer in (alleen de tijd
+   * schuift op), en er blijven er hooguit dertig staan. Het spel roept dit ook zelf aan voor een bericht dat niet
+   * gezegd is omdat het te druk was: dat staat dan stil in het venster.
+   */
+  note(who: FigureId, mood: Mood, text: string, tap: (() => void) | null, again: (() => Voice | null) | null): void {
+    const same = this.log.findIndex(m => m.text === text);
+    if (same >= 0 && same < 3) this.log.splice(same, 1);
+    this.log.unshift({ who, mood, text, tap, again, at: performance.now() });
+    this.log.length = Math.min(this.log.length, 30);
+    this.unread++;
+    this.showUnread();
+  }
+
+  private showUnread(): void {
+    const count = this.inboxBtn.querySelector<HTMLElement>('.count')!;
+    count.hidden = !this.unread;
+    count.textContent = this.unread > 9 ? '9+' : String(this.unread);
+    if (!this.inbox.hidden) this.fillInbox();
+  }
+
+  /** Het venster met de meldingen: de nieuwste bovenaan. Tik op een melding en je hoort hem weer en gaat erheen. */
+  private openInbox(): void {
+    this.inbox.hidden = false;
+    this.inboxBtn.classList.add('on');
+    this.unread = 0;
+    this.showUnread();
+    this.fillInbox();
+  }
+
+  closeInbox(): void {
+    this.inbox.hidden = true;
+    this.inboxBtn.classList.remove('on');
+  }
+
+  private fillInbox(): void {
+    const head = el('div', 'head', `<b>${t('inbox')}</b>`);
+    const shut = el('button', 'shut', '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 12 L36 36 M36 12 L12 36" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></svg>');
+    shut.type = 'button';
+    shut.setAttribute('aria-label', t('event.no'));
+    shut.addEventListener('click', () => this.closeInbox());
+    head.append(shut);
+    const list = el('div', 'list');
+    if (!this.log.length) list.append(el('p', 'empty', t('inbox.empty')));
+    const now = performance.now();
+    for (const m of this.log) {
+      const min = Math.floor((now - m.at) / 60000);
+      const ago = min < 1 ? t('inbox.now') : t('inbox.min', { n: min });
+      const b = el('button', `msg${m.tap ? ' go' : ''}`, `<span class="portrait">${portrait(m.who, m.mood, 0)}</span><span class="words"><span class="name">${t(`figure.${m.who}`)}<i>${ago}</i></span><span class="text"></span></span>${m.tap ? `<span class="goto">${icon('goto')}</span>` : ''}`);
+      b.type = 'button';
+      b.dataset.mood = m.mood;
+      b.querySelector('.text')!.textContent = m.text;
+      b.addEventListener('click', () => {
+        // nog een keer: de zin opnieuw in het praatvenster (met stem als die er is), en erheen als het over een plek gaat
+        this.closeInbox();
+        this.say(m.who, m.mood, m.text, m.again?.() ?? null, m.tap, m.again, false);
+        m.tap?.();
+      });
+      list.append(b);
+    }
+    const top = this.inbox.querySelector('.list')?.scrollTop ?? 0;
+    this.inbox.replaceChildren(head, list);
+    list.scrollTop = top;
   }
 
   hush(): void {

@@ -1,9 +1,11 @@
 // Alles wat de figuren kunnen zeggen. Het spel bouwt zijn zinnen hier, en het stemmenscript
 // (tools/voice) vraagt hier de volledige lijst op, zodat elke zin ook ingesproken kan worden.
 // Geen DOM en geen Three.js in dit bestand: het draait ook buiten de browser.
-import { ALSO, CLIMATE, GOAL_OWNER, LEVELS, PREY_OF, SEASONS, SPECIES, type FenceNeed, type Goal, type Season, type SpeciesId, type WishId, TOY_OF, SPACE, herdOf, SERVES } from './data';
+import { ALSO, CLIMATE, GOAL_OWNER, LEVELS, PREY_OF, SEASONS, SPECIES, type FenceNeed, type Goal, type Season, type SpeciesId, type WishId, TOY_OF, SPACE, herdOf } from './data';
 import { STAFF, TEACHERS, type FigureId, type Mood, type TeacherId } from './figures';
 import { STAR_FACTORS, type StarFactor } from './stars';
+import { VET_GAMES } from './vetplan';
+import { MENDS, type Mend } from './wear';
 
 export type Vars = Record<string, string | number>;
 export type Tr = (key: string, vars?: Vars) => string;
@@ -54,21 +56,34 @@ export function speciesVars(tr: Tr, sp: SpeciesId): Vars {
 export function goalKey(g: Goal): string {
   if (g.type === 'sold') return g.product ? `goal.sold.${g.product}` : g.shop ? `goal.sold.shop.${g.shop}` : 'goal.sold';
   if (g.type === 'shop') return `goal.shop.${g.shop}${g.n > 1 ? '.n' : ''}`;
-  return g.n === 1 && (g.type === 'fed' || g.type === 'born' || g.type === 'healed' || g.type === 'caught' || g.type === 'keeper') ? `goal.${g.type}.1` : `goal.${g.type}`;
+  if (g.type === 'rode') return `goal.rode.${g.shop}`;
+  return g.n === 1 && (g.type === 'fed' || g.type === 'born' || g.type === 'healed' || g.type === 'caught' || g.type === 'keeper' || g.type === 'young') ? `goal.${g.type}.1` : `goal.${g.type}`;
 }
 
 export function goalVars(tr: Tr, g: Goal): Vars {
-  return { n: g.n, many: g.species ? tr(`species.${g.species}.many`) : '' };
+  return {
+    n: g.n,
+    many: g.species ? tr(`species.${g.species}.many`) : '',
+    // twee soorten samen in één verblijf: 'de alpaca' en 'de geit'
+    the: g.species ? tr(`species.${g.species}.the`) : '',
+    mate: g.mate ? tr(`species.${g.mate}.the`) : '',
+    // dieren uit één wereld: 'van de savanne'
+    of: g.world ? tr(`world.${g.world}.of`) : '',
+  };
 }
 
 export function goalLine(tr: Tr, g: Goal): Line {
   return { who: GOAL_OWNER[g.type], mood: 'happy', key: goalKey(g), vars: goalVars(tr, g) };
 }
 
-/** Een dier wacht al een poos op iets. */
-export function wishLine(tr: Tr, wish: WishId, sp: SpeciesId, need: FenceNeed | null, urgent: boolean, ask?: string): Line {
+/**
+ * Een dier wacht al een poos op iets. `toy`: het speelgoed dat het mist; is dat niet zijn lievelingsding (het wil
+ * er nog iets bij), dan klinkt er voor alle dieren dezelfde zin.
+ */
+export function wishLine(tr: Tr, wish: WishId, sp: SpeciesId, need: FenceNeed | null, urgent: boolean, ask?: string, toy?: string): Line {
   // groen en steen: voor alle dieren dezelfde zin (`ask`: 'green.more', 'green.less', 'stone.more' of 'stone.less')
   if (wish === 'wild') return { who: 'keeper', mood: 'worried', key: `alert.wild.${ask ?? 'green.more'}` };
+  if (wish === 'fun' && toy !== TOY_OF[sp]) return { who: 'keeper', mood: 'worried', key: 'alert.fun.more', id: `alert.fun.${sp}` };
   const fence = wish === 'enclosure' && need;
   return {
     who: wish === 'enclosure' || wish === 'space' ? 'builder' : 'keeper',
@@ -99,14 +114,21 @@ export type EventPart = 'ask' | 'good' | 'bad';
  * Wie er bij een evenement praat, en hoeveel verschillende zinnen er zijn voor de vraag (ask), voor goed afgelopen
  * (good) en voor niet gelukt (bad). Het spel kiest er elke keer een andere uit. Staat er geen `who`, dan praat de juf
  * of de meester van de klas. De teksten heten say.event.<id>.1, say.event.<id>.good.1, say.event.<id>.bad.1, ...
- *   class.sum, class.count, class.draw, class.line, class.guide: wat de klas kan vragen
+ *   class.sum, class.count, class.draw, class.line, class.quiz, class.game, class.guide: wat de klas kan vragen
  *   class.go: de klas laat zien welk dier ze zoekt; class: hoe het puzzeltje afliep; class.bye: de klas gaat naar huis
+ *   party.count, photo.shadow, crates.eat, ...: een evenement dat om een ander puzzeltje vraagt dan gewoonlijk, met een
+ *   eigen vraag. Wat daar op nul staat (meestal hoe het afliep), komt van het evenement zelf.
  */
 export const EVENT_SAYS: Record<string, { who?: FigureId; ask: number; good: number; bad: number }> = {
   'class.sum': { ask: 2, good: 0, bad: 0 },
   'class.count': { ask: 2, good: 0, bad: 0 },
   'class.draw': { ask: 2, good: 0, bad: 0 },
   'class.line': { ask: 2, good: 0, bad: 0 },
+  'class.quiz': { ask: 2, good: 0, bad: 0 },
+  'class.game': { ask: 2, good: 0, bad: 0 },
+  // de tekening kan ook een schaduw zijn, en de rij ook een rijtje dat verdergaat: elk met een eigen vraag
+  'class.shadow': { ask: 1, good: 0, bad: 0 },
+  'class.row': { ask: 1, good: 0, bad: 0 },
   'class.guide': { ask: 2, good: 2, bad: 0 },
   'class.go': { ask: 1, good: 0, bad: 0 },
   class: { ask: 0, good: 3, bad: 2 },
@@ -121,7 +143,38 @@ export const EVENT_SAYS: Record<string, { who?: FigureId; ask: number; good: num
   till: { who: 'cashier', ask: 2, good: 2, bad: 2 },
   mayor: { who: 'director', ask: 2, good: 2, bad: 2 },
   guess: { who: 'host', ask: 2, good: 2, bad: 1 },
+  'party.count': { who: 'host', ask: 1, good: 0, bad: 0 },
+  'party.game': { who: 'host', ask: 1, good: 1, bad: 1 },
+  'celeb.quiz': { who: 'host', ask: 1, good: 0, bad: 1 },
+  'photo.shadow': { who: 'host', ask: 1, good: 0, bad: 1 },
+  'photo.pairs': { who: 'host', ask: 1, good: 0, bad: 1 },
+  'build.count': { who: 'builder', ask: 1, good: 0, bad: 0 },
+  'build.pattern': { who: 'builder', ask: 1, good: 0, bad: 0 },
+  'bedtime.bed': { who: 'keeper', ask: 1, good: 1, bad: 1 },
+  'crates.eat': { who: 'keeper', ask: 1, good: 1, bad: 1 },
+  'mayor.quiz': { who: 'director', ask: 1, good: 0, bad: 1 },
+  // de nieuwe spelletjes (29 november): elk met een eigen vraag, en meestal ook een eigen goed en fout
+  'till.pay': { who: 'cashier', ask: 1, good: 1, bad: 1 },
+  'till.tickets': { who: 'cashier', ask: 1, good: 1, bad: 1 },
+  'party.scoops': { who: 'host', ask: 1, good: 1, bad: 1 },
+  'mayor.sort': { who: 'director', ask: 1, good: 1, bad: 1 },
+  'crates.climate': { who: 'keeper', ask: 1, good: 1, bad: 1 },
+  'crates.tank': { who: 'keeper', ask: 1, good: 1, bad: 1 },
+  'class.tickets': { ask: 1, good: 0, bad: 0 },
+  'class.sort': { ask: 1, good: 0, bad: 0 },
 };
+/**
+ * De uitleg boven een puzzeltje (minigame.ts): wie om hulp vroeg, leest hem voor. Elke nieuwe uitleg hoort hier bij,
+ * dan wordt hij ook ingesproken.
+ */
+export const MINI_SAYS = [
+  'mini.sum.plus', 'mini.sum.minus', 'mini.count', 'mini.more', 'mini.spell', 'mini.order.size', 'mini.order.count', 'mini.memory', 'mini.odd', 'mini.pattern',
+  'mini.shadow', 'mini.shadow.pick', 'mini.eat', 'mini.bed', 'mini.sound', 'mini.done.good', 'mini.done.try',
+  'mini.pay', 'mini.pay.two', 'mini.scoops', 'mini.tickets', 'mini.sort', 'mini.climate', 'mini.tank',
+];
+
+/** Voor deze winkels heeft de gastvrouw een eigen zin als het er te druk is (host.busy.<soort>); voor al het andere een algemene. */
+export const BUSY_KINDS: string[] = ['foodstall', 'drinkstall', 'toilet', 'icecream', 'playground', 'bench', 'balloon', 'hats', 'souvenir', 'fountain', 'carousel', 'umbrellas', 'shelter', 'facepaint', 'candy'];
 
 export const say = {
   praise: (i: number): Line => ({ who: PRAISE[i % PRAISE.length], mood: 'happy', key: `praise.${(i % PRAISE.length) + 1}` }),
@@ -160,10 +213,14 @@ export const say = {
   decorNew: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.decor.new' }),
   noGate: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.nogate' }),
   staffHow: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.staff.how' }),
-  broken: (): Line => ({ who: 'builder', mood: 'worried', key: 'alert.broken' }),
+  /** Een hek is kapot. `mend`: wat voor hek, zodat de bouwer zegt hoe je het maakt (timmeren, metselen, knopen of lijmen). */
+  broken: (mend: Mend = 'wood'): Line => ({ who: 'builder', mood: 'worried', key: mend === 'wood' ? 'alert.broken' : `alert.broken.${mend}` }),
   funNew: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.fun.new' }),
+  /** Een ouder spel: de dieren willen nu elk hun eigen speelgoed en hun eigen hoeveelheid groen en steen. */
+  keysNew: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.keys.new' }),
   host: (key: 'first' | 'food' | 'drink' | 'toilet' | 'sad' | 'litter' | 'product' | 'new' | 'accident' | 'nopath' | 'dark' | 'astray' | 'rain' | 'wide', mood: Mood = 'worried'): Line => ({ who: 'host', mood, key: `host.${key}` }),
-  busy: (kind: string): Line => ({ who: 'host', mood: 'worried', key: `host.busy.${kind}` }),
+  /** Het is ergens te druk. Heeft de gastvrouw voor die winkel geen eigen zin, dan zegt ze het algemeen. */
+  busy: (kind?: string): Line => ({ who: 'host', mood: 'worried', key: `host.busy.${kind && BUSY_KINDS.includes(kind) ? kind : 'any'}` }),
   cash: (key: 'short' | 'full' | 'wage'): Line => ({ who: 'cashier', mood: key === 'full' ? 'happy' : 'worried', key: `cash.${key}` }),
   hiredAs: (role: 'feed' | 'clean' | 'fix' | 'vet' | 'guide' | 'photo' | 'guard'): Line => ({ who: 'keeper', mood: 'happy', key: `say.hired.${role}` }),
   /** Het weetje van een diersoort, verteld door de verzorger. */
@@ -199,15 +256,35 @@ export const say = {
   found: (): Line => ({ who: 'host', mood: 'happy', key: 'say.found' }),
   /** De eerste keer dat een ballon wegvliegt, een ijsje valt of een kind geen geld heeft (zie kids.ts), en het eerste dank je wel. */
   kid: (key: 'balloon' | 'icecream' | 'coin' | 'thanks'): Line => ({ who: 'host', mood: key === 'thanks' ? 'happy' : 'worried', key: `say.kid.${key}` }),
+  /** Het treintje: een halte zonder spoor (leg rails!), de eerste trein die rijdt, een ouder spel van voor de rails, en de eerste overweg. */
   trainOne: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.train.one' }),
   trainGo: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.train.go' }),
+  trainOld: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.train.old' }),
+  trainCrossing: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.train.crossing' }),
+  /** Een ouder spel: een attractie is groter geworden en paste niet meer op zijn plek. Je hebt de munten terug. */
+  ridesBigger: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.rides.bigger' }),
   /** De tribune past hier niet: die moet tegen de bak van de dolfijnen staan. En de eerste show begint. */
   showWhere: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.show.where' }),
   showFirst: (): Line => ({ who: 'host', mood: 'happy', key: 'say.show.first' }),
-  /** De kabelbaan: het eerste huisje staat, het tweede past daar niet, en hij gaat voor het eerst open. */
+  /**
+   * De kabelbaan: het eerste huisje staat, het volgende huisje of de tussenpaal past daar niet, de tussenpaal staat
+   * voor het eerst in de rij, en hij gaat voor het eerst open.
+   */
   cableOne: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.cable.one' }),
   cableWhere: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.cable.where' }),
+  cableNeedPole: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.cable.needpole' }),
+  cablePole: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.cable.pole' }),
+  /** Een tussenpaal staat in een verblijf of niet langs een pad: hij hoort naast een pad, net als een lantaarn. */
+  cablePath: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.cable.path' }),
   cableFirst: (): Line => ({ who: 'host', mood: 'happy', key: 'say.cable.first' }),
+  /** Vuurwerk: een hele wereld is af, en de grote show na het allerlaatste level. */
+  fireworkWorld: (): Line => ({ who: 'director', mood: 'happy', key: 'say.firework.world' }),
+  fireworkFinale: (): Line => ({ who: 'director', mood: 'happy', key: 'say.firework.finale' }),
+  /** De safaritrein: het station staat niet tegen een verblijf aan (of het verblijf is te klein of te vol voor een rondje). */
+  safariWhere: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.safari.where' }),
+  /** De glazen tunnel: hij past daar niet (hij hoort in een bak van glas), en de eerste keer dat hij vrijkomt. */
+  tunnelWhere: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.tunnel.where' }),
+  tunnelNew: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.tunnel.new' }),
   /** Het avondfeest: de directeur vertelt het 's ochtends, wijst om acht uur op de gong, en zegt iets bij het begin en het eind. */
   partyToday: (): Line => ({ who: 'director', mood: 'happy', key: 'say.party.today' }),
   partyGong: (): Line => ({ who: 'director', mood: 'happy', key: 'say.party.gong' }),
@@ -231,8 +308,9 @@ export const say = {
   walkNew: (): Line => ({ who: 'host', mood: 'happy', key: 'say.walk.new' }),
   /** De eerste keer dat je iets koopt terwijl je rondloopt (zie walkhand.ts). */
   walkBuy: (): Line => ({ who: 'host', mood: 'happy', key: 'say.walk.buy' }),
+  /** In de loopstand, als er iets staat waar je in kunt: je kunt zelf instappen. */
+  walkRide: (): Line => ({ who: 'host', mood: 'happy', key: 'say.walk.ride' }),
   dirty: (): Line => ({ who: 'host', mood: 'worried', key: 'say.dirty' }),
-  vetHow: (): Line => ({ who: 'keeper', mood: 'worried', key: 'say.vet.how' }),
   pettingNew: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.petting.new' }),
   pettingOpen: (): Line => ({ who: 'host', mood: 'happy', key: 'say.petting.open' }),
   pettingSmall: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.petting.small' }),
@@ -252,7 +330,23 @@ export const say = {
   /** Een dier is helemaal stoffig: wassen met de slang. */
   dusty: (): Line => ({ who: 'keeper', mood: 'worried', key: 'alert.dusty' }),
   filterTip: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.filter.tip' }),
+  /** Een voerbak midden in het water van een aquarium: die moet tegen het glas, dan wordt het een voeremmer. */
+  bucketGlass: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.bucket.glass' }),
+  /** De eerste voeremmer aan het glas: de verzorger legt uit hoe hij werkt. */
+  bucketNew: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.bucket.new' }),
 };
+
+/** De uitleg bij elk spelletje van de dokter (vetgame.ts): de verzorger leest hem voor. */
+export const VET_SAYS = VET_GAMES.map(game => `vet.${game}.how`);
+
+/** De uitleg bij het maken van een hek (fixgame.ts): de bouwer leest hem voor. */
+export const FIX_SAYS = ['fix.wood.how', 'fix.stone.how', 'fix.stone.how2', 'fix.net.how', 'fix.net.how2', 'fix.glass.how', 'fix.glass.how2', 'fix.done'];
+
+/** De uitleg bij het spelen met een dier in de loopstand (animalplay.ts): de verzorger leest hem voor. */
+export const PLAY_SAYS = [
+  'play.treats', 'play.fetch', 'play.fetch.stick', 'play.tug', 'play.simon.watch', 'play.simon.you', 'play.brush', 'play.tickle', 'play.rhythm.watch', 'play.rhythm.you',
+  'play.hide.close', 'play.hide.find', 'play.done',
+];
 
 /** De tekst van een zin, zoals hij op het scherm komt en wordt uitgesproken. */
 export const textOf = (tr: Tr, line: Line): string => tr(line.key, line.vars);
@@ -332,7 +426,7 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
     for (const wish of wishes) {
       // alleen wat dit dier ook echt kan willen
       if ((wish === 'fun' && !TOY_OF[sp]) || (wish === 'space' && !SPACE[sp]) || (wish === 'climate' && !CLIMATE[sp])) continue;
-      add(wishLine(tr, wish, sp, null, false));
+      add(wishLine(tr, wish, sp, null, false, undefined, wish === 'fun' ? TOY_OF[sp] : undefined));
     }
     const need = SPECIES[sp].need;
     if (need) add(wishLine(tr, 'enclosure', sp, need, false));
@@ -351,7 +445,9 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
   add(say.guardNew());
   add(say.hired());
   add(say.funNew());
-  add(say.broken());
+  for (const mend of MENDS) add(say.broken(mend));
+  // de uitleg bij het maken van een hek, in de stem van de bouwer
+  for (const key of FIX_SAYS) add({ who: 'builder', mood: 'happy', key });
   add(say.noGate());
   add(say.staffHow());
   add(say.decorNew());
@@ -361,9 +457,12 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
   for (const key of ['first', 'food', 'drink', 'toilet', 'sad', 'litter', 'product', 'new', 'accident', 'nopath', 'dark', 'astray', 'rain', 'wide'] as const) add(say.host(key));
   for (const season of SEASONS) add(say.season(season));
   for (const ask of ['green.more', 'green.less', 'stone.more', 'stone.less']) add(wishLine(tr, 'wild', 'pig', null, false, ask));
-  for (const line of [say.climateNew(), say.wildNew(), say.rare(), say.pals(), say.rain(), say.rainbow(), say.celebHappy(), say.lost(), say.found(), say.trainOne(), say.trainGo(),
-    say.dirty(), say.vetHow(), say.pettingNew(), say.pettingOpen(), say.pettingSmall(), say.pettingGate(), say.murky(), say.dusty(), say.filterTip(), say.showWhere(), say.showFirst(),
-    say.cableOne(), say.cableWhere(), say.cableFirst(), say.partyToday(), say.partyGong(), say.partyStart(), say.partyEnd(), say.treatNew(), say.treatFull(), say.treatSick(), say.hoseNew(), say.hoseMud(), say.leavesNew(), say.leavesJump(), say.snowNew(), say.snowman(), say.lampsNew(), say.lampsWave()]) add(line);
+  // een dier wil er nog iets bij om mee te spelen (niet zijn lievelingsding): voor alle dieren dezelfde zin
+  add(wishLine(tr, 'fun', 'pig', null, false, undefined, 'tyre'));
+  add(say.keysNew());
+  for (const line of [say.climateNew(), say.wildNew(), say.rare(), say.pals(), say.rain(), say.rainbow(), say.celebHappy(), say.lost(), say.found(), say.trainOne(), say.trainGo(), say.trainOld(), say.trainCrossing(), say.ridesBigger(),
+    say.dirty(), say.pettingNew(), say.pettingOpen(), say.pettingSmall(), say.pettingGate(), say.murky(), say.dusty(), say.filterTip(), say.bucketGlass(), say.bucketNew(), say.showWhere(), say.showFirst(),
+    say.cableOne(), say.cableWhere(), say.cableNeedPole(), say.cablePath(), say.cablePole(), say.tunnelWhere(), say.tunnelNew(), say.safariWhere(), say.fireworkWorld(), say.fireworkFinale(), say.cableFirst(), say.partyToday(), say.partyGong(), say.partyStart(), say.partyEnd(), say.treatNew(), say.treatFull(), say.treatSick(), say.hoseNew(), say.hoseMud(), say.leavesNew(), say.leavesJump(), say.snowNew(), say.snowman(), say.lampsNew(), say.lampsWave()]) add(line);
   for (const key of ['balloon', 'icecream', 'coin', 'thanks'] as const) add(say.kid(key));
   add(say.eventNew());
   add(say.starsNew());
@@ -376,9 +475,13 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
         for (let n = 0; n < e[part]; n++) add(say.event(id, part, n, who));
   // de uitleg bij een puzzeltje, in de stem van wie om hulp vroeg
   for (const who of ['host', 'keeper', 'builder', 'cashier', 'director', 'teacher', 'master'] as const)
-    for (const key of ['mini.sum.plus', 'mini.sum.minus', 'mini.spell', 'mini.order.size', 'mini.order.count', 'mini.done.good', 'mini.done.try']) add({ who, mood: 'happy', key });
+    for (const key of MINI_SAYS) add({ who, mood: 'happy', key });
+  // de uitleg bij de spelletjes van de dokter, in de stem van de verzorger
+  for (const key of VET_SAYS) add({ who: 'keeper', mood: 'happy', key });
+  // de uitleg bij het spelen met een dier in de loopstand, ook in de stem van de verzorger
+  for (const key of PLAY_SAYS) add({ who: 'keeper', mood: 'happy', key });
   // de optocht, de schminktent, de weg wijzen, en de uitleg bij raden (in de stem van de gastvrouw)
-  for (const line of [say.paradeNew(), say.paradeGo(), say.paradeRest(), say.paintNew(), say.wayTip(), say.busy('facepaint'), say.walkNew(), say.walkBuy()]) add(line);
+  for (const line of [say.paradeNew(), say.paradeGo(), say.paradeRest(), say.paintNew(), say.wayTip(), say.busy('facepaint'), say.walkNew(), say.walkBuy(), say.walkRide()]) add(line);
   for (const key of ['mini.guess', 'mini.guess.no']) add({ who: 'host', mood: 'happy', key });
   // het park gaat om middernacht dicht en om zeven uur weer open
   add({ who: 'director', mood: 'happy', key: 'say.park.closed' });
@@ -386,7 +489,7 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
   add(say.night());
   add(say.nightNew());
   add(say.aquaNew());
-  for (const kind of Object.keys(SERVES)) add(say.busy(kind));
+  for (const kind of [...BUSY_KINDS, 'any']) add(say.busy(kind));
   add(say.cash('short'));
   add(say.cash('full'));
   add(say.cash('wage'));

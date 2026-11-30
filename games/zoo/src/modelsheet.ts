@@ -5,11 +5,14 @@
 // &bos=1 (de bomen rond het park), &seizoen=winter, &nacht=1, &spook=1 (het doorzichtige voorbeeld), &draai=1 (kwartslagen), &druk=1 (alsof er
 // gasten zijn), &t=2.5 (het moment van de foto), &zoom=6 (tegels in beeld).
 import * as THREE from 'three';
-import { BEDS, BUMPER_CARS, DECORS, EDGE_DECOR, FERRIS, FOODS, PARK_PROPS, WILD_PROPS, SHOPS, SHOP_SIZE, TERRAINS, TOYS, TROUGHS, bumperCar, type BedKind, type DecorKind, type FoodId, type PropKind, type Season, type ShopKind, type Terrain, type ToyKind, type TroughKind } from './data';
-import { BASE_LAND, FULL_LAND, Grid, edgeKey, type Edge, type EdgeKind } from './grid';
+import { BEDS, DECORS, EDGE_DECOR, FOODS, PARK_PROPS, WILD_PROPS, SHOPS, TERRAINS, TOYS, TROUGHS, CROSSING, RAILS, TRAIN, onEdge, shopSpan, type BedKind, type DecorKind, type FoodId, type PropKind, type Season, type ShopKind, type Terrain, type ToyKind, type TroughKind } from './data';
+import { BASE_LAND, FULL_LAND, Grid, edgeKey, tileIndex, type Edge, type EdgeKind } from './grid';
 import { View, toWorldX, toWorldZ } from './view';
+import { CABLE, cableAt, cableChairs, cablePath, cablePoles, cableSpot, type P2 } from './cable';
 import { FACES, sampleHead, showSample } from './faces';
-import { SAMPLE_PEOPLE, samplePerson } from './people';
+import { SAMPLE_PEOPLE, SAMPLE_THINGS, samplePerson, sampleThing } from './people';
+import { sampleTruck } from './road';
+import { RIDE_SEATS, isRide, newRide, rideStep } from './rides';
 
 const query = new URLSearchParams(location.search);
 const num = (key: string, fallback: number): number => (query.has(key) ? Number(query.get(key)) : fallback);
@@ -79,40 +82,33 @@ const pond = (name: string, size: number, tiles: [number, number][]): Item => ({
   },
 });
 const shop = (kind: ShopKind): Item => ({
-  name: kind, size: SHOP_SIZE[kind],
+  // (zoveel tegels beslaat het zoals het hier gedraaid staat: niet elk gebouw is vierkant)
+  name: kind, size: onEdge(kind) ? 1 : shopSpan(kind, rot)[0], deep: onEdge(kind) ? 1 : shopSpan(kind, rot)[1],
   put: (x, y) => {
     // een bankje, bloembak of afvalbak staat op de rand van een pad en kijkt naar het pad (hier: naar voren)
-    const edge = SHOP_SIZE[kind] === 1 ? { o: 'h' as const, face: 1 } : undefined, py = edge ? y + 1 : y;
+    const edge = onEdge(kind) ? { o: 'h' as const, face: 1 } : undefined, py = edge ? y + 1 : y;
     if (ghost) return view.ghostShop(x, py, kind, true, edge, rot);
     const group = view.makeShop(x, py, kind, edge, rot);
-    const seed = x * 1.3 + y * 0.7, moving = group.userData.moving as THREE.Object3D | undefined;
+    const seed = x * 1.3 + y * 0.7;
     if (kind === 'bin' && query.get('tik') === '1') view.flapLid(group);
+    // een attractie uit rides.ts: dezelfde stand en dezelfde stappen als in het spel; met &druk=1 zit hij vol gasten
+    const ride = isRide(kind) ? newRide(kind) : null, riders = busy && isRide(kind) ? 2 ** RIDE_SEATS[kind] - 1 : 0;
     live.push(t => {
       view.animateShop(group, kind, t, busy, seed);
-      // wat het spel zelf laat bewegen: hier net genoeg om te zien dat het goede deel beweegt
-      if (kind === 'ferris' && moving) moving.rotation.z = t * FERRIS.speed;
-      if (kind === 'carousel' && moving) moving.rotation.y = t * 0.8;
-      if (kind === 'fountain' && moving) moving.position.y = 0.97 + Math.sin(t * 3) * 0.08;
-      if (kind === 'swing' && moving) moving.rotation.x = Math.sin(t * 2) * 0.5;
-      if (kind === 'seesaw' && moving) moving.rotation.z = Math.sin(t * 2) * 0.3;
-      if (kind === 'springer' && moving) moving.rotation.x = Math.sin(t * 2) * 0.3;
-      if (kind === 'bumper')
-        (group.userData.cars as THREE.Object3D[]).slice(0, BUMPER_CARS).forEach((car, i) => {
-          const [cx, cz, heading] = bumperCar(i, t);
-          car.position.set(cx, 0.05, cz);
-          car.rotation.y = heading;
-        });
+      if (!ride) return;
+      while (ride.clock < t - 1e-6) rideStep(kind, ride, Math.min(1 / 30, t - ride.clock), riders);
+      view.animateRide(group, kind, ride);
     });
   },
 });
 const trough = (kind: TroughKind, food: FoodId | null, amount: number): Item => ({
   name: food ? `${kind}: ${food}` : kind, size: 1,
   put: (x, y) => {
-    if (ghost) return view.ghostTrough(x, y, true, rot);
+    if (ghost) return view.ghostTrough(x, y, true, rot, kind === 'bucket');
     view.fillTrough(view.makeTrough(x, y, kind, rot), food, amount);
   },
 });
-/** Drie hekdelen naast elkaar; `worn` is hoe versleten het houten hek is. */
+/** Drie hekdelen naast elkaar; `worn` is hoe versleten het hek is. */
 const fence = (name: string, kind: EdgeKind, worn = 0): Item => ({
   name, size: 3,
   put: (x, y) => {
@@ -177,14 +173,73 @@ const person = (name: string, i: number): Item => ({
     view.scene.add(figure);
   },
 });
-const train: Item = {
-  name: 'trein', size: 3,
+/**
+ * Een treintje op een recht stuk spoor: de locomotief, de wagons en de tweede locomotief (die rijdt alleen mee op een
+ * lijn heen en weer). `n`: de hoeveelste trein het is; elke trein heeft zijn eigen kleuren. De wielen draaien.
+ */
+const train = (n: number): Item => ({
+  name: `trein ${n + 1}`, size: 6, deep: 1,
   put: (x, y) => {
-    const { loco, wagons } = view.makeTrain();
-    [loco, ...wagons].forEach((part, i) => {
+    for (let i = 0; i < 6; i++) grid.setTerrain(x + i, y, RAILS);
+    const model = view.makeTrain(n);
+    [model.loco, ...model.wagons, model.tail].forEach((part, i, all) => {
       part.visible = true;
-      part.position.set(toWorldX(x + 2.4 - i * 0.95), 0, toWorldZ(y + 0.5));
-      part.rotation.y = Math.PI / 2;
+      part.position.set(toWorldX(x + 5.3 - i * TRAIN.gap), TRAIN.top, toWorldZ(y + 0.5));
+      part.rotation.y = i === all.length - 1 ? -Math.PI / 2 : Math.PI / 2;
+    });
+    live.push(t => {
+      model.roll(t * 0.4);
+      if (Math.floor(t * 2.5) !== Math.floor((t - 0.016) * 2.5)) model.puff(model.loco);
+    });
+  },
+});
+/** De overwegen op de plaat: met &druk=1 zijn de spoorbomen dicht en knipperen de lampen. */
+const shutTiles = new Uint8Array(grid.terrain.length);
+/**
+ * Een stukje park met spoor in alle vormen: recht, bochten, een wissel, een kruising, een eindje met een stootblok,
+ * een los stukje, en twee overwegen waar een pad het spoor kruist (R = rails, P = pad, X = overweg).
+ */
+const track: Item = {
+  name: 'spoor', size: 7, deep: 6,
+  put: (x, y) => {
+    ['RRRRR..', 'R.P.R..', 'RRXRRRR', 'R.P.R..', 'RRXRR.R', '..P....'].forEach((row, dy) => [...row].forEach((ch, dx) => {
+      if (ch === '.') return;
+      grid.setTerrain(x + dx, y + dy, ch === 'R' ? RAILS : ch === 'X' ? CROSSING : TERRAINS.indexOf('path'));
+      if (ch === 'X' && busy) shutTiles[tileIndex(x + dx, y + dy)] = 1;
+    }));
+    live.push(() => view.stepCrossings(shutTiles, 0.05));
+  },
+};
+/**
+ * Een stukje kabelbaan: twee huisjes met twee tussenpalen ertussen (een bocht naar links en een naar rechts), de
+ * palen die er vanzelf onder komen en de stoeltjes die rondgaan. Met &spook=1: een stuk in aanbouw, met het
+ * voorbeeld van de volgende paal en de lijn ernaartoe.
+ */
+const cable: Item = {
+  name: 'kabelbaan', size: 14, deep: 7,
+  put: (x, y) => {
+    const from = { x, y: y + 4 }, to = { x: x + 12, y: y + 1 }, masts: P2[] = [[x + 5.5, y + 5.5], [x + 8.5, y + 2.5]];
+    const pts: P2[] = [cableSpot(from), ...masts, cableSpot(to)];
+    const first = view.makeShop(from.x, from.y, 'cablecar', undefined, rot);
+    if (ghost) {
+      view.makeCableDraft([pts.slice(0, 2)]);
+      view.ghostPylon(x + 8, y + 2, true);
+      view.ghostCable(...masts[0], ...masts[1], true);
+      return;
+    }
+    const path = cablePath(pts), model = view.makeCable(path, cablePoles(path), cableChairs(path.len)), n = pts.length - 1;
+    const second = view.makeShop(to.x, to.y, 'cablecar', undefined, rot);
+    const unit = (a: P2, b: P2): P2 => [(b[0] - a[0]) / Math.hypot(b[0] - a[0], b[1] - a[1]), (b[1] - a[1]) / Math.hypot(b[0] - a[0], b[1] - a[1])];
+    view.cableHouse(first, [unit(pts[0], pts[1])]);
+    view.cableHouse(second, [unit(pts[n], pts[n - 1])]);
+    // de stoeltjes rijden rond en de wielen draaien mee, zoals in het spel (zie CableCar in people.ts)
+    live.push(t => {
+      model.chairs.forEach((chair, i) => {
+        const c = cableAt(path, t * CABLE.speed + (i * path.loop) / model.chairs.length);
+        chair.position.set(toWorldX(c.gx), c.h, toWorldZ(c.gy));
+        chair.rotation.set(0, Math.atan2(c.mx, c.my), (c.h > CABLE.low + 0.5 ? c.turn : -c.turn) * 0.1, 'YXZ');
+      });
+      for (const wheel of model.wheels) wheel.rotation.y = ((t * CABLE.speed) / CABLE.r) * (wheel.userData.dir as number);
     });
   },
 };
@@ -196,28 +251,59 @@ const DECOR_SETS: Record<string, DecorKind[]> = {
   beelden: ['scarecrow', 'totem', 'snowman', 'campfire', 'windmill', 'statue', 'clocktower'],
 };
 const SHOP_SETS: Record<string, ShopKind[]> = {
-  kramen: ['foodstall', 'drinkstall', 'icecream', 'balloon', 'hats', 'souvenir', 'facepaint'],
+  kramen: ['foodstall', 'drinkstall', 'icecream', 'balloon', 'hats', 'souvenir', 'facepaint', 'candy'],
   gebouwen: ['toilet', 'restaurant', 'shelter', 'station'],
   klein: ['bench', 'flowers', 'bin', 'umbrellas'],
-  speeltuin: ['slide', 'swing', 'seesaw', 'springer', 'trampoline'],
-  attracties: ['fountain', 'carousel', 'tower', 'bumper', 'ferris', 'show', 'cablecar'],
+  // (het hoogste achteraan, op de eerste rij: anders staat het voor de rest)
+  speeltuin: ['climber', 'slide', 'trampoline', 'swing', 'seesaw', 'springer', 'springer', 'springer'],
+  // de grote speeltuin
+  speeltuin2: ['pirate', 'zipline', 'crawlhill', 'bouncy', 'splash', 'sandbox', 'roundabout', 'nestswing', 'ballpit'],
+  attracties: ['ferris', 'tower', 'carousel', 'bumper', 'fountain', 'show', 'cablecar'],
+  // de grote attracties van het eind
+  groot: ['coaster', 'flume', 'ship', 'swinger', 'airballoon', 'safari'],
+};
+/** Iets wat een gast draagt, koopt of rijdt (zie sampleThing in people.ts): eten, drinken, hoeden, een knuffel, ballonnen, de rolstoel en de kinderwagen. */
+const thing = (name: string, i: number): Item => ({
+  name, size: 1,
+  put: (x, y) => {
+    const model = sampleThing(i);
+    model.position.set(toWorldX(x + 0.5), 0, toWorldZ(y + 0.5));
+    view.scene.add(model);
+  },
+});
+/** De vrachtwagen met voer die bij de poort stopt (zie road.ts), schuin neergezet. */
+const truck: Item = {
+  name: 'vrachtwagen', size: 3, deep: 2,
+  put: (x, y) => {
+    const model = sampleTruck();
+    model.position.set(toWorldX(x + 1.5), 0, toWorldZ(y + 1));
+    model.rotation.y = Math.PI / 2 + 0.5;
+    view.scene.add(model);
+  },
 };
 const GROUPS: Record<string, Item[]> = {
   bedden: BEDS.map(bed),
-  voer: [...TROUGHS.map(kind => trough(kind, null, 0)), ...FOODS.map(food => trough('wood', food, 4)), trough('big', 'hay', 8), trough('silo', 'grain', 12)],
+  voer: [...TROUGHS.map(kind => trough(kind, null, 0)), ...FOODS.map(food => trough('wood', food, 4)), trough('big', 'hay', 8), trough('silo', 'grain', 12), trough('bucket', null, 0), trough('bucket', 'fish', 8)],
   speeltjes: TOYS.map(toy),
   hekken: [fence('hek', 1), fence('hek, versleten 1', 1, 1), fence('hek, versleten 2', 1, 2), fence('hek, versleten 3', 1, 3), fence('poort', 2), fence('muur', 3), fence('net', 4), fence('glas', 5), fence('kijkvenster', 6), fence('wit hekje', 7), fence('poortje', 8)],
+  // elk soort hek dat slijt, in zijn drie fases (zie wear.ts)
+  slijtage: ([['hek', 1], ['wit hekje', 7], ['muur', 3], ['net', 4], ['glas', 5]] as [string, EdgeKind][]).flatMap(([name, kind]) => [1, 2, 3].map(worn => fence(`${name} ${worn}`, kind, worn))),
   ...Object.fromEntries(Object.entries(DECOR_SETS).map(([name, kinds]) => [name, kinds.map(decor)])),
   ...Object.fromEntries(Object.entries(SHOP_SETS).map(([name, kinds]) => [name, kinds.map(shop)])),
   afval: [0, 1, 2, 3].map(litter),
-  trein: [train],
+  // de drie treinen (elk met eigen kleuren), en het spoor in alle vormen met twee overwegen (&druk=1: de bomen dicht)
+  trein: [0, 1, 2].map(train),
+  spoor: [track],
+  kabelbaan: [cable],
   // alle gezichten van de poppetjes, elk met een andere uitdrukking (&t=... kiest het moment)
   gezichten: Array.from({ length: FACES }, (_, i) => face(i)),
   // hele poppetjes: elk kapsel, kinderen, een paar met een hoedje, een werker en een verkoper
   poppetjes: SAMPLE_PEOPLE.map(person),
+  // wat de gasten dragen, kopen en rijden, en de vrachtwagen met voer
+  spullen: [...SAMPLE_THINGS.map(thing), truck],
   pad: [path('flowerpath'), path('bridge')],
   // elke soort ondergrond als een veldje, tegen elkaar aan: zo zie je ook de overgangen
-  grond: TERRAINS.map(patch),
+  grond: TERRAINS.filter(kind => kind !== 'rails' && kind !== 'crossing').map(patch),
   natuur: WILD_PROPS.map(prop),
   // het kleine spul voor het park, elk in het midden van een eigen tegel
   parkjes: PARK_PROPS.map(prop),
@@ -239,28 +325,34 @@ if (rest.length) GROUPS.rest = rest;
 const groupName = query.get('groep') ?? 'bedden';
 const items = (GROUPS[groupName] ?? []).filter(item => !only || only.includes(item.name));
 
-// Per groep: hoe hoog de modellen ongeveer zijn, hoeveel ruimte ertussen moet en hoeveel er op een rij staan.
-const LOOK: Record<string, { tall?: number; gap?: number; row?: number }> = {
-  kramen: { tall: 3.2 }, gebouwen: { tall: 3 }, speeltuin: { tall: 3 }, attracties: { tall: 4.6, gap: 2, row: 3 }, afval: { tall: 0.5 }, klein: { tall: 1.2 },
-  voer: { tall: 1.4 }, hekken: { tall: 1.4 }, trein: { tall: 1.2 }, parkjes: { tall: 0.7, gap: 0, row: 5 }, grond: { tall: 0.4, gap: 0, row: 7 }, gezichten: { tall: 0.8, gap: 0, row: 8 },
-  poppetjes: { tall: 1.2, gap: 0, row: 8 },
+// Per groep: hoe hoog de modellen ongeveer zijn, hoeveel ruimte ertussen moet en hoeveel er op een rij staan. Met
+// `wide` begint een nieuwe rij zodra een rij breder zou worden dan zoveel tegels: zo staat iets groots (het
+// reuzenrad van acht tegels) niet naast een hele rij andere dingen. `rowGap`: zoveel ruimte tussen twee rijen (iets
+// hoogs op de voorste rij staat anders voor de rij erachter).
+const LOOK: Record<string, { tall?: number; gap?: number; row?: number; wide?: number; rowGap?: number }> = {
+  kramen: { tall: 3.2 }, gebouwen: { tall: 3, gap: 2, wide: 9 }, speeltuin: { tall: 3.6, gap: 2, wide: 8 }, speeltuin2: { tall: 3.4, gap: 2, wide: 9 }, attracties: { tall: 8.6, gap: 2, wide: 14, rowGap: 4 }, afval: { tall: 0.5 }, klein: { tall: 1.2 },
+  voer: { tall: 1.4 }, hekken: { tall: 1.4 }, slijtage: { tall: 1.4, row: 3 }, trein: { tall: 1.2, row: 1 }, spoor: { tall: 1.2 }, kabelbaan: { tall: 3.4 }, parkjes: { tall: 0.7, gap: 0, row: 5 }, grond: { tall: 0.4, gap: 0, row: 7 }, gezichten: { tall: 0.8, gap: 0, row: 8 },
+  poppetjes: { tall: 1.2, gap: 0, row: 8 }, spullen: { tall: 1.6, gap: 0, row: 7 },
 };
 const look = only ? {} : LOOK[groupName] ?? {};
-const perRow = num('rij', look.row ?? Math.ceil(Math.sqrt(items.length * 1.6)));
-const gap = num('ruimte', look.gap ?? 1), rowGap = num('rijruimte', Math.max(2, look.gap ?? 1));
-// Op een rij zetten: van links naar rechts; na `perRow` begint een nieuwe rij.
+const perRow = num('rij', look.row ?? (look.wide ? Infinity : Math.ceil(Math.sqrt(items.length * 1.6))));
+const gap = num('ruimte', look.gap ?? 1), rowGap = num('rijruimte', look.rowGap ?? Math.max(2, look.gap ?? 1));
+const rowWide = num('breed', look.wide ?? Infinity);
+// Op een rij zetten: van links naar rechts; na `perRow` modellen, of als de rij te breed zou worden, begint een nieuwe rij.
 const labels: { name: string; gx: number; gy: number }[] = [];
 const lights: { gx: number; gy: number; r: number }[] = [];
-let x0 = 22, y0 = 18, maxX = x0, maxY = y0, rowDeep = 0, cx = x0, cy = y0;
-items.forEach((item, i) => {
-  if (i && i % perRow === 0) {
+let x0 = 22, y0 = 18, maxX = x0, maxY = y0, rowDeep = 0, cx = x0, cy = y0, inRow = 0;
+items.forEach(item => {
+  if (inRow && (inRow >= perRow || cx + item.size > x0 + rowWide)) {
     cx = x0;
     cy += rowDeep + rowGap;
     rowDeep = 0;
+    inRow = 0;
   }
+  inRow++;
   item.put(cx, cy);
   labels.push({ name: item.name, gx: cx + item.size + 0.1, gy: cy + deepOf(item) + 0.1 });
-  lights.push({ gx: cx + item.size / 2, gy: cy + item.size / 2, r: 2.2 });
+  lights.push({ gx: cx + item.size / 2, gy: cy + deepOf(item) / 2, r: Math.max(2.2, Math.max(item.size, deepOf(item)) * 0.6 + 1) });
   rowDeep = Math.max(rowDeep, deepOf(item));
   maxX = Math.max(maxX, cx + item.size);
   maxY = Math.max(maxY, cy + rowDeep);

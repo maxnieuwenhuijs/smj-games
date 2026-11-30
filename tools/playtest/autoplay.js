@@ -13,7 +13,11 @@
 const data = await import('/src/data.ts');
 const { goalProgress } = await import('/src/levels.ts');
 const models = await import('/src/models.ts');
-const { SPECIES, LEVELS, TERRAINS, FEATURE, SHOP_PRICE, SHOP_SIZE, PRODUCTS, PRICE } = data;
+const { SPECIES, LEVELS, TERRAINS, FEATURE, SHOP_PRICE, PRODUCTS, PRICE } = data;
+// LET OP: de proefspeler bouwt vaste verblijven van 3 bij 3. Grote dieren willen in het echte spel veel meer ruimte
+// (zie SPACE in data.ts: twee olifanten willen samen 24 tegels). Daarom zet hij de ruimte-eis hier laag: of een
+// speler genoeg ruimte kan maken, test de proefspeler dus NIET.
+for (const sp of Object.keys(data.SPACE)) data.SPACE[sp] = Math.min(data.SPACE[sp], 2);
 /** Personeel loopt door het park: zet een werker op het pad bij de ingang. */
 const hire = role => {
   const game = window.__zoo;
@@ -37,11 +41,17 @@ const KIND = { wall: 3, net: 4 };
 // Plekken voor verblijven: vier rijen van zes, elk 3 bij 3 en los van elkaar, langs twee dwarspaden (y = 4 en y = 12).
 const SLOTS = [];
 for (const y0 of [1, 5, 9, 13]) for (const [x0, x1] of [[-1, 1], [3, 5], [7, 9], [11, 13], [15, 17], [19, 21]]) SLOTS.push({ x0: x0 + OX, y0: y0 + OY, x1: x1 + OX, y1: y0 + 2 + OY });
-// Plekken voor winkels langs een zijpad bij de ingang (y = 17): gebouwen van 2 bij 2 eronder, losse dingen erboven.
-const BIG_SPOTS = [7, 11, 5, 13, 3, 15, 1, 17, 19, -1, 21, -3].map(x => [x + OX, 18 + OY]);
-// meer gasten vragen om meer kramen: die staan achter in het park, langs twee paden boven de verblijven (y = -1 en y = -5).
-// Daar staat het pad onder de kraam: het derde getal is de rij van dat pad, zodat een ondiepe kraam er ook tegenaan staat
-for (const py of [-1, -5]) for (const x of [8, 11, 6, 13, 4, 15, 2, 17, 0, 19, -2, 21, -4]) BIG_SPOTS.push([x + OX, py - 2 + OY, py + OY]);
+// Plekken voor winkels en attracties. Onder het zijpad bij de ingang (y = 17) is plek voor wat hooguit twee tegels
+// diep is; achter in het park liggen twee paden boven de verblijven (y = -1 en y = -5) met daarboven elk drie rijen.
+// Per pad: de rij van het pad, of het gebouw eronder of erboven staat, en waar een gebouw van twee breed het eerst komt.
+const SHOP_ROWS = [
+  { py: 17, below: true, deep: 2, xs: [7, 11, 5, 13, 3, 15, 1, 17, 19, -1, 21, -3] },
+  { py: -1, below: false, deep: 3, xs: [8, 11, 6, 13, 4, 15, 2, 17, 0, 19, -2, 21, -4] },
+  { py: -5, below: false, deep: 3, xs: [8, 11, 6, 13, 4, 15, 2, 17, 0, 19, -2, 21, -4] },
+  // is er geen plek meer, of is iets vier tegels diep (de zweefmolen, de achtbaan), dan koopt hij de strook achter het
+  // park erbij: daar komt een pad (y = -9) met een rij erboven
+  { py: -9, below: false, deep: 4, back: true, xs: [8, 11, 6, 13, 4, 15, 2, 17, 0, 19, -2, 21, -4] },
+];
 // losse dingen staan op de noordrand van het zijpad
 const SMALL_SPOTS = [9, 11, 8, 12, 7, 13, 6, 14, 5, 15, 4, 16, 3, 17, 2, 18, 1, 19].map(x => [x + OX, 17 + OY]);
 
@@ -56,6 +66,8 @@ export const T = {
   byGuard: 0,
   looseSince: new Map(),
   home: {},        // soort -> nummer van de plek
+  mates: {},       // soort die bij een vriendje inwoont -> nummer van die plek
+  variety: true,   // speelgoed: liefst een soort die nog nergens staat
   order: [],       // soorten in volgorde van bouwen
   pathsDone: false,
 
@@ -102,13 +114,21 @@ export const T = {
     const info = SPECIES[sp];
     let n = this.order.length;
     if (n >= SLOTS.length) {
-      const needed = new Set(game.levelDef()?.goals.map(g => g.species).filter(Boolean));
+      const goals = game.levelDef()?.goals ?? [];
+      const needed = new Set([...goals.flatMap(g => [g.species, g.mate]), ...goals.filter(g => g.world).flatMap(g => LEVELS.map(l => l.reward).filter(r => data.homeWorld(r) === g.world))].filter(Boolean));
       const old = this.order.find(s => !needed.has(s));
       n = this.home[old];
-      for (const a of this.animalsOf(old)) game.removeAnimal(a);
+      const slot = SLOTS[n];
+      const within = o => Math.floor(o.gx ?? o.x) >= slot.x0 && Math.floor(o.gx ?? o.x) <= slot.x1 && Math.floor(o.gy ?? o.y) >= slot.y0 && Math.floor(o.gy ?? o.y) <= slot.y1;
+      // ook het vriendje van een andere soort dat erbij woonde, en zijn eigen voerbak
+      for (const a of game.animals.filter(a => a.species === old || (!a.escaped && within(a)))) game.removeAnimal(a);
+      for (const tr of game.troughs.filter(t => within(t) && !(t.x === slot.x0 && t.y === slot.y0))) {
+        game.view.scene.remove(tr.mesh.group);
+        game.troughs = game.troughs.filter(k => k !== tr);
+      }
+      for (const mate of Object.keys(this.mates)) if (this.mates[mate] === n) delete this.mates[mate];
       delete this.home[old];
       this.order = this.order.filter(s => s !== old);
-      const slot = SLOTS[n];
       for (const b of game.beds.filter(b => b.x >= slot.x0 && b.x <= slot.x1 && b.y >= slot.y0 && b.y <= slot.y1)) {
         game.view.scene.remove(b.mesh);
         game.beds = game.beds.filter(k => k !== b);
@@ -146,7 +166,13 @@ export const T = {
     if (!game.beds.some(b => b.x === slot.x1 && b.y === slot.y0) && this.pay(PRICE.bed)) game.addBed(slot.x1, slot.y0, SPECIES[sp].bed);
     // vanaf level 10 willen dieren iets leuks in hun verblijf
     const inSlot = b => b.x >= slot.x0 && b.x <= slot.x1 && b.y >= slot.y0 && b.y <= slot.y1;
-    if (game.level >= FEATURE.fun && data.TOY_OF[sp] && !game.toys.some(b => inSlot(b) && b.kind === data.TOY_OF[sp]) && !game.taken(slot.x1, slot.y0 + 1) && this.pay(PRICE.toy)) game.addToy(slot.x1, slot.y0 + 1, data.TOY_OF[sp]);
+    const liked = game.level >= FEATURE.fun ? data.likedToys(sp, game.level) : [];
+    if (liked.length && !game.toys.some(b => inSlot(b) && liked.includes(b.kind)) && !game.taken(slot.x1, slot.y0 + 1)) {
+      // voor de afwisseling in het park: het liefste ding dat nog nergens staat, anders het lievelingsding
+      const fresh = liked.find(k => !game.toys.some(b => b.kind === k)) ?? liked[0];
+      const kind = this.variety ? fresh : liked[0];
+      if (this.pay(data.TOY_PRICE?.[kind] ?? PRICE.toy)) game.addToy(slot.x1, slot.y0 + 1, kind);
+    }
     // warmte of kou: een lamp of een blok ijs op de eerste vrije tegel
     const climate = data.CLIMATE?.[sp];
     if (climate && game.level >= FEATURE.climate && !game.toys.some(b => inSlot(b) && b.kind === climate)) {
@@ -156,6 +182,57 @@ export const T = {
           if (this.pay(data.TOY_PRICE?.[climate] ?? PRICE.toy)) game.addToy(x, y, climate);
           break place;
         }
+    }
+  },
+
+  /**
+   * Twee vriendjes samen in één verblijf: de tweede soort (`mate`) komt bij de eerste (`sp`) in zijn hok wonen, met
+   * een eigen voerbak en slaapplek als die anders zijn, en zijn eigen stukjes grond op de twee middelste tegels.
+   */
+  async together(sp, mate) {
+    const game = z();
+    if (!models.hasSpecies(sp) || !models.hasSpecies(mate)) return false;
+    await models.loadSpecies(mate);
+    const total = Math.max(data.HERD[sp] ?? 2, data.HERD[mate] ?? 2, 4);
+    if (!(await this.stock(sp, Math.max(2, total - 2)))) return false;
+    const n = this.home[sp], slot = SLOTS[n], a = SPECIES[sp], b = SPECIES[mate];
+    this.mates[mate] = n;
+    // de grond die het vriendje erbij wil en die er nog niet ligt: op de twee middelste tegels
+    const spare = [[slot.x0 + 1, slot.y0], [slot.x0 + 1, slot.y0 + 1]];
+    const here = kind => {
+      let count = 0;
+      for (let y = slot.y0; y <= slot.y1; y++) for (let x = slot.x0; x <= slot.x1; x++) if (game.grid.terrain[x + y * W] === TERRAINS.indexOf(kind)) count++;
+      return count;
+    };
+    for (const kind of data.ALSO?.[mate] ?? []) if (here(kind) < 2) for (const [x, y] of spare) game.grid.setTerrain(x, y, TERRAINS.indexOf(kind));
+    game.view.paintTerrain(game.grid);
+    if (b.food !== a.food && !game.troughs.some(t => t.x === spare[0][0] && t.y === spare[0][1]) && !game.taken(...spare[0]) && this.pay(PRICE.trough)) game.addTrough(...spare[0], null, 0);
+    if (b.bed !== a.bed && !game.beds.some(k => k.x === spare[1][0] && k.y === spare[1][1]) && !game.taken(...spare[1]) && this.pay(PRICE.bed)) game.addBed(...spare[1], b.bed);
+    let friends = game.animals.filter(k => k.species === mate && !k.young && !k.escaped && Math.floor(k.gx) >= slot.x0 && Math.floor(k.gx) <= slot.x1 && Math.floor(k.gy) >= slot.y0 && Math.floor(k.gy) <= slot.y1);
+    while (friends.length < 2) {
+      if (!this.pay(b.cost)) return false;
+      friends.push(game.addAnimal(mate, friends.length ? 'female' : 'male', slot.x0 + 0.5 + friends.length, slot.y1 + 0.5));
+    }
+    this.plant(sp);
+    return true;
+  },
+
+  /** De voerbak van het vriendje dat bij een andere soort inwoont (zie together). */
+  mateTrough(mate) {
+    const slot = SLOTS[this.mates[mate]];
+    return slot && z().troughs.find(t => t.x === slot.x0 + 1 && t.y === slot.y0);
+  },
+
+  /** Zoveel verschillende soorten speelgoed in de verblijven: er komt speelgoed bij op de vrije tegel naast de voerbak. */
+  moreToys(n) {
+    const game = z();
+    const kinds = () => new Set(game.toys.filter(b => !['lamp', 'icebox', 'filter'].includes(b.kind)).map(b => b.kind));
+    const fun = data.TOYS.filter(k => data.TOY_FROM[k] <= game.level && !['lamp', 'icebox', 'filter', 'hoop'].includes(k));
+    for (const sp of this.order) {
+      if (kinds().size >= n) return;
+      const slot = SLOTS[this.home[sp]], kind = fun.find(k => !kinds().has(k));
+      if (!kind || game.taken(slot.x0 + 1, slot.y0) || Object.values(this.mates).includes(this.home[sp])) continue;
+      if (this.pay(data.TOY_PRICE?.[kind] ?? PRICE.toy)) game.addToy(slot.x0 + 1, slot.y0, kind);
     }
   },
 
@@ -195,16 +272,98 @@ export const T = {
     for (const py of [-5, -1, 4, 12, 17]) this.terrain(OX - 4, py + OY, 23 + OX, py + OY, 'path');
   },
 
+  /**
+   * Een vrije plek voor dit gebouw (de linkerbovenhoek), of null. Het staat met een lange of korte kant tegen een
+   * van de paden; het spel zelf zegt of het er past (`shopFits`), dus dit werkt voor elke maat: een wipkip van 1 bij 1,
+   * een glijbaan van 2 bij 3 en een reuzenrad van 8 bij 2. Wat twee breed is, komt op de vaste plekken naast elkaar.
+   */
+  spotFor(kind) {
+    const game = z();
+    const [w, h] = data.shopSpan(kind, 0);
+    for (const row of SHOP_ROWS) {
+      if (h > row.deep) continue;
+      // (de strook achter het park erbij kopen)
+      if (row.back && !this.land('back')) continue;
+      const y = (row.below ? row.py + 1 : row.py - h) + OY;
+      // andere breedtes: elke plek langs het pad, het dichtst bij het middenpad eerst
+      const xs = w === 2 ? row.xs : Array.from({ length: 28 - w }, (_, i) => i - 4).sort((a, b) => Math.abs(a + w / 2 - 10.5) - Math.abs(b + w / 2 - 10.5));
+      const x = xs.find(x => game.shopFits(x + OX, y, kind, 0));
+      if (x !== undefined) return [x + OX, y];
+    }
+    return null;
+  },
+
   shop(kind, n = 1) {
     const game = z();
     while (game.shops.filter(s => s.kind === kind).length < n) {
-      const big = SHOP_SIZE[kind] > 1;
-      const spot = (big ? BIG_SPOTS : SMALL_SPOTS).find(([x, y, py]) => !game.shops.some(s => s.x === x && (py === undefined ? s.y === y : s.y < py && s.y >= py - 2) && !!s.edge === !big));
+      const big = !data.onEdge(kind);
+      const spot = kind === 'safari' ? this.safariSpot() : big ? this.spotFor(kind) : SMALL_SPOTS.find(([x, y]) => !game.shops.some(s => s.x === x && s.y === y && s.edge));
       if (!spot || !this.pay(SHOP_PRICE[kind])) return;
-      // achter in het park: de kraam staat met zijn voorkant tegen het pad, hoe diep hij ook is
-      const y = spot[2] === undefined ? spot[1] : spot[2] - (data.SHOP_DEEP[kind] ?? SHOP_SIZE[kind]);
-      game.addShop(spot[0], y, kind, undefined, big ? undefined : 'h');
+      game.addShop(spot[0], spot[1], kind, undefined, big ? undefined : 'h');
     }
+  },
+
+  /** Een strook grond erbij kopen (links, rechts of achter). Geeft terug of hij nu van het park is. */
+  land(side) {
+    const game = z();
+    if (game.grid.owns(side)) return true;
+    if (!this.pay(data.LAND_PRICE)) return false;
+    game.coins += data.LAND_PRICE;
+    game.buyLand(side);
+    game.hud.hush();
+    // achter het park: het middenpad doortrekken en een dwarspad leggen
+    if (side === 'back' && game.grid.owns(side)) {
+      this.terrain(10 + OX, -9 + OY, 10 + OX, -5 + OY, 'path');
+      this.terrain(OX - 4, -9 + OY, 23 + OX, -9 + OY, 'path');
+    }
+    return game.grid.owns(side);
+  },
+
+  /**
+   * Een bak van glas met een glazen tunnel erdoor, voor het level dat erom vraagt: op de strook rechts van het park
+   * een bak van 3 bij 3 met water, en de tunnel over de middelste rij met aan beide kanten een pad.
+   */
+  tunnel(n) {
+    const game = z(), G = game.grid, x0 = 24 + OX, y0 = -4 + OY, water = TERRAINS.indexOf('water'), path = TERRAINS.indexOf('path');
+    if (G.terrain.filter(k => k === data.TUBE).length >= n || !this.land('right')) return;
+    for (let x = x0; x < x0 + 3; x++) {
+      G.setEdge({ o: 'h', x, y: y0 }, 5);
+      G.setEdge({ o: 'h', x, y: y0 + 3 }, 5);
+    }
+    for (let y = y0; y < y0 + 3; y++) {
+      G.setEdge({ o: 'v', x: x0, y }, 5);
+      G.setEdge({ o: 'v', x: x0 + 3, y }, 5);
+    }
+    game.gridChanged();
+    for (let y = y0; y < y0 + 3; y++) for (let x = x0; x < x0 + 3; x++) game.layGround(x, y, water);
+    // het pad: vanaf het achterste pad naar de bak, en de tunnel dwars door de middelste rij
+    for (let y = -5 + OY; y <= y0 + 1; y++) game.layGround(x0 - 1, y, path);
+    game.layGround(x0 + 3, y0 + 1, path);
+    for (let x = x0; x < x0 + 3; x++) {
+      const lay = game.groundFor(x, y0 + 1, 'seatunnel');
+      if (lay) game.layGround(x, y0 + 1, lay[0], lay[1]);
+    }
+    game.hud.hush();
+  },
+
+  /**
+   * De plek voor het station van de safaritrein: dat moet tegen een verblijf aan staan. Op de strook rechts van het
+   * park komt daarom een leeg verblijf van 5 bij 4 met het station ervoor, en een pad naar het dwarspad.
+   */
+  safariSpot() {
+    const game = z(), G = game.grid, sx = 24 + OX, sy = 2 + OY, path = TERRAINS.indexOf('path');
+    if (!this.land('right')) return null;
+    for (let x = sx + 2; x < sx + 7; x++) {
+      G.setEdge({ o: 'h', x, y: sy - 1 }, 1);
+      G.setEdge({ o: 'h', x, y: sy + 3 }, 1);
+    }
+    for (let y = sy - 1; y < sy + 3; y++) {
+      G.setEdge({ o: 'v', x: sx + 2, y }, 1);
+      G.setEdge({ o: 'v', x: sx + 7, y }, 1);
+    }
+    game.gridChanged();
+    for (let y = sy; y <= 4 + OY; y++) game.layGround(sx - 1, y, path);
+    return game.shopFits(sx, sy, 'safari', 0) ? [sx, sy] : null;
   },
 
   /** Het vangen van een ontsnapt dier, met dezelfde tik als bij een speler. */
@@ -262,6 +421,12 @@ export const T = {
       const hunger = Math.max(...mine.map(a => a.hunger));
       if (!worst || hunger > worst.hunger) worst = { tr, sp, hunger };
     }
+    for (const mate of Object.keys(this.mates)) {
+      const tr = this.mateTrough(mate), mine = this.animalsOf(mate);
+      if (!tr || !mine.length || (tr.food === SPECIES[mate].food && tr.amount > 0)) continue;
+      const hunger = Math.max(...mine.map(a => a.hunger));
+      if (!worst || hunger > worst.hunger) worst = { tr, sp: mate, hunger };
+    }
     if (worst && worst.hunger > 0.35) return game.feed(worst.tr, SPECIES[worst.sp].food);
     // het vieste verblijf: alle poepjes daar
     const dirty = game.pens.map(p => ({ p, n: game.poopsIn(p.region.id) })).sort((a, b) => b.n - a.n)[0];
@@ -300,6 +465,10 @@ export const T = {
       const tr = game.troughs.find(t => t.x === slot.x0 && t.y === slot.y0);
       if (tr && this.animalsOf(sp).length && (tr.food !== SPECIES[sp].food || tr.amount <= 1)) game.feed(tr, SPECIES[sp].food);
     }
+    for (const mate of Object.keys(this.mates)) {
+      const tr = this.mateTrough(mate);
+      if (tr && (tr.food !== SPECIES[mate].food || tr.amount <= 1)) game.feed(tr, SPECIES[mate].food);
+    }
     for (const p of [...game.poops]) game.cleanPoop(p);
     for (const p of [...game.litter]) game.cleanLitter(p);
     // het water in de bakken van glas: met de veger schoonmaken voordat de zeedieren het vies vinden
@@ -332,11 +501,24 @@ export const T = {
     }
     // groepsdieren willen met meer zijn: vul elke soort aan tot zijn groep
     for (const sp of this.order) if (this.animalsOf(sp).length) await this.stock(sp, data.HERD[sp] ?? 2);
-    for (const g of level.goals) if (g.species) await this.stock(g.species, Math.max(data.HERD[g.species] ?? 2, g.type === 'animals' ? g.n : 2));
+    for (const g of level.goals) if (g.species) await this.stock(g.species, Math.max(data.HERD[g.species] ?? 2, g.type === 'animals' || g.type === 'happy' ? g.n : 2));
+    for (const g of level.goals) {
+      if (g.type === 'together') await this.together(g.species, g.mate);
+      if (g.type === 'toys') this.moreToys(g.n);
+      // zoveel blije dieren uit één wereld: van elke soort uit die wereld zijn hele groep, en dan nog wat erbij
+      if (g.type === 'happyworld') {
+        const mine = have.filter(sp => data.homeWorld(sp) === g.world);
+        for (const sp of mine) await this.stock(sp, data.HERD[sp] ?? 2);
+        for (let extra = 3; extra <= 4 && mine.reduce((sum, sp) => sum + this.animalsOf(sp).length, 0) < g.n + 2; extra++) for (const sp of mine) await this.stock(sp, Math.max(data.HERD[sp] ?? 2, extra));
+      }
+    }
     if (done >= FEATURE.paths) this.paths();
     for (const kind of ['foodstall', 'drinkstall', 'toilet', 'bench', 'slide', 'icecream', 'balloon', 'bin', 'hats', 'souvenir']) if (done >= FEATURE[kind]) this.shop(kind, game.shopsNeeded(kind));
     for (const g of level.goals) {
       if (g.type === 'shop') this.shop(g.shop, g.n);
+      // zoveel gasten in een attractie: die moet er dan staan
+      if (g.type === 'rode') this.shop(g.shop, 1);
+      if (g.type === 'tunnel') this.tunnel(g.n);
       if (g.type === 'sold' && g.shop) this.shop(g.shop, 1);
       if (g.type === 'sold' && g.product) {
         // de kraam zo instellen dat hij verkoopt waar het level om vraagt

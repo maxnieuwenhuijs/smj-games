@@ -1,6 +1,8 @@
 /* Puzzeltjes over het spel heen (zie minigame.ts). Alle namen beginnen met mg-, zodat de rest van het spel er niets van merkt. */
 #minigame {
   --mg-ok: #6cc04a; --mg-ok-shade: #4f9a35; --mg-no: #e0584f; --mg-soft: #f1f6ea; --mg-a: #4a90e2; --mg-b: #f08a2c;
+  /* zo breed mag een vak met plaatjes zijn: de kaart is hooguit 560 breed, met een rand eromheen */
+  --mg-wide: min(480px, 100vw - 64px);
   position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; padding: 8px;
   background: rgba(40, 70, 30, 0.45); color: var(--ink, #3a2a1a); font-family: system-ui, sans-serif;
   user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; pointer-events: auto;
@@ -58,8 +60,7 @@
 .mg-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--shade, #c9d6c0); }
 .mg-btn:disabled { cursor: default; }
 .mg-btn.ok { background: var(--mg-ok); color: #fff; box-shadow: 0 5px 0 var(--mg-ok-shade); }
-.mg-btn.ok .mg-dot { background: #fff; }
-/* fout antwoord bij een som: het blijft rood, zodat je ziet welke het niet was */
+/* fout antwoord: het blijft rood, zodat je ziet welke het niet was */
 .mg-btn.no { background: #f8cdc9; box-shadow: 0 5px 0 var(--mg-no); animation: mg-shake 0.35s ease-in-out; }
 /* verkeerde tegel: even schudden en rood, daarna mag hij gewoon weer */
 .mg-btn.oops { animation: mg-oops 0.45s ease-in-out; }
@@ -71,30 +72,68 @@
   20%, 60% { transform: translateX(-7px); background: #f8cdc9; box-shadow: 0 5px 0 var(--mg-no); }
   40%, 80% { transform: translateX(7px); background: #f8cdc9; box-shadow: 0 5px 0 var(--mg-no); }
 }
+/* een tegel met één groot plaatje (voer, een ding, een stukje van een rijtje) */
+.mg-one { font-size: clamp(46px, 12vw, 62px); }
 
-/* stippen om te tellen, vijf op een rij */
-.mg-dots { display: grid; grid-template-columns: repeat(5, 10px); gap: 3px; min-height: 10px; justify-content: center; }
-.mg-dot { width: 10px; height: 10px; border-radius: 50%; background: #8a8f98; }
-.mg-dots.a .mg-dot { background: var(--mg-a); }
-.mg-dots.b .mg-dot { background: var(--mg-b); }
-.mg-dots.s { grid-template-columns: repeat(5, 7px); gap: 2px; min-height: 7px; }
-.mg-dots.s .mg-dot { width: 7px; height: 7px; }
-/* een stip die eraf gaat: leeg, met een streep erdoor */
-.mg-dots .mg-dot.gone {
-  background: linear-gradient(to top right, transparent 42%, var(--mg-no) 42%, var(--mg-no) 58%, transparent 58%);
-  box-shadow: inset 0 0 0 2px #c3c7cd;
+/* ---------- stapeltjes om te tellen, vijf op een rij ---------- */
+.mg-pile { display: grid; grid-template-columns: repeat(var(--n, 5), 1em); gap: 3px; justify-content: center; }
+.mg-pile i { display: flex; position: relative; font-style: normal; }
+/* de twee stapeltjes van een som liggen elk op een eigen kleur */
+.mg-pile.a, .mg-pile.b { font-size: clamp(24px, 6.6vw, 38px); padding: 6px; border-radius: 16px; }
+.mg-pile.a { background: #dcebfb; box-shadow: inset 0 0 0 2px #b9d6f6; }
+.mg-pile.b { background: #fde6cf; box-shadow: inset 0 0 0 2px #f9cda3; }
+/* klein, op een antwoord */
+.mg-pile.s { font-size: clamp(13px, 3.5vw, 17px); gap: 2px; min-height: 1em; }
+/* een ding dat eraf gaat: vaal, met een rode streep erdoor (het ding zelf blijf je zien) */
+.mg-pile i.gone .ic { opacity: 0.5; filter: grayscale(0.7); }
+.mg-pile i.gone::after {
+  content: ''; position: absolute; inset: -1px;
+  background: linear-gradient(to top right, transparent 46%, var(--mg-no) 46%, var(--mg-no) 54%, transparent 54%);
 }
 
 /* ---------- som ---------- */
-.mg-sum { display: flex; align-items: flex-start; justify-content: center; gap: 6px; }
-.mg-term { min-width: 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.mg-term > b, .mg-op { font: 800 clamp(44px, 12vw, 68px)/1 system-ui, sans-serif; }
-.mg-op { min-width: 24px; opacity: 0.55; }
+.mg-sum { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.mg-piles, .mg-eq { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.mg-eq > b, .mg-op { font: 800 clamp(36px, 10vw, 54px)/1 system-ui, sans-serif; }
+.mg-op { min-width: 22px; opacity: 0.55; }
 .mg-ask > b {
-  min-width: 64px; padding: 4px 8px; border-radius: 18px; background: var(--sun, #ffd95a); box-shadow: 0 4px 0 var(--sun-shade, #d9a520);
+  display: block; min-width: 60px; padding: 4px 8px; border-radius: 18px; background: var(--sun, #ffd95a); box-shadow: 0 4px 0 var(--sun-shade, #d9a520);
+  font: 800 clamp(36px, 10vw, 54px)/1 system-ui, sans-serif;
 }
 .mg-ask.ok > b { background: var(--mg-ok); color: #fff; box-shadow: 0 4px 0 var(--mg-ok-shade); animation: mg-pop 0.25s ease-out; }
 .mg-answer { --size: clamp(84px, 26vw, 112px); height: 88px; }
+
+/* ---------- een vak met losse dingen (tellen, waar zijn de meeste) ---------- */
+.mg-scene {
+  --cell: min(var(--mg-wide) / var(--cols), 84px);
+  display: block; position: relative; width: calc(var(--cols) * var(--cell)); height: calc(var(--rows) * var(--cell));
+  border-radius: 24px; background: #e4f3d6; box-shadow: inset 0 0 0 3px #cfe6bb;
+}
+.mg-thing {
+  position: absolute; transform: translate(-50%, -50%); display: flex; font-size: calc(var(--cell) * 0.78); font-style: normal;
+  border: 0; padding: 0; margin: 0; background: none; color: inherit;
+}
+button.mg-thing { cursor: pointer; }
+button.mg-thing:active { transform: translate(-50%, -50%) scale(0.92); }
+/* meegeteld: het ding springt even op en krijgt zijn getal */
+.mg-thing.counted { animation: mg-hop 0.3s ease-out; }
+.mg-thing b {
+  position: absolute; right: -8%; top: -8%; min-width: 1.5em; height: 1.5em; padding: 0 0.25em; border-radius: 0.75em; background: var(--mg-a); color: #fff;
+  font: 800 max(14px, 0.3em)/1.5 system-ui, sans-serif; text-align: center; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2); animation: mg-pop 0.2s ease-out;
+}
+@keyframes mg-hop { 40% { transform: translate(-50%, -64%) scale(1.08); } }
+
+/* twee of drie groepjes naast elkaar: een tik op het hele groepje */
+.mg-groups { --k: 2; --gw: calc((var(--mg-wide) - (var(--k) - 1) * 8px) / var(--k)); }
+.mg-group { width: var(--gw); height: auto; padding: 6px; }
+.mg-group .mg-scene { --cell: calc((var(--gw) - 12px) / var(--cols)); background: #fff; box-shadow: none; border-radius: 16px; }
+.mg-group.ok .mg-scene, .mg-group.no .mg-scene { background: rgba(255, 255, 255, 0.75); }
+/* het getal van elk groepje zie je pas als de vraag klaar is: een rond bordje op de hoek */
+.mg-n {
+  position: absolute; right: -4px; top: -8px; min-width: 1.6em; height: 1.6em; padding: 0 0.3em; border-radius: 0.8em; background: var(--mg-a); color: #fff;
+  font: 800 clamp(20px, 5.4vw, 26px)/1.6 system-ui, sans-serif; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2); display: none;
+}
+.mg-round.done .mg-n { display: block; animation: mg-pop 0.25s ease-out; }
 
 /* ---------- raden ---------- */
 .mg-clues { gap: 10px; }
@@ -111,6 +150,17 @@
 .mg-sound:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--shade, #c9d6c0); }
 .mg-animal { --size: clamp(84px, 24vw, 108px); font-size: clamp(64px, 18vw, 84px); }
 
+/* ---------- vragen over dieren ---------- */
+/* een schaduw: het plaatje helemaal zwart; na het goede antwoord komt de kleur terug */
+.mg-dark .ic { filter: brightness(0); opacity: 0.72; transition: filter 0.35s, opacity 0.35s; }
+.mg-round.done .mg-dark .ic, .mg-btn.mg-dark.ok .ic { filter: none; opacity: 1; }
+/* de slaapplek ligt in het donker: een blauw vak als de nacht */
+.mg-night { padding: 6px 26px; border-radius: 30px; background: #cdd8f3; box-shadow: inset 0 0 0 3px #b3c2ea; }
+/* welk dier maakt dit geluid: één grote knop die zachtjes klopt */
+.mg-loud { width: 116px; height: 100px; font-size: 64px; background: var(--sun, #ffd95a); box-shadow: 0 5px 0 var(--sun-shade, #d9a520); animation: mg-beat 1.6s ease-in-out infinite; }
+.mg-loud:active { box-shadow: 0 2px 0 var(--sun-shade, #d9a520); }
+@keyframes mg-beat { 50% { transform: scale(1.06); } }
+
 /* ---------- woord ---------- */
 .mg-word { font-size: clamp(84px, 24vw, 120px); display: flex; }
 .mg-slot {
@@ -118,10 +168,10 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   font: 800 clamp(34px, 9vw, 46px)/1 system-ui, sans-serif;
 }
+.mg-slot.mg-answer { width: clamp(84px, 26vw, 112px); height: 88px; }
 .mg-slot.hint { color: rgba(58, 42, 26, 0.28); }
 .mg-slot.full { border-style: solid; border-color: var(--sun-shade, #d9a520); background: var(--sun, #ffd95a); animation: mg-pop 0.25s ease-out; }
 .mg-slot.ok { border-color: var(--mg-ok-shade); background: var(--mg-ok); color: #fff; }
-.mg-slot.ok .mg-dot { background: #fff; }
 
 /* ---------- volgorde ---------- */
 .mg-hint { height: 44px; display: flex; }
@@ -132,11 +182,271 @@
 .mg-size.s1 { font-size: 38px; }
 .mg-size.s2 { font-size: 54px; }
 
+/* ---------- memory ---------- */
+.mg-cards { display: grid; grid-template-columns: repeat(var(--cols), auto); gap: 8px; justify-content: center; }
+.mg-flip { --size: clamp(68px, 18vw, 92px); margin: 0 0 5px; font-size: clamp(48px, 13vw, 66px); background: var(--mg-a); box-shadow: 0 5px 0 #2f6fb8; }
+.mg-flip:active { box-shadow: 0 2px 0 #2f6fb8; }
+/* dicht: een blauwe kaart met een vraagteken; open: het plaatje op een lichte kaart */
+.mg-back, .mg-face { display: flex; }
+.mg-back { font-size: 0.6em; opacity: 0.9; filter: brightness(0) invert(1); }
+.mg-face { display: none; }
+.mg-flip.open { background: var(--mg-soft); box-shadow: 0 5px 0 var(--shade, #c9d6c0); animation: mg-turn 0.22s ease-out; }
+.mg-flip.open .mg-back { display: none; }
+.mg-flip.open .mg-face { display: flex; }
+.mg-flip.ok { background: #d9f0cc; box-shadow: 0 5px 0 var(--mg-ok-shade); animation: mg-hop2 0.35s ease-out; }
+@keyframes mg-turn { from { transform: scaleX(0.1); } to { transform: scaleX(1); } }
+@keyframes mg-hop2 { 40% { transform: translateY(-8px) scale(1.06); } }
+
+/* ---------- wat komt er daarna ---------- */
+.mg-beads { display: flex; justify-content: center; gap: 6px; }
+.mg-bead {
+  width: clamp(40px, 12.5vw, 66px); height: clamp(40px, 12.5vw, 66px); border-radius: 16px; background: var(--mg-soft);
+  display: grid; place-items: center; font-size: clamp(30px, 9.6vw, 50px);
+}
+.mg-next { background: var(--sun, #ffd95a); box-shadow: inset 0 0 0 3px var(--sun-shade, #d9a520); animation: mg-pulse 1.2s ease-in-out infinite; }
+.mg-next b { font: 800 clamp(26px, 8vw, 40px)/1 system-ui, sans-serif; }
+.mg-next.ok { background: var(--mg-ok); box-shadow: inset 0 0 0 3px var(--mg-ok-shade); animation: mg-pop 0.25s ease-out; }
+
 /* ---------- klaar ---------- */
 .mg-result { flex-direction: row; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 10px 0 6px; cursor: pointer; }
 .mg-star { font-size: clamp(56px, 17vw, 84px); filter: grayscale(1); opacity: 0.25; display: flex; }
 .mg-star.ok { filter: none; opacity: 1; animation: mg-star 0.5s ease-out backwards; }
 @keyframes mg-star { from { transform: scale(0.2) rotate(-40deg); opacity: 0; } 70% { transform: scale(1.2) rotate(8deg); opacity: 1; } to { transform: none; opacity: 1; } }
+
+/* ---------- de kassa ---------- */
+/* let op: .mg-sum is de som zelf; de teller van het bakje heet .mg-total */
+.mg-shop { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.mg-goods { font-size: clamp(64px, 18vw, 86px); display: flex; }
+.mg-tag {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 14px 10px; border-radius: 14px;
+  background: #fff6d6; box-shadow: inset 0 0 0 3px var(--sun-shade, #d9a520); transform: rotate(-4deg);
+}
+.mg-tag b { font: 800 clamp(34px, 9vw, 44px)/1 system-ui, sans-serif; }
+.mg-dish {
+  position: relative; width: min(var(--mg-wide), 360px); min-height: 84px; padding: 10px 56px 10px 14px; border-radius: 0 0 44px 44px;
+  background: #e9eef2; box-shadow: inset 0 -6px 0 #cdd6de, 0 4px 0 #b8c3cc; display: flex; align-items: center;
+}
+.mg-dish.full { animation: mg-shake 0.35s ease-in-out; }
+.mg-paid { display: flex; flex-wrap: wrap; gap: 2px; font-size: 36px; min-height: 40px; flex: 1; }
+.mg-paidcoin { display: flex; position: relative; font-style: normal; cursor: pointer; animation: mg-coin 0.3s ease-out; }
+.mg-paidcoin.two { font-size: 1.3em; }
+.mg-paidcoin b, .mg-coin b {
+  position: absolute; inset: 0; display: grid; place-items: center; font: 800 0.42em/1 system-ui, sans-serif; color: #7a4a00;
+}
+@keyframes mg-coin { from { transform: translateY(-60px) scale(0.8); opacity: 0; } 70% { transform: translateY(4px); opacity: 1; } }
+.mg-total {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%;
+  display: grid; place-items: center; background: #fff; font: 800 24px/1 system-ui, sans-serif; box-shadow: inset 0 0 0 3px #cdd6de;
+}
+.mg-total.ok { background: var(--mg-ok); color: #fff; box-shadow: none; animation: mg-pop 0.25s ease-out; }
+.mg-coin { font-size: clamp(48px, 13vw, 60px); }
+.mg-coin.two { font-size: clamp(60px, 16vw, 74px); --size: clamp(76px, 19vw, 96px); }
+
+/* ---------- ijsjes ---------- */
+.mg-ices { display: flex; align-items: flex-end; justify-content: center; gap: 12px; }
+.mg-order { padding: 10px 12px 6px; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 3px var(--sun-shade, #d9a520); }
+.mg-arrow { width: 44px; height: 32px; align-self: center; }
+.mg-cone { --ball: 52px; display: flex; flex-direction: column; align-items: center; }
+.mg-cone.small { --ball: 34px; }
+.mg-balls { display: flex; flex-direction: column-reverse; align-items: center; }
+/* een bolletje: bol van boven, een donkere onderrand en een glimmer */
+.mg-balls i {
+  width: var(--ball); height: calc(var(--ball) * 0.86); margin-top: calc(var(--ball) * -0.26); border-radius: 50% 50% 48% 48% / 58% 58% 42% 42%;
+  background: var(--c); box-shadow: inset 0 calc(var(--ball) * -0.1) 0 var(--d); position: relative;
+}
+.mg-balls i:first-child { margin-top: 0; }
+.mg-balls i:not(.empty)::before { content: ''; position: absolute; left: 20%; top: 14%; width: 26%; height: 16%; border-radius: 50%; background: #fff; opacity: 0.55; transform: rotate(-24deg); }
+.mg-balls i.empty { background: none; box-shadow: none; border: 3px dashed rgba(58, 42, 26, 0.25); }
+.mg-balls i.drop { animation: mg-scoop 0.3s ease-out; }
+.mg-balls i.look { animation: mg-pulse 0.5s ease-in-out 2; }
+@keyframes mg-scoop { from { transform: translateY(-50px); opacity: 0; } 70% { transform: translateY(3px) scaleY(0.9); opacity: 1; } }
+/* het hapje: is het ijsje klaar, dan gaat er rechtsboven een hap uit het bovenste bolletje (een rondje met twee tandjes,
+   in de kleur van de kaart) */
+.mg-balls i::after {
+  content: ''; position: absolute; right: -9%; top: -13%; width: 44%; height: 50%; border-radius: 50%; background: var(--card, #fff);
+  box-shadow: calc(var(--ball) * -0.17) calc(var(--ball) * 0.1) 0 calc(var(--ball) * -0.07) var(--card, #fff), calc(var(--ball) * 0.02) calc(var(--ball) * 0.2) 0 calc(var(--ball) * -0.08) var(--card, #fff);
+  transform: scale(0); transform-origin: 80% 20%;
+}
+.mg-round.done .mg-build .mg-balls i:last-child { animation: mg-scoop 0.3s ease-out, mg-chomp 0.35s ease-out 0.3s; }
+.mg-round.done .mg-build .mg-balls i:last-child::after { animation: mg-bite 0.18s ease-out 0.36s forwards; }
+@keyframes mg-bite { to { transform: scale(1); } }
+@keyframes mg-chomp { 30% { transform: scale(1.08, 0.9) rotate(4deg); } 60% { transform: scale(0.96, 1.05) rotate(-2deg); } }
+/* de horen: een wafel met ruitjes en een dikke rand waar het onderste bolletje in zit */
+.mg-wafer { position: relative; width: calc(var(--ball) * 0.86); height: calc(var(--ball) * 1.12); margin-top: calc(var(--ball) * -0.1); }
+.mg-wafer::after {
+  content: ''; position: absolute; inset: 9% 5% 0; clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: repeating-linear-gradient(62deg, transparent 0 calc(var(--ball) * 0.13), #c98a3a 0 calc(var(--ball) * 0.17)),
+    repeating-linear-gradient(-62deg, transparent 0 calc(var(--ball) * 0.13), #c98a3a 0 calc(var(--ball) * 0.17)), linear-gradient(90deg, #edb968, #dba04c);
+}
+.mg-wafer::before { content: ''; position: absolute; left: -3%; right: -3%; top: 0; height: 17%; border-radius: 999px; background: #edbb6c; box-shadow: inset 0 calc(var(--ball) * -0.05) 0 #c98a3a; z-index: 1; }
+/* een bak ijs: de berg ijs met een glimmer, in een witte bak met een band in de kleur van de smaak */
+.mg-tub { --size: clamp(66px, 17vw, 86px); justify-content: flex-end; padding-bottom: 8px; gap: 0; }
+.mg-tub i { position: relative; width: 60%; height: 34%; border-radius: 50% 50% 14% 14% / 86% 86% 14% 14%; background: var(--c); box-shadow: inset 0 -4px 0 var(--d); transition: transform 0.09s ease-out; }
+.mg-tub i::before { content: ''; position: absolute; left: 20%; top: 16%; width: 24%; height: 22%; border-radius: 50%; background: #fff; opacity: 0.55; transform: rotate(-20deg); }
+.mg-tub span { position: relative; width: 72%; height: 36%; margin-top: -5px; border-radius: 4px 4px 13px 13px; background: linear-gradient(#fff 0 26%, var(--c) 26% 72%, #fff 72%); box-shadow: inset 0 0 0 3px var(--d); }
+.mg-tub span::before { content: ''; position: absolute; left: -8%; right: -8%; top: -3px; height: 8px; border-radius: 4px; background: #fff; box-shadow: inset 0 0 0 3px var(--d); }
+.mg-tub:active i { transform: translateY(2px) scale(0.95); }
+
+/* ---------- kaartjes ---------- */
+.mg-gate { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px 16px; border-radius: 22px; background: var(--mg-soft); }
+.mg-ride { font-size: clamp(58px, 16vw, 76px); display: flex; }
+.mg-want .mg-ticket { width: clamp(96px, 26vw, 124px); height: auto; display: block; animation: mg-beat 1.6s ease-in-out infinite; }
+.mg-queue { gap: 6px; }
+.mg-pass { --size: clamp(62px, 15vw, 76px); height: calc(var(--size) * 1.3); font-size: clamp(30px, 8vw, 38px); gap: 2px; padding-top: 4px; }
+/* het stukje gaat er pas af als het schaartje dichtklapt */
+.mg-pass .mg-ticket { width: 90%; height: auto; display: block; transition: transform 0.25s ease-out 0.2s, clip-path 0s linear 0.2s; }
+.mg-pass.cut { background: #d9f0cc; box-shadow: 0 5px 0 var(--mg-ok-shade); transition: background-color 0.2s ease-out; }
+.mg-pass.cut > .ic { animation: mg-hop2 0.4s ease-out 0.3s; }
+.mg-pass.cut .mg-ticket { clip-path: inset(0 26% 0 0); transform: rotate(-6deg); }
+/* het schaartje: komt van boven naar de stippellijn, knipt twee keer en is weer weg */
+.mg-snip { position: absolute; left: 49%; bottom: 3%; width: 44%; pointer-events: none; animation: mg-snip 0.55s ease-out forwards; }
+.mg-snip svg { width: 100%; height: auto; display: block; overflow: visible; }
+.mg-blade { transform-origin: 24px 26.5px; animation: mg-blade 0.2s ease-in-out 2; }
+.mg-blade.two { animation-name: mg-blade2; }
+@keyframes mg-snip {
+  0% { transform: translateY(-30px) rotate(180deg) scale(0.6); opacity: 0; } 25% { opacity: 1; }
+  70% { transform: translateY(-2px) rotate(180deg); opacity: 1; } 100% { transform: translateY(8px) rotate(180deg); opacity: 0; }
+}
+@keyframes mg-blade { 50% { transform: rotate(-17deg); } }
+@keyframes mg-blade2 { 50% { transform: rotate(17deg); } }
+/* het stukje dat eraf valt */
+.mg-stub { position: absolute; right: 8%; bottom: 10%; width: 21%; height: 21%; border-radius: 3px; background: var(--c); box-shadow: inset 0 0 0 2px var(--d); pointer-events: none; animation: mg-stub 0.6s ease-in 0.2s both; }
+@keyframes mg-stub { 0% { transform: none; opacity: 0; } 5% { opacity: 1; } 100% { transform: translate(10px, 44px) rotate(80deg); opacity: 0; } }
+
+/* ---------- een voor een (afval, warm of koud) ---------- */
+.mg-up { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: clamp(84px, 22vw, 104px); }
+.mg-item { font-size: clamp(72px, 20vw, 96px); display: flex; animation: mg-item 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.12)); }
+@keyframes mg-item { from { transform: scale(0.5) rotate(-12deg); opacity: 0; } }
+.mg-item svg { width: 1em; height: 1em; display: block; }
+/* het ding vliegt met een boogje en een draai naar de knop */
+.mg-item.fly { transition: transform 0.38s cubic-bezier(0.5, -0.3, 0.8, 0.6), opacity 0.38s ease-in; transform: translate(var(--dx), var(--dy)) scale(0.3) rotate(200deg); opacity: 0; }
+.mg-left { display: flex; gap: 2px; font-size: 26px; opacity: 0.45; }
+.mg-left i { display: flex; font-style: normal; }
+.mg-left svg { width: 1em; height: 1em; display: block; }
+.mg-got { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; font-size: 16px; min-height: 16px; }
+.mg-got i { display: flex; font-style: normal; animation: mg-pop 0.25s ease-out; }
+.mg-got svg { width: 1em; height: 1em; display: block; }
+.mg-btn.gulp { animation: mg-hop2 0.35s ease-out; }
+.mg-bins { gap: 10px; }
+.mg-binbtn { --size: clamp(84px, 24vw, 108px); height: calc(var(--size) * 1.24); padding-top: 4px; }
+.mg-bin { width: 78%; height: auto; display: block; overflow: visible; }
+/* de klep scharniert links en zwaait open als er iets in valt */
+.mg-lid { transform-origin: 6px 21px; }
+.mg-binbtn.gulp .mg-lid { animation: mg-lid 0.55s ease-out; }
+@keyframes mg-lid { 22%, 55% { transform: rotate(-36deg); } 82% { transform: rotate(3deg); } }
+.mg-temps { gap: 18px; }
+.mg-warm, .mg-cold { --size: clamp(100px, 28vw, 128px); font-size: clamp(60px, 17vw, 78px); height: calc(var(--size) * 1.1); overflow: hidden; }
+.mg-warm { background: #ffe1b8; box-shadow: 0 5px 0 #f0a64e; }
+.mg-cold { background: #d6ecfb; box-shadow: 0 5px 0 #7fb8e6; }
+.mg-warm > *, .mg-cold > * { position: relative; z-index: 1; }
+.mg-warm .mg-got, .mg-cold .mg-got { font-size: 22px; }
+/* de warmtelamp gloeit: een zachte gele gloed die rustig ademt */
+.mg-warm::before {
+  content: ''; position: absolute; left: 50%; top: 46%; width: 125%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 200, 70, 0.8) 0 16%, rgba(255, 170, 60, 0.3) 40%, transparent 64%); animation: mg-glow 2.2s ease-in-out infinite;
+}
+@keyframes mg-glow { 50% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.65; } }
+/* bij het ijsblok dwarrelen sneeuwvlokjes omlaag */
+.mg-cold::before {
+  content: ''; position: absolute; inset: -40px 0 0; opacity: 0.95; animation: mg-snow 2.8s linear infinite;
+  background-image: radial-gradient(circle, #fff 0 2.2px, transparent 2.7px), radial-gradient(circle, #fff 0 1.6px, transparent 2.1px), radial-gradient(circle, #fff 0 2px, transparent 2.5px);
+  background-size: 46px 40px, 34px 40px, 58px 40px; background-position: 6px 4px, 20px 22px, 38px 12px;
+}
+@keyframes mg-snow { to { transform: translateY(40px); } }
+
+/* ---------- aquarium ---------- */
+.mg-tank { width: min(var(--mg-wide), 440px); padding: 8px; border-radius: 14px; background: #5a6b78; box-shadow: 0 5px 0 #3e4b55; }
+.mg-water {
+  position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 6px; touch-action: none; cursor: grab;
+  background: linear-gradient(#c6ecfc, #74c7ee 62%, #4aa8dc);
+}
+.mg-water::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255, 255, 255, 0.35) 0 12%, transparent 12% 30%, rgba(255, 255, 255, 0.18) 30% 34%, transparent 34%); }
+.mg-water.shiny::after { animation: mg-shine 0.8s ease-out; }
+@keyframes mg-shine { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
+/* lichtbundels van boven, die langzaam heen en weer schuiven */
+.mg-ray { position: absolute; top: -10%; left: 20%; width: 15%; height: 96%; background: linear-gradient(rgba(255, 255, 255, 0.36), transparent); transform-origin: 50% 0; pointer-events: none; animation: mg-ray 7s ease-in-out infinite alternate; }
+.mg-ray.two { left: 54%; width: 9%; animation-duration: 9s; animation-delay: -3s; }
+@keyframes mg-ray { from { transform: skewX(-22deg) translateX(-16%); opacity: 0.5; } to { transform: skewX(-9deg) translateX(20%); opacity: 1; } }
+/* het zand, met een paar kiezels */
+.mg-sand {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 16%; border-radius: 50% 50% 0 0 / 30% 30% 0 0;
+  background: radial-gradient(circle at 32% 64%, #d9bd77 0 3px, transparent 3.6px), radial-gradient(circle at 47% 48%, #e6cb86 0 2.4px, transparent 3px), radial-gradient(circle at 62% 72%, #d9bd77 0 3px, transparent 3.6px),
+    linear-gradient(#f6e0a4, #ecd08a);
+}
+.mg-shore { position: absolute; left: 5%; bottom: 2.5%; width: 21%; display: flex; pointer-events: none; }
+.mg-coral { position: absolute; right: 3%; bottom: 3%; width: 27%; display: flex; pointer-events: none; }
+.mg-shore svg, .mg-coral svg { width: 100%; height: auto; display: block; overflow: visible; }
+/* de wieren deinen mee met het water */
+.mg-weed { transform-box: fill-box; transform-origin: 50% 100%; animation: mg-sway 3.6s ease-in-out infinite alternate; }
+.mg-weed.two { animation-duration: 4.4s; animation-delay: -1.5s; }
+@keyframes mg-sway { from { transform: rotate(-5deg) skewX(-3deg); } to { transform: rotate(6deg) skewX(4deg); } }
+/* een vis in drie lagen: de buitenste zwemt naar de overkant en keert daar om, de middelste deint in een boog op en neer
+   (met de neus mee omlaag en omhoog), en het plaatje zelf kwispelt. Elke vis heeft zijn eigen tempo: zo zwemt er geen
+   twee keer dezelfde baan. */
+.mg-fish { position: absolute; left: 3%; font-size: clamp(38px, 11vw, 54px); display: flex; animation: mg-swim 9s ease-in-out infinite; pointer-events: none; }
+.mg-fish i { display: flex; font-style: normal; animation: mg-dive 5s linear infinite; }
+.mg-fish .ic { transform-origin: 35% 50%; animation: mg-wag 0.7s ease-in-out infinite alternate; }
+.mg-fish.f0 { top: 15%; }
+.mg-fish.f1 { top: 40%; animation-duration: 12s; animation-delay: -4s; }
+.mg-fish.f1 i { animation-duration: 6.4s; animation-delay: -2s; }
+.mg-fish.f2 { top: 60%; animation-duration: 7.5s; animation-delay: -5s; font-size: clamp(28px, 8vw, 38px); }
+.mg-fish.f2 i { animation-duration: 3.6s; animation-delay: -1s; }
+.mg-fish.f2 .ic { animation-duration: 0.45s; }
+@keyframes mg-swim {
+  0% { left: 3%; transform: scaleX(-1); } 42% { left: 74%; transform: scaleX(-1); } 46% { left: 78%; transform: scaleX(-0.15); } 50% { left: 78%; transform: scaleX(1); }
+  92% { left: 7%; transform: scaleX(1); } 96% { left: 3%; transform: scaleX(0.15); } 100% { left: 3%; transform: scaleX(-1); }
+}
+@keyframes mg-dive {
+  0%, 100% { transform: translateY(-55%) rotate(0deg); } 12.5% { transform: translateY(-39%) rotate(-6deg); } 25% { transform: translateY(0) rotate(-9deg); } 37.5% { transform: translateY(39%) rotate(-6deg); }
+  50% { transform: translateY(55%) rotate(0deg); } 62.5% { transform: translateY(39%) rotate(6deg); } 75% { transform: translateY(0) rotate(9deg); } 87.5% { transform: translateY(-39%) rotate(6deg); }
+}
+@keyframes mg-wag { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+/* alles schoon: de vissen maken een sprongetje (ze zwemmen gewoon door) */
+.mg-water.shiny .mg-fish i { animation: mg-hop2 0.4s ease-out 2; }
+/* luchtbellen die opstijgen bij de planten en de schelp */
+.mg-bubble { position: absolute; bottom: 12%; left: 79%; width: 9px; height: 9px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.9); background: rgba(255, 255, 255, 0.3); pointer-events: none; opacity: 0; animation: mg-bubble 5s ease-in infinite; }
+.mg-bubble.b1 { left: 84%; width: 6px; height: 6px; animation-delay: -1.6s; animation-duration: 4.2s; }
+.mg-bubble.b2 { left: 22%; animation-delay: -2.8s; animation-duration: 6s; }
+.mg-bubble.b3 { left: 25%; width: 5px; height: 5px; animation-delay: -0.8s; }
+.mg-bubble.b4 { left: 56%; width: 7px; height: 7px; animation-delay: -3.6s; animation-duration: 5.6s; }
+@keyframes mg-bubble {
+  0% { transform: translate(0, 0) scale(0.5); opacity: 0; } 10% { opacity: 0.9; } 50% { transform: translate(6px, -120px) scale(0.9); }
+  90% { opacity: 0.8; } 100% { transform: translate(-4px, -240px) scale(1.1); opacity: 0; }
+}
+.mg-algae {
+  position: absolute; width: 26%; aspect-ratio: 1.3; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 34% 40%, rgba(95, 154, 58, 0.95) 0 20%, transparent 42%), radial-gradient(circle at 66% 58%, rgba(124, 178, 74, 0.9) 0 22%, transparent 44%),
+    radial-gradient(circle at 50% 50%, rgba(110, 160, 60, 0.72) 0 46%, transparent 68%);
+  opacity: var(--dirt); transition: opacity 0.12s;
+}
+.mg-algae.clean { opacity: 0; }
+.mg-junk {
+  position: absolute; transform: translate(-50%, -50%) rotate(-12deg); border: 0; padding: 0; background: none; cursor: pointer;
+  font-size: clamp(40px, 11vw, 52px); display: flex; animation: mg-bob 2.4s ease-in-out infinite;
+}
+.mg-junk svg { width: 1em; height: 1em; display: block; }
+@keyframes mg-bob { 50% { transform: translate(-50%, -60%) rotate(10deg); } }
+.mg-junk.caught { animation: mg-catch 0.6s ease-in forwards; pointer-events: none; }
+@keyframes mg-catch { 30% { transform: translate(-50%, -60%) scale(1.1); } to { transform: translate(-50%, -300%) scale(0.6); opacity: 0; } }
+.mg-net { position: absolute; left: 50%; top: -10%; transform: translateX(-50%); font-size: 0.9em; display: flex; }
+.mg-cloth { position: absolute; font-size: 40px; transform: translate(-50%, -50%) rotate(-10deg); pointer-events: none; display: none; }
+.mg-cloth.on { display: flex; }
+
+@media (max-height: 480px) {
+  .mg-goods { font-size: 52px; }
+  .mg-dish { min-height: 60px; }
+  .mg-cone { --ball: 40px; }
+  .mg-cone.small { --ball: 28px; }
+  .mg-pass { height: 76px; }
+  .mg-binbtn { height: 84px; }
+  .mg-warm, .mg-cold { height: 84px; }
+  .mg-up { min-height: 64px; }
+  .mg-item { font-size: 58px; }
+  .mg-tank { width: min(var(--mg-wide), 330px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg-fish, .mg-fish i, .mg-fish .ic, .mg-junk, .mg-want .mg-ticket, .mg-weed, .mg-ray, .mg-bubble, .mg-warm::before, .mg-cold::before { animation: none; }
+}
 
 /* ---------- laag scherm (telefoon op zijn kant): alles wat dichter op elkaar ---------- */
 @media (max-height: 480px) {
@@ -148,13 +458,22 @@
   .mg-word { font-size: 60px; }
   .mg-hint { height: 30px; }
   .mg-btn, .mg-slot { --size: 64px; width: 64px; height: 64px; }
-  .mg-answer { --size: 96px; width: 96px; height: 72px; }
-  .mg-term > b, .mg-op { font-size: 40px; }
+  .mg-answer, .mg-slot.mg-answer { --size: 96px; width: 96px; height: 76px; font-size: 32px; gap: 2px; }
+  .mg-pile.s { font-size: 12px; }
+  .mg-animal { --size: 76px; width: 76px; height: 76px; font-size: 58px; }
+  .mg-one { font-size: 46px; }
+  .mg-flip { font-size: 46px; }
+  .mg-eq > b, .mg-op, .mg-ask > b { font-size: 34px; }
+  .mg-pile.a, .mg-pile.b { font-size: 22px; padding: 4px; }
+  .mg-scene { --cell: min(var(--mg-wide) / var(--cols), 50px); }
+  .mg-group { width: var(--gw); height: auto; }
+  .mg-loud { height: 72px; font-size: 48px; }
   .mg-star { font-size: 56px; }
 }
 
 /* ---------- liever weinig beweging ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .mg-card, .mg-round, .mg-slot.full, .mg-ask.ok > b, .mg-star.ok { animation: none; }
-  .mg-pip.now { animation: none; opacity: 0.75; }
+  .mg-card, .mg-round, .mg-slot.full, .mg-ask.ok > b, .mg-star.ok, .mg-flip.open, .mg-flip.ok, .mg-thing.counted, .mg-thing b, .mg-next.ok { animation: none; }
+  .mg-pip.now, .mg-next, .mg-loud { animation: none; }
+  .mg-pip.now { opacity: 0.75; }
 }

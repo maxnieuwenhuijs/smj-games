@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { dusty } from './care';
 import {
   ALSO, AQUATIC, CLIMATE, MIX_TILES, MUD_LOVERS, PETTABLE, TANK_WATER, TOY_DRINK, TOY_LIFT, type Nature, type Rare, type Terrain, type ToyKind,
-  MAX_POOPS_CLEAN, SPACE, SPECIES, TERRAINS, TOY_OF, WISH_ORDER, herdOf, palsOf, scares, wildRange, WILD_KINDS, type PropGroup, type WildKind, type FenceNeed, type SpeciesId, type Variant, type WishId, type EscapeWay,
+  MAX_POOPS_CLEAN, SPACE, SPECIES, TERRAINS, WISH_ORDER, herdOf, palsOf, scares, spaceNeed, wildRange, WILD_KINDS, type PropGroup, type WildKind, type FenceNeed, type SpeciesId, type Variant, type WishId, type EscapeWay,
 } from './data';
-import { CLIMB_SECONDS, PUSH, ROCK_SECONDS, SWING, SWING_SECONDS, TETHER, TOY_PIVOT, UNDER, likesToy, rockAt, swingAt, type Beat } from './data';
+import { CLIMB_SECONDS, PUSH, ROCK_SECONDS, SWING, SWING_SECONDS, TETHER, TOY_PIVOT, UNDER, likesToy, rockAt, swingAt, toyGap, wishOrder, type Beat, type ShowMove } from './data';
 import { MURK, murkyWater } from './data';
 import { CATCH } from './care';
 import { Grid, tileIndex, tileXY } from './grid';
 import { MODEL_SCALE, modelInfo, spawnModel, type ModelInfo, type Spawned } from './models';
+import { BonePose, Rig } from './rig';
 import { toWorldX, toWorldZ } from './view';
 
 export interface Bed {
@@ -23,6 +24,11 @@ export interface Trough {
   y: number;
   food: string | null;
   amount: number;
+  /**
+   * Een voeremmer die aan het glas van een aquarium hangt: het punt op het glas waar hij hangt. Zo'n emmer neemt
+   * geen tegel in; de zeedieren zwemmen eronder en eten daar, met hun neus naar het glas.
+   */
+  hang?: [number, number];
 }
 
 export interface Toy {
@@ -48,6 +54,17 @@ export interface AnimalWorld {
   toys: Toy[];
   /** Willen dieren al iets leuks in hun verblijf (vanaf level 10)? */
   wantsFun(): boolean;
+  /** Hoeveel levels er gehaald zijn: daar hangt aan welk speelgoed er al te koop is (en dus waar een dier om kan vragen). */
+  levelsDone(): number;
+  /**
+   * De dag van vandaag, voor wat een dier het belangrijkst vindt: elke dag kiest elk dier opnieuw (zie wishOrder).
+   * Null zolang de volgorde nog vast is (op de boerderij).
+   */
+  wishDay(): number | null;
+  /** De bomen, planten en stenen in dit verblijf: daar loopt een dier af en toe naartoe. Steeds dezelfde lijst: niet bewaren. */
+  wildSpots(regionId: number): readonly WildSpot[];
+  /** Een dier doet iets met een boom, plant of steen: een paar blaadjes of stofjes op die plek. */
+  nibbled(gx: number, gy: number, kind: WildKind): void;
   /** Is het nacht? Dan slapen de meeste dieren. */
   isNight(): boolean;
   /**
@@ -112,6 +129,26 @@ export interface AnimalWorld {
   spray(gx: number, gy: number, height: number): void;
   /** Het geluid bij een kunstje, één keer als het begint (de plons: als het dier weer in het water landt). */
   trickSound(animal: Animal, kind: TrickSound): void;
+  /**
+   * Een moment tijdens het ontsnappen (zie BoltFx) op (gx, gy), op hoogte `height`. (ex, ey): het midden van het stuk
+   * hek waar het dier overheen of doorheen gaat, (nx, ny): de kant naar buiten.
+   */
+  boltFx(animal: Animal, fx: BoltFx, gx: number, gy: number, height: number, ex: number, ey: number, nx: number, ny: number): void;
+}
+
+/**
+ * Wat je ziet en hoort tijdens het ontsnappen: afzetten en landen (stof), het hek dat trilt als een dier erin klimt,
+ * fladderen en veertjes, met een poot over de grond schrapen, ertegenaan rammen (het hek zwiept terug), het hek
+ * omduwen, het hek openwringen en erdoor wurmen, en er aan de andere kant uit floepen.
+ */
+export type BoltFx = 'takeoff' | 'land' | 'rattle' | 'flap' | 'feathers' | 'paw' | 'ram' | 'smash' | 'bend' | 'squeeze' | 'pop';
+
+/** Een boom, plant of steen in een verblijf: waar hij staat, en of hij een hele tegel inneemt (dan loop je eromheen). */
+export interface WildSpot {
+  gx: number;
+  gy: number;
+  kind: WildKind;
+  solid: boolean;
 }
 
 /** De geluiden bij een kunstje: stampen, trappelen, klappen met de vinnen, op de buik glijden, pronken met de veren en de plons na een sprong. */
@@ -140,11 +177,23 @@ const BED_LIFT: Record<string, number> = { straw: 0.1, shed: 0.1, rock: 0.22, ne
 /** Tot deze hoogte ligt het schaduwvlekje op de slaapplek; wie hoger zit (een schommel, een paal), heeft het op de grond. */
 const BLOB_PERCH = 0.25;
 const WATER_TILE = TERRAINS.indexOf('water');
+/** Ligt hier water? Ook boven de glazen tunnel in een bak staat water: daar zwemmen de dieren gewoon overheen. */
+const wet = (w: AnimalWorld, tile: number): boolean => w.grid.terrain[tile] === WATER_TILE || (w.grid.tube >= 0 && w.grid.terrain[tile] === w.grid.tube);
 /** Kunstjes die een dier zomaar kan doen: hoe lang ze duren en welke animatie uit het model erbij hoort. */
 type Solo = 'hop' | 'spin' | 'roll' | 'shake' | 'wiggle' | 'stretch' | 'sniff' | 'dig' | 'bow' | 'jumpturn' | 'sway' | 'peek' | 'survey'
   // voor de gasten bij het hek: brullen, huilen, stampen, zwaaien, de poten op het hek, bedelen, trappelen, knikken,
   // pronken, de nek buigen, spuiten, klappen en happen
-  | 'roar' | 'howl' | 'stomp' | 'wave' | 'hoof' | 'beg' | 'prance' | 'bob' | 'fan' | 'lean' | 'spray' | 'clap' | 'snap';
+  | 'roar' | 'howl' | 'stomp' | 'wave' | 'hoof' | 'beg' | 'prance' | 'bob' | 'fan' | 'lean' | 'spray' | 'clap' | 'snap'
+  // als je in de loopstand een dier aantikt (zie `poked`): een salto, springend ronddraaien, rondjes rennen,
+  // heupwiegen en dood spelen
+  | 'flip' | 'twirl' | 'zoom' | 'shimmy' | 'playdead'
+  // touwtrekken met de speler (zie animalplay.ts)
+  | 'tug'
+  // spelen met de speler: bukken en iets in de bek nemen, het weer neerleggen, een duw met de kop of de neus, snuffelen
+  // aan je hand, kiekeboe van achter een schuilplek, en op de rug liggen kronkelen van het kriebelen
+  | 'pickup' | 'putdown' | 'nudge' | 'snuffle' | 'peekaboo' | 'tickled'
+  // het touw schiet los (de speler wint het touwtrekken): voorover struikelen en lachend op de rug rollen
+  | 'tumble';
 type Trick = Solo | 'nuzzle' | 'greet' | 'dance' | 'leap' | 'look' | 'tunnel' | 'peekin' | 'fetch'
   // bij het speelgoed dat zelf beweegt: schommelen, wippen, stootjes geven, klimmen en ergens onderdoor lopen
   | 'swing' | 'rock' | 'punch' | 'climb' | 'under'
@@ -157,10 +206,24 @@ type Trick = Solo | 'nuzzle' | 'greet' | 'dance' | 'leap' | 'look' | 'tunnel' | 
   // een snoepje vangen en opeten, en stil staan onder de tuinslang (zie care.ts)
   | 'treat' | 'wash';
 const { up: CATCH_UP, munch: MUNCH } = CATCH;
-/** Hoe lang het ontsnappen zelf duurt (na het rennen naar het hek), en welke animatie uit het model erbij hoort. */
-const BOLT: Record<EscapeWay, [number, string]> = { jump: [1.1, 'Run'], climb: [1.9, 'Walk'], fly: [1.5, 'Run'], push: [1.7, 'Walk'], slip: [1.4, 'Walk'] };
-/** Op dit stukje van het omduwen valt het hek om. */
-const BOLT_HIT = 0.45;
+/** Hoe lang het ontsnappen zelf duurt (na het rondkijken en het rennen naar het hek). */
+const BOLT: Record<EscapeWay, number> = { jump: 1.6, climb: 2.9, fly: 2.3, push: 3.3, slip: 2.7 };
+/** Zo lang kijkt een dier eerst stiekem om zich heen, voor het naar het hek rent. */
+const BOLT_PEEK = 1.1;
+/** Op dit stukje van het omduwen valt het hek om (de tweede keer dat het dier ertegenaan rent). */
+const BOLT_HIT = 0.68;
+/**
+ * De momenten tijdens het ontsnappen waarop er iets te zien of te horen is (zie BoltFx), als stukje van het
+ * ontsnappen zelf, met de plek: 'in' vlak voor het hek, 'back' een stukje daarachter, 'fence' op het hek en 'out'
+ * buiten, waar het dier landt. Het laatste getal: hoe hoog (voor de veertjes).
+ */
+const BOLT_CUES: Record<EscapeWay, [number, BoltFx, 'in' | 'back' | 'fence' | 'out', number][]> = {
+  jump: [[0.25, 'takeoff', 'in', 0], [0.8, 'land', 'out', 0]],
+  climb: [[0.1, 'rattle', 'fence', 0], [0.21, 'rattle', 'fence', 0], [0.32, 'rattle', 'fence', 0], [0.43, 'rattle', 'fence', 0], [0.56, 'rattle', 'fence', 0], [0.92, 'land', 'out', 0]],
+  fly: [[0.14, 'flap', 'in', 0.15], [0.4, 'feathers', 'fence', 0.9], [0.62, 'flap', 'fence', 1.05], [0.92, 'land', 'out', 0.1]],
+  push: [[0.12, 'paw', 'back', 0], [0.2, 'paw', 'back', 0], [0.34, 'ram', 'fence', 0], [0.5, 'paw', 'back', 0], [BOLT_HIT, 'smash', 'fence', 0], [0.97, 'land', 'out', 0]],
+  slip: [[0.33, 'bend', 'fence', 0], [0.5, 'squeeze', 'fence', 0], [0.6, 'squeeze', 'fence', 0], [0.73, 'pop', 'out', 0]],
+};
 /** Zo hoog is een hek ongeveer: daar moet een dier overheen. */
 const FENCE_TOP = 0.55;
 const SHOW: Record<Solo, [number, string]> = {
@@ -168,7 +231,40 @@ const SHOW: Record<Solo, [number, string]> = {
   sniff: [2.62, 'Eat'], dig: [2.2, 'Eat'], bow: [1.8, 'Idle'], jumpturn: [1.8, 'Happy'], sway: [2.95, 'Idle'], peek: [2.6, 'Idle'], survey: [5.24, 'Idle'],
   roar: [2.2, 'Idle'], howl: [3, 'Sit'], stomp: [2.6, 'Idle'], wave: [2.6, 'Idle'], hoof: [3, 'Idle'], beg: [2.2, 'Idle'], prance: [2.6, 'Run'],
   bob: [2.2, 'Idle'], fan: [3.4, 'Idle'], lean: [3.6, 'Idle'], spray: [2.8, 'Idle'], clap: [2.4, 'Idle'], snap: [2.07, 'Idle'],
+  flip: [1.6, 'Happy'], twirl: [2.4, 'Happy'], zoom: [3, 'Run'], shimmy: [2.6, 'Idle'], playdead: [3.6, 'Idle'],
+  tug: [60, 'Idle'],
+  pickup: [0.9, 'Eat'], putdown: [0.8, 'Eat'], nudge: [1.1, 'Idle'], snuffle: [1.3, 'Idle'], peekaboo: [1.7, 'Idle'], tickled: [2.8, 'Idle'], tumble: [2.5, 'Idle'],
 };
+/** Rondjes rennen: zo lang duurt het rennen zelf; daarna hijgt het dier nog uit. */
+const ZOOM_RUN = 2.3;
+/**
+ * De momenten in een kunstje waarop er stof opstuift of iets te horen is (zie BoltFx): bij het afzetten en landen
+ * van de salto, het neerploffen bij dood spelen, de poten bij het rondjes rennen, en het omtuimelen.
+ */
+const TRICK_FX: Partial<Record<Trick, [number, BoltFx][]>> = {
+  flip: [[0.3, 'takeoff'], [1.1, 'land']],
+  playdead: [[0.85, 'land']],
+  zoom: [[0.45, 'paw'], [0.85, 'paw'], [1.25, 'paw'], [1.65, 'paw'], [ZOOM_RUN, 'land']],
+  tumble: [[0.6, 'land']],
+  tickled: [[0.4, 'paw']],
+};
+/** Bij het oppakken en neerleggen: op dit moment (in tellen) zit het ding in de bek, of ligt het op de grond. */
+export const PICK_AT = 0.45;
+/** Bij een duw met de kop: op dit moment raakt de kop de bal. */
+export const NUDGE_AT = 0.46;
+/**
+ * Wat een dier kan doen als je het in de loopstand aantikt (zie `poked`): elke keer iets anders. 'own' is het kunstje
+ * van zijn eigen soort (zie SHOW_OF). In het water: wat daar kan.
+ */
+export const POKE_LAND = ['dance', 'twirl', 'flip', 'zoom', 'shimmy', 'playdead', 'hop', 'jumpturn', 'spin', 'roll', 'bow', 'prance', 'wave', 'stretch', 'shake', 'own'] as const;
+export const POKE_WATER = ['breach', 'clap', 'spin', 'twirl', 'flip', 'shake'] as const;
+export type PokeMove = (typeof POKE_LAND)[number] | (typeof POKE_WATER)[number];
+/** Een kunstje uit de lijst, maar niet hetzelfde als de vorige keer. */
+export function pickPoke(list: readonly PokeMove[], last: PokeMove | null, rnd: () => number = Math.random): PokeMove {
+  const other = list.filter(m => m !== last);
+  const from = other.length ? other : list;
+  return from[Math.floor(rnd() * from.length)];
+}
 /**
  * Wat een dier laat zien als er gasten bij het hek staan. Elke soort heeft zijn eigen manier:
  * `roar` brullen met de kop omhoog, `howl` kwispelen en huilen, `stomp` stampen en loeien, `wave` rechtop gaan staan
@@ -238,7 +334,7 @@ function tint(c: THREE.Color, kind: Rare, floor: number): void {
 }
 
 /** Een tegel waar een dier niet overheen loopt: daar staat een voerbak, een boom of een rots. */
-const isTroughTile = (w: AnimalWorld, i: number): boolean => w.solidAt(i) || w.troughs.some(t => tileIndex(t.x, t.y) === i);
+const isTroughTile = (w: AnimalWorld, i: number): boolean => w.solidAt(i) || w.troughs.some(t => !t.hang && tileIndex(t.x, t.y) === i);
 
 export class Animal {
   readonly model: Spawned;
@@ -273,6 +369,20 @@ export class Animal {
    * hoeveel stuks het scheelt (`by`). `group` is groen of steen: daar praat de verzorger over.
    */
   wildAsk: { kind: WildKind; group: PropGroup; more: boolean; by: number } | null = null;
+  /**
+   * Het speelgoed dat dit dier nog mist: het liefste ding uit zijn lijstje dat nog niet in het verblijf staat
+   * (`funAsk`), hoeveel verschillende dingen er nog bij moeten (`funShort`), wat er al staat uit zijn lijstje
+   * (`funGot`) en hoeveel het er in dit verblijf wil (`funNeed`). Zie toyGap in data.ts.
+   */
+  funAsk: ToyKind | null = null;
+  funShort = 0;
+  funGot: ToyKind[] = [];
+  funNeed = 0;
+  /** Een eigen getal voor dit dier: daarmee kiest het elke dag wat het het belangrijkst vindt (zie wishOrder). */
+  seed = Math.floor(Math.random() * 0x7fffffff);
+  /** De volgorde van de wensen van vandaag, en voor welke dag die gekozen is. */
+  wishes: WishId[] = WISH_ORDER;
+  private wishesDay: number | null | undefined = undefined;
   /** Het karakter: verlegen, speels, slaperig of dapper. Je ziet het aan hoe het dier loopt en wat het doet. */
   nature: Nature = 'plain';
   /** Het roofdier in het verblijf waar dit dier bang voor is (vanaf FEATURE.safe), of null. */
@@ -301,14 +411,15 @@ export class Animal {
   /** Het speelgoed waar het dier naartoe loopt om mee te spelen. */
   private playAt: Toy | null = null;
   /**
-   * Het ontsnappen: eerst rennen van (fx, fy) naar (ix, iy) vlak voor het hek (`run` tellen), dan op de eigen
-   * manier over of door het hek bij (ex, ey) naar (tx, ty) buiten (`seconds` tellen). (nx, ny): de kant naar buiten.
+   * Het ontsnappen: eerst stiekem rondkijken op (fx, fy) (`peek` tellen), dan rennen naar (ix, iy) vlak voor het hek
+   * (`run` tellen), dan op de eigen manier over of door het hek bij (ex, ey) naar (tx, ty) buiten (`seconds` tellen).
+   * (nx, ny): de kant naar buiten. `cue`: hoeveel momenten uit BOLT_CUES er al geweest zijn.
    */
-  private bolt: { way: EscapeWay; fx: number; fy: number; ix: number; iy: number; ex: number; ey: number; tx: number; ty: number; nx: number; ny: number; run: number; seconds: number } | null = null;
+  private bolt: { way: EscapeWay; fx: number; fy: number; ix: number; iy: number; ex: number; ey: number; tx: number; ty: number; nx: number; ny: number; peek: number; run: number; seconds: number; cue: number } | null = null;
   /** Loopt achter de bewaker aan: steeds naar het punt dat dit geeft; null betekent dat de bewaker het dier loslaat. */
   private leash: (() => [number, number] | null) | null = null;
   /** De sprong door de hoepel: van waar naar waar. */
-  private leap: { fx: number; fy: number; tx: number; ty: number; top: number; seconds: number } | null = null;
+  private leap: { fx: number; fy: number; tx: number; ty: number; top: number; seconds: number; dry?: boolean } | null = null;
   /** Een zeedier: leeft alleen in water. */
   readonly aquatic: boolean;
   /** Hoe hoog het dier nu ligt en moet liggen (boven op een slaapplek). */
@@ -347,7 +458,33 @@ export class Animal {
    * Waar het dier naartoe loopt om te rollen ('roll') of om iemand te begroeten ('come'); en naar een gast bij het
    * hek om hem aan te kijken ('look'), zijn kunstje te laten zien ('show') of te bedelen ('beg').
    */
-  private goal: 'roll' | 'come' | 'look' | 'show' | 'beg' | null = null;
+  private goal: 'roll' | 'come' | 'look' | 'show' | 'beg' | 'rub' | 'nibble' | 'gaze' | 'play' | null = null;
+  /** Spelen met de speler (zie animalplay.ts): zolang dit aan staat, gaat het dier niet uit zichzelf iets anders doen. */
+  playing = false;
+  /** Touwtrekken: hoe ver de speler het touw al naar zich toe heeft (0 tot 1); zo leunt het dier minder achterover. */
+  tugPull = 0;
+  /** Touwtrekken: hoe hard het dier op dit moment terugrukt (0 tot 1); daar springt het touw strak van. */
+  tugJerk = 0;
+  /** Zo lang (in tellen) glimt de vacht nog van het borstelen. */
+  private gleam = 0;
+  /** Het dier draagt iets in zijn bek (een bal of een stok): de kop trots omhoog en kwispelen. */
+  carrying = false;
+  /** Aan komen huppelen (naar de speler toe) in plaats van gewoon lopen. */
+  private skip = false;
+  /** Bij het spelen: het laatste stukje precies naar het punt lopen (de bal, de plek voor de speler). */
+  private exact = false;
+  /** Waar het dier dit beeldje getekend staat, met de stapjes van zijn kunstje erbij: daar stuift het stof op. */
+  private drawX = 0;
+  private drawY = 0;
+  /** Hoeveel momenten uit TRICK_FX er in dit kunstje al geweest zijn, en hoe ver de speler het touw de vorige keer had. */
+  private fxDone = 0;
+  private tugSeen = 0;
+  /** De botten van het model, met de eigen bewegingen boven op de clips (zie rig.ts), en de houding van dit beeldje. */
+  readonly rig: Rig;
+  private readonly bones = new BonePose();
+  /** De loopstand: bij het hek (of bij de speler in het verblijf) aangekomen doet het dier iets verrassends, en wat het de vorige keer deed. */
+  private surprise = false;
+  private lastPoke: PokeMove | null = null;
   private spotX = 0;
   private spotY = 0;
   /** Tikkertje: het dier rent naar zijn vriendje, en dat rent dan weg. */
@@ -383,6 +520,10 @@ export class Animal {
   private tintReady = false;
   /** Hoe stoffig het dier is: 0 schoon, 1 heel stoffig (vanaf FEATURE.hose; zie care.ts). */
   dust = 0;
+  /** Het eigen tempo waarin dit dier vies wordt (zie dustPace in care.ts): de een is veel eerder vies dan de ander. */
+  dustRate = 1;
+  /** Modder op de vacht van een modderliefhebber die net gerold heeft (0 tot 1): alleen om te zien. */
+  muddy = 0;
   /** Zo lang (in tellen) is het dier nog extra blij: na een snoepje of een wasbeurt. */
   glee = 0;
   /** Het snoepje: zo lang kijkt het dier omhoog voor het springt, en zo hoog springt het. */
@@ -394,6 +535,7 @@ export class Animal {
     this.aquatic = AQUATIC.includes(species);
     const key = `${species}_${variant}`;
     this.model = spawnModel(key);
+    this.rig = new Rig(this.model.root);
     this.info = modelInfo(key);
     this.young = variant.startsWith('young');
     this.gx = gx;
@@ -537,6 +679,9 @@ export class Animal {
     let y = this.y + wave, yaw = this.heading, roll = 0, pitch = 0, sx = 1, sy = 1, sz = 1;
     // een stukje naar voren of opzij, voor kunstjes waarbij het dier even van zijn plek gaat
     let along = 0, aside = 0;
+    // wat de kop, de staart, de poten en de oogleden er dit beeldje zelf bij doen, boven op de clip (zie rig.ts)
+    const B = this.bones;
+    B.clear();
     const k = this.trick;
     if (k) {
       const u = k.t, tall = this.info.height * MODEL_SCALE;
@@ -548,6 +693,11 @@ export class Animal {
         sx = sz = 1 - (h - 0.5) * 0.08;
         if (k.kind === 'dance') yaw += Math.sin(u * 5) * 0.6;
         if (k.kind === 'greet') yaw += Math.sin(u * 12) * 0.12;
+        // de kop wipt mee met elke sprong, en de staart kwispelt (bij het dansen zwiert de kop ook opzij)
+        B.nod = (0.5 - h) * 0.22;
+        B.wag = Math.sin(u * 14) * 0.35;
+        B.tailUp = 0.25;
+        if (k.kind === 'dance') B.tilt = Math.sin(u * 5) * 0.2;
       } else if ((k.kind === 'leap' || k.kind === 'breach') && this.leap) {
         // door de hoepel (of zomaar uit het water): een boog van de ene kant naar de andere, neus eerst omhoog en dan omlaag
         const p = Math.min(1, u / this.leap.seconds);
@@ -561,115 +711,427 @@ export class Animal {
           this.gx = ax + (bx - ax) * q;
           this.gy = ay + (by - ay) * q;
         };
-        // vlak voor het hek (mx, my) en net erachter (ox, oy)
+        const ease = (q: number): number => q * q * (3 - 2 * q);
+        // vlak voor het hek (mx, my), net erachter (ox, oy)
         const mx = b.ex - b.nx * 0.12, my = b.ey - b.ny * 0.12, ox = b.ex + b.nx * 0.25, oy = b.ey + b.ny * 0.25;
-        if (u < b.run) at(b.fx, b.fy, b.ix, b.iy, u / b.run);
-        else {
-          const p = clamp((u - b.run) / b.seconds, 0, 1);
+        const lead = b.peek + b.run;
+        if (u < b.peek) {
+          // eerst stiekem om zich heen kijken: een beetje ineengedoken, kop naar links en naar rechts (is er niemand?)
+          const s = swell(u, b.peek, 0.25), q = u / b.peek;
+          at(b.fx, b.fy, b.fx, b.fy, 0);
+          sy = 1 - 0.07 * s;
+          sx = sz = 1 + 0.02 * s;
+          pitch = 0.06 * s;
+          yaw += Math.sin(q * Math.PI * 2) * 0.7 * s;
+        } else if (u < lead) {
+          // naar het hek rennen: eerst wat langzamer, dan op volle snelheid, met grote sprongen
+          const q = (u - b.peek) / b.run;
+          at(b.fx, b.fy, b.ix, b.iy, q * q * (2 - q));
+          y += Math.abs(Math.sin(u * 13)) * tall * 0.06;
+          pitch = -0.05;
+        } else {
+          const p = clamp((u - lead) / b.seconds, 0, 1);
           if (b.way === 'jump') {
-            // springen: door de knieen, een hoge boog over het hek, en zacht landen
-            if (p < 0.2) {
-              const s = Math.sin((p / 0.2) * Math.PI);
+            if (p < 0.25) {
+              // door de knieen en mikken: diep ineengedoken, de kont een beetje omhoog, en trillen van spanning
+              const q = ease(p / 0.25);
               at(b.ix, b.iy, b.ix, b.iy, 0);
-              sy = 1 - 0.18 * s;
-              sx = sz = 1 + 0.06 * s;
-            } else if (p < 0.85) {
-              const q = (p - 0.2) / 0.65;
-              at(b.ix, b.iy, b.tx, b.ty, q);
-              y += Math.sin(q * Math.PI) * (FENCE_TOP + 0.25 + tall * 0.25);
-              pitch = -Math.cos(q * Math.PI) * 0.5;
-              sy = 1.06;
+              sy = 1 - 0.24 * q;
+              sx = sz = 1 + 0.07 * q;
+              pitch = 0.14 * q;
+              yaw += Math.sin(u * 38) * 0.03 * q;
+            } else if (p < 0.8) {
+              // de sprong: lang uitgerekt en neus omhoog over het hek, dan neus omlaag naar de landing
+              const q = (p - 0.25) / 0.55, arc = Math.sin(q * Math.PI);
+              at(b.ix, b.iy, b.tx - b.nx * 0.08, b.ty - b.ny * 0.08, q);
+              y += arc * (FENCE_TOP + 0.3 + tall * 0.2);
+              pitch = -Math.cos(q * Math.PI) * 0.6;
+              sz = 1 + 0.2 * arc;
+              sy = 1 - 0.05 * arc + (q < 0.12 ? 0.12 * Math.sin((q / 0.12) * Math.PI) : 0);
+              sx = 1 - 0.05 * arc;
             } else {
-              const s = Math.sin(((p - 0.85) / 0.15) * Math.PI);
-              at(b.tx, b.ty, b.tx, b.ty, 0);
-              sy = 1 - 0.15 * s;
-              sx = sz = 1 + 0.05 * s;
+              // landen: diep inveren, een stapje doorschuiven en weer overeind
+              const q = (p - 0.8) / 0.2, s = Math.sin(Math.min(1, q * 1.7) * Math.PI);
+              at(b.tx - b.nx * 0.08, b.ty - b.ny * 0.08, b.tx, b.ty, ease(q));
+              sy = 1 - 0.26 * s;
+              sx = sz = 1 + 0.09 * s;
+              pitch = 0.2 * (1 - q);
             }
           } else if (b.way === 'climb') {
-            // klimmen: rechtop tegen het hek, met kleine rukjes omhoog, bovenop voorover en aan de andere kant naar beneden
-            if (p < 0.15) {
-              const q = p / 0.15;
+            if (p < 0.1) {
+              // tegen het hek aan gaan staan, de voorpoten omhoog
+              const q = ease(p / 0.1);
               at(b.ix, b.iy, mx, my, q);
-              pitch = -1.15 * q;
-            } else if (p < 0.55) {
-              const q = (p - 0.15) / 0.4;
+              pitch = -1.2 * q;
+            } else if (p < 0.56) {
+              // klimmen: vier keer optrekken, telkens met de andere poot (een beetje opzij hangen), en dan even vastklampen
+              const q = (p - 0.1) / 0.46, n = Math.min(3, Math.floor(q * 4)), f = q * 4 - n, pull = f < 0.6 ? ease(f / 0.6) : 1;
               at(mx, my, mx, my, 0);
-              pitch = -1.15;
-              y += q * FENCE_TOP + Math.abs(Math.sin(q * Math.PI * 5)) * 0.03;
-            } else if (p < 0.72) {
-              const q = (p - 0.55) / 0.17;
-              at(mx, my, b.ex, b.ey, q);
-              y += FENCE_TOP + Math.sin(q * Math.PI) * 0.06;
-              pitch = -1.15 + q * 2;
+              pitch = -1.2 + Math.sin(f * Math.PI) * 0.08;
+              y += ((n + pull) / 4) * FENCE_TOP;
+              roll = (n % 2 ? 1 : -1) * Math.sin(f * Math.PI) * 0.16;
+              sy = 1 + Math.sin(f * Math.PI) * 0.06;
+            } else if (p < 0.64) {
+              // boven op het hek: schrijlings zitten en rondkijken
+              const q = (p - 0.56) / 0.08;
+              at(mx, my, b.ex, b.ey, ease(q));
+              y += FENCE_TOP + Math.sin(q * Math.PI) * 0.05;
+              pitch = -1.2 * (1 - ease(q));
+              yaw += Math.sin(q * Math.PI * 2) * 0.5;
+            } else if (p < 0.76) {
+              // eroverheen kantelen, de kop eerst naar beneden
+              const q = (p - 0.64) / 0.12;
+              at(b.ex, b.ey, b.ex + b.nx * 0.1, b.ey + b.ny * 0.1, q);
+              y += FENCE_TOP - q * 0.08;
+              pitch = 0.9 * ease(q);
             } else {
-              const q = (p - 0.72) / 0.28;
-              at(b.ex, b.ey, b.tx, b.ty, q);
-              y += FENCE_TOP * (1 - q) * (1 - q);
-              pitch = 0.85 * (1 - q);
+              // naar beneden klauteren met kleine rukjes, en het laatste stukje springen
+              const q = (p - 0.76) / 0.24, steps = q < 0.7 ? (Math.floor((q / 0.7) * 3) + ease(((q / 0.7) * 3) % 1)) / 3 : 1;
+              at(b.ex + b.nx * 0.1, b.ey + b.ny * 0.1, b.tx, b.ty, q);
+              y += (FENCE_TOP - 0.08) * (1 - steps) + (q > 0.7 ? Math.sin(((q - 0.7) / 0.3) * Math.PI) * 0.06 : 0);
+              pitch = 0.9 * (1 - ease(q));
             }
           } else if (b.way === 'fly') {
-            // vliegen: een hupje, fladderend over het hek en neerstrijken
-            if (p < 0.15) {
-              const s = Math.sin((p / 0.15) * Math.PI);
+            const flap = Math.sin(u * 32);
+            if (p < 0.14) {
+              // in elkaar duiken en alvast de vleugels uitslaan
+              const q = p / 0.14, s = Math.sin(q * Math.PI);
               at(b.ix, b.iy, b.ix, b.iy, 0);
-              sy = 1 - 0.15 * s;
-            } else if (p < 0.88) {
-              const q = (p - 0.15) / 0.73, e = q * q * (3 - 2 * q);
-              at(b.ix, b.iy, b.tx, b.ty, e);
-              y += Math.sin(q * Math.PI) * (FENCE_TOP + 0.6) + Math.sin(u * 26) * 0.03;
-              roll = Math.sin(u * 15) * 0.14;
-              sx = 1 + Math.sin(u * 30) * 0.08;
+              sy = 1 - 0.16 * s;
+              sx = 1 + flap * 0.1 * q;
+              pitch = 0.1 * s;
+            } else if (p < 0.55) {
+              // fladderend omhoog en naar het hek, steeds een rukje bij elke slag
+              const q = (p - 0.14) / 0.41, rise = 1 - (1 - q) * (1 - q);
+              at(b.ix, b.iy, b.ex, b.ey, ease(q));
+              y += rise * (FENCE_TOP + 0.55) + flap * 0.04;
+              sx = 1 + flap * 0.14;
+              sy = 1 - flap * 0.03;
+              pitch = -0.4 * (1 - q * 0.5);
+              roll = Math.sin(u * 7) * 0.12;
+            } else if (p < 0.68) {
+              // even boven het hek blijven hangen, rustig fladderen
+              const q = (p - 0.55) / 0.13;
+              at(b.ex, b.ey, b.ex + b.nx * 0.1, b.ey + b.ny * 0.1, q);
+              y += FENCE_TOP + 0.55 + Math.sin(u * 16) * 0.04;
+              sx = 1 + Math.sin(u * 16) * 0.12;
               pitch = -0.2;
+            } else if (p < 0.93) {
+              // naar beneden zweven met gespreide vleugels, schuin in de bocht
+              const q = (p - 0.68) / 0.25;
+              at(b.ex + b.nx * 0.1, b.ey + b.ny * 0.1, b.tx, b.ty, ease(q));
+              y += (FENCE_TOP + 0.55) * (1 - q * q);
+              sx = 1.12 + Math.sin(u * 9) * 0.04;
+              pitch = 0.22;
+              roll = Math.sin(q * Math.PI) * 0.25;
             } else {
-              const s = Math.sin(((p - 0.88) / 0.12) * Math.PI);
+              // neerstrijken: inveren en de vleugels nog even uitschudden
+              const q = (p - 0.93) / 0.07, s = Math.sin(q * Math.PI);
               at(b.tx, b.ty, b.tx, b.ty, 0);
-              sy = 1 - 0.12 * s;
+              sy = 1 - 0.14 * s;
+              sx = 1 + flap * 0.08 * (1 - q);
             }
           } else if (b.way === 'push') {
-            // omduwen: kop omlaag en een stapje terug, dan ertegenaan, het hek valt om, even schudden en eroverheen
-            const bx = b.ix - b.nx * 0.12, by = b.iy - b.ny * 0.12;
-            if (p < 0.3) {
-              const q = p / 0.3;
-              at(b.ix, b.iy, bx, by, q);
-              pitch = 0.2 * q;
+            // omduwen zoals een stier: kop omlaag, met een poot over de grond schrapen, aanrennen en botsen (het hek
+            // zwiept terug en het dier wankelt), nog een keer schrapen, harder aanrennen, en dan valt het hek om
+            const back = (k2: number): [number, number] => [b.ix - b.nx * k2, b.iy - b.ny * k2];
+            const [b1x, b1y] = back(0.15), [b2x, b2y] = back(0.24);
+            if (p < 0.26) {
+              const q = p / 0.26, scrape = Math.max(0, Math.sin(q * Math.PI * 4));
+              at(b.ix, b.iy, b1x, b1y, ease(q));
+              pitch = 0.22 + scrape * 0.06;
+              roll = scrape * 0.07;
+              sy = 1 - 0.05 * scrape;
+            } else if (p < 0.34) {
+              const q = (p - 0.26) / 0.08;
+              at(b1x, b1y, mx, my, q * q);
+              pitch = 0.28;
+              sz = 1 + 0.08 * q;
+            } else if (p < 0.46) {
+              // de botsing: in elkaar gedrukt, een stukje terugstuiteren en duizelig heen en weer wiebelen
+              const q = (p - 0.34) / 0.12, hit = Math.max(0, 1 - q * 3);
+              at(mx, my, b.ix, b.iy, ease(q));
+              sz = 1 - 0.14 * hit;
+              sy = 1 + 0.05 * hit;
+              roll = Math.sin(u * 22) * 0.12 * (1 - q * 0.5);
+              yaw += Math.sin(u * 13) * 0.15;
+              pitch = 0.1;
+            } else if (p < 0.56) {
+              // nog een keer kop schudden en schrapen, en een stukje verder teruglopen voor een betere aanloop
+              const q = (p - 0.46) / 0.1, scrape = Math.max(0, Math.sin(q * Math.PI * 3));
+              at(b.ix, b.iy, b2x, b2y, ease(q));
+              pitch = 0.25 + scrape * 0.06;
+              roll = Math.sin(u * 18) * 0.08 * (1 - q);
+              sy = 1 - 0.05 * scrape;
             } else if (p < BOLT_HIT) {
-              const q = (p - 0.3) / (BOLT_HIT - 0.3);
-              at(bx, by, mx, my, q * q);
-              pitch = 0.2;
-            } else if (p < 0.6) {
-              const q = (p - BOLT_HIT) / (0.6 - BOLT_HIT);
-              at(mx, my, mx, my, 0);
-              pitch = 0.2 * (1 - q);
-              roll = Math.sin(u * 32) * 0.08 * (1 - q);
+              const q = (p - 0.56) / (BOLT_HIT - 0.56);
+              at(b2x, b2y, mx, my, q * q);
+              pitch = 0.32;
+              sz = 1 + 0.1 * q;
+              y += Math.abs(Math.sin(u * 16)) * tall * 0.05;
+            } else if (p < 0.78) {
+              // het hek gaat om: doorstruikelen en even schudden
+              const q = (p - BOLT_HIT) / (0.78 - BOLT_HIT);
+              at(mx, my, b.ex + b.nx * 0.05, b.ey + b.ny * 0.05, ease(q));
+              pitch = 0.32 * (1 - q);
+              roll = Math.sin(u * 28) * 0.1 * (1 - q);
+              sz = 1.1 - 0.1 * q;
             } else {
-              const q = (p - 0.6) / 0.4;
-              at(mx, my, b.tx, b.ty, q);
-              y += Math.sin(Math.min(1, q * 2) * Math.PI) * 0.07;
+              // over de planken stappen, kop omhoog: gelukt
+              const q = (p - 0.78) / 0.22;
+              at(b.ex + b.nx * 0.05, b.ey + b.ny * 0.05, b.tx, b.ty, q);
+              y += Math.abs(Math.sin(q * Math.PI * 2)) * 0.06;
+              pitch = -0.15 * Math.sin(q * Math.PI);
             }
           } else {
-            // erdoor glippen: heel smal maken, wiebelend door de kier, en er met een hupje uit
-            const wiggle = Math.sin(u * 18) * 0.16;
-            if (p < 0.3) {
-              const q = p / 0.3;
-              at(b.ix, b.iy, mx, my, q);
-              sx = 1 - 0.32 * q;
-              yaw += wiggle * q;
-            } else if (p < 0.7) {
-              const q = (p - 0.3) / 0.4;
-              at(mx, my, ox, oy, q);
-              sx = 0.68;
-              sy = 0.92;
-              yaw += wiggle;
+            // erdoor glippen: langs het hek snuffelen naar een kier, de neus erin, het hek openwringen, zich er
+            // smal en wiebelend doorheen wurmen, er met een floep uit schieten en zich uitschudden
+            const tx0 = -b.ny, ty0 = b.nx;
+            if (p < 0.28) {
+              const q = p / 0.28, side = Math.sin(q * Math.PI * 2) * 0.22;
+              at(b.ix, b.iy, b.ix, b.iy, 0);
+              this.gx += tx0 * side;
+              this.gy += ty0 * side;
+              pitch = 0.16 + Math.sin(u * 9) * 0.03;
+              yaw += Math.round(Math.sin(u * 4.8) * 1.5) * 0.2;
+            } else if (p < 0.4) {
+              const q = (p - 0.28) / 0.12;
+              at(b.ix, b.iy, mx, my, ease(q));
+              sx = 1 - 0.3 * q;
+              pitch = 0.16 - 0.06 * q;
+            } else if (p < 0.73) {
+              // wurmen: niet gelijkmatig, maar met horten en stoten (even vast, dan weer een stukje)
+              const q = (p - 0.4) / 0.33, jerk = q - Math.sin(q * Math.PI * 4) / (Math.PI * 4);
+              at(mx, my, ox, oy, jerk);
+              sx = 0.66 + Math.sin(u * 20) * 0.03;
+              sy = 0.9;
+              sz = 1.08;
+              yaw += Math.sin(u * 18) * 0.2;
+              roll = Math.sin(u * 18 + 1) * 0.09;
+              pitch = 0.1;
+            } else if (p < 0.85) {
+              // eruit floepen: een hupje, en weer zijn eigen dikte (eerst even te dik)
+              const q = (p - 0.73) / 0.12, s = Math.sin(q * Math.PI);
+              at(ox, oy, ox + b.nx * 0.15, oy + b.ny * 0.15, q);
+              y += s * tall * 0.3;
+              sx = 0.66 + 0.34 * q + s * 0.12;
+              pitch = -0.25 * s;
             } else {
-              const q = (p - 0.7) / 0.3;
-              at(ox, oy, b.tx, b.ty, q);
-              sx = 0.68 + 0.32 * q;
-              y += Math.sin(q * Math.PI) * tall * 0.25;
+              // zich uitschudden, van kop tot staart
+              const q = (p - 0.85) / 0.15;
+              at(ox + b.nx * 0.15, oy + b.ny * 0.15, b.tx, b.ty, ease(q));
+              roll = Math.sin(u * 42) * 0.18 * (1 - q);
+              yaw += Math.sin(u * 30) * 0.06 * (1 - q);
             }
           }
         }
+      } else if (k.kind === 'flip') {
+        // een salto: diep door de knieen (de kop omlaag, de poten uit elkaar), hoog de lucht in en een hele keer
+        // achterover, opgerold met de poten ingetrokken (een vogel slaat zijn vleugels uit), en dan inveren bij de landing
+        const crouch = u < 0.3 ? Math.sin((u / 0.3) * Math.PI * 0.5) : 0;
+        const p = clamp((u - 0.3) / 0.8, 0, 1), air = u >= 0.3 && u < 1.1, land = u >= 1.1 ? Math.sin(clamp((u - 1.1) / 0.5, 0, 1) * Math.PI) : 0;
+        const tuck = air ? Math.sin(p * Math.PI) : 0;
+        if (air) {
+          y += Math.sin(p * Math.PI) * (tall * 0.75 + 0.12);
+          pitch = -p * p * (3 - 2 * p) * Math.PI * 2;
+          // om het midden van het lijf draaien, niet om de poten
+          y += (1 - Math.cos(pitch)) * tall * 0.5;
+        }
+        sy = 1 - 0.2 * crouch - 0.2 * land;
+        sx = sz = 1 + 0.06 * (crouch + land);
+        sz -= 0.1 * tuck;
+        B.nod = 0.3 * crouch + 0.5 * tuck + 0.2 * land;
+        B.tailUp = 0.5 * crouch - 0.6 * tuck + 0.45 * land;
+        B.wag = Math.sin(u * 20) * 0.35 * land;
+        if (this.rig.info.frontLegs) {
+          B.front(-0.3 * crouch + 0.95 * tuck - 0.25 * land);
+          B.hind(0.25 * crouch - 0.95 * tuck + 0.25 * land);
+          B.spread = B.splay = 0.12 * (crouch + land);
+        } else {
+          // armen, vleugels of vinnen: wijd uit in de lucht, met een paar slagen
+          B.spread = 0.25 * crouch + (0.7 + Math.sin(u * 30) * 0.3) * tuck + 0.3 * land;
+          B.hind(-0.6 * tuck);
+        }
+      } else if (k.kind === 'twirl') {
+        // springend ronddraaien, als een dansje: de staart en de poten zwieren naar buiten en de kop knikt op de maat
+        const h = Math.abs(Math.sin(u * 6)), s = swell(u, 2.4, 0.3);
+        y += h * tall * 0.35;
+        yaw += u * 5.2;
+        sy = 1 + (h - 0.5) * 0.12;
+        B.nod = (0.12 - h * 0.3) * s;
+        B.tilt = 0.18 * s;
+        B.wag = (-0.55 + Math.sin(u * 12) * 0.15) * s;
+        B.tailUp = (0.3 + h * 0.3) * s;
+        B.spread = (this.rig.info.frontLegs ? h * 0.22 : 0.5 + h * 0.4) * s;
+        B.splay = h * 0.18 * s;
+      } else if (k.kind === 'zoom') {
+        // rondjes rennen: twee rondjes om de eigen plek, eerst op gang komen, slippend door de bocht (de neus naar
+        // binnen, de kont naar buiten), met een slip tot stilstand komen en dan uithijgen
+        const p = clamp(u / ZOOM_RUN, 0, 1), a = (p * p * (3 - 2 * p)) * Math.PI * 4, r = Math.min(0.42, 0.12 + tall * 0.6);
+        const speed = Math.sin(p * Math.PI), pant = clamp((u - ZOOM_RUN) / 0.2, 0, 1) * clamp((3 - u) / 0.15, 0, 1), huff = Math.sin(u * 21) * pant;
+        along = Math.sin(a) * r;
+        aside = (1 - Math.cos(a)) * r;
+        yaw -= a - 0.35 * speed;
+        y += Math.abs(Math.sin(u * 14)) * tall * 0.07 * (1 - pant);
+        roll = -0.2 * speed;
+        pitch = -0.12 * clamp((p - 0.86) / 0.14, 0, 1) * (1 - pant);
+        // uithijgen: de flanken gaan snel op en neer, de kop hangt en de ogen vallen half dicht
+        sy = 1 + huff * 0.035;
+        sx = 1 - huff * 0.02;
+        B.nod = 0.08 * speed + (0.22 + huff * 0.04) * pant;
+        B.tailUp = 0.5 * speed - 0.2 * pant;
+        B.wag = 0.3 * speed;
+        B.shut = 0.35 * pant;
+      } else if (k.kind === 'shimmy') {
+        // heupwiegen: de kont zwaait van links naar rechts op de maat en de kop gaat er juist tegenin, zodat hij je
+        // blijft aankijken; de staart zwiept mee met de heupen
+        const s = swell(u, 2.6, 0.3), beat = Math.sin(u * 9);
+        roll = beat * 0.15 * s;
+        aside = beat * 0.05 * s;
+        y += Math.abs(beat) * tall * 0.04 * s;
+        yaw += (beat * 0.22 + Math.sin(u * 2.2) * 0.35) * s;
+        B.turn = -beat * 0.3 * s;
+        B.tilt = -beat * 0.22 * s;
+        B.nod = (-0.08 + Math.abs(beat) * 0.08) * s;
+        B.wag = beat * 0.7 * s;
+        B.tailUp = 0.35 * s;
+        B.hl = beat * 0.14 * s;
+        B.hr = -beat * 0.14 * s;
+        if (!this.rig.info.frontLegs) B.spread = (0.3 + Math.abs(beat) * 0.3) * s;
+      } else if (k.kind === 'playdead') {
+        // dood spelen: wankelen, omvallen als een boom en doorrollen tot op de rug, de poten stijf omhoog en de ogen
+        // dicht; dan stiekem even kijken of je nog kijkt, weer dood, en ineens weer opspringen
+        const sway = clamp(1 - Math.abs(u - 0.2) / 0.2, 0, 1), fall = clamp((u - 0.35) / 0.5, 0, 1), up = clamp((u - 2.9) / 0.4, 0, 1);
+        const stiff = fall * fall * (3 - 2 * fall) * (1 - up * up * (3 - 2 * up));
+        // even naveren als het lijf de grond raakt
+        const thud = u > 0.85 && u < 1.25 ? Math.sin(((u - 0.85) / 0.4) * Math.PI * 2) * (1.25 - u) * 0.35 : 0;
+        roll = Math.sin(u * 16) * 0.09 * sway + (2.55 + thud) * stiff;
+        const [up2, side] = this.lieOver(roll, 0.6);
+        y += up2 + Math.sin(up * Math.PI) * tall * 0.5;
+        aside += side;
+        const peek = clamp(1 - Math.abs(u - 2.05) / 0.3, 0, 1), twitch = u > 1.3 && u < 1.6 ? Math.sin(u * 40) * 0.12 : 0;
+        B.shut = stiff * (1 - peek);
+        B.nod = -0.3 * sway - 0.25 * stiff + 0.35 * peek * stiff;
+        B.tilt = 0.3 * stiff * (1 - peek);
+        B.spread = B.splay = 0.22 * stiff;
+        B.front(-0.2 * stiff);
+        B.hind(0.2 * stiff);
+        B.hl += twitch;
+        B.tailUp = -0.3 * stiff;
+      } else if (k.kind === 'tug') {
+        // touwtrekken: schrap in de grond met de poten ver naar voren en het lijf laag en achterover, de kop omlaag en
+        // schuddend aan het touw; hoe verder de speler trekt, hoe verder het dier al glijdend naar voren komt
+        const pull = this.tugPull, jerk = Math.sin(u * 13) * 0.5 + 0.5, set = clamp(u / 0.35, 0, 1), brace = (0.3 + 0.12 * jerk * (1 - pull)) * set;
+        this.tugJerk = jerk;
+        if (this.rig.info.frontLegs) {
+          // de poten schuin naar voren: het lijf zakt en schuift naar achteren, zodat de voeten op hun plek blijven
+          const leg = this.rig.info.shoulder * MODEL_SCALE;
+          B.front(-brace);
+          B.hind(-brace);
+          y -= leg * (1 - Math.cos(brace));
+          along -= leg * Math.sin(brace);
+          pitch = -0.06 * set;
+        } else {
+          // armen, vleugels of vinnen: naar voren aan het touw, en achterover hangen
+          B.front(-0.7 * set);
+          pitch = (-0.16 - 0.1 * jerk * (1 - pull)) * set;
+        }
+        along += 0.22 * pull;
+        roll = Math.sin(u * 17) * 0.03;
+        sy = 1 - 0.03 * jerk * set;
+        B.nod = (0.22 + 0.08 * jerk) * set;
+        B.turn = Math.sin(u * 15) * 0.2 * jerk * set;
+        B.tilt = Math.sin(u * 15 + 1) * 0.14 * jerk * set;
+        B.tailUp = 0.3 * set;
+        B.wag = Math.sin(u * 9) * 0.25 * set;
+      } else if (k.kind === 'pickup' || k.kind === 'putdown') {
+        // bukken en happen, of neerleggen: de clip Eat brengt de kop naar de grond; daar een korte hap (of de bek open),
+        // en al kwispelend weer omhoog
+        const s = swell(u, SHOW[k.kind][0], 0.3), snap = clamp(1 - Math.abs(u - PICK_AT) / 0.13, 0, 1);
+        B.nod = 0.07 * snap * (k.kind === 'pickup' ? 1 : -1);
+        B.tilt = Math.sin(u * 9) * 0.08 * s;
+        B.wag = Math.sin(u * 17) * 0.4 * s;
+        B.tailUp = 0.3 * s;
+        along = 0.03 * snap;
+      } else if (k.kind === 'nudge') {
+        // een duw met de kop of de neus: eerst een stukje terug met de kop omlaag, dan in één keer naar voren met de
+        // kop omhoog (in het water: de neus flitst omhoog), en nakijken waar de bal blijft
+        const back = clamp(u / (NUDGE_AT - 0.08), 0, 1), hit = clamp((u - NUDGE_AT + 0.08) / 0.1, 0, 1), out = clamp((u - NUDGE_AT - 0.04) / 0.5, 0, 1);
+        const wind = back * back * (3 - 2 * back) * (1 - hit), punch = hit * (1 - out * out * (3 - 2 * out));
+        along = -0.1 * wind + 0.17 * punch;
+        B.nod = 0.32 * wind - 0.42 * punch;
+        pitch = this.sink ? 0.1 * wind - 0.55 * punch : 0.07 * wind - 0.1 * punch;
+        sz = 1 - 0.05 * wind + 0.09 * punch;
+        sy = 1 + 0.03 * wind - 0.04 * punch;
+        B.front(0.25 * wind - 0.3 * punch);
+        B.tailUp = 0.45 * punch + 0.2 * out * (1 - out) * 4;
+        B.wag = Math.sin(u * 18) * 0.35 * out * (1 - out) * 4;
+        if (this.sink) y += punch * tall * 0.25;
+      } else if (k.kind === 'snuffle') {
+        // snuffelen aan je hand: de kop naar voren en een beetje omhoog, met snelle kleine knikjes, en kwispelen
+        const s = swell(u, 1.3, 0.25), sniff = Math.sin(u * 24);
+        B.nod = (-0.2 + sniff * 0.05) * s;
+        B.turn = Math.sin(u * 5.5) * 0.14 * s;
+        B.tilt = Math.sin(u * 3.1) * 0.08 * s;
+        along = (0.05 + Math.max(0, sniff) * 0.012) * s;
+        B.wag = Math.sin(u * 15) * 0.5 * s;
+        B.tailUp = 0.25 * s;
+        sz = 1 + 0.03 * s;
+      } else if (k.kind === 'peekaboo') {
+        // kiekeboe: van achter zijn schuilplek tevoorschijn floepen, je even aankijken met het kopje scheef en een
+        // knipoog, en weer wegduiken
+        const grow = clamp(u / 0.28, 0, 1), away = clamp((u - 1.35) / 0.3, 0, 1);
+        const pop = grow < 1 ? grow * grow * (3 - 2 * grow) + Math.sin(grow * Math.PI) * 0.18 : 1, size = Math.max(0.02, pop * (1 - away * away));
+        sx = sy = sz = size;
+        y += Math.sin(clamp(u / 0.5, 0, 1) * Math.PI) * tall * 0.3;
+        const look = swell(u - 0.3, 1.0, 0.2);
+        B.tilt = Math.sin(u * 5) * 0.22 * look;
+        B.nod = -0.12 * look;
+        B.shut = clamp(1 - Math.abs(u - 0.85) / 0.09, 0, 1);
+        B.wag = Math.sin(u * 16) * 0.5 * look;
+        B.tailUp = 0.3 * look;
+      } else if (k.kind === 'tickled' || k.kind === 'tumble') {
+        // op de rug liggen kronkelen van het kriebelen: omrollen, met de poten in de lucht trappelen, de ogen dicht van
+        // het lachen, en weer overeind. Na het touwtrekken (`tumble`) struikelt het dier eerst voorover: het touw schoot los
+        const trips = k.kind === 'tumble', t0 = trips ? 0.28 : 0, len = SHOW[k.kind][0];
+        const over = clamp((u - t0) / 0.45, 0, 1), up = clamp((u - len + 0.45) / 0.4, 0, 1), s = over * over * (3 - 2 * over) * (1 - up * up * (3 - 2 * up));
+        const kick = Math.sin(u * 15);
+        if (trips) {
+          const trip = clamp(1 - Math.abs(u - 0.2) / 0.2, 0, 1);
+          pitch = 0.3 * trip;
+          along = 0.16 * clamp(u / 0.3, 0, 1) * (1 - up);
+          B.nod = 0.25 * trip;
+        }
+        roll = s * (Math.PI - 0.25) + Math.sin(u * 6) * 0.2 * s;
+        const [up2, side] = this.lieOver(roll);
+        y += up2;
+        aside += side;
+        B.fl = kick * 0.5 * s;
+        B.fr = -kick * 0.5 * s;
+        B.hl = -kick * 0.45 * s;
+        B.hr = kick * 0.45 * s;
+        B.spread = 0.2 * s;
+        B.splay = 0.2 * s;
+        B.shut = s;
+        B.tilt = Math.sin(u * 7) * 0.2 * s;
+        B.wag = Math.sin(u * 19) * 0.5 * s;
+        y += Math.sin(up * Math.PI) * tall * 0.25;
       } else if (k.kind === 'spin') yaw += u * 7.5;
-      else if (k.kind === 'roll') roll = Math.sin(u * 2.4) * 1.25;
+      else if (k.kind === 'roll') {
+        // rollen: om en om op de ene en de andere zij, boven de grond, met trappelende poten en de ogen dicht van plezier
+        roll = Math.sin(u * 2.4) * 1.25;
+        const [up2, side] = this.lieOver(roll, 0, true), s = Math.abs(Math.sin(u * 2.4)), kick = Math.sin(u * 13) * s;
+        y += up2;
+        aside += side;
+        B.fl = kick * 0.3;
+        B.fr = -kick * 0.3;
+        B.hl = -kick * 0.25;
+        B.hr = kick * 0.25;
+        B.spread = B.splay = 0.14 * s;
+        B.tilt = -roll * 0.15;
+        B.shut = clamp((s - 0.6) / 0.2, 0, 1);
+        B.wag = Math.sin(u * 17) * 0.4 * s;
+      }
       else if (k.kind === 'shake') roll = Math.sin(u * 40) * 0.16;
       else if (k.kind === 'wiggle') yaw += Math.sin(u * 15) * 0.24;
       else if (k.kind === 'stretch') {
@@ -811,24 +1273,42 @@ export class Animal {
         along = 0.08 * s;
         roll = Math.sin(u * 38) * 0.035 * s;
         sy = 1 + 0.05 * s;
+        B.nod = (-0.22 + Math.sin(u * 38) * 0.03) * s;
+        B.wag = Math.sin(u * 6) * 0.45 * s;
+        B.tailUp = 0.2 * s;
       } else if (k.kind === 'howl') {
         // huilen: eerst kwispelen, dan de neus recht omhoog
         const s = swell(u - 0.7, 2.3, 0.4);
         if (u < 0.8) yaw += Math.sin(u * 20) * 0.14;
         pitch = -0.55 * s;
         roll = Math.sin(u * 2.6) * 0.05 * s;
+        B.nod = -0.35 * s;
+        B.shut = s;
+        B.wag = u < 0.8 ? Math.sin(u * 20) * 0.5 : 0;
+        B.tailUp = 0.25 * (1 - s);
       } else if (k.kind === 'stomp') {
         // stampen: de kop omlaag en met de poten op de grond, daarna de kop omhoog (en loeien)
         const down = swell(u, 1.5, 0.25), up = swell(u - 1.5, 1.1, 0.25), beat = Math.sin(u * 10);
         pitch = 0.14 * down - 0.22 * up;
         y += Math.abs(beat) * tall * 0.05 * down;
         along = beat * 0.04 * down;
+        // om en om gaat een voorpoot omhoog en stampt hij neer; de kop knikt mee op de maat
+        B.fl = -Math.max(0, beat) * 0.45 * down;
+        B.fr = -Math.max(0, -beat) * 0.45 * down;
+        B.nod = Math.abs(beat) * 0.16 * down - 0.2 * up;
+        B.wag = Math.sin(u * 5) * 0.4 * (down + up);
+        B.tailUp = 0.3 * up;
       } else if (k.kind === 'wave') {
         // rechtop op de achterpoten en zwaaien: het lijf wiebelt heen en weer
         const s = swell(u, 2.6, 0.4);
         pitch = -0.95 * s;
         yaw += Math.sin(u * 9) * 0.2 * s;
         roll = Math.sin(u * 9 + 1) * 0.06 * s;
+        // één voorpoot (of arm, of vleugel) gaat omhoog en zwaait; de kop kijkt je aan
+        B.fl = (-0.9 + Math.sin(u * 11) * 0.35) * s;
+        B.spread = (0.25 + Math.sin(u * 11) * 0.2) * s;
+        B.nod = 0.55 * s;
+        B.tilt = Math.sin(u * 4.5) * 0.12 * s;
       } else if (k.kind === 'hoof') {
         // met de voorpoten tegen het hek: half overeind, zo ver naar voren als kan, en nieuwsgierig knikken
         const s = swell(u, 3, 0.4);
@@ -850,9 +1330,12 @@ export class Animal {
       } else if (k.kind === 'bob') {
         // knikken met de kop, met kleine sprongetjes en een beetje heen en weer draaien
         const s = swell(u, 2.2, 0.25);
-        pitch = Math.max(0, Math.sin(u * 11)) * 0.24 * s;
+        pitch = Math.max(0, Math.sin(u * 11)) * 0.12 * s;
         y += Math.abs(Math.sin(u * 5.5)) * tall * 0.1 * s;
         yaw += Math.sin(u * 2.8) * 0.3 * s;
+        // het knikken zit in de kop zelf; de staart wipt tegen de maat in
+        B.nod = Math.max(0, Math.sin(u * 11)) * 0.38 * s;
+        B.tailUp = Math.max(0, -Math.sin(u * 11)) * 0.3 * s;
       } else if (k.kind === 'fan') {
         // pronken: zich groot maken, langzaam een hele draai, en aan het eind de veren schudden
         const s = swell(u, 3.4, 0.4), p = clamp((u - 0.4) / 2.2, 0, 1);
@@ -877,14 +1360,20 @@ export class Animal {
         // klappen met de vinnen: half overeind en snel wiebelen van links naar rechts
         const s = swell(u, 2.4, 0.3);
         pitch = -0.45 * s;
-        roll = Math.sin(u * 17) * 0.13 * s;
+        roll = Math.sin(u * 17) * 0.07 * s;
         y += Math.abs(Math.sin(u * 8.5)) * tall * 0.05 * s;
+        // de vinnen, vleugels of voorpoten gaan naar voren en slaan tegen elkaar
+        B.front(-0.55 * s);
+        B.spread = (0.2 + Math.sin(u * 17) * 0.45) * s;
+        B.nod = 0.3 * s + Math.abs(Math.sin(u * 8.5)) * 0.08 * s;
       } else if (k.kind === 'snap') {
         // happen: de bek gaat langzaam open (de kop omhoog) en klapt met een rukje naar voren dicht
         const f = (u * 1.45) % 1, open = f < 0.7 ? f / 0.7 : 0, shut = f < 0.7 ? 0 : Math.sin(((f - 0.7) / 0.3) * Math.PI);
-        pitch = -0.24 * open + 0.06 * shut;
+        pitch = -0.16 * open + 0.06 * shut;
         along = shut * 0.14;
         sy = 1 + 0.07 * open;
+        B.nod = -0.25 * open + 0.22 * shut;
+        B.wag = Math.sin(u * 4) * 0.3;
       } else if (k.kind === 'slide' && this.dash) {
         // op de buik glijden: plat voorover, een tegel ver (eerst snel, dan uitglijden), en weer overeind
         const d = this.dash, p = Math.min(1, u / d.seconds), q = 1 - (1 - p) * (1 - p);
@@ -895,12 +1384,24 @@ export class Animal {
         y += Math.sin(pitch) * this.info.back * MODEL_SCALE * 0.5;
       }
       // voorover of achterover: iets optillen, anders zakt de neus of de staart door de grond (niet op de schommel of de wipplank: daar kantelt het dier mee)
-      if (pitch && k.kind !== 'leap' && k.kind !== 'breach' && k.kind !== 'swing' && k.kind !== 'rock') y += Math.abs(Math.sin(pitch)) * (pitch > 0 ? this.info.length - this.info.back : this.info.back) * MODEL_SCALE * 0.5;
+      if (pitch && k.kind !== 'leap' && k.kind !== 'breach' && k.kind !== 'swing' && k.kind !== 'rock' && k.kind !== 'flip') y += Math.abs(Math.sin(pitch)) * (pitch > 0 ? this.info.length - this.info.back : this.info.back) * MODEL_SCALE * 0.5;
     } else if (this.anim === 'Sleep') {
       sy = 1 + Math.sin(this.bob * 1.7) * 0.035; // ademen in de slaap
       // af en toe een schokje: het dier droomt
       const dream = Math.sin(this.bob * 0.83) - 0.965;
       if (dream > 0) roll = Math.sin(this.bob * 34) * dream * 1.6;
+    }
+    if (this.carrying && !this.sink) {
+      // iets in de bek: de kop trots omhoog, en kwispelen
+      B.nod -= 0.16;
+      B.wag += Math.sin(this.bob * 15) * 0.4;
+      B.tailUp += 0.3;
+    }
+    if (this.skip && this.state === 'walk') {
+      // aan komen huppelen: de oren en de staart doen mee, en de kop wipt op de maat
+      B.nod += Math.sin(this.bob * 12.6) * 0.08 - 0.06;
+      B.wag += Math.sin(this.bob * 13) * 0.35;
+      B.tailUp += 0.25;
     }
     let px = this.gx + this.nx, py = this.gy + this.ny;
     if (along || aside) {
@@ -910,11 +1411,46 @@ export class Animal {
       px = clamp(fx, Math.min(px, this.x0), Math.max(px, this.x1));
       py = clamp(fy, Math.min(py, this.y0), Math.max(py, this.y1));
     }
+    this.drawX = px;
+    this.drawY = py;
     const root = this.model.root;
     root.position.set(toWorldX(px), y, toWorldZ(py));
     root.rotation.order = 'YXZ';
     root.rotation.set(pitch, yaw, roll);
     root.scale.set(MODEL_SCALE * sx, MODEL_SCALE * sy, MODEL_SCALE * sz);
+    // de eigen bewegingen van kop, staart, poten en oogleden, boven op de clip
+    this.rig.apply(B);
+  }
+
+  /**
+   * Op de zij of op de rug gaan liggen: het dier draait om zijn lengteas, maar het lijf blijft boven de grond (zonder
+   * dit draait het om zijn poten en zakt het half in de grond weg). `angle`: hoe ver (een halve pi is op de zij, pi
+   * op de rug). `topple`: 0 = het rolt om op zijn plek, 1 = het valt om als een boom, om zijn poten heen. `lying`: het
+   * dier ligt al (de clip Lie): zijn lijf is dan al gezakt tot vlak boven de grond. Geeft terug hoeveel het dier
+   * daarvoor omhoog en opzij moet (in tegels; opzij is naar zijn linkerkant).
+   */
+  private lieOver(angle: number, topple = 0, lying = false): [up: number, aside: number] {
+    const [stand, a, b] = this.rig.info.body, c = lying ? b * 1.2 : stand, r = Math.min(Math.PI, Math.abs(angle)), sin = Math.sin(r), cos = Math.cos(r);
+    // het midden van het lijf: staand op hoogte c, op de zij op de halve breedte a, op de rug op de halve hoogte b
+    const h = r <= Math.PI / 2 ? c * cos * cos + a * sin * sin : a * sin * sin + b * cos * cos;
+    return [(h - c * cos) * MODEL_SCALE, Math.sign(angle) * (1 - topple) * c * sin * MODEL_SCALE];
+  }
+
+  /** Waar de snuit nu is, in de wereld: daar draagt het dier een bal of een stok (zie animalplay.ts). */
+  mouth(out: THREE.Vector3): THREE.Vector3 {
+    return this.rig.mouth(out);
+  }
+
+  /** Hoe de kop nu staat, in de wereld: zo ligt een stok dwars in de bek. */
+  headTurn(out: THREE.Quaternion): THREE.Quaternion {
+    return this.rig.headTurn(out);
+  }
+
+  /** De kleur van de vacht (of de zeldzame kleur): voor sterretjes en plukjes haar in de kleur van het dier. */
+  get coat(): number {
+    const c = TINT.setHex(this.rig.info.coat);
+    if (this.rare) tint(c, this.rare, 0.02);
+    return c.getHex();
   }
 
   private play(name: string, timeScale = 1): void {
@@ -937,11 +1473,20 @@ export class Animal {
     this.eatAt = null;
     this.play(clip);
     this.trick = { kind, t: 0 };
+    this.fxDone = 0;
+    this.tugSeen = this.tugPull;
   }
 
   /** Een van de losse kunstjes doen. */
   private show(kind: Solo): void {
     this.doTrick(kind, SHOW[kind][0], SHOW[kind][1]);
+  }
+
+  /** Er komt iets langs (de jeep van de safaritrein): een dier dat niets te doen heeft, kijkt ernaar; een speels of jong dier wordt er blij van. */
+  lookAt(x: number, y: number): void {
+    if (this.sick || this.escaped || this.sleeping || this.trick || this.state === 'walk' || this.state === 'eat') return;
+    this.face(x, y);
+    if ((this.young || this.nature === 'playful') && Math.random() < 0.25) this.emote('Happy', 1.2);
   }
 
   /** Rustig naar dit punt toe draaien. */
@@ -984,6 +1529,151 @@ export class Animal {
    * komt naar het hek als dat kan en laat daar het kunstje van zijn soort zien (zie SHOW_OF). Staat het al vlakbij,
    * dan doet het dat meteen. Geeft terug of het meedoet (niet als het slaapt, ziek of bang is, of net al bezig is).
    */
+  /**
+   * De loopstand: je tikt het dier aan vanaf (gx, gy), van buiten het hek of in het verblijf zelf. Het komt naar je toe
+   * als dat kan, en doet dan elke keer iets anders: dansen, een salto, springend ronddraaien, rondjes rennen,
+   * heupwiegen, dood spelen, buigen, rollen, of het kunstje van zijn soort (zie POKE_LAND en POKE_WATER). Staat het
+   * al vlakbij, dan doet het dat meteen. Geeft terug wat het gaat doen, of null als het niet meedoet.
+   */
+  poked(w: AnimalWorld, gx: number, gy: number): PokeMove | 'come' | null {
+    if (this.sick || this.escaped || this.sleeping || this.drugged || this.leash || this.scaredOf || this.goal === 'show') return null;
+    const k = this.trick?.kind;
+    if (this.state === 'poop' || this.state === 'pee' || k === 'leap' || k === 'breach' || k === 'treat' || k === 'wash' || k === 'bolt') return null;
+    const [x, y] = tileXY(this.tile);
+    const region = w.grid.enclosureAt(x, y);
+    this.stop();
+    this.state = 'idle';
+    // het komt naar je toe, maar blijft met zijn neus een halve stap van je af (een leeuw of olifant vult anders je hele beeld)
+    const room = Math.max(0.85, (this.info.length - this.info.back) * MODEL_SCALE + 0.5);
+    if (region && Math.hypot(gx - this.gx, gy - this.gy) > Math.max(1.8, room + 0.6) && this.goNear(w, region.tiles, gx, gy, i => isTroughTile(w, i), 'show', 7, false, room)) {
+      this.acting = true;
+      this.surprise = true;
+      return 'come';
+    }
+    return this.poke(w, gx, gy);
+  }
+
+  /** Doet iets verrassends voor de speler op (gx, gy), en geeft terug wat. */
+  private poke(w: AnimalWorld, gx: number, gy: number): PokeMove {
+    const move = pickPoke(this.sink ? POKE_WATER : POKE_LAND, this.lastPoke);
+    this.lastPoke = move;
+    this.acting = true;
+    if (move === 'own') {
+      this.perform(w, gx, gy);
+      return move;
+    }
+    if (move === 'breach') this.breach(w);
+    else if (move === 'dance') this.doTrick('dance', 2.4 + Math.random(), 'Happy');
+    else this.show(move);
+    if (move === 'clap') {
+      if (this.sink) w.splash(this.gx, this.gy);
+      w.trickSound(this, 'clap');
+    }
+    if (move === 'prance') w.trickSound(this, 'trot');
+    // na de salto of het dood spelen nog even blij springen
+    if (move === 'playdead' || move === 'flip') this.encore = 'hop';
+    if (move !== 'zoom' && move !== 'breach') this.face(gx, gy);
+    w.showOff(this);
+    return move;
+  }
+
+  // ------------------------------------------------------------ spelen met de speler (zie animalplay.ts)
+  /** Kan het dier nu spelen (niet ziek, bang, weggelopen, in slaap of bezig met ontsnappen of een snoepje)? */
+  get canPlay(): boolean {
+    const k = this.trick?.kind;
+    return !this.sick && !this.escaped && !this.sleeping && !this.drugged && !this.leash && !this.scaredOf && k !== 'bolt' && k !== 'treat' && k !== 'wash';
+  }
+
+  /** Kan het dier niet meer verder spelen (ziek geworden, bang, weggelopen, in slaap gevallen)? Een snoepje vangen mag wel. */
+  get playGone(): boolean {
+    return this.sick || this.escaped || this.sleeping || this.drugged || !!this.leash || !!this.scaredOf || this.trick?.kind === 'bolt';
+  }
+
+  /**
+   * Naar dit punt lopen (of rennen) in het eigen verblijf, zo dichtbij als kan. `skip`: aan komen huppelen, vrolijk en
+   * wat vlotter dan lopen. `exact`: het laatste stukje precies naar het punt zelf (anders blijft het dier op het midden
+   * van de tegel staan). Lukt dat (is er een weg)?
+   */
+  playGo(w: AnimalWorld, gx: number, gy: number, run = false, skip = false, exact = false): boolean {
+    const [x, y] = tileXY(this.tile);
+    const region = w.grid.enclosureAt(x, y);
+    if (!region) return false;
+    this.stop();
+    this.state = 'idle';
+    this.skip = false;
+    const blocked = (i: number): boolean => isTroughTile(w, i) || this.dry(w, i);
+    if (!this.goNear(w, region.tiles, gx, gy, blocked, 'play', 0, true)) return false;
+    // (precies naar het punt alleen als dat op een vrije tegel van het eigen verblijf ligt)
+    const at = tileIndex(Math.floor(gx), Math.floor(gy));
+    this.exact = exact && region.tiles.includes(at) && !blocked(at);
+    if (run) {
+      this.fast = true;
+      this.play('Run', this.young ? 2 : 1.5);
+    } else if (skip) {
+      // huppelen: de sprongetjes van de clip Happy (in het water: gewoon vlot zwemmen)
+      this.skip = true;
+      this.play(this.sink ? 'Run' : 'Happy', this.sink ? 1.2 : 1.15);
+    }
+    return true;
+  }
+
+  /** Staat het dier stil, zonder kunstje of iets waar het naartoe loopt? */
+  get playIdle(): boolean {
+    return this.state !== 'walk' && !this.trick && !this.goal;
+  }
+
+  /** Een beweging bij het spelen: een kunstje (nadoen, ritme), touwtrekken, dansen van blijdschap of even kijken. */
+  playMove(w: AnimalWorld, kind: Solo | 'dance' | 'look' | 'breach', seconds?: number): void {
+    this.stop();
+    this.state = 'idle';
+    if (kind === 'breach') {
+      if (this.sink) this.breach(w);
+      else this.show('jumpturn');
+      return;
+    }
+    if (kind === 'dance') return this.doTrick('dance', seconds ?? 2.4, 'Happy');
+    if (kind === 'look') return this.doTrick('look', seconds ?? 1.5, 'Idle');
+    this.doTrick(kind, seconds ?? SHOW[kind][0], SHOW[kind][1]);
+  }
+
+  /** Rustig naar dit punt draaien (naar de speler, of de bal). */
+  playFace(gx: number, gy: number): void {
+    this.face(gx, gy);
+  }
+
+  /**
+   * Met een boog naar dit punt springen (gevonden bij verstoppertje: het dier springt tevoorschijn).
+   */
+  playLeap(gx: number, gy: number): void {
+    this.stop();
+    this.state = 'idle';
+    const far = Math.hypot(gx - this.gx, gy - this.gy);
+    if (far > 0.05) this.heading = Math.atan2(gx - this.gx, gy - this.gy);
+    this.leap = { fx: this.gx, fy: this.gy, tx: gx, ty: gy, top: Math.max(0.3, Math.min(0.6, this.top * 0.6)), seconds: 0.75, dry: true };
+    this.doTrick('leap', 0.75, 'Play');
+  }
+
+  /** De vacht glimt zoveel tellen (net geborsteld). */
+  shine(seconds: number): void {
+    this.gleam = Math.max(this.gleam, seconds);
+    this.setGloss(true);
+  }
+
+  /** Het spelletje is voorbij: niets meer vasthouden, en weer gewoon zelf bepalen wat het doet. */
+  playDone(): void {
+    this.playing = false;
+    this.tugPull = 0;
+    this.tugJerk = 0;
+    this.carrying = false;
+    this.skip = false;
+    if (this.trick?.kind === 'tug' || this.trick?.kind === 'look' || this.trick?.kind === 'peekaboo') {
+      this.trick = null;
+      this.timeLeft = 0;
+    }
+    if (this.goal === 'play') this.goal = null;
+    this.model.root.visible = true;
+  }
+
   visitor(w: AnimalWorld, gx: number, gy: number): boolean {
     if (this.sick || this.escaped || this.sleeping || this.drugged || this.leash || this.scaredOf || this.goal === 'show') return false;
     const k = this.trick?.kind;
@@ -1001,51 +1691,56 @@ export class Animal {
   }
 
   /**
-   * De dierenshow bij de tribune op (gx, gy): kunstje nummer `n`. Om de beurt uit het water springen, een rondje
-   * draaien, door de hoepel (als die er is), met de vinnen klappen en nog een sprong. Geeft terug of het lukte
-   * (niet als het dier slaapt, ziek is of nog midden in een sprong zit).
+   * De show bij de tribune: het dier doet het kunstje dat nu aan de beurt is (zie SHOW_ROUTINE in data.ts). `move`
+   * null: het is niet aan de beurt en kijkt naar het publiek. `toy`: de hoepel, de bal of ander speelgoed in het
+   * verblijf, voor het kunstje met speelgoed. (gx, gy): waar het publiek zit. Het hapje van de trainer ('fish')
+   * gooit het spel zelf. Geeft terug of het dier meedeed.
    */
-  showTrick(w: AnimalWorld, n: number, hoop: Toy | null, gx: number, gy: number): boolean {
+  showTrick(w: AnimalWorld, move: ShowMove | null, toy: Toy | null, gx: number, gy: number): boolean {
     // lag het dier nog te rusten, dan staat het nu op; bij het volgende kunstje doet het mee
     if (this.sleeping && !this.sick) {
       this.dawn(0.1);
       return false;
     }
-    if (this.sick || this.escaped || this.sleeping || this.drugged || this.trick?.kind === 'leap' || this.trick?.kind === 'breach') return false;
+    const busy = this.trick?.kind === 'leap' || this.trick?.kind === 'breach' || this.trick?.kind === 'treat';
+    if (this.sick || this.escaped || this.sleeping || this.drugged || busy || move === 'fish') return false;
     // nog op weg naar de hoepel: eerst daar doorheen
     if (this.playAt && this.state === 'walk') return false;
-    const step = n % 5;
     this.stop();
     this.state = 'idle';
-    if (this.species === 'seal') return this.sealTrick(w, step, hoop, gx, gy);
-    if (step === 2 && hoop && this.comePlay(w, hoop)) return true;
-    if (!this.sink) this.show('hop');
-    else if (step === 1) this.show('spin');
-    else if (step === 3) {
-      this.show('clap');
-      w.splash(this.gx, this.gy);
-      w.trickSound(this, 'clap');
-    } else this.breach(w);
-    if (step === 1 || step === 3) this.face(gx, gy);
-    this.acting = true;
-    w.showOff(this);
-    return true;
-  }
-
-  /**
-   * De zeehond in de show: met zijn vinnen klappen (met een plons in het water), een koprol, de bal op zijn neus
-   * (als die er is), buigen voor het publiek en een sprongetje.
-   */
-  private sealTrick(w: AnimalWorld, step: number, ball: Toy | null, gx: number, gy: number): boolean {
-    if (step === 2 && ball && ball.kind === 'ball' && this.comePlay(w, ball)) return true;
-    if (step === 0 || step === 3) {
+    if (!move) {
+      // niet aan de beurt: naar het publiek kijken
+      this.doTrick('look', 2.2, 'Idle');
+      this.face(gx, gy);
+      return true;
+    }
+    if (move === 'toy' && toy && this.comePlay(w, toy)) return true;
+    let turn = true;
+    if (move === 'jump') {
+      // uit het water springen; op het land een hoge sprong met een draai erachteraan
+      if (this.sink) {
+        this.breach(w);
+        turn = false;
+      } else {
+        this.show('hop');
+        this.encore = 'jumpturn';
+      }
+    } else if (move === 'spin' || move === 'toy') {
+      // een rondje om de eigen as; de zeehond maakt een koprol
+      this.show(this.species === 'seal' ? 'roll' : 'spin');
+      turn = false;
+    } else if (move === 'bow') this.show('bow');
+    else if (SHOW_OF[this.species] === 'clap' || this.aquatic) {
+      // met de vinnen klappen, met een plons als het in het water is
       this.show('clap');
       if (this.sink) w.splash(this.gx, this.gy);
       w.trickSound(this, 'clap');
-    } else if (step === 1) this.show('roll');
-    else if (step === 4) this.show('bow');
-    else this.show('hop');
-    this.face(gx, gy);
+    } else {
+      // het eigen kunstje van deze soort: de olifant spuit, de aap springt en zwaait, de papegaai knikt
+      this.perform(w, gx, gy);
+      return true;
+    }
+    if (turn) this.face(gx, gy);
     this.acting = true;
     w.showOff(this);
     return true;
@@ -1071,7 +1766,9 @@ export class Animal {
     // bang voor het roofdier: zit trillend in een hoekje (rennen, eten en lopen zie je gewoon)
     if (this.scaredOf && (k === 'tremble' || this.state === 'rest' || this.state === 'idle' || this.anim === 'Sad')) return 'scared';
     if (k) {
-      if (k === 'hop' || k === 'jumpturn' || k === 'dance' || k === 'spin' || k === 'breach' || k === 'prance' || k === 'bob') return 'jump';
+      if (k === 'hop' || k === 'jumpturn' || k === 'dance' || k === 'spin' || k === 'breach' || k === 'prance' || k === 'bob' || k === 'flip' || k === 'twirl' || k === 'shimmy') return 'jump';
+      if (k === 'zoom') return 'run';
+      if (k === 'playdead') return 'roll';
       if (k === 'wave' || k === 'hoof' || k === 'beg' || k === 'lean' || k === 'roar' || k === 'howl' || k === 'stomp') return 'greet';
       if (k === 'fan') return 'watch';
       if (k === 'roll') return 'roll';
@@ -1115,6 +1812,8 @@ export class Animal {
     this.leash = null;
     this.trick = null;
     this.fast = false;
+    this.skip = false;
+    this.exact = false;
     this.pal = null;
     this.lift = 0;
     this.napBed = null;
@@ -1235,6 +1934,7 @@ export class Animal {
   shakeDry(w: AnimalWorld, fx: number, fy: number): void {
     this.stop();
     this.dust = 0;
+    this.muddy = 0;
     this.wet = false;
     w.splash(this.gx, this.gy);
     this.doTrick('shake', 1.3, 'Idle');
@@ -1261,8 +1961,8 @@ export class Animal {
 
   /**
    * Ontsnapt uit het verblijf en gaat rondlopen, met (gx, gy) buiten het verblijf. Met `way` en `edge` (het midden
-   * van het stuk hek waar het overheen gaat) zie je het: eerst naar het hek rennen, dan springen, klimmen, vliegen,
-   * het hek omduwen of erdoor glippen. Geeft terug na hoeveel tellen het dier tegen het hek duwt.
+   * van het stuk hek waar het overheen gaat) zie je het: eerst stiekem rondkijken, dan naar het hek rennen, dan
+   * springen, klimmen, vliegen, het hek omduwen of erdoor glippen. Geeft terug na hoeveel tellen het hek omvalt.
    */
   escape(gx: number, gy: number, way?: EscapeWay, edge?: [number, number]): number {
     if (!way || !edge) {
@@ -1275,12 +1975,26 @@ export class Animal {
     this.escaped = true;
     const [ex, ey] = edge, len = Math.hypot(gx - ex, gy - ey) || 1, nx = (gx - ex) / len, ny = (gy - ey) / len;
     const ix = ex - nx * 0.35, iy = ey - ny * 0.35;
-    const d = Math.hypot(ix - this.gx, iy - this.gy), run = Math.min(1.4, d / 1.8);
-    const [seconds, clip] = BOLT[way];
-    this.bolt = { way, fx: this.gx, fy: this.gy, ix, iy, ex, ey, tx: gx, ty: gy, nx, ny, run, seconds };
-    if (d > 0.05) this.heading = Math.atan2(ix - this.gx, iy - this.gy);
-    this.doTrick('bolt', run + seconds + 0.1, run > 0.05 ? 'Run' : clip);
-    return run + seconds * BOLT_HIT;
+    const d = Math.hypot(ix - this.gx, iy - this.gy), run = Math.min(1.4, d / 1.8), seconds = BOLT[way], peek = BOLT_PEEK;
+    this.bolt = { way, fx: this.gx, fy: this.gy, ix, iy, ex, ey, tx: gx, ty: gy, nx, ny, peek, run, seconds, cue: 0 };
+    this.doTrick('bolt', peek + run + seconds + 0.1, 'Idle');
+    return peek + run + seconds * BOLT_HIT;
+  }
+
+  /** Welke animatie uit het model er bij dit stukje van het ontsnappen hoort (`p` van 0 tot 1), en hoe snel. */
+  private boltClip(way: EscapeWay, p: number): [string, number] {
+    if (way === 'jump') return p < 0.25 ? ['Idle', 1] : p < 0.8 ? ['Run', 0.6] : p < 0.9 ? ['Idle', 1] : ['Walk', 1.5];
+    if (way === 'climb') return p < 0.1 ? ['Walk', 1.3] : p < 0.56 ? ['Walk', 2.6] : p < 0.64 ? ['Idle', 1] : p < 0.76 ? ['Walk', 1.2] : ['Run', 1.3];
+    if (way === 'fly') return p < 0.14 || p > 0.93 ? ['Idle', 1] : ['Run', 2];
+    if (way === 'push') return p < 0.26 ? ['Idle', 1] : p < 0.34 ? ['Run', 1.9] : p < 0.56 ? ['Idle', 1] : p < BOLT_HIT ? ['Run', 2] : ['Walk', 1.5];
+    return p < 0.28 ? ['Walk', 1.4] : p < 0.73 ? ['Walk', 2.4] : p < 0.85 ? ['Run', 1.2] : ['Idle', 1];
+  }
+
+  /** Een animatie uit het model met deze snelheid, ook als die animatie al speelde (dan alleen de snelheid). */
+  private playFast(name: string, speed: number): void {
+    this.play(name, speed);
+    const action = this.model.actions[name];
+    if (action && this.anim === name) action.timeScale = speed;
   }
 
   /** Is het dier nog bezig met ontsnappen (over of door het hek)? */
@@ -1365,8 +2079,8 @@ export class Animal {
       // een schoon hok, en zelf niet helemaal stoffig (dan wil het dier gewassen worden met de slang)
       result.clean = w.poopsIn(region.id) <= MAX_POOPS_CLEAN && !dusty(this.dust);
       result.bed = w.beds.some(b => w.grid.regionOf[tileIndex(b.x, b.y)] === region.id);
-      const fav = TOY_OF[this.species];
-      result.fun = !fav || !w.wantsFun() || w.toys.some(t => likesToy(this.species, t.kind) && w.grid.regionOf[tileIndex(t.x, t.y)] === region.id);
+      // in de kinderboerderij is één ding uit het lijstje genoeg
+      result.fun = this.checkFun(w, region, true);
     } else if (region) {
       const tilesOf = (kind: Terrain): number => {
         const k = TERRAINS.indexOf(kind);
@@ -1384,12 +2098,12 @@ export class Animal {
       const friends = palsOf(this.species);
       this.lonely = Math.max(0, herdOf(this.species) - w.animals.filter(a => (a.species === this.species || friends.includes(a.species)) && w.grid.regionOf[a.tile] === region.id).length);
       result.friend = this.lonely === 0;
-      result.space = region.tiles.length >= (SPACE[this.species] ?? 0);
+      // (alle grote dieren in het verblijf samen: drie olifanten willen drie keer zoveel ruimte als een)
+      result.space = !SPACE[this.species] || region.tiles.length >= spaceNeed(w.animals.filter(a => w.grid.regionOf[a.tile] === region.id));
       // een zeedier wil ook schoon water in zijn bak
       result.clean = w.poopsIn(region.id) <= MAX_POOPS_CLEAN && !(this.aquatic && murkyWater(w.murkIn(region.id))) && !dusty(this.dust);
       result.bed = w.beds.some(b => b.kind === info.bed && w.grid.regionOf[tileIndex(b.x, b.y)] === region.id);
-      const fav = TOY_OF[this.species];
-      result.fun = !fav || !w.wantsFun() || w.toys.some(t => likesToy(this.species, t.kind) && w.grid.regionOf[tileIndex(t.x, t.y)] === region.id);
+      result.fun = this.checkFun(w, region, false);
     }
     if (region) {
       // warmte of kou: een lamp of een blok ijs in het verblijf
@@ -1411,9 +2125,38 @@ export class Animal {
         result.wild = !this.wildAsk;
       }
     }
-    this.unmet = WISH_ORDER.find(k => !result[k]) ?? null;
+    // wat het dier vandaag het belangrijkst vindt, laat het als eerste zien (elke dag en bij elk dier anders)
+    const day = w.wishDay();
+    if (day !== this.wishesDay) {
+      this.wishesDay = day;
+      this.wishes = wishOrder(this.seed, day);
+    }
+    this.unmet = this.wishes.find(k => !result[k]) ?? null;
     this.happy = this.unmet === null;
     return result;
+  }
+
+  /**
+   * Staat er genoeg speelgoed uit het lijstje van deze soort in het verblijf? Hoeveel verschillende dingen dat zijn,
+   * hangt af van de grootte van het verblijf, de grootte van de groep en hoeveel er al te koop is (zie toyNeed).
+   * `tame`: in de kinderboerderij is één ding genoeg.
+   */
+  private checkFun(w: AnimalWorld, region: { id: number; tiles: number[] }, tame: boolean): boolean {
+    this.funAsk = null;
+    this.funShort = this.funNeed = 0;
+    this.funGot = [];
+    if (!w.wantsFun()) return true;
+    const have: string[] = [];
+    for (const t of w.toys) if (w.grid.regionOf[tileIndex(t.x, t.y)] === region.id) have.push(t.kind);
+    let group = 0;
+    for (const a of w.animals) if (a.species === this.species && !a.escaped && w.grid.regionOf[a.tile] === region.id) group++;
+    const gap = toyGap(this.species, w.levelsDone(), region.tiles.length, group, have);
+    const need = tame ? Math.min(1, gap.need) : gap.need, short = Math.max(0, need - gap.got.length);
+    this.funNeed = need;
+    this.funGot = gap.got;
+    this.funShort = short;
+    this.funAsk = short ? gap.missing[0] ?? null : null;
+    return short === 0;
   }
 
   /** Een boerderijdier in een kinderboerderij: extra tam, en tevreden met minder. */
@@ -1632,7 +2375,7 @@ export class Animal {
     if (!w.grid.inBounds(x, y)) return false;
     const i = tileIndex(x, y);
     if (w.grid.regionOf[i] !== regionId || w.solidAt(i) || this.dry(w, i)) return false;
-    for (const t of w.troughs) if (t.x === x && t.y === y) return false;
+    for (const t of w.troughs) if (!t.hang && t.x === x && t.y === y) return false;
     return true;
   }
 
@@ -1703,7 +2446,7 @@ export class Animal {
 
   /** Een zeedier kan niet over het droge: die tegels telt het als versperd. */
   private dry(w: AnimalWorld, tile: number): boolean {
-    return this.aquatic && w.grid.terrain[tile] !== WATER_TILE;
+    return this.aquatic && !wet(w, tile);
   }
 
   /** Iemand tikt op het speelgoed: het dier komt eraan en gaat ermee spelen. Lukt dat (is er een weg)? */
@@ -1749,28 +2492,30 @@ export class Animal {
   }
 
   /** De vrije tegel van het verblijf die het dichtst bij dit punt ligt (-1: geen). */
-  private nearest(tiles: number[], gx: number, gy: number, blocked: (i: number) => boolean): number {
-    // niet boven op de gast gaan staan (in de kinderboerderij loopt die in het verblijf)
+  private nearest(tiles: number[], gx: number, gy: number, blocked: (i: number) => boolean, onto = false, room = 0): number {
+    // niet boven op de gast gaan staan (in de kinderboerderij loopt die in het verblijf); `onto`: de tegel van het punt
+    // zelf mag wel (bij het spelen: daar ligt de bal). `room`: zo ver blijft het dier minstens van het punt af (een
+    // groot dier komt de speler in de loopstand niet tot in zijn gezicht); kan dat nergens, dan gewoon zo dichtbij als kan
     const at = tileIndex(Math.floor(gx), Math.floor(gy));
     let best = -1, bestD = Infinity;
     for (const i of tiles) {
-      if (i === at || blocked(i)) continue;
+      if ((i === at && !onto) || blocked(i)) continue;
       const [x, y] = tileXY(i);
       const d = Math.hypot(x + 0.5 - gx, y + 0.5 - gy);
-      if (d < bestD) {
+      if (d < bestD && d >= room) {
         bestD = d;
         best = i;
       }
     }
-    return best;
+    return best < 0 && room > 0 ? this.nearest(tiles, gx, gy, blocked, onto) : best;
   }
 
   /**
    * Naar de tegel het dichtst bij dit punt lopen. `goal`: wat het dier daar doet. `most`: hooguit zoveel tegels ver;
    * is het verder, dan loopt het dier een eind die kant op en draaft het (anders is de gast al weg).
    */
-  private goNear(w: AnimalWorld, tiles: number[], gx: number, gy: number, blocked: (i: number) => boolean, goal: 'come' | 'look' | 'show' | 'beg' = 'come', most = 0): boolean {
-    const best = this.nearest(tiles, gx, gy, blocked);
+  private goNear(w: AnimalWorld, tiles: number[], gx: number, gy: number, blocked: (i: number) => boolean, goal: 'come' | 'look' | 'show' | 'beg' | 'play' = 'come', most = 0, onto = false, room = 0): boolean {
+    const best = this.nearest(tiles, gx, gy, blocked, onto, room);
     const route = best < 0 ? null : w.grid.path(this.tile, best, blocked);
     if (!route) return false;
     this.drop();
@@ -1782,6 +2527,24 @@ export class Animal {
     this.goal = goal;
     this.spotX = gx;
     this.spotY = gy;
+    return true;
+  }
+
+  /**
+   * Naar een boom, plant of steen in het eigen verblijf lopen en er iets mee doen. Bij iets kleins gaat het dier op
+   * die tegel staan; om een boom of rots (een hele tegel) gaat het ernaast staan. Geeft terug of het dier op weg ging.
+   */
+  private goWild(w: AnimalWorld, spot: WildSpot, regionId: number, blocked: (i: number) => boolean): boolean {
+    const at = tileIndex(Math.floor(spot.gx), Math.floor(spot.gy));
+    const tiles = (spot.solid ? w.grid.neighbors(at) : [at]).filter(i => !blocked(i) && w.grid.regionOf[i] === regionId);
+    const goal = tiles[Math.floor(Math.random() * tiles.length)];
+    const route = goal === undefined ? null : w.grid.path(this.tile, goal, blocked);
+    if (!route) return false;
+    this.drop();
+    this.startWalk(route);
+    this.goal = spot.kind === 'tree' ? 'rub' : spot.kind === 'plant' ? 'nibble' : 'gaze';
+    this.spotX = spot.gx;
+    this.spotY = spot.gy;
     return true;
   }
 
@@ -1932,7 +2695,7 @@ export class Animal {
     const [x, y] = tileXY(this.tile), regionId = w.grid.regionOf[this.tile], from = Math.floor(Math.random() * 4);
     for (let n = 0; n < 4; n++) {
       const [dx, dy] = AROUND[(from + n) % 4], i = tileIndex(x + dx, y + dy);
-      if (w.grid.canStep(x, y, dx, dy) && this.roomAt(w, x + dx, y + dy, regionId) && (w.grid.terrain[i] === WATER_TILE) === water) return i;
+      if (w.grid.canStep(x, y, dx, dy) && this.roomAt(w, x + dx, y + dy, regionId) && wet(w, i) === water) return i;
     }
     return -1;
   }
@@ -2139,6 +2902,13 @@ export class Animal {
     const region = w.grid.enclosureAt(x, y);
     const nature = this.nature;
     if (this.sick) return this.rest(Math.random() < 0.5 ? 'Lie' : 'Sad', 4);
+    // aan het spelen met de speler: rustig blijven staan tot het spelletje zegt wat er moet gebeuren
+    if (this.playing) {
+      this.state = 'idle';
+      this.timeLeft = 0.4;
+      this.play('Idle');
+      return;
+    }
     if (encore && region) {
       // het kunstje dat nog moest komen: uitrekken na de nacht, een sprong na het eten, droogschudden na de waterval
       if (encore === 'shake') w.splash(this.gx, this.gy);
@@ -2184,7 +2954,7 @@ export class Animal {
       this.play('Poop');
       return;
     }
-    const isTrough = (i: number): boolean => w.troughs.some(t => tileIndex(t.x, t.y) === i) || this.dry(w, i);
+    const isTrough = (i: number): boolean => w.troughs.some(t => !t.hang && tileIndex(t.x, t.y) === i) || this.dry(w, i);
     const tame = this.tameIn(w, region.id);
     if (wasUp) {
       // eerst van de heuvel, de rotsen of het klimrek af
@@ -2199,7 +2969,8 @@ export class Animal {
         if ((trough.food !== food && !tame) || trough.amount <= 0) continue;
         const ti = tileIndex(trough.x, trough.y);
         if (w.grid.regionOf[ti] !== region.id) continue;
-        const spots = w.grid.neighbors(ti).filter(i => !isTrough(i));
+        // onder een voeremmer aan het glas zwemt het dier zelf; bij een bak gaat het ernaast staan
+        const spots = trough.hang ? [ti].filter(i => !isTrough(i)) : w.grid.neighbors(ti).filter(i => !isTrough(i));
         const spot = spots[Math.floor(Math.random() * spots.length)];
         const route = spot === undefined ? null : w.grid.path(this.tile, spot, isTrough);
         if (route) {
@@ -2265,6 +3036,13 @@ export class Animal {
       const pool = mine.length && Math.random() < 0.7 ? mine : here;
       const toy = pool[Math.floor(Math.random() * pool.length)];
       if (toy && this.goPlay(w, toy, region.id, isTrough, false)) return;
+    }
+    // een blij dier doet ook iets met het groen en de stenen in zijn verblijf: tegen een boom schuren, van een
+    // plant snoepen of bij een steen rondkijken. Zo staat de natuur er niet alleen om naar te kijken
+    if (this.happy && !this.aquatic && Math.random() < 0.13 * lively) {
+      const spots = w.wildSpots(region.id);
+      const spot = spots[Math.floor(Math.random() * spots.length)];
+      if (spot && this.goWild(w, spot, region.id, isTrough)) return;
     }
     // er staan gasten te kijken: af en toe loopt een dier naar ze toe, laat het zijn kunstje zien of bedelt het
     if (this.heedGuests(w, region, tame, isTrough)) return;
@@ -2420,7 +3198,7 @@ export class Animal {
       const half = Math.min(front, back, 0.14 + this.info.height * MODEL_SCALE * 0.22);
       const s = Math.sin(this.heading), c = Math.cos(this.heading), as = Math.abs(s), ac = Math.abs(c);
       // hoe ver het lijf naar elke kant reikt; wie ronddraait heeft overal zijn hele lengte nodig
-      const turning = kind === 'spin' || kind === 'dance' || kind === 'jumpturn' || kind === 'peek' || kind === 'survey' || kind === 'fan' || kind === 'prance';
+      const turning = kind === 'spin' || kind === 'dance' || kind === 'jumpturn' || kind === 'peek' || kind === 'survey' || kind === 'fan' || kind === 'prance' || kind === 'twirl' || kind === 'zoom' || kind === 'flip';
       const all = Math.max(front, back);
       const east = turning ? all : (s > 0 ? front : back) * as + half * ac, west = turning ? all : (s > 0 ? back : front) * as + half * ac;
       const south = turning ? all : (c > 0 ? front : back) * ac + half * as, north = turning ? all : (c > 0 ? back : front) * ac + half * as;
@@ -2446,6 +3224,20 @@ export class Animal {
     this.ny += (ty - this.ny) * f;
   }
 
+  /** Stof en geluid op de goede momenten van een kunstje (zie TRICK_FX), en bij het touwtrekken als het dier wegglijdt. */
+  private trickFx(w: AnimalWorld, k: { kind: Trick; t: number }): void {
+    const fx = (what: BoltFx): void => w.boltFx(this, what, this.drawX, this.drawY, 0, this.drawX, this.drawY, 0, 1);
+    const cues = TRICK_FX[k.kind];
+    if (cues && !this.sink) while (this.fxDone < cues.length && cues[this.fxDone][0] <= k.t) fx(cues[this.fxDone++][1]);
+    if (k.kind === 'tug' && !this.sink && this.tugPull > this.tugSeen + 0.07) {
+      // de speler trekt het dier naar zich toe: het glijdt, en dat stuift
+      this.tugSeen = this.tugPull;
+      fx('paw');
+    } else if (k.kind === 'tug' && this.tugPull < this.tugSeen) this.tugSeen = this.tugPull;
+    // na het rennen staat het dier uit te hijgen
+    if (k.kind === 'zoom' && k.t > ZOOM_RUN) this.play('Idle');
+  }
+
   /** Het snoepje: de animatie en de plons bij elk stuk (omhoog kijken, springen, smullen). */
   private treatStep(w: AnimalWorld): void {
     const u = this.trick!.t, stage = u < this.treatWait ? 0 : u < this.treatWait + CATCH_UP ? 1 : 2;
@@ -2465,21 +3257,34 @@ export class Animal {
   }
 
   update(dt: number, w: AnimalWorld): void {
+    // de eigen bewegingen van vorig beeldje gaan eraf voor de clip weer aan de beurt is (zie rig.ts)
+    this.rig.restore();
     this.model.mixer.update(dt);
     this.bob += dt;
     if (this.trick) this.trick.t += dt;
     if (this.leap && this.trick?.kind !== 'leap' && this.trick?.kind !== 'breach') {
+      const dry = this.leap.dry && !wet(w, this.tile);
       this.leap = null;
-      w.splash(this.gx, this.gy);
+      // (een sprong over het land, bij verstoppertje: geen spatten)
+      if (!dry) w.splash(this.gx, this.gy);
       // de plons hoor je alleen als het dier in het water landt
-      if (w.grid.terrain[this.tile] === WATER_TILE) w.trickSound(this, 'splash');
+      if (wet(w, this.tile)) w.trickSound(this, 'splash');
     }
     if (this.bolt && this.trick?.kind !== 'bolt') this.bolt = null;
     if (this.bolt && this.trick) {
-      // ontsnappen: eerst naar het hek kijken, dan naar buiten; met de animatie die erbij hoort
-      const b = this.bolt, toEdge = this.trick.t < b.run;
-      this.turnTo(toEdge ? Math.atan2(b.ix - this.gx, b.iy - this.gy) : Math.atan2(b.nx, b.ny), dt * 1.5);
-      this.play(toEdge ? 'Run' : BOLT[b.way][1], toEdge ? 1.5 : 1.2);
+      // ontsnappen: eerst naar het hek kijken en ernaartoe rennen, dan naar buiten; met de animatie die erbij hoort
+      const b = this.bolt, u = this.trick.t, lead = b.peek + b.run, p = clamp((u - lead) / b.seconds, 0, 1);
+      const toEdge = u < lead, far = Math.hypot(b.ix - this.gx, b.iy - this.gy) > 0.05;
+      this.turnTo(toEdge && far ? Math.atan2(b.ix - this.gx, b.iy - this.gy) : Math.atan2(b.nx, b.ny), dt * (u < b.peek ? 1.2 : 2.5));
+      const [clip, speed] = u < b.peek ? ['Idle', 1] as [string, number] : toEdge ? ['Run', 1.6] as [string, number] : this.boltClip(b.way, p);
+      this.playFast(clip, speed);
+      // de momenten waarop er iets te zien of te horen is: stof, het hek dat meebeweegt, veertjes
+      const cues = BOLT_CUES[b.way];
+      while (!toEdge && b.cue < cues.length && cues[b.cue][0] <= p) {
+        const [, fx, where, h] = cues[b.cue++];
+        const [x, y] = where === 'in' ? [b.ix, b.iy] : where === 'back' ? [b.ix - b.nx * 0.3, b.iy - b.ny * 0.3] : where === 'fence' ? [b.ex, b.ey] : [b.tx, b.ty];
+        w.boltFx(this, fx, x, y, h, b.ex, b.ey, b.nx, b.ny);
+      }
     }
     if (this.dash && this.trick?.kind !== 'tunnel' && this.trick?.kind !== 'under' && this.trick?.kind !== 'swing' && this.trick?.kind !== 'slide') this.dash = null;
     // voor de gasten: het geluid bij een kunstje (even na het begin), het water van de olifant, en meedraven met een kind
@@ -2492,14 +3297,19 @@ export class Animal {
       w.spray(this.px + Math.sin(this.heading) * front, this.py + Math.cos(this.heading) * front, this.top * 0.9);
     }
     if (this.trick?.kind === 'treat') this.treatStep(w);
+    if (this.trick) this.trickFx(w, this.trick);
     if (this.trick?.kind === 'shake' && Math.random() < dt * 6) w.splash(this.gx, this.gy);
     if (this.glee > 0) this.glee = Math.max(0, this.glee - dt);
+    if (this.gleam > 0) {
+      this.gleam -= dt;
+      if (this.gleam <= 0 && this.rare !== 'shiny') this.setGloss(false);
+    }
     if (this.tailRest > 0) this.tailRest -= dt;
     if (this.tail) this.trail(dt, w);
     else if ((this.young || this.nature === 'playful') && this.tailRest <= 0 && Math.random() < dt * 0.8) this.spotPasser(w);
     if (this.hit && this.trick?.kind !== 'punch') this.hit = null;
     if (this.fetch && this.trick?.kind !== 'fetch') this.fetch = null;
-    const swims = w.grid.terrain[this.tile] === WATER_TILE && !this.lift;
+    const swims = wet(w, this.tile) && !this.lift;
     // in een bak van glas staat het water hoger: daar zwemt het dier in het water, met de rug net boven
     this.sink = swims ? (w.inTank(this.tile) ? this.top * 0.62 - TANK_WATER : this.top * 0.34) : 0;
     if (swims) this.wet = true;
@@ -2524,9 +3334,9 @@ export class Animal {
     if (this.state === 'walk') {
       const next = this.route[0];
       // het laatste stukje naar de plas: precies naar die plek
-      const toSpot = next === undefined && this.goal === 'roll' && Math.hypot(this.spotX - this.gx, this.spotY - this.gy) > 0.03;
+      const toSpot = next === undefined && (this.goal === 'roll' || (this.goal === 'play' && this.exact)) && Math.hypot(this.spotX - this.gx, this.spotY - this.gy) > 0.03;
       if (next === undefined && !toSpot) {
-        this.fast = this.rush = false;
+        this.fast = this.rush = this.skip = false;
         if (this.wet && !swims) {
           // net uit het water: even droogschudden
           this.wet = false;
@@ -2539,6 +3349,14 @@ export class Animal {
           w.heart(this.gx, this.gy, this.top);
           this.show('roll');
           this.mud = true;
+        } else if (this.goal === 'play') {
+          // spelen: aangekomen, en de speler (of de bal) aankijken
+          this.goal = null;
+          this.state = 'idle';
+          this.timeLeft = 0.3;
+          this.fast = false;
+          this.play('Idle');
+          this.face(this.spotX, this.spotY);
         } else if (this.goal === 'come') {
           // bij de gast: ernaartoe draaien en hem begroeten (een verlegen dier snuffelt alleen)
           this.goal = null;
@@ -2546,9 +3364,18 @@ export class Animal {
           else this.doTrick('greet', 1.8, 'Happy');
           this.face(this.spotX, this.spotY);
         } else if (this.goal === 'show') {
-          // bij de gasten aan het hek: het kunstje van deze soort
+          // bij de gasten aan het hek: het kunstje van deze soort (of, aangetikt in de loopstand, iets verrassends)
           this.goal = null;
-          this.perform(w, this.spotX, this.spotY);
+          if (this.surprise) this.poke(w, this.spotX, this.spotY);
+          else this.perform(w, this.spotX, this.spotY);
+          this.surprise = false;
+        } else if (this.goal === 'rub' || this.goal === 'nibble' || this.goal === 'gaze') {
+          // bij de boom, de plant of de steen: ertegenaan schuren, ervan snoepen of er rondkijken
+          const what = this.goal;
+          this.goal = null;
+          this.show(what === 'rub' ? 'sway' : what === 'nibble' ? 'sniff' : 'survey');
+          this.face(this.spotX, this.spotY);
+          w.nibbled(this.spotX, this.spotY, what === 'rub' ? 'tree' : what === 'nibble' ? 'plant' : 'stone');
         } else if (this.goal === 'look' || this.goal === 'beg') {
           // de gast aankijken, of in de kinderboerderij met de neus naar zijn hand
           if (this.goal === 'beg') this.show('beg');
@@ -2592,6 +3419,15 @@ export class Animal {
           this.play('Idle');
         }
       } else {
+        // de ingang van de glazen tunnel is alleen voor mensen: een dier keert daar om
+        if (next !== undefined && w.grid.tube >= 0 && w.grid.mouthBetween(this.tile, next)) {
+          this.route = [];
+          this.state = 'idle';
+          this.timeLeft = 0.6 + Math.random();
+          this.play('Idle');
+          this.place();
+          return;
+        }
         let dx = this.spotX - this.gx, dy = this.spotY - this.gy;
         if (next !== undefined) {
           const [tx, ty] = tileXY(next);
@@ -2599,7 +3435,7 @@ export class Animal {
           dy = ty + 0.5 + this.oy - this.gy;
         }
         const dist = Math.hypot(dx, dy);
-        const step = (this.young ? 0.72 : 0.92) * MODEL_SCALE * dt * (this.fast ? (this.rush ? 3 : 2.3) : 1) * PACE[this.nature];
+        const step = (this.young ? 0.72 : 0.92) * MODEL_SCALE * dt * (this.fast ? (this.rush ? 3 : 2.3) : this.skip ? 1.6 : 1) * PACE[this.nature];
         if (dist <= step) {
           this.gx += dx;
           this.gy += dy;
@@ -2619,7 +3455,8 @@ export class Animal {
       if (this.drinkAt && Math.random() < dt * 1.3) w.splash(this.drinkAt.x + 0.5, this.drinkAt.y + 0.5);
       if (this.mud && this.trick?.kind === 'roll' && Math.random() < dt * 2.5) w.splash(this.gx, this.gy);
       if (this.state === 'eat' && this.eatAt) {
-        this.turnTo(Math.atan2(this.eatAt.x + 0.5 - this.gx, this.eatAt.y + 0.5 - this.gy), dt);
+        const [fx, fy] = this.eatAt.hang ?? [this.eatAt.x + 0.5, this.eatAt.y + 0.5];
+        this.turnTo(Math.atan2(fx - this.gx, fy - this.gy), dt);
         if (this.timeLeft <= 0) {
           this.hunger = 0;
           if (!this.young) w.ate(this.eatAt);
