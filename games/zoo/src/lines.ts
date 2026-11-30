@@ -172,6 +172,7 @@ export const MINI_SAYS = [
   'mini.shadow', 'mini.shadow.pick', 'mini.eat', 'mini.bed', 'mini.sound', 'mini.done.good', 'mini.done.try',
   'mini.pay', 'mini.pay.two', 'mini.scoops', 'mini.tickets', 'mini.sort', 'mini.climate', 'mini.tank',
   'mini.eat.who', 'mini.bed.where', 'mini.sort.pick', 'mini.climate.warm', 'mini.climate.cold', 'mini.tank.wipe', 'mini.tank.fish',
+  'mini.pay.both', 'mini.pay.purse', 'mini.scoops.cup', 'mini.tickets.shape',
 ];
 
 /** Voor deze winkels heeft de gastvrouw een eigen zin als het er te druk is (host.busy.<soort>); voor al het andere een algemene. */
