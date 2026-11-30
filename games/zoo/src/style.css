@@ -173,7 +173,17 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 /* binnen is het schemerig, met een lampje boven je */
 .wd-glow {
   position: absolute; inset: 0; opacity: calc((var(--shut) - 0.75) * 4);
-  background: radial-gradient(circle at 50% -6%, rgba(255, 220, 130, 0.6) 0, rgba(255, 190, 90, 0.2) 30%, transparent 58%), rgba(24, 14, 6, 0.45);
+  background: radial-gradient(circle at calc(50% + var(--sway, 0) * 1%) -6%, rgba(255, 220, 130, 0.6) 0, rgba(255, 190, 90, 0.2) 30%, transparent 58%), rgba(24, 14, 6, 0.45);
+}
+/* de scheet op de wc: groene wolkjes die van onderen opwalmen, met een woord erbij (waar ze staan, zegt `toiletToot()` in game.ts) */
+.wd-toot { position: absolute; inset: 0; }
+.wd-toot i {
+  position: absolute; left: 50%; bottom: -9vmin; aspect-ratio: 5 / 4; opacity: 0; will-change: transform, opacity;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 80'%3E%3Cg fill='%239dbb3c'%3E%3Ccircle cx='28' cy='46' r='22'/%3E%3Ccircle cx='50' cy='32' r='26'/%3E%3Ccircle cx='74' cy='46' r='21'/%3E%3Ccircle cx='42' cy='56' r='19'/%3E%3Ccircle cx='62' cy='57' r='18'/%3E%3C/g%3E%3Cg fill='%23cfe272'%3E%3Ccircle cx='28' cy='46' r='19'/%3E%3Ccircle cx='50' cy='32' r='23'/%3E%3Ccircle cx='74' cy='46' r='18'/%3E%3Ccircle cx='42' cy='56' r='16'/%3E%3Ccircle cx='62' cy='57' r='15'/%3E%3C/g%3E%3Cg fill='%23e8f3a6'%3E%3Ccircle cx='44' cy='24' r='9'/%3E%3Ccircle cx='24' cy='40' r='6'/%3E%3C/g%3E%3C/svg%3E");
+}
+.wd-toot b {
+  position: absolute; left: 50%; top: 58%; opacity: 0; white-space: nowrap; font-size: min(17vw, 26vh); font-weight: 900; font-style: italic; letter-spacing: 0.02em; color: #f3fbb5;
+  text-shadow: 0.05em 0 0 #4e6a16, -0.05em 0 0 #4e6a16, 0 0.05em 0 #4e6a16, 0 -0.05em 0 #4e6a16, 0.035em 0.035em 0 #4e6a16, -0.035em 0.035em 0 #4e6a16, 0.035em -0.035em 0 #4e6a16, -0.035em -0.035em 0 #4e6a16, 0 0.12em 0 rgba(0, 0, 0, 0.25);
 }
 /* de grote ronde knop op een tablet, linksonder: duw de knop de kant op waar je heen wilt */
 #walkpad { position: absolute; left: 24px; bottom: 24px; width: 150px; height: 150px; border-radius: 50%; pointer-events: auto; touch-action: none;

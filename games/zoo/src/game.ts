@@ -9,7 +9,7 @@ import { cardOpen } from './playcard';
 import { playVet } from './vetgame';
 import { playFix } from './fixgame';
 import { MEND, MEND_ICON, MEND_SOUND, WEAR, needsGame, pushable, wearGap, wearStep, wears, type Mend } from './wear';
-import { ambience, animalSound, hasVoice, heard, isMuted, layer, listen, music, playTune, playVoice, reshuffle, sfx } from './audio';
+import { ambience, animalSound, hasVoice, heard, isMuted, layer, listen, music, playTune, playVoice, preload, reshuffle, sfx } from './audio';
 import {
   BEDS, COIN_CAP, FEATURE, FOODS, LEVELS, PLUSH, PRODUCTS, SHOP_SIZE, SHOP_DEEP, RESIZED_V5, onEdge, shopSpan, herdOf, productsFor, slotsOf, LEVELS_PER_WORLD, LEVEL_BONUS, MAX_POOPS_CLEAN, PRICE, refund, SHOPS, SHOP_PRICE, SPECIES, START_COINS, TERRAINS,
   TERRAIN_INFO, WORLDS, migrateLevel, unlockedSpecies, worldOf,
@@ -153,6 +153,18 @@ const PLAY_OFFER = 10;
 const WALK_SIT_EYE = 0.42;
 /** Zo hoog staat het water in de vijver van de fontein: daar plonst het muntje van een wens in. */
 const WISH_WATER = 0.36;
+/** Een bezoek aan de wc in de loopstand, in tellen vanaf de tik: de deur gaat dicht, plassen, de scheet, doortrekken, de deur gaat open, je staat weer buiten. */
+const TOILET = { shut: 0.6, pee: 1.2, toot: 2.6, flush: 4, open: 4.9, out: 5.6 };
+/**
+ * De scheet op de wc (zie `toiletToot`): zo lang rammelt de deur (`loud`, zo lang als het geluid), na `end` tellen is
+ * alles weer weg, en elk wolkje leeft `life` tellen. Per wolkje: waar het onderin begint (naast het midden) en hoe ver
+ * het opzij drijft (in honderdsten van de breedte), hoe ver het opstijgt (honderdsten van de hoogte), hoe groot het
+ * is, wanneer het komt (tellen) en hoe ver het draait (graden).
+ */
+const TOOT: { loud: number; end: number; life: number; puffs: [x: number, drift: number, rise: number, size: number, at: number, spin: number][] } = {
+  loud: 1.1, end: 2.2, life: 1.35,
+  puffs: [[-6, -14, 46, 30, 0, -30], [5, 12, 52, 34, 0.08, 24], [-14, -22, 36, 24, 0.18, 40], [12, 20, 40, 26, 0.27, -36], [-2, -6, 62, 38, 0.37, 18], [8, 16, 30, 22, 0.5, -22], [-9, -12, 44, 28, 0.64, 30]],
+};
 /** Hoeveel zinnetjes er zijn bij elke reactie van een gast in de loopstand (walk.guest.<soort>.<n>). */
 const WALK_GUEST_LINES: Record<GuestPoke, number> = { dance: 2, jump: 2, spin: 2, laugh: 2, five: 2, clap: 2, bow: 2, wave: 2, selfie: 2, thumbs: 2, flex: 2, talk: 3 };
 /** Om de zoveel seconden wordt er een dier ziek of ontsnapt er een; vaker als het level erom vraagt. */
@@ -7953,8 +7965,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   /**
-   * Naar de wc: je loopt naar de deur, het wordt even donker (je bent binnen), je hoort plassen en doortrekken, en dan
-   * stap je opgelucht weer naar buiten, met je rug naar de deur. Met de knop onderin ben je eerder klaar.
+   * Naar de wc: je loopt naar de deur, die zwaait voor je dicht (je bent binnen), je hoort plassen, dan een harde
+   * scheet waar de deur van rammelt, en doortrekken. Daarna stap je opgelucht weer naar buiten, met je rug naar de
+   * deur. Met de knop onderin ben je eerder klaar.
    */
   private walkToilet(shop: ShopObj): void {
     if (this.walk.seated) return;
@@ -7968,41 +7981,49 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     ox /= len;
     oy /= len;
     const inYaw = Math.atan2(-ox, -oy), outYaw = Math.atan2(ox, oy), start = performance.now() / 1000;
-    const door = this.toiletDoor(), ease = (k: number): number => k * k * (3 - 2 * k);
-    let peed = false, flushed = false, shut = false, opened = false;
+    const door = this.toiletDoor(), ease = (k: number): number => k * k * (3 - 2 * k), T = TOILET;
+    let peed = false, tooted = false, flushed = false, shut = false, opened = false;
     door.hidden = false;
+    preload('toilet.fart');
     const sat = this.walk.sit({
       pose: () => {
         if (!this.shops.includes(shop)) return null;
         const t = performance.now() / 1000 - start;
-        // naar de deur lopen, de deur zwaait achter je dicht (je staat binnen, bij een lampje), en hij gaat weer open
-        door.style.setProperty('--shut', (t < 0.6 ? 0 : t < 1 ? ease((t - 0.6) / 0.4) : t < 3.4 ? 1 : t < 3.8 ? 1 - ease((t - 3.4) / 0.4) : 0).toFixed(3));
-        if (t > 0.95 && !shut) {
+        // naar de deur lopen, de deur zwaait achter je dicht (je staat binnen, bij een lampje), en hij gaat weer open;
+        // van de scheet rammelt hij even in zijn scharnieren
+        const swing = t < T.shut ? 0 : t < T.shut + 0.4 ? ease((t - T.shut) / 0.4) : t < T.open ? 1 : t < T.open + 0.4 ? 1 - ease((t - T.open) / 0.4) : 0;
+        door.style.setProperty('--shut', (swing - this.toiletToot(door, t - T.toot)).toFixed(3));
+        if (t > T.shut + 0.35 && !shut) {
           shut = true;
           sfx('place', { volume: 0.5, rate: 0.7 });
         }
-        if (t > 3.4 && !opened) {
+        if (t > T.open && !opened) {
           opened = true;
           sfx('tap', { volume: 0.6, rate: 0.8 });
         }
-        if (t > 1.2 && !peed) {
+        if (t > T.pee && !peed) {
           peed = true;
           sfx('toilet.pee', { volume: 0.6 });
         }
-        if (t > 2.5 && !flushed) {
+        if (t > T.toot && !tooted) {
+          tooted = true;
+          sfx('toilet.fart', { volume: 1.4 });
+        }
+        if (t > T.flush && !flushed) {
           flushed = true;
           sfx('flush', { volume: 0.6 });
         }
-        if (t > 4.1) return null;
+        if (t > T.out) return null;
         if (t < 1) {
           const k = Math.min(1, t / 0.9), e = k * k * (3 - 2 * k);
           return [wx + (dx + ox * 0.12 - wx) * e, wy + (dy + oy * 0.12 - wy) * e, WALK.eye, inYaw];
         }
-        return [dx + ox * 0.35, dy + oy * 0.35, WALK.eye, t < 3.4 ? inYaw : outYaw];
+        return [dx + ox * 0.35, dy + oy * 0.35, WALK.eye, t < T.open ? inYaw : outYaw];
       },
       exit: () => [dx + ox * 0.45, dy + oy * 0.45, outYaw],
       left: () => {
         door.hidden = true;
+        this.toiletToot(door, -1);
         sfx('guest.phew', { volume: 0.7 });
         this.floatAt(t('walk.phew'), dx + ox * 0.6, dy + oy * 0.6, 1, 'word');
       },
@@ -8020,10 +8041,59 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       el = document.createElement('div');
       el.id = 'walkdoor';
       el.hidden = true;
-      el.innerHTML = '<div class="wd-leaf"><i class="wd-heart"></i><i class="wd-knob"></i></div><div class="wd-glow"></div>';
+      el.innerHTML = `<div class="wd-leaf"><i class="wd-heart"></i><i class="wd-knob"></i></div><div class="wd-glow"></div><div class="wd-toot" hidden>${'<i></i>'.repeat(TOOT.puffs.length)}<b></b></div>`;
       document.body.append(el);
     }
     return el;
+  }
+
+  /**
+   * De scheet op de wc, van binnen gezien, `s` tellen nadat hij begon: je veert ervan op, de deur rammelt in zijn
+   * scharnieren, het lampje zwaait en flakkert, er walmen groene wolkjes omhoog en er staat een woord bij. Na een
+   * paar tellen is alles weer weg. Het antwoord is hoe ver de deur nu naar je toe bolt (om van `--shut` af te halen).
+   */
+  private toiletToot(door: HTMLElement, s: number): number {
+    const box = door.querySelector<HTMLElement>('.wd-toot'), leaf = door.querySelector<HTMLElement>('.wd-leaf');
+    if (!box || !leaf) return 0;
+    if (s < 0 || s >= TOOT.end) {
+      if (!box.hidden) {
+        box.hidden = true;
+        leaf.style.translate = '';
+        door.style.removeProperty('--sway');
+      }
+      return 0;
+    }
+    const word = box.querySelector<HTMLElement>('b')!;
+    if (box.hidden) {
+      box.hidden = false;
+      word.textContent = t('walk.toot');
+    }
+    const smooth = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
+    // het rammelen: meteen hard, en het dooft uit met het geluid. Wie liever weinig beweging ziet, krijgt alleen de wolkjes.
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const shake = calm || s >= TOOT.loud ? 0 : Math.min(1, s / 0.04) * (1 - s / TOOT.loud) ** 1.3;
+    // je veert op van de klap: het beeld zakt even en stuitert na (de deur schuift alleen naar de scharnieren toe, zo komt er geen kier)
+    const hop = calm ? 0 : 1.5 * Math.exp(-s * 5) * Math.abs(Math.cos(s * 11));
+    leaf.style.translate = `${(-shake * (0.5 + 0.5 * Math.sin(s * 83)) * 0.9).toFixed(2)}vh ${(hop + shake * Math.cos(s * 67) * 0.5).toFixed(2)}vh`;
+    door.style.setProperty('--sway', (calm ? 0 : Math.sin(s * 8) * 8 * Math.exp(-s * 1.5)).toFixed(2));
+    box.style.background = `rgba(14, 8, 2, ${(shake * 0.3 * (0.5 + 0.5 * Math.sin(s * 61))).toFixed(3)})`;
+    // de wolkjes: ze komen na elkaar van onderen, dijen uit en lossen op
+    box.querySelectorAll<HTMLElement>('i').forEach((puff, i) => {
+      const [x, drift, rise, size, at, spin] = TOOT.puffs[i], k = (s - at) / TOOT.life;
+      if (k <= 0 || k >= 1) {
+        puff.style.opacity = '0';
+        return;
+      }
+      const e = 1 - (1 - k) ** 2.2;
+      puff.style.width = `${size}vmin`;
+      puff.style.opacity = (Math.min(1, k * 7) * (1 - smooth((k - 0.5) / 0.5))).toFixed(2);
+      puff.style.transform = `translate(calc(-50% + ${(x + drift * e + Math.sin(k * 7 + i) * 1.2).toFixed(2)}vw), ${(-rise * e).toFixed(2)}vh) scale(${(0.3 + 0.9 * e).toFixed(3)}) rotate(${(spin * k).toFixed(1)}deg)`;
+    });
+    // het woord: het plopt erin, trilt mee en vervaagt
+    const pop = Math.min(1, s / 0.16);
+    word.style.opacity = (Math.min(1, s / 0.05) * (1 - smooth((s - TOOT.loud) / 0.4))).toFixed(2);
+    word.style.transform = `translate(-50%, -50%) translate(${(shake * Math.sin(s * 90) * 0.7).toFixed(2)}vh, ${(-s * 2.5).toFixed(2)}vh) rotate(${(-8 + shake * Math.sin(s * 53) * 3).toFixed(1)}deg) scale(${(pop * (1 + 0.3 * Math.sin(pop * Math.PI))).toFixed(3)})`;
+    return shake * 0.08 * (0.5 + 0.5 * Math.sin(s * 47));
   }
 
   /** Een zwart vlak over het beeld, om even 'binnen' te zijn (de wc). Maakt het één keer aan. */

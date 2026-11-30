@@ -262,6 +262,12 @@ export function sfx(id: string, { volume = 1, rate = 1, every = 0.06, at, cut, f
   });
 }
 
+/** Haalt de opnames van een effect alvast op, zodat het straks precies op tijd klinkt (de scheet op de wc). */
+export function preload(id: string): void {
+  if (!ctx || muted) return;
+  for (const file of effects[id] ?? []) void load(`./audio/sfx/${file}`);
+}
+
 /** Het geluid van een dier; jonge dieren klinken hoger. Met `at` (de plek van het dier) hoor je het alleen als het in beeld is. */
 export function animalSound(species: string, young: boolean, volume = 1, at?: [number, number]): void {
   // jonge dieren hebben hun eigen geluid; is dat er niet, dan het geluid van de ouders, maar hoger

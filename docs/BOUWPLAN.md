@@ -1406,6 +1406,16 @@ Het gereedschap had blokjes als handen. Nu is het overal de hand van het spelen 
 - **Nagekeken in de browser:** de bezem (alle fasen, de haren die buigen, de rusthouding met twee handen), de prikker met de zak, de emmer bij een voerbak, de tuinslang met nevel en regenboogje bij het varken; een echte tik op een poepje (de bezem komt, veegt en het poepje is weg); een ijsje, een beker, een ballon en friet in je hand, en een hap nemen; het muntje, de plons en de kringen; ruiken aan de bloemen; iets in de prullenbak gooien; op het bankje zitten; de deur van de wc dicht en open; een poort van voren (op een liggende en op een staande rand) en weer dicht.
 - **Niet nagekeken:** het geluid; een echte tablet; om een dier heen glijden is alleen met de tests gecontroleerd en niet met de hand gelopen (het venster waarin getest is, loopt niet op echte tijd); en je eigen hand die omhoogkomt bij een high five van een gast is niet gemaakt.
 
+## Een harde scheet op de wc (30 november 2026)
+
+Een wens van Max: ga je in de loopstand naar de wc, dan laat je voor het doortrekken een harde scheet.
+
+- **Het geluid:** `toilet.fart` in `tools/voice/sounds.json`: drie opnames met elk een eigen omschrijving (een lange lage, een die hoog begint en zakt, en een die pruttelt), gemaakt met `node tools/voice/build.mjs sfx --only toilet.fart`. Hij klinkt ruim twee keer zo hard als de andere geluiden op de wc (`volume: 1.4`). De opnames worden bij het binnenlopen alvast opgehaald (`preload()` in `audio.ts`), zodat de scheet ook op een trage verbinding op tijd komt.
+- **Het beeld** (`toiletToot()` in `game.ts`, `.wd-toot` in `style.css`): je veert op van de klap, de deur rammelt en bolt in zijn scharnieren, het lampje zwaait en flakkert, er walmen zeven groene wolkjes van onderen omhoog en er plopt een woord in beeld ('Prrrt!'). Alles loopt op dezelfde klok als de deur, dus het klopt ook als het beeld hapert. Wie op zijn apparaat om weinig beweging vraagt, krijgt alleen de wolkjes en het woord.
+- **De volgorde** staat nu op één plek (`TOILET` in `game.ts`): de deur dicht, plassen, de scheet na 2,6 tellen, doortrekken na 4 tellen, de deur open, en na 5,6 tellen sta je weer buiten. Het bezoek duurt daardoor anderhalve tel langer dan eerst.
+- **Nagekeken in de browser:** het hele bezoek stap voor stap, met schermafdrukken van het begin, het midden en het eind van de scheet en van de deur die weer opengaat. Ook gemeten welke opnames wanneer en hoe hard beginnen: de scheet na 2,63 tellen op volume 0,56, het doortrekken na 4,03 tellen op 0,24. De drie opnames zijn doorgemeten: alle drie op volle sterkte, laag (het meeste geluid zit onder de 600 Hz, de toon schommelt tussen 50 en 170 Hz) en ruim een tel lang.
+- **Niet nagekeken:** er is niet naar geluisterd. Bevalt een opname niet, verander dan zijn omschrijving in `sounds.json` en draai het gereedschap opnieuw: alleen die opname wordt dan opnieuw gemaakt.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

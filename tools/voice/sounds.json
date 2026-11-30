@@ -979,6 +979,16 @@
       "prompt": "A short funny cartoon toot followed by a small plop in water, muffled behind a closed door. Soft and playful, for a children's game."
     },
     {
+      "id": "toilet.fart",
+      "seconds": 1.6,
+      "influence": 0.5,
+      "prompts": [
+        "A huge, very loud cartoon fart: one long deep rumbling blast, brassy like a tuba. Comically big, funny, for a children's game. Close-up, dry, clean recording with no background noise, no voices.",
+        "A huge, very loud cartoon fart that starts as a high squeak like a trumpet and slides down into a low rumble. Comically long, funny, for a children's game. Close-up, dry, clean recording with no background noise, no voices.",
+        "A huge, very loud sputtering cartoon fart: two quick short bursts, then one long big blast. Funny, for a children's game. Close-up, dry, clean recording with no background noise, no voices."
+      ]
+    },
+    {
       "id": "poop.plop",
       "seconds": 0.8,
       "variants": 3,
