@@ -6,7 +6,7 @@ import { VARY, stepFor, wordLength } from './miniask';
 import {
   COUNT_MAX, EAT_CLEAR, MEMORY, MORE_GRID, MORE_MAX, PATTERNS, PATTERN_SHOWN, SHADOW_CLEAR, SOUND_CLEAR, answersNear, askPool, bedChoices, dealPairs, eatChoices, freshOf, makeCount,
   makeMore, makeOdd, makePattern, makeSum, memoryClean, memoryPairs, pickOther, pickSetup, scatter, shadowChoices, soundChoices, sumKey, unseen,
-  BINS, CLIMATE_CLEAR, CLIMATE_COUNT, PAY, SCOOPS, SORT_COUNT, TANK, TICKETS, TICKET_ROW, WASTE, coinFits, makeClimate, makePrice, makeScoops, makeTank, makeTickets, makeWaste, scrub,
+  BINS, CLIMATE_CLEAR, CLIMATE_COUNT, PAY, SCOOPS, SORT_COUNT, TANK, TICKETS, TICKET_ROW, TOPPINGS, WASTE, coinFits, makeClimate, makePay, makeScoops, makeTank, makeTickets, makeWaste, purseFor, queuePer, scrub,
 } from './miniask';
 import nl from './nl.json';
 
@@ -320,46 +320,108 @@ describe('teksten bij de puzzeltjes', () => {
 });
 
 describe('de nieuwe spelletjes: kassa, ijsjes, kaartjes, afval, warm of koud en het aquarium', () => {
-  it('de kassa: de prijs loopt op, en pas bij de laatste vraag is er een munt van twee', () => {
+  it('de kassa: de prijs loopt op, twee dingen of een portemonnee pas vanaf stap 1, en de munt van twee vanaf stap 2', () => {
     const rnd = seeded(3);
-    for (let i = 0; i < 200; i++)
-      for (let round = 0; round < 3; round++) {
-        const { price, twos } = makePrice(round, rnd);
-        const [lo, hi] = PAY.prices[round];
-        expect(price).toBeGreaterThanOrEqual(lo);
-        expect(price).toBeLessThanOrEqual(hi);
-        expect(twos).toBe(round >= PAY.twosFrom);
+    const seen = new Set<string>();
+    for (let i = 0; i < 400; i++)
+      for (let step = 0; step <= 4; step++) {
+        const q = makePay(step, rnd);
+        const r = Math.min(step, 2);
+        expect(q.items.reduce((a, b) => a + b, 0)).toBe(q.price);
+        expect(q.price).toBeLessThanOrEqual(8);
+        if (q.items.length === 1) {
+          const [lo, hi] = PAY.prices[r];
+          expect(q.price).toBeGreaterThanOrEqual(lo);
+          expect(q.price).toBeLessThanOrEqual(hi);
+          expect(q.twos).toBe(r >= PAY.twosFrom);
+        } else {
+          // twee dingen: elk met zijn eigen kaartje (getal en muntjes), zonder grote munt of portemonnee
+          expect(q.items).toHaveLength(2);
+          for (const n of q.items) expect(n).toBeGreaterThanOrEqual(1);
+          expect(q.show).toBe('both');
+          expect(q.twos).toBe(false);
+          expect(q.purse).toBeNull();
+        }
+        if (step === 0) {
+          expect(q.items).toHaveLength(1);
+          expect(q.show).toBe('both');
+          expect(q.purse).toBeNull();
+        }
+        if (q.show === 'number') expect(r).toBe(2);
+        if (q.purse) {
+          expect(q.purse.reduce((a, b) => a + b, 0)).toBeGreaterThan(q.price);
+          if (!q.twos) expect(q.purse.every(v => v === 1)).toBe(true);
+        }
+        seen.add(`${step}:${q.items.length}${q.show}${q.purse ? 'p' : ''}`);
       }
+    // zo wisselt het echt: bij stap 2 komen alle soorten voor
+    for (const kind of ['2:2both', '2:1both', '2:1number', '2:1bothp', '1:1dots', '1:1dotsp']) expect(seen, kind).toContain(kind);
     expect(coinFits(3, 1, 4)).toBe(true);
     expect(coinFits(3, 2, 4)).toBe(false);
     expect(coinFits(4, 1, 4)).toBe(false);
   });
 
-  it('ijsjes: het ijsje komt uit de bakken die er staan, en is nooit één smaak', () => {
-    const rnd = seeded(5);
+  it('de kassa: met de munten uit de portemonnee kom je nooit vast te zitten', () => {
+    const rnd = seeded(4);
     for (let i = 0; i < 300; i++)
-      for (let round = 0; round < 3; round++) {
-        const { order, tubs } = makeScoops(round, rnd);
-        expect(order).toHaveLength(SCOOPS.scoops[round]);
-        expect(tubs).toHaveLength(SCOOPS.tubs[round]);
+      for (const twos of [false, true])
+        for (let price = 2; price <= 8; price++) {
+          const purse = purseFor(price, twos, rnd);
+          const big = purse.filter(v => v === 2).length, small = purse.length - big;
+          if (twos) expect(big).toBeGreaterThanOrEqual(1);
+          // elke stand die je kunt halen (zoveel grote en kleine munten in het bakje, nog niet genoeg): er past nog een munt
+          for (let a = 0; a <= big; a++)
+            for (let b = 0; b <= small; b++) {
+              const paid = a * 2 + b;
+              if (paid >= price) continue;
+              expect(coinFits(paid, 1, price) && b < small || coinFits(paid, 2, price) && a < big, `${price} ${purse} ${a} ${b}`).toBe(true);
+            }
+        }
+  });
+
+  it('ijsjes: het ijsje komt uit de bakken die er staan, is nooit één smaak, en wisselt van horen naar bekertje', () => {
+    const rnd = seeded(5);
+    let cups = 0, tops = 0;
+    for (let i = 0; i < 300; i++)
+      for (let step = 0; step <= 4; step++) {
+        const r = Math.min(step, 2);
+        const { order, tubs, cup, top } = makeScoops(step, rnd);
+        expect(order.length).toBeGreaterThanOrEqual(SCOOPS.scoops[r][0]);
+        expect(order.length).toBeLessThanOrEqual(SCOOPS.scoops[r][1]);
+        expect(tubs).toHaveLength(SCOOPS.tubs[r]);
         expect(new Set(tubs).size).toBe(tubs.length);
         for (const k of order) expect(tubs).toContain(k);
         expect(new Set(order).size).toBeGreaterThan(1);
+        if (step === 0) expect(top).toBeNull();
+        if (top !== null) expect(TOPPINGS[top]).toBeTruthy();
+        if (cup) cups++;
+        if (top !== null) tops++;
       }
+    expect(cups).toBeGreaterThan(100);
+    expect(tops).toBeGreaterThan(100);
   });
 
-  it('kaartjes: precies zoveel goede kaartjes, en altijd ook een paar verkeerde', () => {
+  it('kaartjes: precies zoveel goede kaartjes, altijd ook een paar verkeerde, en soms gaat het om het plaatje', () => {
     const rnd = seeded(7);
+    let shapes = 0;
     for (let i = 0; i < 300; i++)
-      for (let round = 0; round < 3; round++) {
-        const { want, row } = makeTickets(round, rnd);
-        expect(row).toHaveLength(TICKET_ROW.row[round]);
-        expect(row.filter(c => c === want)).toHaveLength(TICKET_ROW.right[round]);
-        expect(row.some(c => c !== want)).toBe(true);
+      for (let step = 0; step <= 4; step++) {
+        const r = Math.min(step, 2);
+        const { by, want, row } = makeTickets(step, rnd);
+        const right = row.filter(c => c === want).length;
+        expect(row.length).toBeGreaterThanOrEqual(TICKET_ROW.row[r][0]);
+        expect(row.length).toBeLessThanOrEqual(TICKET_ROW.row[r][1]);
+        expect(right).toBeGreaterThanOrEqual(TICKET_ROW.right[r][0]);
+        expect(right).toBeLessThanOrEqual(TICKET_ROW.right[r][1]);
+        expect(right).toBeLessThan(row.length);
         for (const c of row) expect(TICKETS[c]).toBeTruthy();
+        if (step === 0) expect(by).toBe('color');
+        if (by === 'shape') shapes++;
       }
+    expect(shapes).toBeGreaterThan(100);
+    // de rij gasten: tot vier naast elkaar, anders twee rijen
+    expect([1, 2, 3, 4, 5, 6, 7].map(queuePer)).toEqual([1, 2, 3, 4, 3, 3, 4]);
   });
-
   it('afval: elke bak komt aan de beurt en niets komt twee keer', () => {
     const rnd = seeded(9);
     for (let i = 0; i < 300; i++)

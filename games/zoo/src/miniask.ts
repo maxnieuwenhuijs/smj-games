@@ -257,16 +257,56 @@ export const soundChoices = (answer: SpeciesId, park: readonly string[], rnd: Rn
 /** Van welk dier is deze schaduw: het goede dier en twee met een heel andere vorm. */
 export const shadowChoices = (answer: SpeciesId, park: readonly string[], rnd: Rnd = Math.random): SpeciesId[] => unlikeChoices(answer, park, SHADOW_GROUP, rnd);
 
-// ------------------------------------------------------------ de kassa: betalen met munten
+/// ------------------------------------------------------------ de kassa: betalen met munten
+/** Een stap (uit stepFor) als plek in een tabelletje van drie: 0, 1 of 2. */
+const tier = (step: number): number => Math.max(0, Math.min(2, Math.round(step)));
+
 /**
- * Wat iets kost, per vraag: eerst 2 tot 4 munten, dan 3 tot 6, en bij de laatste vraag 5 tot 8, met ook een grote munt
- * die twee telt (`twos`).
+ * De kassa. Per stap: wat één ding kost (eerst 2 tot 4 munten, dan 3 tot 6, dan 5 tot 8). Vanaf stap 1 koopt de gast
+ * soms twee dingen (`both`: zo vaak, elk 1 tot `bothMax` munten), of pak je de munten uit een portemonnee in plaats
+ * van van de stapel (`purse`: zo vaak). Vanaf stap 2 is er ook een grote munt die twee telt.
  */
-export const PAY = { prices: [[2, 4], [3, 6], [5, 8]] as [number, number][], twosFrom: 2 };
-export function makePrice(round: number, rnd: Rnd = Math.random): { price: number; twos: boolean } {
-  const [lo, hi] = PAY.prices[Math.max(0, Math.min(round, PAY.prices.length - 1))];
-  return { price: lo + int(hi - lo + 1, rnd), twos: round >= PAY.twosFrom };
+export const PAY = { prices: [[2, 4], [3, 6], [5, 8]] as [number, number][], twosFrom: 2, both: 0.35, bothMax: [3, 3, 4], purse: 0.45 };
+/**
+ * Hoe het prijskaartje de prijs laat zien: het getal met de muntjes eronder ('both'), alleen de muntjes om te tellen
+ * ('dots'), of alleen het getal ('number': de kassa telt mee, dus je ziet wanneer het klopt).
+ */
+export type PriceShow = 'both' | 'dots' | 'number';
+export interface Pay {
+  /** Wat elk ding kost (één of twee dingen). */
+  items: number[];
+  /** Wat het samen kost: zoveel moet er in het bakje. */
+  price: number;
+  show: PriceShow;
+  /** Er is een grote munt die twee telt. */
+  twos: boolean;
+  /** De munten in de portemonnee (1 of 2), of null: dan pak je ze van een stapel die nooit op raakt. */
+  purse: number[] | null;
 }
+export function makePay(step: number, rnd: Rnd = Math.random): Pay {
+  const r = tier(step);
+  if (r >= 1 && rnd() < PAY.both) {
+    const hi = PAY.bothMax[r];
+    const items = [1 + int(hi, rnd), 1 + int(hi, rnd)];
+    return { items, price: items[0] + items[1], show: 'both', twos: false, purse: null };
+  }
+  const [lo, hi] = PAY.prices[r];
+  const price = lo + int(hi - lo + 1, rnd);
+  const twos = r >= PAY.twosFrom;
+  const show: PriceShow = r === 0 ? 'both' : r === 1 ? (rnd() < 0.5 ? 'dots' : 'both') : rnd() < 0.4 ? 'number' : 'both';
+  const purse = r >= 1 && rnd() < PAY.purse ? purseFor(price, twos, rnd) : null;
+  return { items: [price], price, show, twos, purse };
+}
+/**
+ * De munten in de portemonnee: altijd wat meer dan nodig, en zo dat je nooit vast komt te zitten (er past altijd nog
+ * een munt tot het precies genoeg is). Met grote munten: één of twee daarvan, en genoeg kleine om het af te maken.
+ */
+export function purseFor(price: number, twos: boolean, rnd: Rnd = Math.random): number[] {
+  if (!twos) return Array<number>(price + 1 + int(2, rnd)).fill(1);
+  const big = 1 + int(Math.min(2, Math.floor(price / 2)), rnd);
+  return shuffled([...Array<number>(big).fill(2), ...Array<number>(price - big * 2 + 2).fill(1)], rnd);
+}
+export const payKey = (q: Pay): string => `p${q.items.join('+')}${q.show}${q.twos ? 't' : ''}${q.purse ? 'p' : ''}`;
 /** Past er nog een munt van `coin` bij in het bakje, of wordt het dan te veel? */
 export const coinFits = (paid: number, coin: number, price: number): boolean => paid + coin <= price;
 
@@ -279,20 +319,40 @@ export const FLAVORS = [
   { id: 'mint', color: '#9be0c0', shade: '#5fbf96' },
   { id: 'blueberry', color: '#8fa8f0', shade: '#5f7fd6' },
 ] as const;
-/** Hoeveel bolletjes het ijsje heeft (2, 3, 4) en uit hoeveel bakken je kiest (3, 4, 5). */
-export const SCOOPS = { scoops: [2, 3, 4], tubs: [3, 4, 5] };
+/** Wat er bovenop kan: een kers, een wafeltje of een parasolletje. */
+export const TOPPINGS = ['cherry', 'wafer', 'parasol'] as const;
 /**
- * Een ijsje om na te maken: de smaken van onder naar boven (nummers in FLAVORS) en de bakken waaruit je kiest. Twee
- * keer dezelfde smaak boven op elkaar mag (zo blijf je kijken), maar het hele ijsje is nooit één smaak.
+ * Per stap: hoeveel bolletjes (van tot en met) en uit hoeveel bakken je kiest. `cup`: zo vaak in een bekertje in plaats
+ * van een horen. `top`: vanaf stap 1 zo vaak iets bovenop, als laatste.
  */
-export function makeScoops(round: number, rnd: Rnd = Math.random): { order: number[]; tubs: number[] } {
-  const r = Math.max(0, Math.min(round, SCOOPS.scoops.length - 1));
+export const SCOOPS = { scoops: [[2, 2], [2, 3], [3, 4]] as [number, number][], tubs: [3, 4, 5], cup: 0.4, top: 0.5 };
+export interface Scoops {
+  /** De smaken van onder naar boven (nummers in FLAVORS). */
+  order: number[];
+  /** De bakken waaruit je kiest. */
+  tubs: number[];
+  /** In een bekertje (anders een horen). */
+  cup: boolean;
+  /** Wat er bovenop moet (nummer in TOPPINGS), of null. */
+  top: number | null;
+}
+/**
+ * Een ijsje om na te maken. Twee keer dezelfde smaak boven op elkaar mag (zo blijf je kijken), maar het hele ijsje is
+ * nooit één smaak.
+ */
+export function makeScoops(step: number, rnd: Rnd = Math.random): Scoops {
+  const r = tier(step);
+  const [lo, hi] = SCOOPS.scoops[r];
+  const n = lo + int(hi - lo + 1, rnd);
   const tubs = shuffled(FLAVORS.map((_, i) => i), rnd).slice(0, SCOOPS.tubs[r]);
   let order: number[] = [];
-  for (let i = 0; i < 20 && new Set(order).size < 2; i++) order = Array.from({ length: SCOOPS.scoops[r] }, () => pickOf(tubs, rnd));
+  for (let i = 0; i < 20 && new Set(order).size < 2; i++) order = Array.from({ length: n }, () => pickOf(tubs, rnd));
   if (new Set(order).size < 2) order[0] = tubs.find(k => k !== order[1]) ?? order[0];
-  return { order, tubs };
+  const cup = rnd() < SCOOPS.cup;
+  const top = r >= 1 && rnd() < SCOOPS.top ? int(TOPPINGS.length, rnd) : null;
+  return { order, tubs, cup, top };
 }
+export const scoopsKey = (q: Scoops): string => `i${q.order.join('')}${q.cup ? 'c' : ''}${q.top ?? ''}`;
 
 // ------------------------------------------------------------ kaartjes knippen
 /** De kaartjes: elke kleur met een eigen vorm erop, zodat je ze ook zonder kleur uit elkaar houdt. */
@@ -302,16 +362,36 @@ export const TICKETS = [
   { id: 'yellow', color: '#ffd23f', shade: '#d9a520', shape: 'circle' },
   { id: 'green', color: '#6cc04a', shade: '#4f9a35', shape: 'triangle' },
 ] as const;
-/** Hoeveel kaartjes er in de rij staan (5, 6, 7), hoeveel daarvan goed zijn (2, 3, 3) en hoeveel kleuren er zijn. */
-export const TICKET_ROW = { row: [5, 6, 7], right: [2, 3, 3], colors: [2, 3, 4] };
-/** De kleur van de attractie (`want`) en de kaartjes in de rij (nummers in TICKETS). */
-export function makeTickets(round: number, rnd: Rnd = Math.random): { want: number; row: number[] } {
-  const r = Math.max(0, Math.min(round, TICKET_ROW.row.length - 1));
-  const colors = shuffled(TICKETS.map((_, i) => i), rnd).slice(0, TICKET_ROW.colors[r]);
-  const want = colors[0], others = colors.slice(1);
-  const row = [...Array<number>(TICKET_ROW.right[r]).fill(want), ...Array.from({ length: TICKET_ROW.row[r] - TICKET_ROW.right[r] }, () => pickOf(others, rnd))];
-  return { want, row: shuffled(row, rnd) };
+/**
+ * Per stap: hoeveel gasten er in de rij staan (van tot en met), hoeveel daarvan het goede kaartje hebben (van tot en
+ * met) en hoeveel soorten kaartjes er zijn. `shape`: vanaf stap 1 gaat het zo vaak om het plaatje op het kaartje in
+ * plaats van de kleur (dan hebben alle kaartjes dezelfde kleur).
+ */
+export const TICKET_ROW = {
+  row: [[4, 5], [5, 6], [6, 7]] as [number, number][], right: [[2, 2], [2, 3], [3, 4]] as [number, number][], kinds: [2, 3, 4], shape: 0.4,
+};
+export interface Tickets {
+  /** 'color': knip de kaartjes met deze kleur; 'shape': met dit plaatje. */
+  by: 'color' | 'shape';
+  /** Het kaartje van de attractie (nummer in TICKETS). */
+  want: number;
+  /** De kaartjes in de rij. */
+  row: number[];
 }
+export function makeTickets(step: number, rnd: Rnd = Math.random): Tickets {
+  const r = tier(step);
+  const [rowLo, rowHi] = TICKET_ROW.row[r], [rightLo, rightHi] = TICKET_ROW.right[r];
+  const n = rowLo + int(rowHi - rowLo + 1, rnd);
+  const right = Math.min(n - 1, rightLo + int(rightHi - rightLo + 1, rnd));
+  const kinds = shuffled(TICKETS.map((_, i) => i), rnd).slice(0, TICKET_ROW.kinds[r]);
+  const want = kinds[0], others = kinds.slice(1);
+  const row = [...Array<number>(right).fill(want), ...Array.from({ length: n - right }, () => pickOf(others, rnd))];
+  const by = r >= 1 && rnd() < TICKET_ROW.shape ? 'shape' : 'color';
+  return { by, want, row: shuffled(row, rnd) };
+}
+export const ticketsKey = (q: Tickets): string => `t${q.by[0]}${q.want}${q.row.join('')}`;
+/** Zoveel gasten staan er naast elkaar: tot vier in één rij, anders in twee rijen (de bovenste het langst). */
+export const queuePer = (n: number): number => (n <= 4 ? n : Math.ceil(n / 2));
 
 // ------------------------------------------------------------ afval sorteren
 /** De drie bakken: papier (blauw), plastic (oranje) en groente en fruit (groen), elk met een plaatje erop. */

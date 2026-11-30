@@ -13,8 +13,8 @@ import { AQUATIC, CLIMATE, SPECIES, type SpeciesId } from './data';
 import { ICON_IDS, icon, type IconId } from './icons';
 import {
   BINS, CLIMATE_CLEAR, COUNT_MAX, EAT_CLEAR, FLAVORS, MORE_GRID, SHADOW_CLEAR, SOUND_CLEAR, TANK, TICKETS, WASTE, answersNear, askPool, bedChoices, coinFits, dealPairs, eatChoices,
-  freshOf, makeClimate, pickBonus, stepFor, wordLength, makeCount, makeMore, makeOdd, makePattern, makePrice, makeScoops, makeSum, makeTank, makeTickets, makeWaste, memoryClean, memoryPairs, scatter,
-  scrub, shadowChoices, soundChoices, sumKey, unseen, type Bin, type Spot,
+  freshOf, makeClimate, pickBonus, stepFor, wordLength, makeCount, makeMore, makeOdd, makePattern, makePay, makeScoops, makeSum, makeTank, makeTickets, makeWaste, memoryClean, memoryPairs, scatter,
+  payKey, queuePer, scoopsKey, scrub, shadowChoices, soundChoices, sumKey, ticketsKey, TOPPINGS, unseen, type Bin, type Spot,
 } from './miniask';
 import { speciesIcon } from './models';
 import { letterSvg } from './letters';
@@ -779,34 +779,61 @@ function guessRound(s: Session): void {
     });
 }
 
+/// ------------------------------------------------------------ winkeltjes: kassa, ijssalon en kaartjeshokje
+/** Een luifel met strepen en een golfrandje: boven de kassa, de ijssalon en het kaartjeshokje, elk in eigen kleuren. */
+const AWNING = '<span class="wk-awning" aria-hidden="true"></span>';
+
+/** Laat een animatie (een klasse) opnieuw beginnen, ook als hij er net al op zat. */
+function bump(el: Element | undefined, cls: string): void {
+  if (!el) return;
+  el.classList.remove(cls);
+  void (el as HTMLElement).offsetWidth;
+  el.classList.add(cls);
+}
+
 // ------------------------------------------------------------ de kassa
 /** Wat een gast koopt: iets uit het park dat je meteen herkent. */
-const PAY_THINGS: IconId[] = ['icecream', 'lolly', 'balloon_red', 'juice', 'fries', 'hotdog', 'hat_party', 'cake'];
+const PAY_THINGS: IconId[] = ['icecream', 'lolly', 'balloon_red', 'juice', 'fries', 'hotdog', 'hat_party', 'cake', 'floss_pink', 'lemonade', 'balloon_heart', 'pancake'];
+
+/** Muntjes om te tellen, hooguit vijf op een rij (zo legt het bakje ze ook neer). */
+const coinDots = (n: number, coin: string): string => `<span class="wk-dots">${`<i>${coin}</i>`.repeat(n)}</span>`;
 
 /**
- * Betalen: bovenaan wat de gast koopt met het prijskaartje (het getal en zoveel muntjes). Tik op de munt: hij valt in het
- * bakje en het bakje telt mee. Te veel past niet (de munt stuitert terug); een munt in het bakje aantikken haalt hem
- * eruit. Precies genoeg: klaar. Bij de laatste vraag is er ook een grote munt die twee telt.
+ * Betalen in een winkeltje: bovenaan de luifel, op de plank wat de gast koopt met een prijskaartje (het getal, de
+ * muntjes om te tellen, of allebei), en op de toonbank het bakje en de kassa die meetelt. Tik op een munt: hij valt
+ * in het bakje. Te veel past niet (de munt schudt en het bakje ook); een munt in het bakje aantikken haalt hem eruit.
+ * Precies genoeg: de kassa wordt groen en de la springt open.
+ * Wat wisselt (zie makePay): één of twee dingen, hoe de prijs op het kaartje staat, munten van een stapel die nooit
+ * op raakt of uit een portemonnee, en vanaf stap 2 een grote munt die twee telt.
  */
 function payRound(s: Session): void {
-  const { price, twos } = unseen(() => makePrice(s.step), q => `p${q.price}${q.twos}`, s.seen);
-  const fresh = PAY_THINGS.filter(k => !s.seen.has(k));
-  const goods = pick(fresh.length ? fresh : PAY_THINGS);
-  s.seen.add(goods);
-  const coin = icon('coin');
+  const { items, price, show: look, twos, purse } = unseen(() => makePay(s.step), payKey, s.seen);
+  const coin = icon('coin'), big = `${coin}<b>2</b>`;
+  const goods = items.map(() => {
+    const fresh = PAY_THINGS.filter(k => !s.seen.has(k));
+    const g = pick(fresh.length ? fresh : PAY_THINGS);
+    s.seen.add(g);
+    return g;
+  });
+  const tag = (n: number): string => `<span class="wk-tag ${look}">${look !== 'dots' ? `<b>${n}</b>` : ''}${look !== 'number' ? coinDots(n, coin) : ''}</span>`;
+  const shelf = items.map((n, i) => `<span class="wk-item"><span class="wk-thing">${icon(goods[i])}</span>${tag(n)}</span>`).join('<b class="wk-plus">+</b>');
+  const coinBtn = (v: number, i?: number): string =>
+    `<button class="mg-btn ${i === undefined ? 'wk-coin' : 'wk-pcoin'}${v === 2 ? ' two' : ''}" type="button" data-v="${v}"${i === undefined ? '' : ` data-i="${i}"`}>${v === 2 ? big : coin}</button>`;
+  const hand = purse
+    ? `<div class="wk-purse"><span class="wk-clasp"></span><div class="wk-purse-in">${purse.map((v, i) => coinBtn(v, i)).join('')}</div></div>`
+    : `<div class="wk-stack">${coinBtn(1)}${twos ? coinBtn(2) : ''}</div>`;
   show(
-    t(twos ? 'mini.pay.two' : 'mini.pay'),
-    `<div class="mg-shop"><span class="mg-goods">${icon(goods)}</span><span class="mg-tag"><b>${price}</b>${pile(coin, price, 's')}</span></div>` +
-      `<div class="mg-dish"><span class="mg-paid"></span><b class="mg-total">0</b></div>` +
-      `<div class="mg-row"><button class="mg-btn mg-coin" type="button" data-v="1">${coin}</button>` +
-      (twos ? `<button class="mg-btn mg-coin two" type="button" data-v="2">${coin}<b>2</b></button>` : '') +
-      '</div>',
+    t(items.length > 1 ? 'mini.pay.both' : twos ? 'mini.pay.two' : purse ? 'mini.pay.purse' : 'mini.pay'),
+    `<div class="wk-pay"><div class="wk-shop">${AWNING}<div class="wk-shelf${items.length > 1 ? ' two' : ''}">${shelf}</div>` +
+      '<div class="wk-counter"><div class="wk-tray"><span class="wk-paid"></span></div>' +
+      '<div class="wk-till"><span class="wk-screen"><b>0</b></span><span class="wk-keys"></span><span class="wk-drawer"></span></div></div></div>' +
+      `${hand}</div>`,
   );
   let paid = 0;
-  const dish = part('mg-paid'), sum = part('mg-total'), tray = part('mg-dish');
+  const tray = part('wk-tray'), dish = part('wk-paid'), screen = part('wk-screen'), till = part('wk-till');
   const count = (): void => {
-    sum.textContent = String(paid);
-    sum.classList.toggle('ok', paid === price);
+    screen.querySelector('b')!.textContent = String(paid);
+    screen.classList.toggle('ok', paid === price);
   };
   for (const b of buttons())
     b.addEventListener('click', () => {
@@ -814,85 +841,138 @@ function payRound(s: Session): void {
       const v = Number(b.dataset.v);
       if (!coinFits(paid, v, price)) {
         miss(s, b, 'oops');
-        tray.classList.remove('full');
-        void tray.offsetWidth;
-        tray.classList.add('full');
+        bump(tray, 'full');
+        bump(screen, 'over');
         return;
       }
       paid += v;
       const c = document.createElement('i');
-      c.className = `mg-paidcoin${v === 2 ? ' two' : ''}`;
+      c.className = `wk-paidcoin${v === 2 ? ' two' : ''}`;
       c.dataset.v = String(v);
-      c.innerHTML = v === 2 ? `${coin}<b>2</b>` : coin;
+      c.innerHTML = v === 2 ? big : coin;
+      // een munt uit de portemonnee laat daar een leeg plekje achter
+      if (b.dataset.i !== undefined) {
+        c.dataset.i = b.dataset.i;
+        b.classList.add('gone');
+        b.disabled = true;
+      }
       dish.append(c);
       count();
       sfx('coin', { volume: 0.5, rate: 1 + paid * 0.05, every: 0.03 });
-      if (paid === price) roundDone(s);
+      if (paid === price) {
+        till.classList.add('open');
+        roundDone(s);
+      }
     });
-  // een munt uit het bakje terugpakken
+  // een munt uit het bakje terugpakken (uit de portemonnee: dan ligt hij daar weer)
   dish.addEventListener('click', e => {
-    const c = (e.target as Element).closest<HTMLElement>('.mg-paidcoin');
+    const c = (e.target as Element).closest<HTMLElement>('.wk-paidcoin');
     if (!c || s.busy) return;
     paid -= Number(c.dataset.v);
     c.remove();
+    if (c.dataset.i !== undefined) {
+      const b = root!.querySelector<HTMLButtonElement>(`.wk-pcoin[data-i="${c.dataset.i}"]`);
+      b?.classList.remove('gone');
+      if (b) b.disabled = false;
+    }
     count();
     sfx('place', { volume: 0.4, rate: 0.8 });
   });
 }
 
-// ------------------------------------------------------------ ijsjes stapelen
-/** Een ijsje: de horen met de bolletjes erop (van onder naar boven). `slots`: zoveel plekjes, de lege als stippellijn. */
-function coneHtml(scoops: number[], slots: number, cls = ''): string {
+// ------------------------------------------------------------ de ijssalon
+/** Wat er bovenop kan (TOPPINGS): een kers met een steeltje, een wafeltje als een waaier en een parasolletje. */
+const TOP_SVG: Record<(typeof TOPPINGS)[number], string> = {
+  cherry:
+    '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M19 24 Q20 12 29 5" fill="none" stroke="#4f9a35" stroke-width="3" stroke-linecap="round"/><path d="M27 6.5 q6 -4 10 0 q-5 3.5 -10 0Z" fill="#6cc04a"/>' +
+    '<circle cx="18" cy="28" r="10" fill="#e0384f"/><path d="M18 38 a10 10 0 0 0 10 -10" fill="none" stroke="#b02a3c" stroke-width="2.4" opacity=".5"/><circle cx="14" cy="24" r="3" fill="#fff" opacity=".65"/></svg>',
+  wafer:
+    '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 38 L4 13 Q20 1 36 13Z" fill="#edb968" stroke="#c98a3a" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M20 38 L11 8 M20 38 L20 5.5 M20 38 L29 8 M8 19 Q20 11 32 19 M12.5 27 Q20 21.5 27.5 27" fill="none" stroke="#c98a3a" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  parasol:
+    '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 9 L24.5 39" stroke="#8a6a3d" stroke-width="2.6" stroke-linecap="round"/>' +
+    '<path d="M3 18 Q17 -3 37 13 Q31 11.5 26.5 15.5 Q22 12 15.5 15.5 Q9 14 3 18Z" fill="#4a90e2" stroke="#2f6fb8" stroke-width="1.6" stroke-linejoin="round"/>' +
+    '<path d="M19.5 4.6 Q24 9 26.5 15.5 M19.5 4.6 Q16 10 15.5 15.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="19.5" cy="4.6" r="2" fill="#ffd23f"/></svg>',
+};
+
+/**
+ * Een ijsje: de bolletjes (van onder naar boven) in een horen of een bekertje. `slots`: zoveel plekjes, de lege als
+ * stippellijn. `top`: wat erbovenop ligt (HTML, of '' als er niets op hoort).
+ */
+function iceHtml(scoops: number[], slots: number, cup: boolean, top: string, cls = ''): string {
   let balls = '';
   for (let i = 0; i < slots; i++) {
     const f = FLAVORS[scoops[i]];
     balls += f ? `<i style="--c:${f.color};--d:${f.shade}"></i>` : '<i class="empty"></i>';
   }
-  return `<span class="mg-cone ${cls}"><span class="mg-balls">${balls}</span><span class="mg-wafer"></span></span>`;
+  return `<span class="wk-ice ${cup ? 'cup' : 'cone'} ${cls}"><span class="wk-balls">${balls}${top}</span><span class="wk-holder"></span></span>`;
 }
 
 /**
- * IJsjes: links het plaatje van het ijsje dat het kind wil, rechts een lege horen. Tik de bakken in de goede volgorde
- * aan (van onder naar boven): het bolletje springt op de horen. De verkeerde bak schudt, en het bolletje dat je zoekt
- * op het plaatje knippert even.
+ * De ijssalon: in het wolkje het ijsje dat het kind wil, ernaast de lege horen of het lege bekertje. In de vitrine
+ * staan de bakken: tik ze in de goede volgorde aan (van onder naar boven) en het bolletje springt erop. Hoort er iets
+ * bovenop, dan kies je dat als laatste uit de potjes eronder. Fout getikt: dat schudt, en wat je zoekt knippert even
+ * op het plaatje. Wat wisselt (zie makeScoops): horen of bekertje, twee tot vier bolletjes, iets bovenop of niet.
  */
 function scoopsRound(s: Session): void {
-  const { order, tubs } = unseen(() => makeScoops(s.step), q => `i${q.order.join('')}`, s.seen);
+  const { order, tubs, cup, top } = unseen(() => makeScoops(s.step), scoopsKey, s.seen);
+  const topped = top === null ? '' : `<b class="wk-top">${TOP_SVG[TOPPINGS[top]]}</b>`;
   show(
-    t('mini.scoops'),
-    `<div class="mg-ices"><span class="mg-order">${coneHtml(order, order.length, 'small')}</span>${ARROW_SVG}<span class="mg-build">${coneHtml([], order.length)}</span></div>` +
-      `<div class="mg-row">${tubs.map(k => `<button class="mg-btn mg-tub" type="button" data-v="${k}" style="--c:${FLAVORS[k].color};--d:${FLAVORS[k].shade}"><i></i><span></span></button>`).join('')}</div>`,
+    t(cup ? 'mini.scoops.cup' : 'mini.scoops'),
+    `<div class="wk-parlour">${AWNING}` +
+      `<div class="wk-make"><span class="wk-order">${iceHtml(order, order.length, cup, topped, 'small')}</span><span class="wk-arrow">${ARROW_SVG}</span>` +
+      `<span class="wk-build">${iceHtml([], order.length, cup, top === null ? '' : '<b class="wk-top empty"></b>')}</span></div>` +
+      `<div class="wk-case">${tubs.map(k => `<button class="mg-btn wk-tub" type="button" data-v="${k}" style="--c:${FLAVORS[k].color};--d:${FLAVORS[k].shade}"><i></i><span></span></button>`).join('')}</div>` +
+      (top === null ? '' : `<div class="wk-jars">${TOPPINGS.map((id, k) => `<button class="mg-btn wk-jar" type="button" data-top="${k}">${TOP_SVG[id]}</button>`).join('')}</div>`) +
+      '</div>',
   );
-  let pos = 0;
-  const want = (): HTMLElement => root!.querySelectorAll<HTMLElement>('.mg-order .mg-balls i')[pos];
-  for (const b of buttons())
+  let pos = 0, done = top === null;
+  const want = (): Element | undefined =>
+    pos < order.length ? root!.querySelectorAll('.wk-order .wk-balls i')[pos] : (root!.querySelector('.wk-order .wk-top') ?? undefined);
+  const check = (): void => {
+    if (pos === order.length && done) roundDone(s);
+  };
+  for (const b of root!.querySelectorAll<HTMLButtonElement>('.wk-tub'))
     b.addEventListener('click', () => {
       if (s.busy) return;
-      if (Number(b.dataset.v) !== order[pos]) {
+      if (pos >= order.length || Number(b.dataset.v) !== order[pos]) {
         miss(s, b, 'oops');
-        const w = want();
-        w.classList.remove('look');
-        void w.offsetWidth;
-        w.classList.add('look');
-        return;
+        return bump(want(), 'look');
       }
-      const slot = root!.querySelectorAll<HTMLElement>('.mg-build .mg-balls i')[pos];
+      const slot = root!.querySelectorAll<HTMLElement>('.wk-build .wk-balls i')[pos];
       slot.className = 'drop';
       slot.style.setProperty('--c', FLAVORS[order[pos]].color);
       slot.style.setProperty('--d', FLAVORS[order[pos]].shade);
       pos++;
       sfx('place', { volume: 0.6, rate: 1 + pos * 0.1 });
-      if (pos === order.length) roundDone(s);
+      check();
+    });
+  for (const b of root!.querySelectorAll<HTMLButtonElement>('.wk-jar'))
+    b.addEventListener('click', () => {
+      if (s.busy || done || top === null) return;
+      // eerst alle bolletjes, dan pas wat erbovenop hoort
+      if (pos < order.length || Number(b.dataset.top) !== top) {
+        miss(s, b, 'oops');
+        return bump(want(), 'look');
+      }
+      const slot = part('wk-build').querySelector<HTMLElement>('.wk-top')!;
+      slot.className = 'wk-top drop';
+      slot.innerHTML = TOP_SVG[TOPPINGS[top]];
+      done = true;
+      sfx('place', { volume: 0.6, rate: 1.5 });
+      check();
     });
 }
 
-// ------------------------------------------------------------ kaartjes knippen
+// ------------------------------------------------------------ het kaartjeshokje
 const SHAPES: Record<string, string> = {
   heart: '<path d="M31 33 C20 26 16 20 20 15.5 C23 12 28 13 31 17 C34 13 39 12 42 15.5 C46 20 42 26 31 33Z" fill="#fff"/>',
   star: '<path d="M31 11 L34.5 19.5 L43.5 20 L36.5 25.8 L39 34.5 L31 29.6 L23 34.5 L25.5 25.8 L18.5 20 L27.5 19.5Z" fill="#fff"/>',
   circle: '<circle cx="31" cy="23" r="10" fill="#fff"/>',
   triangle: '<path d="M31 12 L42 33 L20 33Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>',
 };
+/** Bij 'knip de kaartjes met dit plaatje' hebben alle kaartjes deze kleur (een kleur die bij de andere vraag niet meedoet). */
+const PLAIN_TICKET = { color: '#a77bd6', shade: '#7d55b0' };
 const SKINS = ['#f6cfa6', '#e8b88a', '#c68e5f', '#8d5a3b'];
 const HAIRS = ['#7a4a22', '#2f2a26', '#e8c25a', '#c8552f', '#b9bcc2'];
 /**
@@ -918,31 +998,37 @@ function passenger(i: number): string {
 }
 /** Het schaartje dat een goed kaartje knipt: twee bladen en twee rode ogen. */
 const SNIP_SVG =
-  '<svg viewBox="0 0 48 48" aria-hidden="true"><g class="mg-blade"><path d="M22 26 L37 4 Q40 9 28.5 27.5Z" fill="#cfd6dd" stroke="#8a929b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="17" cy="36" r="6.5" fill="none" stroke="#e0584f" stroke-width="4"/></g>' +
-  '<g class="mg-blade two"><path d="M26 26 L11 4 Q8 9 19.5 27.5Z" fill="#e3e8ee" stroke="#8a929b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="31" cy="36" r="6.5" fill="none" stroke="#e0584f" stroke-width="4"/></g>' +
+  '<svg viewBox="0 0 48 48" aria-hidden="true"><g class="wk-blade"><path d="M22 26 L37 4 Q40 9 28.5 27.5Z" fill="#cfd6dd" stroke="#8a929b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="17" cy="36" r="6.5" fill="none" stroke="#e0584f" stroke-width="4"/></g>' +
+  '<g class="wk-blade two"><path d="M26 26 L11 4 Q8 9 19.5 27.5Z" fill="#e3e8ee" stroke="#8a929b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="31" cy="36" r="6.5" fill="none" stroke="#e0584f" stroke-width="4"/></g>' +
   '<circle cx="24" cy="26.5" r="2" fill="#5d646c"/></svg>';
+/** De kleur van een kaartje: zijn eigen kleur, of bij 'met dit plaatje' voor iedereen dezelfde. */
+const ticketColor = (k: number, plain: boolean): { color: string; shade: string } => (plain ? PLAIN_TICKET : TICKETS[k]);
 /** Een kaartje: de kleur met een eigen vorm erop, en rechts het stukje dat eraf geknipt wordt. */
-function ticketSvg(k: number): string {
-  const c = TICKETS[k];
+function ticketSvg(k: number, plain: boolean): string {
+  const c = ticketColor(k, plain);
   return (
-    '<svg class="mg-ticket" viewBox="0 0 80 46" aria-hidden="true">' +
+    '<svg class="wk-ticket" viewBox="0 0 80 46" aria-hidden="true">' +
     `<path d="M5 3 H75 a2 2 0 0 1 2 2 V17 a6 6 0 0 0 0 12 V41 a2 2 0 0 1 -2 2 H5 a2 2 0 0 1 -2 -2 V29 a6 6 0 0 0 0 -12 V5 a2 2 0 0 1 2 -2Z" fill="${c.color}" stroke="${c.shade}" stroke-width="3"/>` +
-    `<path d="M58 6 V40" stroke="#fff" stroke-width="2.5" stroke-dasharray="3 3" opacity=".8"/>${SHAPES[c.shape]}<circle cx="68" cy="23" r="3.5" fill="#fff" opacity=".7"/></svg>`
+    `<path d="M58 6 V40" stroke="#fff" stroke-width="2.5" stroke-dasharray="3 3" opacity=".8"/>${SHAPES[TICKETS[k].shape]}<circle cx="68" cy="23" r="3.5" fill="#fff" opacity=".7"/></svg>`
   );
 }
 
 /**
- * Kaartjes knippen: bovenaan de attractie met het kaartje dat erbij hoort. Daaronder een rij gasten met hun kaartje.
- * Tik op een goed kaartje: knip, er gaat een stukje af en de gast mag erin. Een kaartje van een andere kleur schudt.
+ * Kaartjes knippen bij het kaartjeshokje: in het raam van het hokje hangt het kaartje dat bij de attractie hoort.
+ * Daaronder staat de rij gasten, elk met een kaartje. Tik op een goed kaartje: knip, er gaat een stukje af en de gast
+ * huppelt blij. Een ander kaartje schudt. Wat wisselt (zie makeTickets): hoeveel gasten en hoeveel goede, en of het om
+ * de kleur gaat of (alle kaartjes even paars) om het plaatje erop.
  */
 function ticketsRound(s: Session): void {
-  const { want, row } = unseen(() => makeTickets(s.step), q => `t${q.want}${q.row.join('')}`, s.seen);
+  const { by, want, row } = unseen(() => makeTickets(s.step), ticketsKey, s.seen);
+  const plain = by === 'shape';
   const ride = pick<IconId>(['carousel', 'ferris', 'coaster', 'swinger', 'flume', 'train']);
   show(
-    t('mini.tickets'),
-    `<div class="mg-gate"><span class="mg-ride">${icon(ride)}</span><span class="mg-want">${ticketSvg(want)}</span></div>` +
-      `<div class="mg-row mg-queue">${row.map((k, i) => `<button class="mg-btn mg-pass" type="button" data-i="${i}">${passenger(i + s.round * 3)}${ticketSvg(k)}</button>`).join('')}</div>`,
+    t(plain ? 'mini.tickets.shape' : 'mini.tickets'),
+    `<div class="wk-fair"><div class="wk-booth">${AWNING}<div class="wk-hatch"><span class="wk-ride">${icon(ride)}</span><span class="wk-sign">${ticketSvg(want, plain)}</span></div></div>` +
+      `<div class="wk-queue" style="--per:${queuePer(row.length)}">${row.map((k, i) => `<button class="mg-btn wk-guest" type="button" data-i="${i}">${passenger(i + s.round * 3)}${ticketSvg(k, plain)}</button>`).join('')}</div></div>`,
   );
+  const stub = ticketColor(want, plain);
   let left = row.filter(k => k === want).length;
   for (const b of buttons())
     b.addEventListener('click', () => {
@@ -953,7 +1039,7 @@ function ticketsRound(s: Session): void {
       }
       // knip: het schaartje hapt, het stukje valt eraf en de gast huppelt blij
       b.classList.add('cut');
-      b.insertAdjacentHTML('beforeend', `<span class="mg-snip">${SNIP_SVG}</span><i class="mg-stub" style="--c:${TICKETS[want].color};--d:${TICKETS[want].shade}"></i>`);
+      b.insertAdjacentHTML('beforeend', `<span class="wk-snip">${SNIP_SVG}</span><i class="wk-stub" style="--c:${stub.color};--d:${stub.shade}"></i>`);
       b.disabled = true;
       left--;
       sfx('place', { volume: 0.6, rate: 1.4 });

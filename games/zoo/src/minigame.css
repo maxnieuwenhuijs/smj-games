@@ -216,106 +216,6 @@ button.mg-thing:active { transform: translate(-50%, -50%) scale(0.92); }
 .mg-star.ok { filter: none; opacity: 1; animation: mg-star 0.5s ease-out backwards; }
 @keyframes mg-star { from { transform: scale(0.2) rotate(-40deg); opacity: 0; } 70% { transform: scale(1.2) rotate(8deg); opacity: 1; } to { transform: none; opacity: 1; } }
 
-/* ---------- de kassa ---------- */
-/* let op: .mg-sum is de som zelf; de teller van het bakje heet .mg-total */
-.mg-shop { display: flex; align-items: center; justify-content: center; gap: 14px; }
-.mg-goods { font-size: clamp(64px, 18vw, 86px); display: flex; }
-.mg-tag {
-  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 14px 10px; border-radius: 14px;
-  background: #fff6d6; box-shadow: inset 0 0 0 3px var(--sun-shade, #d9a520); transform: rotate(-4deg);
-}
-.mg-tag b { font: 800 clamp(34px, 9vw, 44px)/1 system-ui, sans-serif; }
-.mg-dish {
-  position: relative; width: min(var(--mg-wide), 360px); min-height: 84px; padding: 10px 56px 10px 14px; border-radius: 0 0 44px 44px;
-  background: #e9eef2; box-shadow: inset 0 -6px 0 #cdd6de, 0 4px 0 #b8c3cc; display: flex; align-items: center;
-}
-.mg-dish.full { animation: mg-shake 0.35s ease-in-out; }
-.mg-paid { display: flex; flex-wrap: wrap; gap: 2px; font-size: 36px; min-height: 40px; flex: 1; }
-.mg-paidcoin { display: flex; position: relative; font-style: normal; cursor: pointer; animation: mg-coin 0.3s ease-out; }
-.mg-paidcoin.two { font-size: 1.3em; }
-.mg-paidcoin b, .mg-coin b {
-  position: absolute; inset: 0; display: grid; place-items: center; font: 800 0.42em/1 system-ui, sans-serif; color: #7a4a00;
-}
-@keyframes mg-coin { from { transform: translateY(-60px) scale(0.8); opacity: 0; } 70% { transform: translateY(4px); opacity: 1; } }
-.mg-total {
-  position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%;
-  display: grid; place-items: center; background: #fff; font: 800 24px/1 system-ui, sans-serif; box-shadow: inset 0 0 0 3px #cdd6de;
-}
-.mg-total.ok { background: var(--mg-ok); color: #fff; box-shadow: none; animation: mg-pop 0.25s ease-out; }
-.mg-coin { font-size: clamp(48px, 13vw, 60px); }
-.mg-coin.two { font-size: clamp(60px, 16vw, 74px); --size: clamp(76px, 19vw, 96px); }
-
-/* ---------- ijsjes ---------- */
-.mg-ices { display: flex; align-items: flex-end; justify-content: center; gap: 12px; }
-.mg-order { padding: 10px 12px 6px; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 3px var(--sun-shade, #d9a520); }
-.mg-arrow { width: 44px; height: 32px; align-self: center; }
-.mg-cone { --ball: 52px; display: flex; flex-direction: column; align-items: center; }
-.mg-cone.small { --ball: 34px; }
-.mg-balls { display: flex; flex-direction: column-reverse; align-items: center; }
-/* een bolletje: bol van boven, een donkere onderrand en een glimmer */
-.mg-balls i {
-  width: var(--ball); height: calc(var(--ball) * 0.86); margin-top: calc(var(--ball) * -0.26); border-radius: 50% 50% 48% 48% / 58% 58% 42% 42%;
-  background: var(--c); box-shadow: inset 0 calc(var(--ball) * -0.1) 0 var(--d); position: relative;
-}
-.mg-balls i:first-child { margin-top: 0; }
-.mg-balls i:not(.empty)::before { content: ''; position: absolute; left: 20%; top: 14%; width: 26%; height: 16%; border-radius: 50%; background: #fff; opacity: 0.55; transform: rotate(-24deg); }
-.mg-balls i.empty { background: none; box-shadow: none; border: 3px dashed rgba(58, 42, 26, 0.25); }
-.mg-balls i.drop { animation: mg-scoop 0.3s ease-out; }
-.mg-balls i.look { animation: mg-pulse 0.5s ease-in-out 2; }
-@keyframes mg-scoop { from { transform: translateY(-50px); opacity: 0; } 70% { transform: translateY(3px) scaleY(0.9); opacity: 1; } }
-/* het hapje: is het ijsje klaar, dan gaat er rechtsboven een hap uit het bovenste bolletje (een rondje met twee tandjes,
-   in de kleur van de kaart) */
-.mg-balls i::after {
-  content: ''; position: absolute; right: -9%; top: -13%; width: 44%; height: 50%; border-radius: 50%; background: var(--card, #fff);
-  box-shadow: calc(var(--ball) * -0.17) calc(var(--ball) * 0.1) 0 calc(var(--ball) * -0.07) var(--card, #fff), calc(var(--ball) * 0.02) calc(var(--ball) * 0.2) 0 calc(var(--ball) * -0.08) var(--card, #fff);
-  transform: scale(0); transform-origin: 80% 20%;
-}
-.mg-round.done .mg-build .mg-balls i:last-child { animation: mg-scoop 0.3s ease-out, mg-chomp 0.35s ease-out 0.3s; }
-.mg-round.done .mg-build .mg-balls i:last-child::after { animation: mg-bite 0.18s ease-out 0.36s forwards; }
-@keyframes mg-bite { to { transform: scale(1); } }
-@keyframes mg-chomp { 30% { transform: scale(1.08, 0.9) rotate(4deg); } 60% { transform: scale(0.96, 1.05) rotate(-2deg); } }
-/* de horen: een wafel met ruitjes en een dikke rand waar het onderste bolletje in zit */
-.mg-wafer { position: relative; width: calc(var(--ball) * 0.86); height: calc(var(--ball) * 1.12); margin-top: calc(var(--ball) * -0.1); }
-.mg-wafer::after {
-  content: ''; position: absolute; inset: 9% 5% 0; clip-path: polygon(0 0, 100% 0, 50% 100%);
-  background: repeating-linear-gradient(62deg, transparent 0 calc(var(--ball) * 0.13), #c98a3a 0 calc(var(--ball) * 0.17)),
-    repeating-linear-gradient(-62deg, transparent 0 calc(var(--ball) * 0.13), #c98a3a 0 calc(var(--ball) * 0.17)), linear-gradient(90deg, #edb968, #dba04c);
-}
-.mg-wafer::before { content: ''; position: absolute; left: -3%; right: -3%; top: 0; height: 17%; border-radius: 999px; background: #edbb6c; box-shadow: inset 0 calc(var(--ball) * -0.05) 0 #c98a3a; z-index: 1; }
-/* een bak ijs: de berg ijs met een glimmer, in een witte bak met een band in de kleur van de smaak */
-.mg-tub { --size: clamp(66px, 17vw, 86px); justify-content: flex-end; padding-bottom: 8px; gap: 0; }
-.mg-tub i { position: relative; width: 60%; height: 34%; border-radius: 50% 50% 14% 14% / 86% 86% 14% 14%; background: var(--c); box-shadow: inset 0 -4px 0 var(--d); transition: transform 0.09s ease-out; }
-.mg-tub i::before { content: ''; position: absolute; left: 20%; top: 16%; width: 24%; height: 22%; border-radius: 50%; background: #fff; opacity: 0.55; transform: rotate(-20deg); }
-.mg-tub span { position: relative; width: 72%; height: 36%; margin-top: -5px; border-radius: 4px 4px 13px 13px; background: linear-gradient(#fff 0 26%, var(--c) 26% 72%, #fff 72%); box-shadow: inset 0 0 0 3px var(--d); }
-.mg-tub span::before { content: ''; position: absolute; left: -8%; right: -8%; top: -3px; height: 8px; border-radius: 4px; background: #fff; box-shadow: inset 0 0 0 3px var(--d); }
-.mg-tub:active i { transform: translateY(2px) scale(0.95); }
-
-/* ---------- kaartjes ---------- */
-.mg-gate { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px 16px; border-radius: 22px; background: var(--mg-soft); }
-.mg-ride { font-size: clamp(58px, 16vw, 76px); display: flex; }
-.mg-want .mg-ticket { width: clamp(96px, 26vw, 124px); height: auto; display: block; animation: mg-beat 1.6s ease-in-out infinite; }
-.mg-queue { gap: 6px; }
-.mg-pass { --size: clamp(62px, 15vw, 76px); height: calc(var(--size) * 1.3); font-size: clamp(30px, 8vw, 38px); gap: 2px; padding-top: 4px; }
-/* het stukje gaat er pas af als het schaartje dichtklapt */
-.mg-pass .mg-ticket { width: 90%; height: auto; display: block; transition: transform 0.25s ease-out 0.2s, clip-path 0s linear 0.2s; }
-.mg-pass.cut { background: #d9f0cc; box-shadow: 0 5px 0 var(--mg-ok-shade); transition: background-color 0.2s ease-out; }
-.mg-pass.cut > .ic { animation: mg-hop2 0.4s ease-out 0.3s; }
-.mg-pass.cut .mg-ticket { clip-path: inset(0 26% 0 0); transform: rotate(-6deg); }
-/* het schaartje: komt van boven naar de stippellijn, knipt twee keer en is weer weg */
-.mg-snip { position: absolute; left: 49%; bottom: 3%; width: 44%; pointer-events: none; animation: mg-snip 0.55s ease-out forwards; }
-.mg-snip svg { width: 100%; height: auto; display: block; overflow: visible; }
-.mg-blade { transform-origin: 24px 26.5px; animation: mg-blade 0.2s ease-in-out 2; }
-.mg-blade.two { animation-name: mg-blade2; }
-@keyframes mg-snip {
-  0% { transform: translateY(-30px) rotate(180deg) scale(0.6); opacity: 0; } 25% { opacity: 1; }
-  70% { transform: translateY(-2px) rotate(180deg); opacity: 1; } 100% { transform: translateY(8px) rotate(180deg); opacity: 0; }
-}
-@keyframes mg-blade { 50% { transform: rotate(-17deg); } }
-@keyframes mg-blade2 { 50% { transform: rotate(17deg); } }
-/* het stukje dat eraf valt */
-.mg-stub { position: absolute; right: 8%; bottom: 10%; width: 21%; height: 21%; border-radius: 3px; background: var(--c); box-shadow: inset 0 0 0 2px var(--d); pointer-events: none; animation: mg-stub 0.6s ease-in 0.2s both; }
-@keyframes mg-stub { 0% { transform: none; opacity: 0; } 5% { opacity: 1; } 100% { transform: translate(10px, 44px) rotate(80deg); opacity: 0; } }
-
 /* ---------- een voor een (afval, warm of koud) ---------- */
 .mg-up { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: clamp(84px, 22vw, 104px); }
 .mg-item { font-size: clamp(72px, 20vw, 96px); display: flex; animation: mg-item 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.12)); }
@@ -479,4 +379,300 @@ button.mg-thing:active { transform: translate(-50%, -50%) scale(0.92); }
   .mg-card, .mg-round, .mg-slot.full, .mg-ask.ok > b, .mg-star.ok, .mg-flip.open, .mg-flip.ok, .mg-thing.counted, .mg-thing b, .mg-next.ok { animation: none; }
   .mg-pip.now, .mg-next, .mg-loud { animation: none; }
   .mg-pip.now { opacity: 0.75; }
+}
+
+/* ---------- winkeltjes: de kassa, de ijssalon en het kaartjeshokje ---------- */
+/* Alles hier begint met wk-: zo raakt het de gewone opmaak van de puzzeltjes niet. Elk winkeltje heeft een luifel met
+   strepen en een golfrandje (--a en --b zijn de twee kleuren), houten palen (--wood) en een eigen kleur. */
+.wk-shop, .wk-parlour, .wk-booth {
+  --a: #e0584f; --b: #fff4dc; --wood: #d9a35c; --wood-d: #ad7432;
+  position: relative; display: flex; flex-direction: column; align-items: stretch;
+}
+.wk-parlour { --a: #f5879a; --b: #fff; --wood: #f7b6c4; --wood-d: #e58ca0; }
+.wk-booth { --a: #4a90e2; --b: #fff; }
+/* de luifel hangt een stukje over wat eronder zit (de golfjes), daarom de negatieve marge */
+.wk-awning { display: block; position: relative; z-index: 1; height: 44px; margin-bottom: -16px; overflow: hidden; border-radius: 16px 16px 0 0; pointer-events: none; }
+.wk-awning::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 28px;
+  background: linear-gradient(90deg, var(--a) 50%, var(--b) 50%) center top / 48px 100% repeat-x;
+  box-shadow: inset 0 5px 0 rgba(0, 0, 0, 0.13), inset 0 -2px 0 rgba(0, 0, 0, 0.08);
+}
+.wk-awning::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 27px; height: 13px; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.12));
+  background: radial-gradient(circle at 12px 0, var(--a) 11.5px, transparent 12px) center top / 48px 13px repeat-x,
+    radial-gradient(circle at 36px 0, var(--b) 11.5px, transparent 12px) center top / 48px 13px repeat-x;
+}
+
+/* ---------- de kassa ---------- */
+/* het winkeltje met daaronder de munten (op een laag, breed scherm staan ze naast elkaar) */
+.wk-pay { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+.wk-shop { width: min(var(--mg-wide), 400px); }
+/* de plank met wat de gast koopt, tussen twee houten palen */
+.wk-shelf {
+  display: flex; align-items: center; justify-content: center; gap: 8px; padding: 26px 12px 14px;
+  background: #fdf6e9; border-left: 8px solid var(--wood); border-right: 8px solid var(--wood);
+}
+.wk-item { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.wk-shelf.two .wk-item { flex-direction: column; gap: 6px; }
+.wk-thing { display: flex; font-size: clamp(64px, 19vw, 88px); filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.12)); }
+.wk-shelf.two .wk-thing { font-size: clamp(56px, 16vw, 74px); }
+.wk-plus { font: 800 clamp(30px, 8vw, 40px)/1 system-ui, sans-serif; opacity: 0.5; }
+/* het prijskaartje: wit, een beetje scheef, met bovenaan een gaatje en een touwtje */
+.wk-tag {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  min-width: 66px; min-height: 58px; padding: 18px 12px 10px; border-radius: 14px;
+  background: #fff; box-shadow: inset 0 0 0 3px #e2c574, 0 3px 0 rgba(0, 0, 0, 0.1); transform: rotate(-5deg);
+}
+.wk-shelf.two .wk-item:last-child .wk-tag { transform: rotate(4deg); }
+.wk-tag::before {
+  content: ''; position: absolute; left: 50%; top: 6px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%;
+  background: #fdf6e9; box-shadow: inset 0 0 0 2px #c9a64a;
+}
+.wk-tag::after { content: ''; position: absolute; left: 50%; bottom: calc(100% - 10px); width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: #a8814f; }
+.wk-tag b { font: 800 clamp(34px, 9.5vw, 46px)/1 system-ui, sans-serif; }
+.wk-tag.number b { font-size: clamp(46px, 13vw, 60px); padding: 0 4px; }
+/* muntjes om te tellen, hooguit vijf op een rij: net zoals ze straks in het bakje liggen */
+.wk-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: calc(5em + 8px); font-size: clamp(17px, 5vw, 21px); }
+.wk-dots i { display: flex; font-style: normal; }
+.wk-tag.dots .wk-dots { font-size: clamp(22px, 6.4vw, 28px); }
+/* de toonbank: een houten blad met planken, daarop het bakje en de kassa */
+.wk-counter {
+  display: flex; align-items: flex-end; gap: 10px; margin: 0 -6px; padding: 16px 12px 12px; border-radius: 8px 8px 18px 18px;
+  background: linear-gradient(var(--wood-d) 0 10px, transparent 10px), repeating-linear-gradient(90deg, #e9b26b 0 34px, #dfa55e 34px 36px);
+  box-shadow: 0 5px 0 #b77d39;
+}
+.wk-tray {
+  flex: 1; min-width: 0; min-height: clamp(70px, 19vw, 86px); padding: 8px 8px 12px; border-radius: 14px 14px 42px 42px;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(#f6f8fa, #dfe6ec); box-shadow: inset 0 -6px 0 #c5cfd8, inset 0 0 0 3px #b8c3cc, 0 4px 0 rgba(0, 0, 0, 0.16);
+}
+.wk-tray.full { animation: wk-shake 0.35s ease-in-out; }
+.wk-paid { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 2px; max-width: calc(5em + 8px); min-height: 1em; font-size: clamp(26px, 7.6vw, 34px); }
+.wk-paidcoin { display: flex; position: relative; font-style: normal; cursor: pointer; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.18)); animation: wk-coin 0.3s ease-out; }
+.wk-paidcoin.two { font-size: 1.16em; margin: -0.08em 0; }
+.wk-paidcoin b, .wk-coin b, .wk-pcoin b { position: absolute; inset: 0; display: grid; place-items: center; font: 800 0.42em/1 system-ui, sans-serif; color: #7a4a00; }
+.wk-coin b, .wk-pcoin b { font-size: calc(var(--size) * 0.3); }
+/* de kassa: een schermpje dat meetelt, toetsen en een la die openspringt als het precies genoeg is */
+.wk-till { position: relative; flex: none; width: clamp(70px, 20vw, 86px); height: clamp(74px, 20vw, 88px); }
+.wk-screen {
+  position: absolute; z-index: 1; left: 10%; right: 10%; top: 0; height: 42%; border-radius: 9px; display: grid; place-items: center;
+  background: #2f3d35; box-shadow: inset 0 0 0 3px #56626a, 0 3px 0 #3c464d; transition: background-color 0.2s;
+}
+.wk-screen b { font: 800 clamp(22px, 6vw, 28px)/1 system-ui, sans-serif; color: #9ff07a; }
+.wk-screen.ok { background: var(--mg-ok); }
+.wk-screen.ok b { color: #fff; animation: wk-pop 0.25s ease-out; }
+.wk-screen.over { animation: wk-over 0.45s ease-in-out; }
+.wk-keys {
+  position: absolute; left: 0; right: 0; top: 34%; bottom: 14%; padding: 14px 8px 6px; border-radius: 10px 10px 4px 4px;
+  background: radial-gradient(circle, #fff 0 3px, transparent 3.6px) 0 0 / 13px 11px content-box, #7a99b3; box-shadow: inset 0 -4px 0 #5e7d97;
+}
+.wk-drawer {
+  position: absolute; left: -4%; right: -4%; bottom: 0; height: 18%; border-radius: 4px 4px 8px 8px; background: #5e7d97; box-shadow: 0 3px 0 #44607a;
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.wk-drawer::after { content: ''; position: absolute; left: 38%; right: 38%; top: 38%; height: 3px; border-radius: 2px; background: #c9d6e2; }
+.wk-till.open .wk-drawer { transform: translateY(7px) scale(1.05); }
+/* munten pakken: van een stapel die nooit op raakt (één grote knop per munt) */
+.wk-stack { display: flex; justify-content: center; align-items: flex-end; gap: 18px; }
+.wk-stack .wk-coin {
+  --size: clamp(80px, 22vw, 96px); width: var(--size); height: var(--size); border-radius: 50%; font-size: calc(var(--size) * 0.74);
+  background: #fff6d6; box-shadow: 0 5px 0 #e2c574;
+}
+.wk-stack .wk-coin.two { --size: clamp(92px, 25vw, 110px); }
+.wk-stack .wk-coin:active { box-shadow: 0 2px 0 #e2c574; }
+.wk-coin .ic, .wk-pcoin .ic { filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.2)); }
+/* ... of uit de portemonnee: een leren tasje met een sluiting, de munten liggen erin */
+.wk-purse {
+  position: relative; width: min(var(--mg-wide), 360px); margin-top: 10px; padding: 16px 10px 12px; border-radius: 20px 20px 34px 34px;
+  background: #b9783f; box-shadow: inset 0 -6px 0 #9a5f2c, 0 5px 0 #7d4a20;
+}
+.wk-clasp { position: absolute; left: 50%; top: -14px; width: 46px; height: 24px; margin-left: -23px; border: 6px solid #e2c574; border-bottom: 0; border-radius: 24px 24px 0 0; }
+.wk-purse-in { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 6px; border-radius: 14px 14px 26px 26px; background: #8f5a2b; box-shadow: inset 0 4px 0 rgba(0, 0, 0, 0.18); }
+.wk-purse .wk-pcoin { --size: clamp(48px, 13vw, 60px); width: var(--size); height: var(--size); margin: 0; border-radius: 50%; font-size: calc(var(--size) * 0.86); background: none; box-shadow: none; }
+.wk-purse .wk-pcoin.two { --size: clamp(56px, 15.5vw, 70px); font-size: calc(var(--size) * 0.94); }
+.wk-purse .wk-pcoin:active { box-shadow: none; }
+.wk-pcoin.gone { visibility: hidden; }
+
+/* ---------- de ijssalon ---------- */
+.wk-parlour { --pw: min(var(--mg-wide), 420px); width: var(--pw); }
+/* de achterwand (mintgroen) met het wolkje van de bestelling en het ijsje dat je maakt; --wall is ook de kleur van het hapje */
+.wk-make {
+  --wall: #effaf5; display: flex; align-items: flex-end; justify-content: center; gap: 10px; padding: 28px 12px 14px;
+  background: var(--wall); border-left: 8px solid var(--wood); border-right: 8px solid var(--wood);
+}
+.wk-order { position: relative; padding: 10px 12px 8px; border-radius: 22px; background: #fff; box-shadow: inset 0 0 0 3px #f5879a, 0 3px 0 rgba(0, 0, 0, 0.08); }
+.wk-arrow { display: flex; align-self: center; }
+.wk-arrow svg { width: 40px; height: 30px; display: block; }
+.wk-ice { --ball: clamp(42px, 12.5vw, 54px); display: flex; flex-direction: column; align-items: center; }
+.wk-ice.small { --ball: clamp(28px, 8vw, 34px); }
+/* de bolletjes van onder naar boven: elk bolletje zakt een stukje over het bolletje eronder */
+.wk-balls { display: flex; flex-direction: column-reverse; align-items: center; }
+.wk-balls i {
+  position: relative; width: var(--ball); height: calc(var(--ball) * 0.86); margin-bottom: calc(var(--ball) * -0.26); font-style: normal;
+  border-radius: 50% 50% 48% 48% / 58% 58% 42% 42%; background: var(--c); box-shadow: inset 0 calc(var(--ball) * -0.1) 0 var(--d);
+}
+.wk-balls i:first-child { margin-bottom: 0; }
+.wk-balls i:not(.empty)::before { content: ''; position: absolute; left: 20%; top: 14%; width: 26%; height: 16%; border-radius: 50%; background: #fff; opacity: 0.55; transform: rotate(-24deg); }
+/* een leeg plekje: een lichte vorm met een stippelrand, die het plekje eronder half bedekt (zo zie je een stapel) */
+.wk-balls i.empty { background: rgba(255, 255, 255, 0.85); box-shadow: none; border: 3px dashed rgba(58, 42, 26, 0.25); }
+.wk-balls i.drop { animation: wk-scoop 0.3s ease-out; }
+.wk-balls .look { animation: wk-look 0.5s ease-in-out 2; }
+/* wat erbovenop ligt (een kers, een wafeltje, een parasolletje), een beetje in het bovenste bolletje */
+.wk-top { position: relative; z-index: 1; display: flex; width: calc(var(--ball) * 0.66); height: calc(var(--ball) * 0.66); margin-bottom: calc(var(--ball) * -0.24); }
+.wk-top svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.wk-top.empty { background: rgba(255, 255, 255, 0.85); border: 3px dashed rgba(58, 42, 26, 0.25); border-radius: 50%; }
+.wk-top.drop { animation: wk-scoop 0.3s ease-out; }
+/* het hapje: is het ijsje klaar (zonder iets erbovenop), dan gaat er een hap uit het bovenste bolletje */
+.wk-balls i::after {
+  content: ''; position: absolute; right: -9%; top: -13%; width: 44%; height: 50%; border-radius: 50%; background: var(--wall, #fff);
+  box-shadow: calc(var(--ball) * -0.17) calc(var(--ball) * 0.1) 0 calc(var(--ball) * -0.07) var(--wall, #fff), calc(var(--ball) * 0.02) calc(var(--ball) * 0.2) 0 calc(var(--ball) * -0.08) var(--wall, #fff);
+  transform: scale(0); transform-origin: 80% 20%;
+}
+.mg-round.done .wk-build .wk-balls i:last-child { animation: wk-scoop 0.3s ease-out, wk-chomp 0.35s ease-out 0.3s; }
+.mg-round.done .wk-build .wk-balls i:last-child::after { animation: wk-bite 0.18s ease-out 0.36s forwards; }
+.mg-round.done .wk-build .wk-top { animation: wk-chomp 0.35s ease-out 0.3s; }
+/* de horen: een wafel met ruitjes en een dikke rand waar het onderste bolletje in zit */
+.wk-holder { position: relative; z-index: 1; display: block; }
+.wk-ice.cone .wk-holder { width: calc(var(--ball) * 0.86); height: calc(var(--ball) * 1.12); margin-top: calc(var(--ball) * -0.12); }
+.wk-ice.cone .wk-holder::after {
+  content: ''; position: absolute; inset: 9% 5% 0; clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: repeating-linear-gradient(62deg, transparent 0 calc(var(--ball) * 0.13), #c98a3a 0 calc(var(--ball) * 0.17)),
+    repeating-linear-gradient(-62deg, transparent 0 calc(var(--ball) * 0.13), #c98a3a 0 calc(var(--ball) * 0.17)), linear-gradient(90deg, #edb968, #dba04c);
+}
+.wk-ice.cone .wk-holder::before { content: ''; position: absolute; z-index: 1; left: -3%; right: -3%; top: 0; height: 17%; border-radius: 999px; background: #edbb6c; box-shadow: inset 0 calc(var(--ball) * -0.05) 0 #c98a3a; }
+/* het bekertje: blauw-wit gestreept, smaller naar onder, met een witte rand */
+.wk-ice.cup .wk-holder {
+  width: calc(var(--ball) * 1.16); height: calc(var(--ball) * 0.8); margin-top: calc(var(--ball) * -0.3);
+  clip-path: polygon(0 0, 100% 0, 85% 100%, 15% 100%);
+  background: linear-gradient(90deg, transparent 60%, rgba(0, 0, 0, 0.1) 60%), repeating-linear-gradient(90deg, #7cc6ea 0 calc(var(--ball) * 0.14), #fff 0 calc(var(--ball) * 0.28));
+}
+.wk-ice.cup .wk-holder::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 18%; background: #fff; box-shadow: inset 0 -2px 0 #9fd3ee; }
+.wk-ice.cup .wk-holder::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 12%; background: #4fa9d6; }
+/* de vitrine: de bakken staan achter glas, met onderaan een roze plint */
+.wk-case {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 -6px; padding: 10px 8px 22px; border-radius: 12px 12px 18px 18px;
+  background: linear-gradient(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.15)) top / 100% 45% no-repeat, linear-gradient(#d4f0f8, #ade0ee);
+  box-shadow: inset 0 0 0 4px #fff, inset 0 -12px 0 var(--a), 0 5px 0 #d9607a;
+}
+.wk-case .wk-tub {
+  --size: clamp(50px, calc((var(--pw) - 30px) / 5), 80px); width: var(--size); height: var(--size); margin: 0 0 4px;
+  justify-content: flex-end; padding-bottom: 8px; gap: 0; background: #fff; box-shadow: 0 4px 0 #9ccbd9;
+}
+.wk-case .wk-tub:active { box-shadow: 0 1px 0 #9ccbd9; }
+/* een bak ijs: de berg ijs met een glimmer, in een witte bak met een band in de kleur van de smaak */
+.wk-tub i { position: relative; width: 60%; height: 34%; border-radius: 50% 50% 14% 14% / 86% 86% 14% 14%; background: var(--c); box-shadow: inset 0 -4px 0 var(--d); transition: transform 0.09s ease-out; }
+.wk-tub i::before { content: ''; position: absolute; left: 20%; top: 16%; width: 24%; height: 22%; border-radius: 50%; background: #fff; opacity: 0.55; transform: rotate(-20deg); }
+.wk-tub span { position: relative; width: 72%; height: 36%; margin-top: -5px; border-radius: 4px 4px 13px 13px; background: linear-gradient(#fff 0 26%, var(--c) 26% 72%, #fff 72%); box-shadow: inset 0 0 0 3px var(--d); }
+.wk-tub span::before { content: ''; position: absolute; left: -8%; right: -8%; top: -3px; height: 8px; border-radius: 4px; background: #fff; box-shadow: inset 0 0 0 3px var(--d); }
+.wk-tub:active i { transform: translateY(2px) scale(0.95); }
+/* de potjes met wat erbovenop kan, onder de vitrine */
+.wk-jars { display: flex; justify-content: center; gap: 12px; padding-top: 14px; }
+.wk-jars .wk-jar { --size: clamp(58px, 15vw, 72px); width: var(--size); height: var(--size); background: #fff; box-shadow: 0 5px 0 #f0c3cd, inset 0 0 0 3px #fbe0e6; }
+.wk-jars .wk-jar:active { box-shadow: 0 2px 0 #f0c3cd, inset 0 0 0 3px #fbe0e6; }
+.wk-jar svg { width: 70%; height: 70%; display: block; }
+
+/* ---------- het kaartjeshokje ---------- */
+.wk-fair { width: min(var(--mg-wide), 420px); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.wk-booth { width: min(100%, 300px); }
+.wk-hatch {
+  display: flex; align-items: center; justify-content: center; gap: 12px; padding: 24px 14px 12px; border: 8px solid var(--wood); border-top: 0;
+  border-radius: 0 0 14px 14px; background: #fdf1dc; box-shadow: 0 5px 0 var(--wood-d);
+}
+.wk-ride { display: flex; font-size: clamp(54px, 15vw, 72px); filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.12)); }
+/* in het raampje: het kaartje waar het om gaat, dat zachtjes klopt */
+.wk-sign { display: flex; padding: 6px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 3px #cfd6dd, 0 3px 0 rgba(0, 0, 0, 0.08); }
+.wk-sign .wk-ticket { width: clamp(92px, 25vw, 118px); height: auto; display: block; animation: wk-beat 1.6s ease-in-out infinite; }
+/* de rij gasten op een pad: tot vier naast elkaar (--per), anders twee rijen */
+.wk-queue {
+  --gs: clamp(60px, 16.5vw, 78px); --gap: 6px;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 10px var(--gap); width: 100%; padding: 12px;
+  max-width: calc(var(--per, 4) * var(--gs) + (var(--per, 4) - 1) * var(--gap) + 24px); border-radius: 22px;
+  background: repeating-linear-gradient(90deg, transparent 0 22px, rgba(0, 0, 0, 0.035) 22px 24px), #f1e6cd; box-shadow: inset 0 0 0 3px #e3d3b0;
+}
+.wk-queue .wk-guest { width: var(--gs); height: calc(var(--gs) * 1.34); margin: 0 0 5px; padding-top: 4px; gap: 2px; justify-content: center; font-size: calc(var(--gs) * 0.6); }
+/* het stukje gaat er pas af als het schaartje dichtklapt */
+.wk-guest .wk-ticket { width: 88%; height: auto; display: block; transition: transform 0.25s ease-out 0.2s, clip-path 0s linear 0.2s; }
+.wk-queue .wk-guest.cut { background: #d9f0cc; box-shadow: 0 5px 0 var(--mg-ok-shade); transition: background-color 0.2s ease-out; }
+.wk-guest.cut > .ic { animation: wk-hop 0.4s ease-out 0.3s; }
+.wk-guest.cut .wk-ticket { clip-path: inset(0 26% 0 0); transform: rotate(-6deg); }
+/* het schaartje: komt van boven naar de stippellijn, knipt twee keer en is weer weg */
+.wk-snip { position: absolute; left: 49%; bottom: 3%; width: 44%; pointer-events: none; animation: wk-snip 0.55s ease-out forwards; }
+.wk-snip svg { width: 100%; height: auto; display: block; overflow: visible; }
+.wk-blade { transform-origin: 24px 26.5px; animation: wk-blade 0.2s ease-in-out 2; }
+.wk-blade.two { animation-name: wk-blade2; }
+/* het stukje dat eraf valt */
+.wk-stub {
+  position: absolute; right: 8%; bottom: 10%; width: 21%; height: 21%; border-radius: 3px; background: var(--c); box-shadow: inset 0 0 0 2px var(--d);
+  pointer-events: none; animation: wk-stub 0.6s ease-in 0.2s both;
+}
+
+/* ---------- winkeltjes: bewegingen ---------- */
+@keyframes wk-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes wk-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+@keyframes wk-over { 30%, 70% { background: #e0584f; } }
+@keyframes wk-coin { from { transform: translateY(-60px) scale(0.8); opacity: 0; } 70% { transform: translateY(4px); opacity: 1; } }
+@keyframes wk-scoop { from { transform: translateY(-50px); opacity: 0; } 70% { transform: translateY(3px) scaleY(0.9); opacity: 1; } }
+@keyframes wk-look { 50% { transform: scale(1.25); } }
+@keyframes wk-bite { to { transform: scale(1); } }
+@keyframes wk-chomp { 30% { transform: scale(1.08, 0.9) rotate(4deg); } 60% { transform: scale(0.96, 1.05) rotate(-2deg); } }
+@keyframes wk-beat { 50% { transform: scale(1.06); } }
+@keyframes wk-hop { 40% { transform: translateY(-8px) scale(1.06); } }
+@keyframes wk-snip {
+  0% { transform: translateY(-30px) rotate(180deg) scale(0.6); opacity: 0; } 25% { opacity: 1; }
+  70% { transform: translateY(-2px) rotate(180deg); opacity: 1; } 100% { transform: translateY(8px) rotate(180deg); opacity: 0; }
+}
+@keyframes wk-blade { 50% { transform: rotate(-17deg); } }
+@keyframes wk-blade2 { 50% { transform: rotate(17deg); } }
+@keyframes wk-stub { 0% { transform: none; opacity: 0; } 5% { opacity: 1; } 100% { transform: translate(10px, 44px) rotate(80deg); opacity: 0; } }
+
+/* winkeltjes op een laag scherm (telefoon op zijn kant): alles wat kleiner en dichter op elkaar */
+@media (max-height: 480px) {
+  .wk-awning { height: 36px; margin-bottom: -14px; }
+  .wk-awning::before { height: 22px; }
+  .wk-awning::after { top: 21px; }
+  .wk-shelf { padding: 18px 10px 8px; }
+  .wk-thing { font-size: 52px; }
+  .wk-shelf.two .wk-thing { font-size: 42px; }
+  .wk-tag { min-height: 48px; padding: 15px 9px 6px; }
+  .wk-tag b { font-size: 30px; }
+  .wk-tag.number b { font-size: 40px; }
+  .wk-counter { padding: 13px 10px 8px; }
+  .wk-tray { min-height: 56px; padding: 6px 6px 9px; }
+  .wk-paid { font-size: 24px; }
+  .wk-till { width: 64px; height: 62px; }
+  .wk-screen b { font-size: 20px; }
+  .wk-stack .wk-coin { --size: 66px; }
+  .wk-stack .wk-coin.two { --size: 76px; }
+  .wk-purse { padding: 12px 8px 8px; }
+  .wk-purse .wk-pcoin { --size: 46px; }
+  .wk-make { padding: 20px 10px 8px; }
+  .wk-ice { --ball: 36px; }
+  .wk-ice.small { --ball: 24px; }
+  .wk-case { padding: 8px 6px 18px; }
+  .wk-case .wk-tub { --size: 52px; }
+  .wk-jars { padding-top: 8px; }
+  .wk-jars .wk-jar { --size: 52px; }
+  .wk-hatch { padding: 18px 10px 8px; }
+  .wk-ride { font-size: 46px; }
+  .wk-sign .wk-ticket { width: 84px; }
+  .wk-queue { --gs: 54px; padding: 8px; gap: 6px var(--gap); }
+}
+/* ... en als het scherm daarbij breed genoeg is: naast elkaar in plaats van onder elkaar */
+@media (max-height: 480px) and (min-width: 600px) {
+  .wk-pay { flex-direction: row; justify-content: center; align-items: center; }
+  .wk-pay .wk-shop { width: min(var(--mg-wide) - 200px, 300px); }
+  .wk-pay .wk-purse { width: 190px; margin-top: 0; }
+  .wk-pay .wk-stack { flex-direction: column; align-items: center; gap: 10px; }
+  .wk-parlour { display: grid; grid-template-columns: auto 1fr; align-items: center; }
+  .wk-parlour .wk-awning { grid-column: 1 / -1; }
+  .wk-parlour .wk-make { grid-row: span 2; align-self: stretch; align-items: center; border-right: 0; border-radius: 0 0 0 18px; }
+  .wk-parlour .wk-case { margin: 0; border-radius: 0 0 18px 0; }
+  .wk-parlour .wk-jars { grid-column: 2; padding-top: 6px; }
+  .wk-fair { flex-direction: row; align-items: flex-start; justify-content: center; }
+  .wk-fair .wk-booth { width: 150px; flex: none; }
+  .wk-fair .wk-hatch { flex-direction: column; gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .wk-fair .wk-queue { width: auto; flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-sign .wk-ticket, .wk-paidcoin, .wk-balls i.drop, .wk-top.drop, .wk-screen.ok b { animation: none; }
 }
