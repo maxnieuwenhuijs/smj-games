@@ -17,6 +17,7 @@ import {
   scrub, shadowChoices, soundChoices, sumKey, unseen, type Bin, type Spot,
 } from './miniask';
 import { speciesIcon } from './models';
+import { letterSvg } from './letters';
 
 export type MiniKind = 'sum' | 'count' | 'more' | 'spell' | 'order' | 'memory' | 'odd' | 'pattern' | 'shadow' | 'eat' | 'bed' | 'sound' | 'guess'
   | 'pay' | 'scoops' | 'tickets' | 'sort' | 'climate' | 'tank';
@@ -477,7 +478,7 @@ function spellRound(s: Session): void {
     t('mini.spell'),
     `<div class="mg-word">${pic}</div>` +
       `<div class="mg-row">${[...word].map(() => '<span class="mg-slot"></span>').join('')}</div>` +
-      `<div class="mg-row">${tiles.map(l => `<button class="mg-btn" type="button" data-v="${l}">${l}</button>`).join('')}</div>`,
+      `<div class="mg-row">${tiles.map(l => `<button class="mg-btn mg-letter" type="button" data-v="${l}" aria-label="${l}">${letterSvg(l)}</button>`).join('')}</div>`,
   );
   const places = slots();
   for (const b of buttons())
@@ -485,7 +486,7 @@ function spellRound(s: Session): void {
       if (s.busy) return;
       const slot = places[pos];
       if (b.dataset.v === word[pos]) {
-        slot.textContent = word[pos];
+        slot.innerHTML = letterSvg(word[pos]);
         slot.classList.remove('hint');
         slot.classList.add('full');
         b.classList.add('used');
@@ -499,7 +500,7 @@ function spellRound(s: Session): void {
       } else {
         miss(s, b, 'oops');
         // na een fout staat de goede letter licht in het vakje, als hulpje
-        slot.textContent = word[pos];
+        slot.innerHTML = letterSvg(word[pos]);
         slot.classList.add('hint');
       }
     });

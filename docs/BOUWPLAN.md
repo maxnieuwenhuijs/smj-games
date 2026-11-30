@@ -1416,6 +1416,10 @@ Een wens van Max: ga je in de loopstand naar de wc, dan laat je voor het doortre
 - **Nagekeken in de browser:** het hele bezoek stap voor stap, met schermafdrukken van het begin, het midden en het eind van de scheet en van de deur die weer opengaat. Ook gemeten welke opnames wanneer en hoe hard beginnen: de scheet na 2,63 tellen op volume 0,56, het doortrekken na 4,03 tellen op 0,24. De drie opnames zijn doorgemeten: alle drie op volle sterkte, laag (het meeste geluid zit onder de 600 Hz, de toon schommelt tussen 50 en 170 Hz) en ruim een tel lang.
 - **Niet nagekeken:** er is niet naar geluisterd. Bevalt een opname niet, verander dan zijn omschrijving in `sounds.json` en draai het gereedschap opnieuw: alleen die opname wordt dan opnieuw gemaakt.
 
+### Schoolletters bij het woordspelletje (30 november)
+
+Kinderen die net leren lezen herkennen de letters van een gewoon lettertype niet altijd (vooral de a en de g). Het woordspelletje tekent daarom zelf schoolletters (`letters.ts`): kleine letters met een ronde a en g (een rondje met een stokje), een rechte y en geen schreefjes, als lijnen met ronde uiteinden alsof ze met een dikke stift geschreven zijn. Op elk apparaat hetzelfde en zonder lettertype van internet.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
