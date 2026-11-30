@@ -13,7 +13,7 @@ import { AQUATIC, CLIMATE, SPECIES, type SpeciesId } from './data';
 import { ICON_IDS, icon, type IconId } from './icons';
 import {
   BINS, CLIMATE_CLEAR, COUNT_MAX, EAT_CLEAR, FLAVORS, MORE_GRID, SHADOW_CLEAR, SOUND_CLEAR, TANK, TICKETS, WASTE, answersNear, askPool, bedChoices, coinFits, dealPairs, eatChoices,
-  freshOf, makeClimate, makeCount, makeMore, makeOdd, makePattern, makePrice, makeScoops, makeSum, makeTank, makeTickets, makeWaste, memoryClean, memoryPairs, scatter,
+  freshOf, makeClimate, pickBonus, stepFor, wordLength, makeCount, makeMore, makeOdd, makePattern, makePrice, makeScoops, makeSum, makeTank, makeTickets, makeWaste, memoryClean, memoryPairs, scatter,
   scrub, shadowChoices, soundChoices, sumKey, unseen, type Bin, type Spot,
 } from './miniask';
 import { speciesIcon } from './models';
@@ -80,6 +80,28 @@ const WORDS_NL: Word[] = [
   { word: 'put', icon: 'well' },
   { word: 'wip', icon: 'seesaw' },
   { word: 'sap', icon: 'juice' },
+  { word: 'beer', species: 'bear' },
+  { word: 'eend', species: 'duck' },
+  { word: 'geit', species: 'goat' },
+  { word: 'wolf', species: 'wolf' },
+  { word: 'haai', species: 'shark' },
+  { word: 'ezel', species: 'donkey' },
+  { word: 'orka', species: 'orca' },
+  { word: 'boom', icon: 'tree' },
+  { word: 'maan', icon: 'moon' },
+  { word: 'ster', icon: 'star' },
+  { word: 'melk', icon: 'milk' },
+  { word: 'trom', icon: 'drum' },
+  { word: 'zebra', species: 'zebra' },
+  { word: 'panda', species: 'panda' },
+  { word: 'otter', species: 'otter' },
+  { word: 'koala', species: 'koala' },
+  { word: 'lemur', species: 'lemur' },
+  { word: 'bever', species: 'beaver' },
+  { word: 'paard', species: 'horse' },
+  { word: 'giraf', species: 'giraffe' },
+  { word: 'bizon', species: 'bison' },
+  { word: 'taart', icon: 'cake' },
 ];
 const WORDS_EN: Word[] = [
   { word: 'cow', species: 'cow' },
@@ -95,6 +117,29 @@ const WORDS_EN: Word[] = [
   { word: 'log', icon: 'log' },
   { word: 'bin', icon: 'bin' },
   { word: 'hay', icon: 'hay' },
+  { word: 'bear', species: 'bear' },
+  { word: 'duck', species: 'duck' },
+  { word: 'goat', species: 'goat' },
+  { word: 'wolf', species: 'wolf' },
+  { word: 'lion', species: 'lion' },
+  { word: 'seal', species: 'seal' },
+  { word: 'tree', icon: 'tree' },
+  { word: 'moon', icon: 'moon' },
+  { word: 'star', icon: 'star' },
+  { word: 'milk', icon: 'milk' },
+  { word: 'drum', icon: 'drum' },
+  { word: 'cake', icon: 'cake' },
+  { word: 'zebra', species: 'zebra' },
+  { word: 'panda', species: 'panda' },
+  { word: 'otter', species: 'otter' },
+  { word: 'koala', species: 'koala' },
+  { word: 'shark', species: 'shark' },
+  { word: 'camel', species: 'camel' },
+  { word: 'hippo', species: 'hippo' },
+  { word: 'rhino', species: 'rhino' },
+  { word: 'tiger', species: 'tiger' },
+  { word: 'horse', species: 'horse' },
+  { word: 'sheep', species: 'sheep' },
 ];
 /** Letters voor de verkeerde tegels: gewone letters die een kind al vroeg leert. */
 const LETTERS = 'abdeghklmnoprstuvz';
@@ -195,6 +240,9 @@ interface Session {
   rounds: number;
   /** De hoeveelste vraag (vanaf 0). */
   round: number;
+  /** De eigen extra moeilijkheid van dit puzzeltje, en hoe moeilijk deze vraag is (zie stepFor). */
+  bonus: number;
+  step: number;
   /** Per vraag die klaar is: in één keer goed? */
   marks: boolean[];
   /** Deze vraag nog zonder fout. */
@@ -321,6 +369,7 @@ function roundDone(s: Session): void {
 function startRound(s: Session): void {
   s.clean = true;
   s.busy = false;
+  s.step = stepFor(s.round, s.bonus);
   drawPips(s);
   ROUNDS[s.opts.kind](s);
 }
@@ -421,7 +470,7 @@ function sumRound(s: Session): void {
  * te kiezen. Tik je de dingen een voor een aan, dan komt op elk het volgende getal te staan: zo tel je mee.
  */
 function countRound(s: Session): void {
-  const n = unseen(() => makeCount(s.round), q => `n${q}`, s.seen);
+  const n = unseen(() => makeCount(s.step), q => `n${q}`, s.seen);
   // dieren tellen: allerlei dieren door elkaar; dingen tellen: steeds hetzelfde ding
   const mixed = !!s.opts.animals;
   const one = freshPic(s);
@@ -442,9 +491,9 @@ function countRound(s: Session): void {
 /** Twee of drie groepjes van hetzelfde ding: tik op het groepje met de meeste. Daarna zie je bij elk groepje het getal. */
 function moreRound(s: Session): void {
   // drie groepjes pas bij de laatste vragen, en alleen als het scherm er breed genoeg voor is
-  const groups = s.round >= 2 && window.innerWidth >= 560 ? 3 : 2;
+  const groups = s.step >= 2 && window.innerWidth >= 560 ? 3 : 2;
   // de eerste vraag zie je in één oogopslag; daarna scheelt het soms maar één
-  const counts = unseen(() => makeMore(groups, s.round === 0 ? 2 : 1), q => `m${q.join()}`, s.seen);
+  const counts = unseen(() => makeMore(groups, s.step === 0 ? 2 : 1), q => `m${q.join()}`, s.seen);
   const pic = freshPic(s).html, most = Math.max(...counts);
   choose(
     s, t('mini.more'), '',
@@ -464,11 +513,15 @@ function spellRound(s: Session): void {
   // alleen dieren, als daar genoeg plaatjes van zijn voor alle vragen
   const beasts = s.opts.animals ? known.filter(w => w.animal) : [];
   const all = beasts.length >= s.rounds ? beasts : known;
+  // de moeilijkheid kiest hoe lang het woord is (3, 4 of 5 letters); is er van die lengte niets nieuws, dan een andere
+  const len = wordLength(s.step);
   const fresh = all.filter(w => !s.seen.has(w.word));
-  const { word, pic } = pick(fresh.length ? fresh : all);
+  const sized = fresh.filter(w => w.word.length === len);
+  const { word, pic } = pick(sized.length ? sized : fresh.length ? fresh : all);
   s.seen.add(word);
   // op een smal scherm één foute letter erbij, anders twee
-  const extra = shuffle([...LETTERS].filter(l => !word.includes(l))).slice(0, window.innerWidth < 440 ? 1 : 2);
+  // (bij een lang woord blijft het bij één, anders past het niet meer goed)
+  const extra = shuffle([...LETTERS].filter(l => !word.includes(l))).slice(0, window.innerWidth < 440 || word.length >= 5 ? 1 : 2);
   let tiles = shuffle([...word, ...extra]);
   // het woord mag er niet al kant-en-klaar staan
   for (let i = 0; i < 10 && tiles.join('').startsWith(word); i++) tiles = shuffle(tiles);
@@ -559,7 +612,7 @@ function orderRound(s: Session): void {
  * alleen met heel veel missers is de ronde niet 'in één keer goed' (zie memoryClean).
  */
 function memoryRound(s: Session): void {
-  const pairs = memoryPairs(s.round);
+  const pairs = memoryPairs(s.step);
   const pics = picsFor(s, pairs);
   show(
     t('mini.memory'),
@@ -605,7 +658,7 @@ function memoryRound(s: Session): void {
 /** Vier plaatjes: drie horen bij elkaar, één niet. De eerste vraag is drie keer precies hetzelfde plaatje. */
 function oddRound(s: Session): void {
   const families: Pic[][][] = [...ODD_FAMILIES.map(family => family.map(group => group.map(thingPic))), [s.park.map(beastPic)]];
-  const q = makeOdd(families, s.round === 0);
+  const q = makeOdd(families, s.step === 0);
   if (!q) return sumRound(s);
   choose(s, t('mini.odd'), '', q.items.map((p, i) => ({ html: p.html, right: i === q.odd, cls: 'mg-one' })));
 }
@@ -613,7 +666,7 @@ function oddRound(s: Session): void {
 // ------------------------------------------------------------ wat komt er daarna
 /** Een rijtje plaatjes dat steeds herhaalt, met een leeg vakje aan het eind: welk plaatje komt daar? */
 function patternRound(s: Session): void {
-  const q = makePattern(s.round);
+  const q = makePattern(s.step);
   const pics = picsFor(s, 3);
   choose(
     s, t('mini.pattern'),
@@ -736,7 +789,7 @@ const PAY_THINGS: IconId[] = ['icecream', 'lolly', 'balloon_red', 'juice', 'frie
  * eruit. Precies genoeg: klaar. Bij de laatste vraag is er ook een grote munt die twee telt.
  */
 function payRound(s: Session): void {
-  const { price, twos } = unseen(() => makePrice(s.round), q => `p${q.price}${q.twos}`, s.seen);
+  const { price, twos } = unseen(() => makePrice(s.step), q => `p${q.price}${q.twos}`, s.seen);
   const fresh = PAY_THINGS.filter(k => !s.seen.has(k));
   const goods = pick(fresh.length ? fresh : PAY_THINGS);
   s.seen.add(goods);
@@ -804,7 +857,7 @@ function coneHtml(scoops: number[], slots: number, cls = ''): string {
  * op het plaatje knippert even.
  */
 function scoopsRound(s: Session): void {
-  const { order, tubs } = unseen(() => makeScoops(s.round), q => `i${q.order.join('')}`, s.seen);
+  const { order, tubs } = unseen(() => makeScoops(s.step), q => `i${q.order.join('')}`, s.seen);
   show(
     t('mini.scoops'),
     `<div class="mg-ices"><span class="mg-order">${coneHtml(order, order.length, 'small')}</span>${ARROW_SVG}<span class="mg-build">${coneHtml([], order.length)}</span></div>` +
@@ -883,7 +936,7 @@ function ticketSvg(k: number): string {
  * Tik op een goed kaartje: knip, er gaat een stukje af en de gast mag erin. Een kaartje van een andere kleur schudt.
  */
 function ticketsRound(s: Session): void {
-  const { want, row } = unseen(() => makeTickets(s.round), q => `t${q.want}${q.row.join('')}`, s.seen);
+  const { want, row } = unseen(() => makeTickets(s.step), q => `t${q.want}${q.row.join('')}`, s.seen);
   const ride = pick<IconId>(['carousel', 'ferris', 'coaster', 'swinger', 'flume', 'train']);
   show(
     t('mini.tickets'),
@@ -1028,7 +1081,7 @@ function oneByOne(s: Session, title: string, items: { html: string; answer: numb
 
 /** Afval sorteren: steeds één ding, en drie bakken met een plaatje erop. Tik op de bak waar het in hoort. */
 function sortRound(s: Session): void {
-  const items = makeWaste(s.round);
+  const items = makeWaste(s.step);
   oneByOne(s, t('mini.sort'), items.map(k => ({ html: wasteSvg(k), answer: BINS.indexOf(WASTE[k]) })), BINS.map(bin => ({ html: binSvg(bin), cls: 'mg-binbtn' })), 'mg-bins');
 }
 
@@ -1036,7 +1089,7 @@ function sortRound(s: Session): void {
 /** Warm of koud: steeds één dier, en twee knoppen: de warmtelamp en het ijsblok. Tik op wat dit dier wil. */
 function climateRound(s: Session): void {
   const pool = CLIMATE_CLEAR.filter(hasPicture);
-  const list = makeClimate(s.round, pool, s.seen);
+  const list = makeClimate(s.step, pool, s.seen);
   if (!list.length) return eatRound(s);
   oneByOne(
     s, t('mini.climate'), list.map(sp => ({ html: speciesIcon(sp), answer: CLIMATE[sp] === 'lamp' ? 0 : 1 })),
@@ -1065,7 +1118,7 @@ const SHORE_SVG =
   '<path d="M40 27 Q39 14 49 13 Q59 14 58 27Z" fill="#fbe9d2" stroke="#d9b98f" stroke-width="1.6" stroke-linejoin="round"/><path d="M49 27 V14 M44.5 27 L45.5 15.5 M53.5 27 L52.5 15.5" stroke="#d9b98f" stroke-width="1.4"/></svg>';
 
 function tankRound(s: Session): void {
-  const { algae, litter } = makeTank(s.round);
+  const { algae, litter } = makeTank(s.step);
   const sea = shuffle(s.park.filter(sp => (AQUATIC as string[]).includes(sp)));
   const fish = [...sea.slice(0, 2).map(sp => speciesIcon(sp)), icon('fish'), icon('fish')].slice(0, 3);
   const junk = shuffle(['bottle', 'crisps', 'cup']);
@@ -1161,6 +1214,8 @@ export function playMini(opts: MiniOptions): void {
     // raden is één vraag (het lievelingsdier van één gast); een memory duurt langer, dus daarvan twee
     rounds: Math.max(1, Math.round(opts.rounds ?? (opts.kind === 'guess' ? 1 : opts.kind === 'memory' ? 2 : 3))),
     round: 0,
+    bonus: pickBonus(),
+    step: 0,
     marks: [],
     clean: true,
     busy: false,

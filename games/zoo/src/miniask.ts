@@ -56,6 +56,26 @@ export function pickSetup<T extends { kind: string }>(list: readonly T[], used: 
 /** Het grootste getal in een som of om te tellen: alles blijft onder de tien. */
 export const COUNT_MAX = 9;
 
+/**
+ * De moeilijkheid wisselt: elk puzzeltje krijgt een eigen extra moeilijkheid (`pickBonus`: 0, 1 of 2) en elke vraag
+ * mag een stapje makkelijker of moeilijker uitvallen (`wobble` van de keren). De eerste vraag blijft makkelijk (hooguit
+ * stap 1), zodat een kind er altijd goed in komt. De puzzeltjes zelf houden hun moeilijkste stap als grens.
+ */
+export const VARY = { bonus: [0, 0, 1, 1, 2], wobble: 0.35, firstMax: 1 };
+export const pickBonus = (rnd: Rnd = Math.random): number => VARY.bonus[int(VARY.bonus.length, rnd)];
+export function stepFor(round: number, bonus: number, rnd: Rnd = Math.random): number {
+  const wobble = rnd() < VARY.wobble ? (rnd() < 0.5 ? -1 : 1) : 0;
+  const step = Math.max(0, round + bonus + wobble);
+  return round === 0 ? Math.min(VARY.firstMax, step) : step;
+}
+
+/** Hoe lang het woord bij het woordspelletje is: 3 letters bij stap 0, daarna ook 4, en vanaf stap 2 ook 5. */
+export function wordLength(step: number, rnd: Rnd = Math.random): number {
+  if (step <= 0) return 3;
+  if (step === 1) return rnd() < 0.5 ? 3 : 4;
+  return rnd() < 0.5 ? 4 : 5;
+}
+
 export interface Sum {
   a: number;
   b: number;

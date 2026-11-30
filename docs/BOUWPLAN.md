@@ -1420,6 +1420,10 @@ Een wens van Max: ga je in de loopstand naar de wc, dan laat je voor het doortre
 
 Kinderen die net leren lezen herkennen de letters van een gewoon lettertype niet altijd (vooral de a en de g). Het woordspelletje tekent daarom zelf schoolletters (`letters.ts`): kleine letters met een ronde a en g (een rondje met een stokje), een rechte y en geen schreefjes, als lijnen met ronde uiteinden alsof ze met een dikke stift geschreven zijn. Op elk apparaat hetzelfde en zonder lettertype van internet.
 
+### Wisselende moeilijkheid bij de puzzeltjes (30 november)
+
+De puzzeltjes worden niet meer elke keer op dezelfde manier moeilijker. Elk puzzeltje krijgt een eigen extra moeilijkheid (0, 1 of 2) en elke vraag kan een stapje makkelijker of moeilijker uitvallen; de eerste vraag blijft makkelijk (`VARY`, `stepFor` in `miniask.ts`). Dat geldt voor tellen, de meeste, memory, hoort er niet bij, rijtje, kassa, ijsjes, kaartjes, afval, warm of koud en het aquarium. Het woordspelletje heeft nu ook woorden van 4 en 5 letters (beer, eend, geit, boom, ster, zebra, panda, paard, giraf, taart en meer); de moeilijkheid kiest de lengte (`wordLength`).
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

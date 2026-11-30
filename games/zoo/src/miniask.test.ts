@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CLIMATE, FOODS, SPECIES, type SpeciesId } from './data';
 import en from './en.json';
 import { EVENT_SAYS, MINI_SAYS } from './lines';
+import { VARY, stepFor, wordLength } from './miniask';
 import {
   COUNT_MAX, EAT_CLEAR, MEMORY, MORE_GRID, MORE_MAX, PATTERNS, PATTERN_SHOWN, SHADOW_CLEAR, SOUND_CLEAR, answersNear, askPool, bedChoices, dealPairs, eatChoices, freshOf, makeCount,
   makeMore, makeOdd, makePattern, makeSum, memoryClean, memoryPairs, pickOther, pickSetup, scatter, shadowChoices, soundChoices, sumKey, unseen,
@@ -427,5 +428,23 @@ describe('de opmaak van de puzzeltjes', () => {
     const twice = names.filter((n, i) => names.indexOf(n) !== i);
     expect(twice).toEqual([]);
     expect(names).toContain('.mg-sum');
+  });
+});
+
+describe('wisselende moeilijkheid', () => {
+  const seq = (...v: number[]) => { let i = 0; return () => v[i++ % v.length]; };
+  it('houdt de eerste vraag makkelijk', () => {
+    for (let b = 0; b <= 2; b++) expect(stepFor(0, b, seq(0, 0.9))).toBeLessThanOrEqual(VARY.firstMax);
+  });
+  it('gaat soms een stapje omhoog of omlaag', () => {
+    expect(stepFor(2, 0, seq(0.9))).toBe(2);
+    expect(stepFor(2, 0, seq(0.1, 0.2))).toBe(1);
+    expect(stepFor(2, 1, seq(0.1, 0.8))).toBe(4);
+    expect(stepFor(1, 0, seq(0.1, 0.2))).toBe(0);
+  });
+  it('kiest de lengte van een woord bij de moeilijkheid', () => {
+    expect(wordLength(0)).toBe(3);
+    expect([3, 4]).toContain(wordLength(1));
+    expect([4, 5]).toContain(wordLength(3));
   });
 });
