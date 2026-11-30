@@ -134,20 +134,123 @@ export function makeMore(groups: number, gap: number, rnd: Rnd = Math.random): n
   const smaller = shuffled(Array.from({ length: most - gap }, (_, i) => i + 1), rnd).slice(0, groups - 1);
   return shuffled([most, ...smaller], rnd);
 }
+/** Waar zijn de minste: net andersom. Het kleinste groepje heeft minstens `gap` minder dan elk ander. */
+export function makeFewest(groups: number, gap: number, rnd: Rnd = Math.random): number[] {
+  const hi = MORE_MAX - gap - (groups - 2);
+  const least = 1 + int(hi, rnd);
+  const bigger = shuffled(Array.from({ length: MORE_MAX - least - gap + 1 }, (_, i) => least + gap + i), rnd).slice(0, groups - 1);
+  return shuffled([least, ...bigger], rnd);
+}
+
+// ------------------------------------------------------------ andersom, en steeds anders neergelegd
+/**
+ * Gaat deze vraag andersom (de minste in plaats van de meeste, van groot naar klein)? De eerste vraag en een heel
+ * makkelijke vraag (stap 0) nooit: die zijn zoals een kind het kent. Daarna op goed geluk, maar nooit drie keer achter
+ * elkaar hetzelfde. `before`: hoe de vorige vragen van dit puzzeltje gingen.
+ */
+export function turnAround(before: readonly boolean[], step: number, rnd: Rnd = Math.random): boolean {
+  if (!before.length || step <= 0) return false;
+  const [a, b] = before.slice(-2);
+  if (before.length >= 2 && a === b) return !a;
+  return rnd() < 0.5;
+}
+
+/**
+ * Hoe de dingen bij tellen liggen: netjes op een rij (het makkelijkst), in een rekenrek van twee keer vijf, los in het
+ * gras of in een kring op een bord. Elke vraag anders dan de vorige (`last`).
+ */
+export type CountLook = 'line' | 'frame' | 'field' | 'ring';
+export function countLook(step: number, last: string | undefined, rnd: Rnd = Math.random): CountLook {
+  const looks: CountLook[] = step <= 0 ? ['line', 'frame'] : step === 1 ? ['line', 'frame', 'field', 'ring'] : ['frame', 'field', 'ring'];
+  return pickOther(looks, last as CountLook, rnd);
+}
+
+/** Plekken netjes in een rooster van `cols` bij `rows`, van links naar rechts en van boven naar beneden (van 0 tot 1). */
+export function tidy(n: number, cols: number, rows: number): { x: number; y: number }[] {
+  return Array.from({ length: n }, (_, i) => ({ x: ((i % cols) + 0.5) / cols, y: (Math.floor(i / cols) + 0.5) / rows }));
+}
+
+/**
+ * `n` plekken in een kring, op een rond bord van `cols` bij `rows` hokjes (even breed als hoog). De buren staan minstens
+ * een hokje uit elkaar en niemand komt over de rand van het bord.
+ */
+export function ring(n: number, rnd: Rnd = Math.random): { cols: number; rows: number; spots: { x: number; y: number }[] } {
+  if (n <= 1) return { cols: 2, rows: 2, spots: [{ x: 0.5, y: 0.5 }] };
+  const r = Math.max(0.9, 0.55 / Math.sin(Math.PI / n));
+  const size = Math.ceil(2 * r + 1.4);
+  const start = rnd() * Math.PI * 2;
+  const spots = Array.from({ length: n }, (_, i) => {
+    const a = start + (i * Math.PI * 2) / n;
+    return { x: (size / 2 + r * Math.cos(a)) / size, y: (size / 2 + r * Math.sin(a)) / size };
+  });
+  return { cols: size, rows: size, spots };
+}
+
+/**
+ * Hoe de groepjes bij 'waar zijn de meeste' liggen: netjes op een rij onder elkaar (dan zie je het aan de lengte), los
+ * op een rij, of los in vakjes naast elkaar. Vakjes alleen als `boxes` (drie vakjes passen niet op een smal scherm).
+ */
+export type MoreLook = 'line' | 'strip' | 'box';
+export function moreLook(step: number, boxes: boolean, last: string | undefined, rnd: Rnd = Math.random): MoreLook {
+  if (step <= 0) return 'line';
+  const looks: MoreLook[] = step === 1 ? ['line', 'strip', 'box'] : ['strip', 'box'];
+  return pickOther(boxes ? looks : looks.filter(l => l !== 'box'), last as MoreLook, rnd);
+}
+
+/** Volgorde: de getallen om te leggen. Eerst drie kleine (tot vijf), dan tot zeven, en daarna vier tot negen. */
+export function orderNumbers(step: number, rnd: Rnd = Math.random): number[] {
+  const count = step >= 2 ? 4 : 3, hi = step <= 0 ? 5 : step === 1 ? 7 : COUNT_MAX;
+  return shuffled(Array.from({ length: hi }, (_, i) => i + 1), rnd).slice(0, count);
+}
 
 // ------------------------------------------------------------ rijtje, wat hoort er niet bij, memory
 /** De rijtjes die steeds herhalen: per plek welk plaatje (0, 1 of 2). Het eerste (om en om) is het makkelijkst. */
-export const PATTERNS: number[][] = [[0, 1], [0, 0, 1], [0, 1, 1], [0, 1, 2]];
-/** Zoveel plaatjes van het rijtje zie je; het volgende is de vraag. */
-export const PATTERN_SHOWN = 5;
+export const PATTERNS: number[][] = [[0, 1], [0, 0, 1], [0, 1, 1], [0, 1, 2], [0, 0, 1, 1]];
+/** Zoveel plaatjes van het rijtje zie je hooguit en minstens; het volgende is de vraag. */
+export const PATTERN_LEN = { min: 4, max: 7 };
 export interface Pattern {
   shown: number[];
   answer: number;
 }
-/** Een rijtje dat steeds herhaalt, met het volgende plaatje als vraag. De eerste vraag is om en om, daarna een van de langere. */
-export function makePattern(round: number, rnd: Rnd = Math.random): Pattern {
+/**
+ * Een rijtje dat steeds herhaalt, met het volgende plaatje als vraag. De eerste vraag is om en om, daarna een van de
+ * langere. Het rijtje is niet altijd even lang: anderhalf tot twee keer het stukje dat herhaalt, en hooguit `max` lang (op een
+ * smal scherm wat korter, anders worden de plaatjes te klein).
+ */
+export function makePattern(round: number, rnd: Rnd = Math.random, max = PATTERN_LEN.max): Pattern {
   const unit = round <= 0 ? PATTERNS[0] : pickOf(PATTERNS.slice(1), rnd);
-  return { shown: Array.from({ length: PATTERN_SHOWN }, (_, i) => unit[i % unit.length]), answer: unit[PATTERN_SHOWN % unit.length] };
+  const len = Math.max(PATTERN_LEN.min, Math.min(max, unit.length + 2 + int(unit.length, rnd)));
+  return { shown: Array.from({ length: len }, (_, i) => unit[i % unit.length]), answer: unit[len % unit.length] };
+}
+/** Waarmee het rijtje gelegd wordt: plaatjes, gekleurde kralen aan een touwtje, of één plaatje in een kleine en een grote maat. */
+export type PatternLook = 'pics' | 'beads' | 'sizes';
+export function patternLook(step: number, last: string | undefined, rnd: Rnd = Math.random): PatternLook {
+  return pickOther<PatternLook>(step <= 0 ? ['pics', 'beads'] : ['pics', 'beads', 'sizes'], last as PatternLook, rnd);
+}
+/** De kralen: felle kleuren die goed van elkaar te onderscheiden zijn. */
+export const BEADS = [
+  { id: 'red', color: '#e8574c', shade: '#b8423b' },
+  { id: 'yellow', color: '#ffd23f', shade: '#d9a520' },
+  { id: 'blue', color: '#4a90e2', shade: '#2f6fb8' },
+  { id: 'green', color: '#6cc04a', shade: '#4f9a35' },
+  { id: 'purple', color: '#9b6ad8', shade: '#7448b4' },
+  { id: 'orange', color: '#f59a3c', shade: '#c8681b' },
+] as const;
+/** Drie kralen voor een rijtje (nummers in BEADS). Nooit rood en groen samen: die lijken voor sommige kinderen op elkaar. */
+export function beadColors(rnd: Rnd = Math.random): number[] {
+  const red = BEADS.findIndex(b => b.id === 'red'), green = BEADS.findIndex(b => b.id === 'green');
+  const drop = rnd() < 0.5 ? red : green;
+  return shuffled(BEADS.map((_, i) => i).filter(i => i !== drop), rnd).slice(0, 3);
+}
+
+/**
+ * Hoe 'wat hoort er niet bij' gaat: drie keer hetzelfde en één heel ander ding (het makkelijkst), vier keer hetzelfde met
+ * één in een andere kleur, vier keer hetzelfde met één op zijn kop, of drie uit één groep en één uit een andere groep.
+ */
+export type OddLook = 'same' | 'colour' | 'turn' | 'family';
+export function oddLook(step: number, last: string | undefined, rnd: Rnd = Math.random): OddLook {
+  const looks: OddLook[] = step <= 0 ? ['same', 'colour'] : step === 1 ? ['colour', 'turn', 'family'] : ['turn', 'family'];
+  return pickOther(looks, last as OddLook, rnd);
 }
 
 /**

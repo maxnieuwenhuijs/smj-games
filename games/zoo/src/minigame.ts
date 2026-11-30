@@ -15,6 +15,7 @@ import {
   BINS, CLIMATE_CLEAR, COUNT_MAX, EAT_CLEAR, FLAVORS, MORE_GRID, SHADOW_CLEAR, SOUND_CLEAR, TANK, TICKETS, WASTE, answersNear, askPool, bedChoices, coinFits, dealPairs, eatChoices,
   freshOf, makeClimate, pickBonus, stepFor, wordLength, makeCount, makeMore, makeOdd, makePattern, makePrice, makeScoops, makeSum, makeTank, makeTickets, makeWaste, memoryClean, memoryPairs, scatter,
   scrub, shadowChoices, soundChoices, sumKey, unseen, type Bin, type Spot,
+  BEADS, MORE_MAX, beadColors, countLook, makeFewest, moreLook, oddLook, orderNumbers, patternLook, ring, tidy, turnAround,
 } from './miniask';
 import { speciesIcon } from './models';
 import { letterSvg } from './letters';
@@ -145,14 +146,10 @@ const WORDS_EN: Word[] = [
 const LETTERS = 'abdeghklmnoprstuvz';
 
 // ------------------------------------------------------------ plaatjes
-/**
- * Een plaatje om mee te tellen, te rekenen of te leggen: zijn naam (zo weten we wat al geweest is) en de HTML.
- * `small`: wat er in een klein stapeltje op een antwoord ligt, als het plaatje zelf daar te klein voor is.
- */
+/** Een plaatje om mee te tellen, te rekenen of te leggen: zijn naam (zo weten we wat al geweest is) en de HTML. */
 interface Pic {
   id: string;
   html: string;
-  small?: string;
 }
 /** Gewone dingen die klein en groot goed te herkennen zijn: voor een puzzel zonder eigen plaatjes. */
 const THINGS: IconId[] = ['fruit', 'star', 'ball', 'fish', 'heart', 'balloon_red', 'sun', 'veg', 'ducky', 'cake', 'lolly', 'tree', 'balloon_blue', 'hat_party', 'moon', 'gift'];
@@ -170,8 +167,12 @@ const ODD_FAMILIES: IconId[][][] = [
   [['slide', 'swing', 'seesaw', 'trampoline', 'springer']],
   [['hammer', 'broom', 'rake', 'bucket', 'can']],
 ];
+/** Wat hoort er niet bij, in een andere kleur: dingen met één felle kleur, zodat je de andere kleur meteen ziet. */
+const ODD_COLOURS: IconId[] = ['heart', 'star', 'balloon_red', 'balloon_blue', 'balloon_yellow', 'ducky', 'sun', 'cap_red', 'cap_blue', 'lolly'];
 /** Memory: zo lang (in milliseconden) blijven twee verschillende kaartjes open liggen om te onthouden. */
 const MEMORY_PEEK = 1100;
+/** Memory: het plaatje midden op de achterkant van de kaartjes, per ronde een ander (met een eigen kleur en patroon). */
+const MEMORY_BACKS: IconId[] = ['paw', 'star', 'heart'];
 
 /** Het spel zet de taal op de pagina (main.ts); daar kijken we naar voor de woordenlijst. */
 const dutch = (): boolean => document.documentElement.lang.toLowerCase().startsWith('nl');
@@ -179,8 +180,7 @@ const dutch = (): boolean => document.documentElement.lang.toLowerCase().startsW
 /** Heeft deze diersoort een eigen plaatje? Zonder geeft speciesIcon een pootje, en daar kun je niets mee raden. */
 const hasPicture = (species: string): boolean => speciesIcon(species).startsWith('<img') || (ICON_IDS as string[]).includes(species);
 const thingPic = (id: IconId): Pic => ({ id, html: icon(id) });
-// een dierenkop is piepklein niet meer te herkennen: in een klein stapeltje ligt er een pootje voor elk dier
-const beastPic = (species: string): Pic => ({ id: species, html: speciesIcon(species), small: icon('paw') });
+const beastPic = (species: string): Pic => ({ id: species, html: speciesIcon(species) });
 
 /** Het plaatje bij een woord, of null als dat plaatje er niet is (dan doet het woord niet mee). */
 function wordPicture(w: Word): string | null {
@@ -202,7 +202,7 @@ function shuffle<T>(list: T[]): T[] {
 
 /**
  * Een stapeltje van `n` keer hetzelfde plaatje om te tellen, vijf op een rij. De laatste `gone` zijn doorgestreept:
- * die gaan eraf. `cls`: 'a' of 'b' voor de twee stapeltjes van een som, 's' voor het kleine stapeltje op een antwoord.
+ * die gaan eraf. `cls`: 'a' of 'b' voor de twee stapeltjes van een som, 's' voor het kleine stapeltje op een prijskaartje.
  */
 function pile(pic: string, n: number, cls: string, gone = 0): string {
   let html = '';
@@ -210,29 +210,49 @@ function pile(pic: string, n: number, cls: string, gone = 0): string {
   return `<span class="mg-pile ${cls}" style="--n:${Math.max(1, Math.min(5, n))}">${html}</span>`;
 }
 
-/** Een antwoord met een getal: het cijfer groot, met eronder zoveel plaatjes om na te tellen. */
-const numberTile = (n: number, pic: string): string => `<b>${n}</b>${pile(pic, n, 's')}`;
-
 /**
- * Een vak waarin dingen los door elkaar liggen (zie `scatter`). `pics`: per ding het plaatje. `tag`: 'button' als je
- * de dingen kunt aantikken om mee te tellen, anders 'i'.
+ * Een antwoord met een getal: het cijfer groot, met eronder zoveel stippen om na te tellen, vijf op een rij zoals op
+ * een rekenrek. De stippen nemen altijd twee rijen ruimte in, zodat de cijfers in een rij even hoog staan.
  */
-function scene(pics: string[], tag: 'button' | 'i', grid?: { cols: number; rows: number }): string {
-  const { cols, rows, spots } = scatter(pics.length, Math.random, grid);
-  const things = spots.map((p, i) => `<${tag} class="mg-thing"${tag === 'button' ? ' type="button"' : ''} style="left:${(p.x * 100).toFixed(1)}%;top:${(p.y * 100).toFixed(1)}%">${pics[i]}</${tag}>`);
-  return `<span class="mg-scene" style="--cols:${cols};--rows:${rows}">${things.join('')}</span>`;
+const numberTile = (n: number): string =>
+  `<b class="mg-numeral">${n}</b><span class="mg-dots" style="--c:${Math.max(1, Math.min(5, n))}">${'<i></i>'.repeat(n)}</span>`;
+
+/** Waar de dingen in een vak liggen: een rooster van `cols` bij `rows` hokjes, en per ding een plek van 0 tot 1. */
+interface Layout {
+  cols: number;
+  rows: number;
+  spots: { x: number; y: number }[];
+}
+const spotAt = (p: { x: number; y: number }): string => `left:${(p.x * 100).toFixed(1)}%;top:${(p.y * 100).toFixed(1)}%`;
+/**
+ * Een vak met dingen erin (tellen, waar zijn de meeste). `pics`: per ding het plaatje, `place`: waar ze liggen.
+ * `tag`: 'button' als je de dingen kunt aantikken om mee te tellen, anders 'i'. `cls`: hoe het vak eruitziet (gras, een
+ * rekenrek, een bord). `cells`: lege vakjes eronder (bij het rekenrek).
+ */
+function scene(pics: string[], tag: 'button' | 'i', place: Layout, cls = '', cells: { x: number; y: number }[] = []): string {
+  const holes = cells.map(p => `<i class="mg-cell" style="${spotAt(p)}"></i>`);
+  const things = place.spots.map((p, i) => `<${tag} class="mg-thing"${tag === 'button' ? ' type="button"' : ''} style="${spotAt(p)}">${pics[i]}</${tag}>`);
+  return `<span class="mg-scene ${cls}" style="--cols:${place.cols};--rows:${place.rows}">${holes.join('')}${things.join('')}</span>`;
 }
 
 const CLOSE_SVG = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 12 L36 36 M36 12 L12 36" fill="none" stroke="#3a2a1a" stroke-width="7" stroke-linecap="round"/></svg>';
 const ARROW = '<path d="M46 22 H80 M70 12 L82 22 L70 32" fill="none" stroke="#3a2a1a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>';
-/** Van klein naar groot: een klein rondje, een pijl, een groot rondje. */
-const HINT_SIZE = `<svg viewBox="0 0 132 44" aria-hidden="true"><circle cx="22" cy="22" r="7" fill="#4a90e2"/>${ARROW}<circle cx="110" cy="22" r="19" fill="#4a90e2"/></svg>`;
-/** Van weinig naar veel: één stip, een pijl, vijf stippen. */
 /** Een pijl naar rechts: van het plaatje naar wat je zelf maakt. */
 const ARROW_SVG = `<svg class="mg-arrow" viewBox="40 6 46 32" aria-hidden="true">${ARROW}</svg>`;
-const HINT_COUNT =
-  `<svg viewBox="0 0 132 44" aria-hidden="true"><circle cx="22" cy="22" r="6" fill="#f08a2c"/>${ARROW}` +
-  '<g fill="#f08a2c"><circle cx="98" cy="10" r="6"/><circle cx="122" cy="10" r="6"/><circle cx="110" cy="22" r="6"/><circle cx="98" cy="34" r="6"/><circle cx="122" cy="34" r="6"/></g></svg>';
+/** Volgorde: een dikke pijl naar rechts in de kleur van het puzzeltje (zo leg je ze ook neer, van links naar rechts). */
+const WAY_SVG =
+  '<svg class="mg-way" viewBox="0 0 56 28" aria-hidden="true"><path d="M5 14 H46 M35 4 L48 14 L35 24" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/** Een groepje stippen voor het hulpje bij volgorde: één stip of vijf (zoals op een dobbelsteen). */
+const dice = (n: 1 | 5): string => `<span class="mg-die n${n}">${'<i></i>'.repeat(n)}</span>`;
+/**
+ * Het hulpje boven volgorde: wat links komt, een pijl, wat rechts komt. Plaatjes: hetzelfde plaatje klein en groot.
+ * Getallen: één stip en vijf stippen. `down`: andersom (groot links, klein rechts).
+ */
+function orderHint(pic: string | null, down: boolean): string {
+  const small = pic ? `<span class="mg-size" style="--k:0.3">${pic}</span>` : dice(1);
+  const big = pic ? `<span class="mg-size" style="--k:0.62">${pic}</span>` : dice(5);
+  return `<div class="mg-hint">${down ? big : small}${WAY_SVG}${down ? small : big}</div>`;
+}
 
 // ------------------------------------------------------------ één puzzeltje
 interface Session {
@@ -257,6 +277,10 @@ interface Session {
   seen: Set<string>;
   /** Volgorde: om en om plaatjes en getallen. */
   sizes: boolean;
+  /** Per vraag die geweest is: ging hij andersom (de minste, van groot naar klein)? Zie turnAround. */
+  turns: boolean[];
+  /** Per vraag die geweest is: hoe hij eruitzag (zie de looks in miniask.ts), zodat de volgende er anders uitziet. */
+  looks: string[];
   /** De plaatjes van dit puzzeltje: de dingen van het evenement of, als het over dieren gaat, de dieren uit het park. */
   pics: Pic[];
   /** De diersoorten uit het park die een eigen plaatje hebben (met te weinig soorten: een paar bekende dieren erbij). */
@@ -337,6 +361,8 @@ function tell(text: string): void {
 }
 
 function show(title: string, html: string): void {
+  // de kaart weet welk puzzeltje er nu is: zo krijgt elk puzzeltje zijn eigen kleur (minigame.css, [data-kind])
+  if (session) part('mg-card').dataset.kind = session.opts.kind;
   part('mg-title').textContent = title;
   tell(title);
   part('mg-body').innerHTML = `<div class="mg-round">${html}</div>`;
@@ -439,20 +465,21 @@ const beastTiles = (options: string[], answer: string, dark = false): { html: st
 
 // ------------------------------------------------------------ som
 /**
- * Een som met dingen die je kunt tellen. Plus: twee stapeltjes naast elkaar. Min: één stapeltje waarvan de laatste zijn
- * doorgestreept: wat overblijft kun je tellen. Eronder staat de som in cijfers, en op elk antwoord ligt het getal ook
- * als stapeltje.
+ * Een som met dingen die je kunt tellen. Plus: twee bakjes naast elkaar (blauw en oranje), vijf op een rij. Min: één
+ * bakje waarvan de laatste zijn doorgestreept: wat overblijft kun je tellen. Eronder staat de som in cijfers, in de
+ * kleuren van de bakjes, en op elk antwoord staat het getal met zoveel stippen.
  */
 function sumRound(s: Session): void {
   const { a, b, minus, answer } = unseen(makeSum, sumKey, s.seen);
-  const { html: pic, small } = freshPic(s);
+  const { html: pic } = freshPic(s);
   choose(
     s,
     t(minus ? 'mini.sum.minus' : 'mini.sum.plus'),
     '<div class="mg-sum">' +
-      `<div class="mg-piles">${minus ? pile(pic, a, 'a', b) : `${pile(pic, a, 'a')}<b class="mg-op">+</b>${pile(pic, b, 'b')}`}</div>` +
-      `<div class="mg-eq"><b>${a}</b><b class="mg-op">${minus ? '−' : '+'}</b><b>${b}</b><b class="mg-op">=</b><span class="mg-ask"><b>?</b></span></div></div>`,
-    answersNear(answer, 0, COUNT_MAX).map(n => ({ html: numberTile(n, small ?? pic), right: n === answer, cls: 'mg-answer' })),
+      `<div class="mg-piles${minus ? ' mg-minus' : ''}">${minus ? pile(pic, a, 'a', b) : `${pile(pic, a, 'a')}<b class="mg-op">+</b>${pile(pic, b, 'b')}`}</div>` +
+      `<div class="mg-eq"><b class="mg-chip a">${a}</b><b class="mg-op">${minus ? '−' : '+'}</b><b class="mg-chip ${minus ? 'gone' : 'b'}">${b}</b>` +
+      '<b class="mg-op">=</b><span class="mg-ask"><b>?</b></span></div></div>',
+    answersNear(answer, 0, COUNT_MAX).map(n => ({ html: numberTile(n), right: n === answer, cls: 'mg-answer' })),
     '',
     {
       right: () => {
@@ -466,16 +493,30 @@ function sumRound(s: Session): void {
 
 // ------------------------------------------------------------ tellen
 /**
- * Hoeveel zijn het er? Een vak met dingen (of dieren uit het park) die los door elkaar liggen, en drie getallen om uit
- * te kiezen. Tik je de dingen een voor een aan, dan komt op elk het volgende getal te staan: zo tel je mee.
+ * Hoeveel zijn het er? Een vak met dingen (of dieren uit het park) en drie getallen om uit te kiezen. Elke vraag liggen
+ * ze anders (zie countLook): netjes op een rij, in een rekenrek van twee keer vijf, los in het gras of in een kring op
+ * een bord. Tik je de dingen een voor een aan, dan komt op elk het volgende getal te staan: zo tel je mee.
  */
 function countRound(s: Session): void {
   const n = unseen(() => makeCount(s.step), q => `n${q}`, s.seen);
+  const look = countLook(s.step, s.looks.at(-1));
+  s.looks.push(look);
   // dieren tellen: allerlei dieren door elkaar; dingen tellen: steeds hetzelfde ding
   const mixed = !!s.opts.animals;
   const one = freshPic(s);
   const pics = Array.from({ length: n }, () => (mixed ? pick(s.pics) : one).html);
-  choose(s, t('mini.count'), scene(pics, 'button'), answersNear(n, 1, COUNT_MAX).map(v => ({ html: numberTile(v, one.small ?? one.html), right: v === n, cls: 'mg-answer' })));
+  let place: Layout, cells: { x: number; y: number }[] = [];
+  if (look === 'ring') place = ring(n);
+  else if (look === 'field') place = scatter(n);
+  else if (look === 'frame') {
+    place = { cols: 5, rows: 2, spots: tidy(n, 5, 2) };
+    cells = tidy(10, 5, 2);
+  } else {
+    // op een rij: tot vijf naast elkaar, meer in twee rijen
+    const cols = n <= 5 ? n : Math.ceil(n / 2), rows = n <= 5 ? 1 : 2;
+    place = { cols, rows, spots: tidy(n, cols, rows) };
+  }
+  choose(s, t('mini.count'), scene(pics, 'button', place, `mg-${look}`, cells), answersNear(n, 1, COUNT_MAX).map(v => ({ html: numberTile(v), right: v === n, cls: 'mg-answer' })));
   let counted = 0;
   for (const thing of root!.querySelectorAll<HTMLElement>('.mg-scene .mg-thing'))
     thing.addEventListener('click', () => {
@@ -488,23 +529,42 @@ function countRound(s: Session): void {
 }
 
 // ------------------------------------------------------------ waar zijn de meeste
-/** Twee of drie groepjes van hetzelfde ding: tik op het groepje met de meeste. Daarna zie je bij elk groepje het getal. */
+/**
+ * Twee of drie groepjes van hetzelfde ding: tik op het groepje met de meeste, of soms juist de minste (zie turnAround).
+ * De groepjes liggen netjes op een rij onder elkaar (dan zie je het aan de lengte), los op een rij, of los in vakjes
+ * naast elkaar (zie moreLook). Daarna zie je bij elk groepje het getal.
+ */
 function moreRound(s: Session): void {
-  // drie groepjes pas bij de laatste vragen, en alleen als het scherm er breed genoeg voor is
-  const groups = s.step >= 2 && window.innerWidth >= 560 ? 3 : 2;
+  const few = turnAround(s.turns, s.step);
+  s.turns.push(few);
+  // drie groepjes pas bij de laatste vragen; drie vakjes naast elkaar alleen als het scherm er breed genoeg voor is
+  const groups = s.step >= 2 ? 3 : 2;
+  const look = moreLook(s.step, groups < 3 || window.innerWidth >= 560, s.looks.at(-1));
+  s.looks.push(look);
   // de eerste vraag zie je in één oogopslag; daarna scheelt het soms maar één
-  const counts = unseen(() => makeMore(groups, s.step === 0 ? 2 : 1), q => `m${q.join()}`, s.seen);
-  const pic = freshPic(s).html, most = Math.max(...counts);
+  const gap = s.step === 0 ? 2 : 1;
+  const counts = unseen(() => (few ? makeFewest : makeMore)(groups, gap), q => `m${few ? '-' : '+'}${q.join()}`, s.seen);
+  const pic = freshPic(s).html, goal = few ? Math.min(...counts) : Math.max(...counts);
+  const strip = { cols: MORE_MAX, rows: 1 };
+  const group = (n: number): string => {
+    const pics = Array<string>(n).fill(pic);
+    if (look === 'box') return scene(pics, 'i', { ...MORE_GRID, spots: scatter(n, Math.random, MORE_GRID).spots });
+    return scene(pics, 'i', { ...strip, spots: look === 'line' ? tidy(n, MORE_MAX, 1) : scatter(n, Math.random, strip).spots });
+  };
   choose(
-    s, t('mini.more'), '',
-    counts.map(n => ({ html: `${scene(Array<string>(n).fill(pic), 'i', MORE_GRID)}<b class="mg-n">${n}</b>`, right: n === most, cls: 'mg-group' })),
-    'mg-groups',
+    s, t(few ? 'mini.more.few' : 'mini.more'), '',
+    counts.map(n => ({ html: `${group(n)}<b class="mg-n">${n}</b>`, right: n === goal, cls: look === 'box' ? 'mg-group' : 'mg-strip' })),
+    look === 'box' ? 'mg-groups' : 'mg-strips',
   );
   // zo weet de opmaak hoe breed een groepje mag zijn
-  part('mg-groups').style.setProperty('--k', String(groups));
+  if (look === 'box') part('mg-groups').style.setProperty('--k', String(groups));
 }
 
 // ------------------------------------------------------------ woord
+/**
+ * Leg het woord bij het plaatje. Het plaatje staat in een lijstje, daaronder een vakje per letter (op een schrijflijn,
+ * het volgende vakje knippert zachtjes) en de letters om uit te kiezen.
+ */
 function spellRound(s: Session): void {
   const known = (dutch() ? WORDS_NL : WORDS_EN).flatMap(w => {
     const pic = wordPicture(w);
@@ -521,17 +581,20 @@ function spellRound(s: Session): void {
   s.seen.add(word);
   // op een smal scherm één foute letter erbij, anders twee
   // (bij een lang woord blijft het bij één, anders past het niet meer goed)
-  const extra = shuffle([...LETTERS].filter(l => !word.includes(l))).slice(0, window.innerWidth < 440 || word.length >= 5 ? 1 : 2);
+  const narrow = window.innerWidth < 440;
+  const extra = shuffle([...LETTERS].filter(l => !word.includes(l))).slice(0, narrow || word.length >= 5 ? 1 : 2);
   let tiles = shuffle([...word, ...extra]);
   // het woord mag er niet al kant-en-klaar staan
   for (let i = 0; i < 10 && tiles.join('').startsWith(word); i++) tiles = shuffle(tiles);
+  // de vakjes passen altijd op één rij; de letters op een smal scherm in twee rijen, dan blijven ze groot genoeg
+  const perRow = tiles.length <= 4 || !narrow ? tiles.length : Math.ceil(tiles.length / 2);
   let pos = 0;
 
   show(
     t('mini.spell'),
-    `<div class="mg-word">${pic}</div>` +
-      `<div class="mg-row">${[...word].map(() => '<span class="mg-slot"></span>').join('')}</div>` +
-      `<div class="mg-row">${tiles.map(l => `<button class="mg-btn mg-letter" type="button" data-v="${l}" aria-label="${l}">${letterSvg(l)}</button>`).join('')}</div>`,
+    `<div class="mg-word mg-photo">${pic}</div>` +
+      `<div class="mg-row mg-fit mg-lines" style="--n:${word.length}">${[...word].map((_, i) => `<span class="mg-slot${i ? '' : ' next'}"></span>`).join('')}</div>` +
+      `<div class="mg-row mg-fit" style="--n:${perRow}">${tiles.map(l => `<button class="mg-btn mg-letter" type="button" data-v="${l}" aria-label="${l}">${letterSvg(l)}</button>`).join('')}</div>`,
   );
   const places = slots();
   for (const b of buttons())
@@ -540,13 +603,15 @@ function spellRound(s: Session): void {
       const slot = places[pos];
       if (b.dataset.v === word[pos]) {
         slot.innerHTML = letterSvg(word[pos]);
-        slot.classList.remove('hint');
+        slot.classList.remove('hint', 'next');
         slot.classList.add('full');
         b.classList.add('used');
         b.disabled = true;
         pos++;
-        if (pos < word.length) sfx('place', { volume: 0.6 });
-        else {
+        if (pos < word.length) {
+          places[pos].classList.add('next');
+          sfx('place', { volume: 0.6 });
+        } else {
           for (const p of places) p.classList.add('ok');
           roundDone(s);
         }
@@ -560,31 +625,37 @@ function spellRound(s: Session): void {
 }
 
 // ------------------------------------------------------------ volgorde
-/** Om en om: hetzelfde plaatje in drie maten van klein naar groot, en groepjes van weinig naar veel (met het getal erbij). */
+/**
+ * Om en om: hetzelfde plaatje in drie (later vier) maten, en drie (later vier) getallen met zoveel stippen. Meestal van
+ * klein naar groot, maar soms andersom, van groot naar klein (zie turnAround; de eerste vraag nooit). Bovenaan staat
+ * een hulpje dat laat zien hoe het moet: klein, een pijl, groot (of andersom). Het vakje dat aan de beurt is, knippert.
+ */
 function orderRound(s: Session): void {
   const sizes = s.sizes;
   s.sizes = !sizes;
-  const { html: pic, small } = freshPic(s);
+  const down = turnAround(s.turns, s.step);
+  s.turns.push(down);
+  const { html: pic } = freshPic(s);
   /** Wat op een tegel staat en de hoeveelste hij is van klein naar groot. */
   let items: { rank: number; html: string }[];
-  if (sizes) items = [0, 1, 2].map(rank => ({ rank, html: `<span class="mg-size s${rank}">${pic}</span>` }));
-  else {
-    // drie of vier getallen (op een smal scherm drie), elk met zoveel plaatjes om te tellen
-    const numbers = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, Math.random() < 0.4 && window.innerWidth >= 480 ? 4 : 3);
-    items = numbers.map(n => ({ rank: n, html: numberTile(n, small ?? pic) }));
-  }
-  const sorted = [...items].sort((p, q) => p.rank - q.rank);
+  if (sizes) {
+    // hoe groot het plaatje is, als deel van de tegel
+    const scale = s.step >= 2 ? [0.3, 0.46, 0.62, 0.8] : [0.3, 0.55, 0.8];
+    items = scale.map((k, rank) => ({ rank, html: `<span class="mg-size" style="--k:${k}">${pic}</span>` }));
+  } else items = orderNumbers(s.step).map(n => ({ rank: n, html: numberTile(n) }));
+  const sorted = [...items].sort((p, q) => (down ? q.rank - p.rank : p.rank - q.rank));
   // ze mogen er niet al goed staan
   let tiles = shuffle(items);
   for (let i = 0; i < 10 && tiles.every((it, k) => it === sorted[k]); i++) tiles = shuffle(items);
   let pos = 0;
-  const wide = sizes ? '' : ' mg-answer';
+  const kind = sizes ? '' : ' mg-num';
+  const title = sizes ? (down ? 'mini.order.big' : 'mini.order.size') : down ? 'mini.order.high' : 'mini.order.count';
 
   show(
-    t(sizes ? 'mini.order.size' : 'mini.order.count'),
-    `<div class="mg-hint">${sizes ? HINT_SIZE : HINT_COUNT}</div>` +
-      `<div class="mg-row">${items.map(() => `<span class="mg-slot${wide}"></span>`).join('')}</div>` +
-      `<div class="mg-row">${tiles.map(it => `<button class="mg-btn${wide}" type="button" data-v="${it.rank}">${it.html}</button>`).join('')}</div>`,
+    t(title),
+    orderHint(sizes ? pic : null, down) +
+      `<div class="mg-row mg-fit" style="--n:${items.length}">${items.map((_, i) => `<span class="mg-slot${kind}${i ? '' : ' next'}"></span>`).join('')}</div>` +
+      `<div class="mg-row mg-fit" style="--n:${items.length}">${tiles.map(it => `<button class="mg-btn${kind}" type="button" data-v="${it.rank}">${it.html}</button>`).join('')}</div>`,
   );
   const places = slots();
   for (const b of buttons())
@@ -592,12 +663,15 @@ function orderRound(s: Session): void {
       if (s.busy) return;
       if (Number(b.dataset.v) === sorted[pos].rank) {
         places[pos].innerHTML = sorted[pos].html;
+        places[pos].classList.remove('next');
         places[pos].classList.add('full');
         b.classList.add('used');
         b.disabled = true;
         pos++;
-        if (pos < sorted.length) sfx('place', { volume: 0.6 });
-        else {
+        if (pos < sorted.length) {
+          places[pos].classList.add('next');
+          sfx('place', { volume: 0.6 });
+        } else {
           for (const p of places) p.classList.add('ok');
           roundDone(s);
         }
@@ -607,17 +681,21 @@ function orderRound(s: Session): void {
 
 // ------------------------------------------------------------ memory
 /**
- * Zoek twee dezelfde. De kaartjes liggen dicht; tik er twee om. Dezelfde blijven open liggen, verschillende gaan na
- * een tel weer dicht (of meteen, als je al een volgend kaartje omdraait). Missen hoort erbij en klinkt niet als fout;
- * alleen met heel veel missers is de ronde niet 'in één keer goed' (zie memoryClean).
+ * Zoek twee dezelfde. De kaartjes liggen dicht (elke ronde een andere achterkant: een eigen kleur, patroon en plaatje);
+ * tik er twee om en ze draaien om. Dezelfde blijven open liggen, verschillende gaan na een tel weer dicht (of meteen,
+ * als je al een volgend kaartje omdraait). Missen hoort erbij en klinkt niet als fout; alleen met heel veel missers is
+ * de ronde niet 'in één keer goed' (zie memoryClean).
  */
 function memoryRound(s: Session): void {
   const pairs = memoryPairs(s.step);
   const pics = picsFor(s, pairs);
+  const back = s.round % MEMORY_BACKS.length;
   show(
     t('mini.memory'),
-    `<div class="mg-cards" style="--cols:${pairs <= 2 ? 2 : pairs === 3 ? 3 : 4}">` +
-      dealPairs(pairs).map(v => `<button class="mg-btn mg-flip" type="button" data-v="${v}"><span class="mg-back">${icon('question')}</span><span class="mg-face">${pics[v].html}</span></button>`).join('') +
+    `<div class="mg-cards b${back}" style="--cols:${pairs <= 2 ? 2 : pairs === 3 ? 3 : 4}">` +
+      dealPairs(pairs)
+        .map(v => `<button class="mg-btn mg-flip" type="button" data-v="${v}"><span class="mg-flipin"><span class="mg-back"><span class="mg-emblem">${icon(MEMORY_BACKS[back])}</span></span><span class="mg-face">${pics[v].html}</span></span></button>`)
+        .join('') +
       '</div>',
   );
   let open: HTMLButtonElement[] = [], found = 0, misses = 0, closing = 0;
@@ -655,29 +733,68 @@ function memoryRound(s: Session): void {
 }
 
 // ------------------------------------------------------------ wat hoort er niet bij
-/** Vier plaatjes: drie horen bij elkaar, één niet. De eerste vraag is drie keer precies hetzelfde plaatje. */
+/**
+ * Vier plaatjes: drie horen bij elkaar, één niet. Elke vraag op een andere manier (zie oddLook): drie keer hetzelfde en
+ * één heel ander ding, vier keer hetzelfde met één in een andere kleur of één op zijn kop (die draait weer om als je
+ * hem vindt), of drie uit één groep en één uit een andere groep. Op een rij of in een vierkantje van twee bij twee.
+ */
 function oddRound(s: Session): void {
-  const families: Pic[][][] = [...ODD_FAMILIES.map(family => family.map(group => group.map(thingPic))), [s.park.map(beastPic)]];
-  const q = makeOdd(families, s.step === 0);
-  if (!q) return sumRound(s);
-  choose(s, t('mini.odd'), '', q.items.map((p, i) => ({ html: p.html, right: i === q.odd, cls: 'mg-one' })));
+  const look = oddLook(s.step, s.looks.at(-1));
+  s.looks.push(look);
+  let items: string[], odd: number;
+  if (look === 'colour' || look === 'turn') {
+    const pool = look === 'colour' ? ODD_COLOURS.map(thingPic) : [...ODD_FAMILIES.flat(2).map(thingPic), ...s.park.map(beastPic)];
+    const fresh = pool.filter(p => !s.seen.has(p.id));
+    const p = pick(fresh.length ? fresh : pool);
+    s.seen.add(p.id);
+    odd = rnd(4);
+    // een andere kleur: het plaatje een flink stuk de kleurencirkel rond
+    const other = look === 'colour' ? `<span class="mg-tint" style="--hue:${110 + rnd(140)}deg">${p.html}</span>` : `<span class="mg-upside">${p.html}</span>`;
+    items = [0, 1, 2, 3].map(i => (i === odd ? other : p.html));
+  } else {
+    const families: Pic[][][] = [...ODD_FAMILIES.map(family => family.map(group => group.map(thingPic))), [s.park.map(beastPic)]];
+    const q = makeOdd(families, look === 'same');
+    if (!q) return sumRound(s);
+    items = q.items.map(p => p.html);
+    odd = q.odd;
+  }
+  choose(s, t('mini.odd'), '', items.map((html, i) => ({ html, right: i === odd, cls: 'mg-one' })), Math.random() < 0.5 ? 'mg-quad' : 'mg-fit');
 }
 
 // ------------------------------------------------------------ wat komt er daarna
-/** Een rijtje plaatjes dat steeds herhaalt, met een leeg vakje aan het eind: welk plaatje komt daar? */
+/** Rijtje in maten: hoe groot het plaatje is (als deel van het vakje) voor 0, 1 en 2: klein, groot, en middel. */
+const PATTERN_SIZES = [0.38, 0.84, 0.6];
+/**
+ * Een rijtje dat steeds herhaalt, met een leeg vakje aan het eind: wat komt daar? Elke vraag anders (zie patternLook):
+ * met plaatjes, met gekleurde kralen aan een touwtje, of met één plaatje in een kleine en een grote maat. Het rijtje is
+ * ook niet altijd even lang (zie makePattern).
+ */
 function patternRound(s: Session): void {
-  const q = makePattern(s.step);
-  const pics = picsFor(s, 3);
+  const look = patternLook(s.step, s.looks.at(-1));
+  s.looks.push(look);
+  const q = makePattern(s.step, Math.random, window.innerWidth < 440 ? 6 : 7);
+  let face: (k: number) => string;
+  if (look === 'beads') {
+    const colors = beadColors().map(i => BEADS[i]);
+    face = k => `<i class="mg-ball" style="--c:${colors[k].color};--d:${colors[k].shade}"></i>`;
+  } else if (look === 'sizes') {
+    const pic = freshPic(s).html;
+    face = k => `<span class="mg-size" style="--k:${PATTERN_SIZES[k]}">${pic}</span>`;
+  } else {
+    const pics = picsFor(s, 3);
+    face = k => pics[k].html;
+  }
   choose(
     s, t('mini.pattern'),
-    `<div class="mg-beads">${q.shown.map(k => `<span class="mg-bead">${pics[k].html}</span>`).join('')}<span class="mg-bead mg-next"><b>?</b></span></div>`,
-    shuffle([0, 1, 2]).map(k => ({ html: pics[k].html, right: k === q.answer, cls: 'mg-one' })),
+    `<div class="mg-beads${look === 'beads' ? ' mg-string' : ''}" style="--n:${q.shown.length + 1}">` +
+      `${q.shown.map(k => `<span class="mg-bead">${face(k)}</span>`).join('')}<span class="mg-bead mg-next"><b>?</b></span></div>`,
+    shuffle([0, 1, 2]).map(k => ({ html: face(k), right: k === q.answer, cls: `mg-one mg-pick-${look}` })),
     '',
     {
       right: () => {
         const next = part('mg-next');
         next.classList.add('ok');
-        next.innerHTML = pics[q.answer].html;
+        next.innerHTML = face(q.answer);
       },
     },
   );
@@ -1224,6 +1341,8 @@ export function playMini(opts: MiniOptions): void {
     timer: 0,
     seen: new Set(),
     sizes: opts.first ? opts.first === 'size' : Math.random() < 0.5,
+    turns: [],
+    looks: [],
     pics: opts.animals && park.length ? park.map(beastPic) : (opts.things?.length ? opts.things : THINGS).map(thingPic),
     park,
   };

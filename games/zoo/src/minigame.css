@@ -1,8 +1,14 @@
 /* Puzzeltjes over het spel heen (zie minigame.ts). Alle namen beginnen met mg-, zodat de rest van het spel er niets van merkt. */
 #minigame {
-  --mg-ok: #6cc04a; --mg-ok-shade: #4f9a35; --mg-no: #e0584f; --mg-soft: #f1f6ea; --mg-a: #4a90e2; --mg-b: #f08a2c;
+  --mg-ok: #6cc04a; --mg-ok-shade: #4f9a35; --mg-no: #e0584f; --mg-a: #4a90e2; --mg-b: #f08a2c;
+  /* een tegel of vak op de kaart: wit, zodat hij oplicht tegen de gekleurde kaart */
+  --mg-soft: #fff;
   /* zo breed mag een vak met plaatjes zijn: de kaart is hooguit 560 breed, met een rand eromheen */
   --mg-wide: min(480px, 100vw - 64px);
+  /* zo breed is de binnenkant van de kaart: hooguit 560, min de rand van de kaart (16) en van het scherm (8) */
+  --mg-inner: min(528px, 100vw - 48px);
+  /* een gewone tegel: groot genoeg voor een vinger van vier */
+  --mg-tile: clamp(68px, 17vw, 88px);
   position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; padding: 8px;
   background: rgba(40, 70, 30, 0.45); color: var(--ink, #3a2a1a); font-family: system-ui, sans-serif;
   user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; pointer-events: auto;
@@ -12,13 +18,31 @@
 #minigame .ic { width: 1em; height: 1em; display: block; flex: none; object-fit: contain; }
 
 /* ---------- de kaart ---------- */
+/*
+ * Elk puzzeltje heeft zijn eigen kleur: de kaart krijgt data-kind (minigame.ts, show). Per soort vier kleuren:
+ * --mg-tint (de kaart zelf, heel licht), --mg-edge (randjes en de onderkant van een tegel), --mg-accent (fel: stippen,
+ * pijlen, het vakje dat aan de beurt is) en --mg-accent-shade (de donkere rand daarvan). Zonder eigen kleuren: lichtgroen.
+ * Een eigen puzzeltje kleuren: .mg-card[data-kind='...'] { --mg-tint: ...; --mg-edge: ...; ... } bij dat puzzeltje.
+ */
 .mg-card {
+  --mg-tint: #f2f8ea; --mg-edge: #cfe2bf; --mg-accent: #6cc04a; --mg-accent-shade: #4f9a35;
+  /* wat naar --card en --shade kijkt (de hap uit het ijsje, de randjes), volgt zo de kleur van de kaart */
+  --card: var(--mg-tint); --shade: var(--mg-edge);
   position: relative; width: min(560px, 100%); max-height: 100%; overflow-x: hidden; overflow-y: auto;
-  background: var(--card, #fff); border-radius: 36px; box-shadow: 0 10px 0 rgba(0, 0, 0, 0.18);
+  background: var(--mg-tint); border-radius: 34px;
+  box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.7), 0 8px 0 rgba(0, 0, 0, 0.14), 0 18px 44px rgba(20, 40, 10, 0.28);
   padding: 14px 16px 22px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
   animation: mg-pop 0.35s ease-out;
 }
 @keyframes mg-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.mg-card[data-kind='sum'] { --mg-tint: #eaf3fe; --mg-edge: #c2d8f2; --mg-accent: #4a90e2; --mg-accent-shade: #2f6fb8; }
+.mg-card[data-kind='count'] { --mg-tint: #edf7e5; --mg-edge: #c4e1ae; --mg-accent: #5cb23c; --mg-accent-shade: #3f8a26; }
+.mg-card[data-kind='more'] { --mg-tint: #fff2e3; --mg-edge: #f4d2ad; --mg-accent: #f08a2c; --mg-accent-shade: #c8681b; }
+.mg-card[data-kind='order'] { --mg-tint: #f3eefc; --mg-edge: #d7caf1; --mg-accent: #8a6ad8; --mg-accent-shade: #6a4cb6; }
+.mg-card[data-kind='pattern'] { --mg-tint: #e7f6f4; --mg-edge: #b8e0db; --mg-accent: #2fa89c; --mg-accent-shade: #1f8276; }
+.mg-card[data-kind='odd'] { --mg-tint: #fdeff5; --mg-edge: #f2c9da; --mg-accent: #e0609a; --mg-accent-shade: #b8437a; }
+.mg-card[data-kind='memory'] { --mg-tint: #eef0fd; --mg-edge: #cbd0f3; --mg-accent: #5b6fd8; --mg-accent-shade: #4152b0; }
+.mg-card[data-kind='spell'] { --mg-tint: #fff8de; --mg-edge: #efdc9e; --mg-accent: #e8b520; --mg-accent-shade: #c0901a; }
 
 /* het kruisje: het vlak om te tikken is groter dan het rondje dat je ziet */
 .mg-close {
@@ -26,42 +50,60 @@
   display: grid; place-items: center; z-index: 1;
 }
 .mg-close span {
-  width: 46px; height: 46px; border-radius: 50%; background: var(--mg-soft); box-shadow: 0 4px 0 var(--shade, #c9d6c0);
+  width: 46px; height: 46px; border-radius: 50%; background: #fff; box-shadow: 0 4px 0 var(--mg-edge);
   display: grid; place-items: center;
 }
 .mg-close svg { width: 22px; height: 22px; display: block; }
-.mg-close:active span { transform: translateY(2px); box-shadow: 0 2px 0 var(--shade, #c9d6c0); }
+.mg-close:active span { transform: translateY(2px); box-shadow: 0 2px 0 var(--mg-edge); }
 
-/* bovenaan: wie er om hulp vraagt, en een ster per vraag */
+/* bovenaan: wie er om hulp vraagt, en een ster per vraag op een wit bordje */
 .mg-head { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; padding: 0 52px; }
-.mg-pic { font-size: 52px; display: flex; }
+.mg-pic { font-size: 52px; display: flex; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.1)); }
 .mg-pic:empty { display: none; }
-.mg-pips { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; font-size: 26px; }
+.mg-pips {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; font-size: 24px; padding: 6px 12px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85); box-shadow: inset 0 0 0 2px var(--mg-edge);
+}
 .mg-pip { filter: grayscale(1); opacity: 0.25; }
 .mg-pip.now { opacity: 0.6; animation: mg-pulse 1s ease-in-out infinite; }
 .mg-pip.ok { filter: none; opacity: 1; }
 @keyframes mg-pulse { 50% { transform: scale(1.25); } }
 .mg-card.done .mg-pips { display: none; }
 
-.mg-title { font-size: clamp(17px, 4.6vw, 22px); font-weight: 800; line-height: 1.2; }
+.mg-title { font-size: clamp(18px, 5vw, 24px); font-weight: 800; line-height: 1.2; max-width: 26em; text-wrap: balance; }
 .mg-body { width: 100%; }
-.mg-round { display: flex; flex-direction: column; align-items: center; gap: 14px; animation: mg-in 0.3s ease-out; }
+.mg-round { display: flex; flex-direction: column; align-items: center; gap: 16px; animation: mg-in 0.3s ease-out; }
 @keyframes mg-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 .mg-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+/*
+ * Een rij die precies in de kaart past: --n tegels naast elkaar (standaard vier), zo nodig wat kleiner. Een woord of een
+ * volgorde breekt zo nooit af. Zijn er meer tegels dan --n, dan komen de rest op een volgende rij.
+ */
+.mg-fit {
+  --n: 4;
+  --tile: min(var(--mg-tile), (var(--mg-inner) - (var(--n) - 1) * 8px) / var(--n));
+  max-width: calc(var(--n) * var(--tile) + (var(--n) - 1) * 8px + 2px);
+}
 
 /* ---------- knoppen en tegels ---------- */
+/* een tegel: wit en rond, met een dikke onderrand in de kleur van het puzzeltje; alles erop staat precies in het midden */
 .mg-btn {
-  --size: clamp(64px, 16vw, 84px);
-  border: 0; padding: 0; margin: 0 0 5px; cursor: pointer; color: inherit; position: relative;
-  width: var(--size); height: var(--size); border-radius: 22px; background: var(--mg-soft); box-shadow: 0 5px 0 var(--shade, #c9d6c0);
+  --size: var(--tile, var(--mg-tile));
+  border: 0; padding: 0; margin: 0 0 6px; cursor: pointer; color: inherit; position: relative;
+  width: var(--size); height: var(--size); border-radius: calc(var(--size) * 0.28); background: #fff;
+  box-shadow: 0 6px 0 var(--mg-edge), 0 10px 16px rgba(0, 0, 0, 0.07);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  font: 800 clamp(34px, 9vw, 46px)/1 system-ui, sans-serif;
+  font: 800 calc(var(--size) * 0.52)/1 system-ui, sans-serif;
+  transition: transform 0.1s ease-out, box-shadow 0.1s ease-out;
 }
-.mg-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--shade, #c9d6c0); }
+@media (hover: hover) {
+  .mg-btn:not(:disabled):hover { transform: translateY(-2px); }
+}
+.mg-btn:not(:disabled):active { transform: translateY(4px); box-shadow: 0 2px 0 var(--mg-edge); }
 .mg-btn:disabled { cursor: default; }
-.mg-btn.ok { background: var(--mg-ok); color: #fff; box-shadow: 0 5px 0 var(--mg-ok-shade); }
+.mg-btn.ok { background: var(--mg-ok); color: #fff; box-shadow: 0 6px 0 var(--mg-ok-shade); }
 /* fout antwoord: het blijft rood, zodat je ziet welke het niet was */
-.mg-btn.no { background: #f8cdc9; box-shadow: 0 5px 0 var(--mg-no); animation: mg-shake 0.35s ease-in-out; }
+.mg-btn.no { background: #f8cdc9; box-shadow: 0 6px 0 var(--mg-no); animation: mg-shake 0.35s ease-in-out; }
 /* verkeerde tegel: even schudden en rood, daarna mag hij gewoon weer */
 .mg-btn.oops { animation: mg-oops 0.45s ease-in-out; }
 /* een tegel die al gelegd is, laat een leeg plekje achter */
@@ -69,20 +111,34 @@
 @keyframes mg-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
 @keyframes mg-oops {
   0%, 100% { transform: translateX(0); }
-  20%, 60% { transform: translateX(-7px); background: #f8cdc9; box-shadow: 0 5px 0 var(--mg-no); }
-  40%, 80% { transform: translateX(7px); background: #f8cdc9; box-shadow: 0 5px 0 var(--mg-no); }
+  20%, 60% { transform: translateX(-7px); background: #f8cdc9; box-shadow: 0 6px 0 var(--mg-no); }
+  40%, 80% { transform: translateX(7px); background: #f8cdc9; box-shadow: 0 6px 0 var(--mg-no); }
 }
-/* een tegel met één groot plaatje (voer, een ding, een stukje van een rijtje) */
-.mg-one { font-size: clamp(46px, 12vw, 62px); }
+/* een tegel met één groot plaatje (voer, een ding, een stukje van een rijtje): het plaatje is zeven tiende van de tegel */
+.mg-one { font-size: calc(var(--size) * 0.7); }
+/* zachtjes groter en kleiner: hier ben je aan de beurt */
+@keyframes mg-wait { 50% { transform: scale(1.06); } }
+
+/* een getal op een tegel (zie numberTile): het cijfer, met eronder stippen in rijtjes van vijf, zoals op een rekenrek */
+.mg-numeral { display: block; font: inherit; }
+.mg-dots {
+  --d: 9px; --g: 3px;
+  display: grid; grid-template-columns: repeat(var(--c), var(--d)); grid-auto-rows: var(--d); gap: var(--g);
+  justify-content: center; align-content: start; height: calc(var(--d) * 2 + var(--g)); color: var(--mg-accent);
+}
+.mg-dots i { border-radius: 50%; background: currentColor; }
+.mg-btn.ok .mg-dots, .mg-slot.ok .mg-dots { color: #fff; }
+/* een antwoord met een getal: wat breder dan een gewone tegel */
+.mg-answer { --size: clamp(84px, 25vw, 112px); height: clamp(84px, 22vw, 100px); }
 
 /* ---------- stapeltjes om te tellen, vijf op een rij ---------- */
 .mg-pile { display: grid; grid-template-columns: repeat(var(--n, 5), 1em); gap: 3px; justify-content: center; }
 .mg-pile i { display: flex; position: relative; font-style: normal; }
-/* de twee stapeltjes van een som liggen elk op een eigen kleur */
-.mg-pile.a, .mg-pile.b { font-size: clamp(24px, 6.6vw, 38px); padding: 6px; border-radius: 16px; }
-.mg-pile.a { background: #dcebfb; box-shadow: inset 0 0 0 2px #b9d6f6; }
-.mg-pile.b { background: #fde6cf; box-shadow: inset 0 0 0 2px #f9cda3; }
-/* klein, op een antwoord */
+/* de twee bakjes van een som liggen elk op een eigen kleur; alle plaatjes even groot (--cell), zodat je de rijtjes ziet */
+.mg-pile.a, .mg-pile.b { font-size: var(--cell, 32px); gap: 4px; padding: 8px; border-radius: 18px; align-content: center; }
+.mg-pile.a { background: #dcebfb; box-shadow: inset 0 0 0 3px #b9d6f6, 0 4px 0 #b9d6f6; }
+.mg-pile.b { background: #fde6cf; box-shadow: inset 0 0 0 3px #f9cda3, 0 4px 0 #f9cda3; }
+/* klein, op een prijskaartje */
 .mg-pile.s { font-size: clamp(13px, 3.5vw, 17px); gap: 2px; min-height: 1em; }
 /* een ding dat eraf gaat: vaal, met een rode streep erdoor (het ding zelf blijf je zien) */
 .mg-pile i.gone .ic { opacity: 0.5; filter: grayscale(0.7); }
@@ -92,45 +148,75 @@
 }
 
 /* ---------- som ---------- */
-.mg-sum { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.mg-piles, .mg-eq { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.mg-eq > b, .mg-op { font: 800 clamp(36px, 10vw, 54px)/1 system-ui, sans-serif; }
-.mg-op { min-width: 22px; opacity: 0.55; }
+.mg-sum { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+/* plus: twee bakjes naast elkaar, samen hooguit negen plaatjes breed; min: één bakje, dus grotere plaatjes */
+.mg-piles { --cell: clamp(20px, (var(--mg-inner) - 90px) / 10, 40px); display: flex; align-items: stretch; justify-content: center; gap: 8px; }
+.mg-piles.mg-minus { --cell: clamp(26px, (var(--mg-inner) - 40px) / 6, 46px); }
+.mg-eq { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.mg-eq > b, .mg-op, .mg-ask > b { font: 800 clamp(34px, 9.5vw, 50px)/1 system-ui, sans-serif; }
+.mg-op { min-width: 0.6em; opacity: 0.5; }
+.mg-piles .mg-op { align-self: center; font-size: clamp(28px, 8vw, 44px); }
+/* de getallen van de som in de kleur van hun bakje (wat eraf gaat: rood, net als de streep) */
+.mg-chip { min-width: 1.3em; padding: 4px 8px 6px; border-radius: 16px; color: #fff; }
+.mg-chip.a { background: var(--mg-a); box-shadow: 0 4px 0 #2f6fb8; }
+.mg-chip.b { background: var(--mg-b); box-shadow: 0 4px 0 #c8681b; }
+.mg-chip.gone { background: var(--mg-no); box-shadow: 0 4px 0 #b8423b; }
 .mg-ask > b {
-  display: block; min-width: 60px; padding: 4px 8px; border-radius: 18px; background: var(--sun, #ffd95a); box-shadow: 0 4px 0 var(--sun-shade, #d9a520);
-  font: 800 clamp(36px, 10vw, 54px)/1 system-ui, sans-serif;
+  display: block; min-width: 1.3em; padding: 4px 8px 6px; border-radius: 16px; background: var(--sun, #ffd95a); box-shadow: 0 4px 0 var(--sun-shade, #d9a520);
 }
+.mg-ask:not(.ok) > b { animation: mg-wait 1.4s ease-in-out infinite; }
 .mg-ask.ok > b { background: var(--mg-ok); color: #fff; box-shadow: 0 4px 0 var(--mg-ok-shade); animation: mg-pop 0.25s ease-out; }
-.mg-answer { --size: clamp(84px, 26vw, 112px); height: 88px; }
 
-/* ---------- een vak met losse dingen (tellen, waar zijn de meeste) ---------- */
+/* ---------- een vak met dingen (tellen, waar zijn de meeste) ---------- */
 .mg-scene {
   --cell: min(var(--mg-wide) / var(--cols), 84px);
-  display: block; position: relative; width: calc(var(--cols) * var(--cell)); height: calc(var(--rows) * var(--cell));
-  border-radius: 24px; background: #e4f3d6; box-shadow: inset 0 0 0 3px #cfe6bb;
+  display: block; position: relative; flex: none; width: calc(var(--cols) * var(--cell)); height: calc(var(--rows) * var(--cell));
+  border-radius: 22px; background: #fff; box-shadow: 0 5px 0 var(--mg-edge);
+}
+/* netjes op een rij: een wit plankje */
+.mg-line { --cell: min(var(--mg-wide) / var(--cols), 80px); }
+/* een rekenrek: twee rijen van vijf vakjes, de dingen vullen ze van links naar rechts */
+.mg-frame { --cell: min(var(--mg-wide) / 5, 76px); box-shadow: inset 0 0 0 4px var(--mg-edge), 0 5px 0 var(--mg-edge); }
+.mg-cell {
+  position: absolute; width: calc(var(--cell) * 0.84); height: calc(var(--cell) * 0.84); transform: translate(-50%, -50%);
+  border-radius: calc(var(--cell) * 0.2); background: var(--mg-tint); box-shadow: inset 0 0 0 2px var(--mg-edge);
+}
+/* los in het gras */
+.mg-field {
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.55) 0 2px, transparent 2.5px) 0 0 / 26px 26px, #dcefc9;
+  box-shadow: inset 0 0 0 3px #c4e1ae, 0 5px 0 #b5d69a;
+}
+/* in een kring op een rond bord met een rand */
+.mg-ring {
+  --cell: min(var(--mg-wide) / var(--cols), 70px); border-radius: 50%; background: #fff;
+  box-shadow: inset 0 0 0 calc(var(--cell) * 0.12) #f6ead2, inset 0 0 0 calc(var(--cell) * 0.17) #ebd6ae, 0 5px 0 #dcc395;
 }
 .mg-thing {
   position: absolute; transform: translate(-50%, -50%); display: flex; font-size: calc(var(--cell) * 0.78); font-style: normal;
-  border: 0; padding: 0; margin: 0; background: none; color: inherit;
+  border: 0; padding: 0; margin: 0; background: none; color: inherit; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.12));
 }
 button.mg-thing { cursor: pointer; }
 button.mg-thing:active { transform: translate(-50%, -50%) scale(0.92); }
 /* meegeteld: het ding springt even op en krijgt zijn getal */
 .mg-thing.counted { animation: mg-hop 0.3s ease-out; }
 .mg-thing b {
-  position: absolute; right: -8%; top: -8%; min-width: 1.5em; height: 1.5em; padding: 0 0.25em; border-radius: 0.75em; background: var(--mg-a); color: #fff;
+  position: absolute; right: -8%; top: -8%; min-width: 1.5em; height: 1.5em; padding: 0 0.25em; border-radius: 0.75em; background: var(--mg-accent); color: #fff;
   font: 800 max(14px, 0.3em)/1.5 system-ui, sans-serif; text-align: center; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2); animation: mg-pop 0.2s ease-out;
 }
 @keyframes mg-hop { 40% { transform: translate(-50%, -64%) scale(1.08); } }
 
-/* twee of drie groepjes naast elkaar: een tik op het hele groepje */
-.mg-groups { --k: 2; --gw: calc((var(--mg-wide) - (var(--k) - 1) * 8px) / var(--k)); }
-.mg-group { width: var(--gw); height: auto; padding: 6px; }
-.mg-group .mg-scene { --cell: calc((var(--gw) - 12px) / var(--cols)); background: #fff; box-shadow: none; border-radius: 16px; }
-.mg-group.ok .mg-scene, .mg-group.no .mg-scene { background: rgba(255, 255, 255, 0.75); }
+/* twee of drie groepjes in vakjes naast elkaar: een tik op het hele groepje */
+.mg-groups { --k: 2; --gw: calc((var(--mg-wide) - (var(--k) - 1) * 10px) / var(--k)); gap: 10px; }
+.mg-group { width: var(--gw); height: auto; padding: 8px; }
+.mg-group .mg-scene { --cell: calc((var(--gw) - 16px) / var(--cols)); background: var(--mg-tint); box-shadow: none; border-radius: 16px; }
+/* groepjes op een rij, onder elkaar: zo vergelijk je de lengte */
+.mg-strips { flex-direction: column; align-items: center; gap: 10px; }
+.mg-btn.mg-strip { width: var(--mg-wide); height: auto; padding: 8px 10px; }
+.mg-strip .mg-scene { --cell: calc((var(--mg-wide) - 20px) / var(--cols)); background: var(--mg-tint); box-shadow: none; border-radius: 14px; }
+.mg-group.ok .mg-scene, .mg-group.no .mg-scene, .mg-strip.ok .mg-scene, .mg-strip.no .mg-scene { background: rgba(255, 255, 255, 0.75); }
 /* het getal van elk groepje zie je pas als de vraag klaar is: een rond bordje op de hoek */
 .mg-n {
-  position: absolute; right: -4px; top: -8px; min-width: 1.6em; height: 1.6em; padding: 0 0.3em; border-radius: 0.8em; background: var(--mg-a); color: #fff;
+  position: absolute; right: -4px; top: -8px; min-width: 1.6em; height: 1.6em; padding: 0 0.3em; border-radius: 0.8em; background: var(--mg-accent-shade); color: #fff;
   font: 800 clamp(20px, 5.4vw, 26px)/1.6 system-ui, sans-serif; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2); display: none;
 }
 .mg-round.done .mg-n { display: block; animation: mg-pop 0.25s ease-out; }
@@ -163,57 +249,134 @@ button.mg-thing:active { transform: translate(-50%, -50%) scale(0.92); }
 
 /* ---------- woord ---------- */
 .mg-word { font-size: clamp(84px, 24vw, 120px); display: flex; }
-.mg-slot {
-  width: clamp(64px, 16vw, 84px); height: clamp(64px, 16vw, 84px); border-radius: 22px; border: 3px dashed var(--shade, #c9d6c0);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  font: 800 clamp(34px, 9vw, 46px)/1 system-ui, sans-serif;
+/* het plaatje bij het woord, in een wit lijstje */
+.mg-photo {
+  width: clamp(124px, 36vw, 164px); height: clamp(124px, 36vw, 164px); border-radius: 30%; background: #fff;
+  box-shadow: inset 0 0 0 5px var(--mg-tint), 0 6px 0 var(--mg-edge); align-items: center; justify-content: center; font-size: clamp(92px, 26vw, 124px);
 }
+/* een leeg vakje om iets in te leggen (een letter, een plaatje van volgorde): even groot als de tegels eronder */
+.mg-slot {
+  --size: var(--tile, var(--mg-tile));
+  width: var(--size); height: var(--size); border-radius: calc(var(--size) * 0.28); border: 3px dashed var(--mg-edge); background-color: rgba(255, 255, 255, 0.55);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font: 800 calc(var(--size) * 0.52)/1 system-ui, sans-serif;
+}
+/* het vakje dat aan de beurt is */
+.mg-slot.next { border-color: var(--mg-accent); background-color: #fff; animation: mg-wait 1.3s ease-in-out infinite; }
 /* schoolletters (letters.ts): getekend met een dikke stift, met ronde uiteinden, in de kleur van de tekst */
 .mg-btn .hl, .mg-slot .hl { height: 82%; width: auto; display: block; overflow: visible; }
 .hl path { fill: none; stroke: currentColor; stroke-width: 8.5; stroke-linecap: round; stroke-linejoin: round; }
-.mg-slot.mg-answer { width: clamp(84px, 26vw, 112px); height: 88px; }
+/* de vakjes voor een woord hebben een schrijflijn, zoals in een schrift: precies waar de letters op staan */
+.mg-lines .mg-slot { background-image: linear-gradient(transparent calc(74.6% - 1.5px), var(--mg-edge) calc(74.6% - 1.5px) calc(74.6% + 1.5px), transparent calc(74.6% + 1.5px)); }
 .mg-slot.hint { color: rgba(58, 42, 26, 0.28); }
-.mg-slot.full { border-style: solid; border-color: var(--sun-shade, #d9a520); background: var(--sun, #ffd95a); animation: mg-pop 0.25s ease-out; }
-.mg-slot.ok { border-color: var(--mg-ok-shade); background: var(--mg-ok); color: #fff; }
+.mg-slot.full { border-style: solid; border-color: var(--mg-accent); background-color: #fff; animation: mg-pop 0.25s ease-out; }
+.mg-slot.ok { border-color: var(--mg-ok-shade); background-color: var(--mg-ok); background-image: none; color: #fff; }
 
 /* ---------- volgorde ---------- */
-.mg-hint { height: 44px; display: flex; }
-.mg-hint svg { height: 100%; width: auto; display: block; }
-/* hetzelfde plaatje in drie maten */
-.mg-size { display: flex; }
-.mg-size.s0 { font-size: 24px; }
-.mg-size.s1 { font-size: 38px; }
-.mg-size.s2 { font-size: 54px; }
+/* het hulpje: klein, een pijl, groot (of andersom), op een wit bordje */
+.mg-hint {
+  --size: 64px;
+  display: flex; align-items: center; justify-content: center; gap: 10px; height: 56px; padding: 0 18px; border-radius: 999px;
+  background: #fff; box-shadow: 0 4px 0 var(--mg-edge); color: var(--mg-accent);
+}
+.mg-way { width: 46px; height: 23px; display: block; flex: none; }
+/* één stip of vijf stippen, zoals op een dobbelsteen */
+.mg-die { display: grid; grid-template-columns: repeat(3, 9px); grid-template-rows: repeat(3, 9px); gap: 2px; }
+.mg-die i { border-radius: 50%; background: currentColor; }
+.mg-die.n1 i { grid-area: 2 / 2; }
+.mg-die.n5 i:nth-child(1) { grid-area: 1 / 1; }
+.mg-die.n5 i:nth-child(2) { grid-area: 1 / 3; }
+.mg-die.n5 i:nth-child(3) { grid-area: 2 / 2; }
+.mg-die.n5 i:nth-child(4) { grid-area: 3 / 1; }
+.mg-die.n5 i:nth-child(5) { grid-area: 3 / 3; }
+/* hetzelfde plaatje in verschillende maten: --k is hoe groot, als deel van de tegel (of het vakje) waar het op ligt */
+.mg-size { display: flex; align-items: center; justify-content: center; font-size: calc(var(--size) * var(--k)); }
+/* een getal met stippen op een gewone, vierkante tegel */
+.mg-num { gap: calc(var(--size) * 0.05); font-size: calc(var(--size) * 0.46); }
+.mg-num .mg-dots { --d: calc(var(--size) * 0.095); --g: calc(var(--size) * 0.035); }
 
 /* ---------- memory ---------- */
-.mg-cards { display: grid; grid-template-columns: repeat(var(--cols), auto); gap: 8px; justify-content: center; }
-.mg-flip { --size: clamp(68px, 18vw, 92px); margin: 0 0 5px; font-size: clamp(48px, 13vw, 66px); background: var(--mg-a); box-shadow: 0 5px 0 #2f6fb8; }
-.mg-flip:active { box-shadow: 0 2px 0 #2f6fb8; }
-/* dicht: een blauwe kaart met een vraagteken; open: het plaatje op een lichte kaart */
-.mg-back, .mg-face { display: flex; }
-.mg-back { font-size: 0.6em; opacity: 0.9; filter: brightness(0) invert(1); }
-.mg-face { display: none; }
-.mg-flip.open { background: var(--mg-soft); box-shadow: 0 5px 0 var(--shade, #c9d6c0); animation: mg-turn 0.22s ease-out; }
-.mg-flip.open .mg-back { display: none; }
-.mg-flip.open .mg-face { display: flex; }
-.mg-flip.ok { background: #d9f0cc; box-shadow: 0 5px 0 var(--mg-ok-shade); animation: mg-hop2 0.35s ease-out; }
-@keyframes mg-turn { from { transform: scaleX(0.1); } to { transform: scaleX(1); } }
+.mg-cards {
+  --tile: min(clamp(70px, 19vw, 96px), (var(--mg-inner) - (var(--cols) - 1) * 10px) / var(--cols));
+  display: grid; grid-template-columns: repeat(var(--cols), var(--tile)); gap: 10px; justify-content: center;
+}
+/* een kaartje draait echt om: de achterkant en het plaatje zitten met de ruggen tegen elkaar */
+.mg-cards .mg-flip, .mg-cards .mg-flip.ok {
+  width: var(--tile); height: calc(var(--tile) * 1.2); background: none; box-shadow: none; perspective: 600px; font-size: calc(var(--tile) * 0.64);
+}
+.mg-cards .mg-flip:active { box-shadow: none; }
+.mg-flipin { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 0.4s cubic-bezier(0.3, 1.3, 0.5, 1); }
+.mg-flip.open .mg-flipin { transform: rotateY(180deg); }
+.mg-back, .mg-face {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: calc(var(--tile) * 0.22);
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+}
+.mg-face { transform: rotateY(180deg); background: #fff; box-shadow: 0 6px 0 var(--mg-edge); }
+/* de achterkant: per ronde een eigen kleur en patroon (stippen, strepen, ruitjes), met een plaatje in een wit rondje */
+.mg-back {
+  --back: var(--mg-accent); --back-shade: var(--mg-accent-shade);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.3) 0 3px, transparent 3.5px) 0 0 / 15px 15px, var(--back);
+  box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.4), 0 6px 0 var(--back-shade);
+}
+.mg-cards.b1 .mg-back { --back: #2fa89c; --back-shade: #1f8276; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.22) 0 6px, transparent 6px 13px), var(--back); }
+.mg-cards.b2 .mg-back {
+  --back: #f07a6a; --back-shade: #c8574a;
+  background: conic-gradient(rgba(255, 255, 255, 0.22) 25%, transparent 0 50%, rgba(255, 255, 255, 0.22) 0 75%, transparent 0) 0 0 / 20px 20px, var(--back);
+}
+.mg-emblem {
+  width: 50%; aspect-ratio: 1; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center;
+  font-size: calc(var(--tile) * 0.3); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.15);
+}
+/* een gevonden paar: groen randje en een sprongetje als het kaartje om is */
+.mg-flip.ok .mg-face { background: #e6f6dc; box-shadow: inset 0 0 0 3px var(--mg-ok), 0 6px 0 var(--mg-ok-shade); }
+.mg-cards .mg-flip.ok { animation: mg-hop2 0.35s ease-out 0.25s; }
 @keyframes mg-hop2 { 40% { transform: translateY(-8px) scale(1.06); } }
 
+/* ---------- wat hoort er niet bij ---------- */
+/* in een vierkantje van twee bij twee, met grotere tegels */
+.mg-row.mg-quad { display: grid; grid-template-columns: repeat(2, auto); gap: 12px; justify-content: center; }
+.mg-quad .mg-btn { --size: clamp(100px, 31vw, 128px); }
+/* een andere kleur, of op zijn kop (die draait weer goed als je hem gevonden hebt) */
+.mg-tint, .mg-upside { display: flex; }
+.mg-tint .ic { filter: hue-rotate(var(--hue)) saturate(1.15); }
+.mg-upside { transform: rotate(180deg); transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.mg-btn.ok .mg-upside { transform: none; }
+
 /* ---------- wat komt er daarna ---------- */
-.mg-beads { display: flex; justify-content: center; gap: 6px; }
-.mg-bead {
-  width: clamp(40px, 12.5vw, 66px); height: clamp(40px, 12.5vw, 66px); border-radius: 16px; background: var(--mg-soft);
-  display: grid; place-items: center; font-size: clamp(30px, 9.6vw, 50px);
+/* het rijtje: alle vakjes even groot, en samen altijd op één regel (--n: hoeveel vakjes, met het vraagteken) */
+.mg-beads {
+  --tile: min(clamp(44px, 12.5vw, 64px), (var(--mg-inner) - 20px - (var(--n) - 1) * 6px) / var(--n));
+  --size: var(--tile);
+  position: relative; display: flex; justify-content: center; align-items: center; gap: 6px; padding: 10px; border-radius: 22px; background: rgba(255, 255, 255, 0.6);
 }
-.mg-next { background: var(--sun, #ffd95a); box-shadow: inset 0 0 0 3px var(--sun-shade, #d9a520); animation: mg-pulse 1.2s ease-in-out infinite; }
-.mg-next b { font: 800 clamp(26px, 8vw, 40px)/1 system-ui, sans-serif; }
-.mg-next.ok { background: var(--mg-ok); box-shadow: inset 0 0 0 3px var(--mg-ok-shade); animation: mg-pop 0.25s ease-out; }
+.mg-bead {
+  position: relative; flex: none; width: var(--tile); height: var(--tile); border-radius: calc(var(--tile) * 0.3); background: #fff;
+  box-shadow: 0 4px 0 var(--mg-edge); display: flex; align-items: center; justify-content: center; font-size: calc(var(--tile) * 0.74);
+}
+.mg-next { background: var(--sun, #ffd95a); box-shadow: 0 4px 0 var(--sun-shade, #d9a520); animation: mg-wait 1.3s ease-in-out infinite; }
+.mg-next b { font: 800 calc(var(--tile) * 0.6)/1 system-ui, sans-serif; }
+.mg-next.ok { background: #fff; box-shadow: inset 0 0 0 3px var(--mg-ok), 0 4px 0 var(--mg-ok-shade); animation: mg-pop 0.25s ease-out; }
+/* kralen aan een touwtje: geen vakjes, maar een touw dat erdoorheen loopt */
+.mg-string { padding: 10px 4px; background: none; }
+.mg-string::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: #b08d6a; }
+.mg-string .mg-bead { background: none; box-shadow: none; }
+.mg-string .mg-next { border-radius: 50%; background: rgba(255, 255, 255, 0.9); box-shadow: inset 0 0 0 3px var(--sun-shade, #d9a520); }
+.mg-string .mg-next.ok { background: none; box-shadow: none; }
+/* een kraal: rond, met een glimmer en een donkere onderkant */
+.mg-ball {
+  display: block; width: 82%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.75) 0 14%, transparent 15%), var(--c);
+  box-shadow: inset 0 calc(var(--size) * -0.08) 0 var(--d), 0 3px 0 rgba(0, 0, 0, 0.12);
+}
+.mg-pick-beads .mg-ball { width: 58%; }
 
 /* ---------- klaar ---------- */
-.mg-result { flex-direction: row; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 10px 0 6px; cursor: pointer; }
+.mg-result {
+  flex-direction: row; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 14px 18px 10px; cursor: pointer;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0));
+}
 .mg-star { font-size: clamp(56px, 17vw, 84px); filter: grayscale(1); opacity: 0.25; display: flex; }
-.mg-star.ok { filter: none; opacity: 1; animation: mg-star 0.5s ease-out backwards; }
+.mg-star.ok { filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.12)); opacity: 1; animation: mg-star 0.5s ease-out backwards; }
 @keyframes mg-star { from { transform: scale(0.2) rotate(-40deg); opacity: 0; } 70% { transform: scale(1.2) rotate(8deg); opacity: 1; } to { transform: none; opacity: 1; } }
 
 /* ---------- de kassa ---------- */
@@ -453,22 +616,27 @@ button.mg-thing:active { transform: translate(-50%, -50%) scale(0.92); }
 
 /* ---------- laag scherm (telefoon op zijn kant): alles wat dichter op elkaar ---------- */
 @media (max-height: 480px) {
+  #minigame { --mg-tile: 62px; }
   .mg-card { padding: 8px 16px 12px; gap: 6px; border-radius: 28px; }
   .mg-head { min-height: 44px; }
   .mg-pic { font-size: 40px; }
+  .mg-pips { font-size: 20px; padding: 3px 10px; }
   .mg-title { font-size: 16px; }
   .mg-round { gap: 8px; }
   .mg-word { font-size: 60px; }
-  .mg-hint { height: 30px; }
-  .mg-btn, .mg-slot { --size: 64px; width: 64px; height: 64px; }
-  .mg-answer, .mg-slot.mg-answer { --size: 96px; width: 96px; height: 76px; font-size: 32px; gap: 2px; }
-  .mg-pile.s { font-size: 12px; }
+  .mg-photo { width: 84px; height: 84px; font-size: 64px; }
+  .mg-hint { --size: 48px; height: 40px; }
+  .mg-answer { --size: 92px; height: 72px; font-size: 32px; gap: 2px; }
+  .mg-answer .mg-dots { --d: 7px; --g: 2px; }
   .mg-animal { --size: 76px; width: 76px; height: 76px; font-size: 58px; }
-  .mg-one { font-size: 46px; }
-  .mg-flip { font-size: 46px; }
-  .mg-eq > b, .mg-op, .mg-ask > b { font-size: 34px; }
-  .mg-pile.a, .mg-pile.b { font-size: 22px; padding: 4px; }
+  .mg-cards { --tile: 58px; }
+  .mg-quad .mg-btn { --size: 72px; }
+  .mg-eq > b, .mg-op, .mg-ask > b { font-size: 32px; }
+  .mg-piles { --cell: 22px; }
+  .mg-piles.mg-minus { --cell: 28px; }
   .mg-scene { --cell: min(var(--mg-wide) / var(--cols), 50px); }
+  .mg-strip .mg-scene { --cell: 40px; }
+  .mg-btn.mg-strip { padding: 4px 10px; }
   .mg-group { width: var(--gw); height: auto; }
   .mg-loud { height: 72px; font-size: 48px; }
   .mg-star { font-size: 56px; }
@@ -476,7 +644,8 @@ button.mg-thing:active { transform: translate(-50%, -50%) scale(0.92); }
 
 /* ---------- liever weinig beweging ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .mg-card, .mg-round, .mg-slot.full, .mg-ask.ok > b, .mg-star.ok, .mg-flip.open, .mg-flip.ok, .mg-thing.counted, .mg-thing b, .mg-next.ok { animation: none; }
-  .mg-pip.now, .mg-next, .mg-loud { animation: none; }
+  .mg-card, .mg-round, .mg-slot.full, .mg-ask.ok > b, .mg-star.ok, .mg-cards .mg-flip.ok, .mg-thing.counted, .mg-thing b, .mg-next.ok { animation: none; }
+  .mg-pip.now, .mg-next, .mg-loud, .mg-slot.next, .mg-ask:not(.ok) > b { animation: none; }
   .mg-pip.now { opacity: 0.75; }
+  .mg-btn, .mg-flipin, .mg-upside { transition: none; }
 }
