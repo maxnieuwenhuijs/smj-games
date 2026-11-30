@@ -717,6 +717,7 @@ button.mg-thing:active { transform: translate(-50%, -50%) scale(0.92); }
 @media (prefers-reduced-motion: reduce) {
   .mg-qz-star, .mg-qz-zzz, .mg-qz-note, .mg-qz-speaker::before, .mg-qz-speaker::after, .mg-qz-speaker.play, .mg-qz-item, .mg-qz-hot::before, .mg-qz-icy::before { animation: none; }
   .mg-qz-zzz, .mg-qz-note { opacity: 0.8; }
+}
 
 /* ---------- winkeltjes: de kassa, de ijssalon en het kaartjeshokje ---------- */
 /* Alles hier begint met wk-: zo raakt het de gewone opmaak van de puzzeltjes niet. Elk winkeltje heeft een luifel met

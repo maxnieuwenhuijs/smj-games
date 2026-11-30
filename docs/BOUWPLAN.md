@@ -1424,6 +1424,15 @@ Kinderen die net leren lezen herkennen de letters van een gewoon lettertype niet
 
 De puzzeltjes worden niet meer elke keer op dezelfde manier moeilijker. Elk puzzeltje krijgt een eigen extra moeilijkheid (0, 1 of 2) en elke vraag kan een stapje makkelijker of moeilijker uitvallen; de eerste vraag blijft makkelijk (`VARY`, `stepFor` in `miniask.ts`). Dat geldt voor tellen, de meeste, memory, hoort er niet bij, rijtje, kassa, ijsjes, kaartjes, afval, warm of koud en het aquarium. Het woordspelletje heeft nu ook woorden van 4 en 5 letters (beer, eend, geit, boom, ster, zebra, panda, paard, giraf, taart en meer); de moeilijkheid kiest de lengte (`wordLength`).
 
+### De puzzeltjes mooier en gevarieerder (30 november)
+
+Alle negentien puzzeltjes zijn opnieuw opgemaakt en wisselen meer af (`minigame.ts`, `minigame.css`, logica met tests in `miniask.ts`).
+
+- **Gedeelde look:** elke puzzel heeft een eigen kleur (`data-kind` op de kaart, met `--mg-tint`, `--mg-edge`, `--mg-accent`), witte ronde tegels die even groot zijn, grote plaatjes in het midden, en getal-antwoorden met stippen in rijtjes van vijf.
+- **Getallen:** som met twee bakjes plaatjes; tellen op een rij, in een rekenrek, los in het gras of in een kring; de meeste en soms de minste; volgorde ook van groot naar klein of van veel naar weinig, en bij moeilijk vier tegels; rijtjes met plaatjes, kralen of maten en een wisselende lengte; hoort er niet bij met een ander ding, een andere kleur of een op zijn kop; memory met kaartjes die echt omdraaien en een andere achterkant per ronde; woord met een schrijflijn.
+- **Plaatjes-quiz:** elk een eigen podium (toneeltje met gordijnen voor de schaduw, tafelkleed voor eten, nachtlucht voor slapen, luidspreker voor geluid, warm-oranje en ijsblauw, een stukje stoep voor afval). Soms omgekeerd: welke schaduw, wie eet dit, waar slaapt dit dier, wie wil het warm of koud, wat hoort in deze bak. Drie of vier keuzes, bij afval soms twee bakken; het aquarium soms alleen vegen of alleen afval vissen.
+- **Winkeltjes:** de kassa is een winkeltje met luifel, prijskaartje en een kassa die meetelt; soms twee dingen tegelijk of munten uit een portemonnee, en vanaf moeilijk een munt van twee. De ijssalon met horen of bekertje, en soms een kers, wafeltje of parasolletje erop. Het kaartjeshokje met de rij gasten; soms gaat het om het plaatje op het kaartje in plaats van de kleur.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
