@@ -16,6 +16,7 @@ import {
   freshOf, makeClimate, pickBonus, stepFor, wordLength, makeCount, makeMore, makeOdd, makePattern, makePrice, makeScoops, makeSum, makeTank, makeTickets, makeWaste, memoryClean, memoryPairs, scatter,
   scrub, shadowChoices, soundChoices, sumKey, unseen, type Bin, type Spot,
 } from './miniask';
+import { bedSpots, choiceCount, climatePick, eaterChoices, sortBins, tankJob, turnPlan, wastePick } from './miniask';
 import { speciesIcon } from './models';
 import { letterSvg } from './letters';
 
@@ -433,9 +434,9 @@ function choose(
     });
 }
 
-/** Drie dieren om uit te kiezen, als tegels. `dark`: als schaduw. */
-const beastTiles = (options: string[], answer: string, dark = false): { html: string; right: boolean; cls: string }[] =>
-  options.map(sp => ({ html: speciesIcon(sp), right: sp === answer, cls: `mg-animal${dark ? ' mg-dark' : ''}` }));
+/** Dieren om uit te kiezen, als tegels. `look`: een eigen opmaak erbij, zoals een schaduw ('mg-qz-shade'). */
+const beastTiles = (options: string[], answer: string, look = ''): { html: string; right: boolean; cls: string }[] =>
+  options.map(sp => ({ html: speciesIcon(sp), right: sp === answer, cls: `mg-qz-tile ${look}` }));
 
 // ------------------------------------------------------------ som
 /**
@@ -690,50 +691,107 @@ function askBeast(s: Session, clear: readonly SpeciesId[]): SpeciesId | null {
   return pool.length ? freshOf(pool, s.seen) : null;
 }
 
+/** Per puzzeltje: welke vragen gewoon zijn en welke omgekeerd (zie turnPlan). */
+const turns = new WeakMap<Session, boolean[]>();
+/** Is deze vraag omgekeerd ('wie eet dit' in plaats van 'wat eet dit dier')? */
+function turned(s: Session): boolean {
+  let plan = turns.get(s);
+  if (!plan) turns.set(s, (plan = turnPlan(s.rounds)));
+  return plan[s.round] ?? false;
+}
+
 /**
- * Van welk dier is deze schaduw? Om en om: een grote schaduw met drie dieren eronder, of een dier met drie schaduwen.
- * Alleen dieren met een vorm die je herkent (zie SHADOW_CLEAR). Na het goede antwoord krijgt de schaduw zijn kleur terug.
+ * Het grote plaatje van een vraag, midden op een eigen podium. `look`: hoe het podium eruitziet (een toneel met een
+ * lamp, een tafelkleed, de nacht, warm, koud). `extra`: wat er nog bij staat (de maan, muzieknootjes).
+ */
+const stage = (look: string, html: string, extra = ''): string => `<div class="mg-qz-stage ${look}">${extra}<span class="mg-qz-pic">${html}</span></div>`;
+
+/**
+ * Een vraag met tegels (zoals choose): drie tegels op een rij, of vier in een vierkantje van twee bij twee. Zo ziet
+ * een moeilijke vraag er ook anders uit.
+ */
+function quiz(s: Session, title: string, top: string, options: { html: string; right: boolean; cls?: string }[], on: Parameters<typeof choose>[5] = {}): void {
+  choose(s, title, top, options, `mg-qz-row${options.length >= 4 ? ' mg-qz-grid' : ''}`, on);
+}
+
+/**
+ * Van welk dier is deze schaduw? Of andersom: welke schaduw hoort bij dit dier? Het plaatje staat op een toneeltje
+ * onder een lamp. Alleen dieren met een vorm die je herkent (zie SHADOW_CLEAR). Na het goede antwoord krijgen de
+ * schaduwen hun kleur terug.
  */
 function shadowRound(s: Session): void {
   const answer = askBeast(s, SHADOW_CLEAR);
   if (!answer) return sumRound(s);
-  const turned = s.round % 2 === 1;
-  choose(s, t(turned ? 'mini.shadow.pick' : 'mini.shadow'), `<div class="mg-word${turned ? '' : ' mg-dark'}">${speciesIcon(answer)}</div>`, beastTiles(shadowChoices(answer, s.park), answer, turned));
+  const turn = turned(s);
+  const options = shadowChoices(answer, s.park, Math.random, choiceCount(s.step)).filter(hasPicture);
+  quiz(
+    s, t(turn ? 'mini.shadow.pick' : 'mini.shadow'), stage(`mg-qz-spot${turn ? '' : ' mg-qz-shade'}`, speciesIcon(answer)),
+    beastTiles(options, answer, turn ? 'mg-qz-shade mg-qz-wall' : ''),
+  );
 }
 
-/** Wat eet dit dier? Het dier groot, met drie soorten voer eronder (het goede staat in SPECIES). */
+/** Voer in een etensbak: de bak staat voor het voer. */
+const bowl = (food: IconId): string => `<span class="mg-qz-bowl">${icon(food)}</span>`;
+
+/**
+ * Wat eet dit dier? Het dier op een tafelkleed, met bakjes voer eronder (het goede staat in SPECIES). Of andersom:
+ * wie eet dit? Een bak voer, met dieren eronder.
+ */
 function eatRound(s: Session): void {
   const answer = askBeast(s, EAT_CLEAR);
   if (!answer) return sumRound(s);
-  choose(s, t('mini.eat'), `<div class="mg-word">${speciesIcon(answer)}</div>`, eatChoices(answer).map(food => ({ html: icon(food), right: food === SPECIES[answer].food, cls: 'mg-one' })));
+  const n = choiceCount(s.step), food = SPECIES[answer].food;
+  if (turned(s)) return quiz(s, t('mini.eat.who'), stage('mg-qz-meal', bowl(food)), beastTiles(eaterChoices(answer, s.park, Math.random, n).filter(hasPicture), answer));
+  quiz(s, t('mini.eat'), stage('mg-qz-meal', speciesIcon(answer)), eatChoices(answer, Math.random, n).map(f => ({ html: bowl(f), right: f === food, cls: 'mg-qz-tile mg-qz-food' })));
 }
 
-/** Wie slaapt hier? Een slaapplek groot, met drie dieren eronder. Elke vraag een andere slaapplek. */
+/** De nacht om een slaapplek heen: de maan, een paar sterretjes die twinkelen en zzz. */
+const NIGHT = `<i class="mg-qz-moon">${icon('moon')}</i>${[1, 2, 3, 4].map(i => `<i class="mg-qz-star s${i}">${icon('star')}</i>`).join('')}<b class="mg-qz-zzz">z<small>z</small></b>`;
+
+/**
+ * Wie slaapt hier? Een slaapplek groot in de nacht, met dieren eronder. Of andersom: waar slaapt dit dier? Het dier
+ * in de nacht, met slaapplekken eronder. Elke vraag een andere slaapplek.
+ */
 function bedRound(s: Session): void {
   const pool = askPool(s.park, Object.keys(SPECIES) as SpeciesId[], Math.max(6, s.rounds)).filter(hasPicture);
   if (!pool.length) return sumRound(s);
   const fresh = pool.filter(sp => !s.seen.has(SPECIES[sp].bed));
   const answer = pick(fresh.length ? fresh : pool), bed = SPECIES[answer].bed;
   s.seen.add(bed);
-  choose(s, t('mini.bed'), `<div class="mg-word mg-night">${icon(bed)}</div>`, beastTiles(bedChoices(answer, s.park).filter(hasPicture), answer));
+  const n = choiceCount(s.step);
+  if (turned(s))
+    return quiz(s, t('mini.bed.where'), stage('mg-qz-night', speciesIcon(answer), NIGHT), bedSpots(answer, Math.random, n).map(b => ({ html: icon(b), right: b === bed, cls: 'mg-qz-tile mg-qz-dusk' })));
+  quiz(s, t('mini.bed'), stage('mg-qz-night', icon(bed), NIGHT), beastTiles(bedChoices(answer, s.park, Math.random, n).filter(hasPicture), answer));
 }
 
+/** Muzieknootjes die om de luidspreker heen omhoog zweven. */
+const NOTES = ['♪', '♫', '♪'].map((c, i) => `<i class="mg-qz-note n${i}">${c}</i>`).join('');
+
 /**
- * Welk dier maakt dit geluid? Een grote knop met een luidspreker (het geluid klinkt ook vanzelf één keer) en drie
- * dieren. Tik je een verkeerd dier aan, dan hoor je hoe dat dier klinkt.
+ * Welk dier maakt dit geluid? Een grote ronde luidspreker met golfjes eromheen (het geluid klinkt ook vanzelf één
+ * keer), en dieren eronder. Tik je een verkeerd dier aan, dan hoor je hoe dat dier klinkt.
  */
 function soundRound(s: Session): void {
   const play = s.opts.sound;
   const answer = play ? askBeast(s, SOUND_CLEAR) : null;
   if (!play || !answer) return shadowRound(s);
-  const options = soundChoices(answer, s.park).filter(hasPicture);
-  choose(
-    s, t('mini.sound'), `<button class="mg-clue mg-sound mg-loud" type="button" aria-label="${t('mini.guess.sound')}">${icon('sound_on')}</button>`, beastTiles(options, answer), '',
-    { wrong: i => play(options[i]) },
+  const options = soundChoices(answer, s.park, Math.random, choiceCount(s.step)).filter(hasPicture);
+  quiz(
+    s, t('mini.sound'),
+    `<div class="mg-qz-stage mg-qz-music">${NOTES}<button class="mg-qz-speaker" type="button" aria-label="${t('mini.guess.sound')}">${icon('sound_on')}</button></div>`,
+    beastTiles(options, answer), { wrong: i => play(options[i]) },
   );
-  root!.querySelector('.mg-sound')?.addEventListener('click', () => play(answer));
+  const speaker = root!.querySelector<HTMLElement>('.mg-qz-speaker')!;
+  const sound = (): void => {
+    play(answer);
+    // de luidspreker bonkt even mee
+    speaker.classList.remove('play');
+    void speaker.offsetWidth;
+    speaker.classList.add('play');
+  };
+  speaker.addEventListener('click', sound);
   // het geluid klinkt meteen één keer, na de uitleg
-  later(s, 1600, () => play(answer));
+  later(s, 1600, sound);
 }
 
 // ------------------------------------------------------------ raden
@@ -753,10 +811,11 @@ function guessRound(s: Session): void {
   const colors = `<span class="mg-clue mg-swatch">${g.colors.map(c => `<i style="background:${c}"></i>`).join('')}</span>`;
   const legs = `<span class="mg-clue mg-legs"><b>${g.legs}</b><span class="mg-feet">${g.legs ? PAW.repeat(g.legs) : icon('fish')}</span></span>`;
   const sound = g.sound ? `<button class="mg-clue mg-sound" type="button" aria-label="${t('mini.guess.sound')}">${icon('sound_on')}</button>` : '';
+  // de hints staan in een denkwolkje van de gast (die staat bovenaan); de dieren eronder, net als bij de andere vragen
   show(
     t('mini.guess'),
-    `<div class="mg-row mg-clues">${colors}${legs}${sound}</div>` +
-      `<div class="mg-row">${g.options.map(sp => `<button class="mg-btn mg-animal" type="button" data-v="${sp}">${speciesIcon(sp)}</button>`).join('')}</div>`,
+    `<div class="mg-qz-bubble"><div class="mg-row mg-clues">${colors}${legs}${sound}</div></div>` +
+      `<div class="mg-row mg-qz-row${g.options.length >= 4 ? ' mg-qz-grid' : ''}">${g.options.map(sp => `<button class="mg-btn mg-qz-tile" type="button" data-v="${sp}">${speciesIcon(sp)}</button>`).join('')}</div>`,
   );
   root!.querySelector('.mg-sound')?.addEventListener('click', () => g.sound?.());
   // het geluid klinkt meteen één keer, na de uitleg
@@ -1040,22 +1099,24 @@ function binSvg(bin: Bin): string {
 
 /**
  * Een paar dingen na elkaar, met een paar knoppen om uit te kiezen (afval sorteren, warm of koud). Bovenaan steeds één
- * ding groot; tik op de goede knop en het vliegt die kant op. Een verkeerde knop schudt. Alles weg: de vraag is klaar.
+ * ding groot, midden op zijn podium (`look`), met eronder een bolletje per ding: zo zie je hoeveel er nog komen. Tik op
+ * de goede knop en het vliegt die kant op. Een verkeerde knop schudt. Alles weg: de vraag is klaar.
  */
-function oneByOne(s: Session, title: string, items: { html: string; answer: number }[], options: { html: string; cls?: string }[], rowCls: string): void {
+function oneByOne(s: Session, title: string, items: { html: string; answer: number }[], options: { html: string; cls?: string }[], rowCls: string, look: string, extra = ''): void {
   show(
     title,
-    `<div class="mg-up"><span class="mg-item"></span><span class="mg-left"></span></div>` +
-      `<div class="mg-row ${rowCls}">${options.map((o, i) => `<button class="mg-btn ${o.cls ?? ''}" type="button" data-i="${i}">${o.html}<span class="mg-got"></span></button>`).join('')}</div>`,
+    `<div class="mg-qz-stage ${look}">${extra}<span class="mg-qz-pic mg-qz-item"></span></div>` +
+      `<div class="mg-qz-dots">${items.map(() => '<i></i>').join('')}</div>` +
+      `<div class="mg-row mg-qz-row ${rowCls}">${options.map((o, i) => `<button class="mg-btn ${o.cls ?? ''}" type="button" data-i="${i}">${o.html}<span class="mg-got"></span></button>`).join('')}</div>`,
   );
   let pos = 0;
-  const item = part('mg-item'), left = part('mg-left');
+  const item = part('mg-qz-item'), dots = [...root!.querySelectorAll<HTMLElement>('.mg-qz-dots i')];
   const next = (): void => {
     // een knop die net fout was, is bij het volgende ding weer gewoon
     for (const b of buttons()) b.classList.remove('no');
-    item.className = 'mg-item';
+    item.className = 'mg-qz-pic mg-qz-item';
     item.innerHTML = items[pos].html;
-    left.innerHTML = items.slice(pos + 1).map(it => `<i>${it.html}</i>`).join('');
+    dots.forEach((d, i) => (d.className = i < pos ? 'ok' : i === pos ? 'now' : ''));
   };
   next();
   for (const b of buttons())
@@ -1068,6 +1129,7 @@ function oneByOne(s: Session, title: string, items: { html: string; answer: numb
       item.style.setProperty('--dx', `${to.left + to.width / 2 - (from.left + from.width / 2)}px`);
       item.style.setProperty('--dy', `${to.top + to.height / 2 - (from.top + from.height / 2)}px`);
       item.classList.add('fly');
+      dots[pos].className = 'ok';
       b.classList.remove('gulp');
       void b.offsetWidth;
       b.classList.add('gulp');
@@ -1079,21 +1141,55 @@ function oneByOne(s: Session, title: string, items: { html: string; answer: numb
     });
 }
 
-/** Afval sorteren: steeds één ding, en drie bakken met een plaatje erop. Tik op de bak waar het in hoort. */
+/**
+ * Afval sorteren: steeds één ding, en de bakken met een plaatje erop (bij de makkelijkste vraag maar twee). Tik op de
+ * bak waar het in hoort. Of andersom: één bak groot, en een paar dingen eronder: wat hoort in deze bak?
+ */
 function sortRound(s: Session): void {
-  const items = makeWaste(s.step);
-  oneByOne(s, t('mini.sort'), items.map(k => ({ html: wasteSvg(k), answer: BINS.indexOf(WASTE[k]) })), BINS.map(bin => ({ html: binSvg(bin), cls: 'mg-binbtn' })), 'mg-bins');
+  if (turned(s)) {
+    // elke keer een andere bak
+    const fresh = BINS.filter(b => !s.seen.has(`bin.${b}`));
+    const bin = pick(fresh.length ? fresh : BINS);
+    s.seen.add(`bin.${bin}`);
+    const q = wastePick(bin, choiceCount(s.step));
+    return quiz(
+      s, t('mini.sort.pick'), stage('mg-qz-yard', binSvg(bin)),
+      q.items.map(k => ({ html: wasteSvg(k), right: k === q.answer, cls: 'mg-qz-tile mg-qz-junk' })),
+      // de klep van de grote bak gaat open
+      { right: () => part('mg-qz-stage').classList.add('gulp') },
+    );
+  }
+  const bins = sortBins(s.step);
+  const items = makeWaste(s.step, Math.random, bins);
+  oneByOne(
+    s, t('mini.sort'), items.map(k => ({ html: wasteSvg(k), answer: bins.indexOf(WASTE[k]) })), bins.map(bin => ({ html: binSvg(bin), cls: 'mg-binbtn' })), 'mg-bins', 'mg-qz-yard',
+  );
 }
 
 // ------------------------------------------------------------ warm of koud
-/** Warm of koud: steeds één dier, en twee knoppen: de warmtelamp en het ijsblok. Tik op wat dit dier wil. */
+/** Een sneeuwvlok, voor de koude kant. */
+const FLAKE =
+  '<svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#5fa8dc" stroke-width="4" stroke-linecap="round" fill="none">' +
+  '<path d="M24 5 V43 M7.5 14.5 L40.5 33.5 M7.5 33.5 L40.5 14.5"/><path d="M18 8 L24 13 L30 8 M18 40 L24 35 L30 40"/></g></svg>';
+
+/**
+ * Warm of koud: steeds één dier op een vak dat half warm en half koud is, en twee knoppen: de warmtelamp en het
+ * ijsblok. Tik op wat dit dier wil. Of andersom: een warmtelamp (of een ijsblok) groot, en een paar dieren eronder:
+ * wie wil het warm (of koud)?
+ */
 function climateRound(s: Session): void {
   const pool = CLIMATE_CLEAR.filter(hasPicture);
+  if (turned(s)) {
+    const want = Math.random() < 0.5 ? 'lamp' : 'icebox';
+    const q = climatePick(want, pool, choiceCount(s.step), s.seen);
+    if (q) return quiz(s, t(want === 'lamp' ? 'mini.climate.warm' : 'mini.climate.cold'), stage(want === 'lamp' ? 'mg-qz-hot' : 'mg-qz-icy', icon(want)), beastTiles(q.options, q.answer));
+  }
   const list = makeClimate(s.step, pool, s.seen);
   if (!list.length) return eatRound(s);
   oneByOne(
     s, t('mini.climate'), list.map(sp => ({ html: speciesIcon(sp), answer: CLIMATE[sp] === 'lamp' ? 0 : 1 })),
-    [{ html: icon('lamp'), cls: 'mg-warm' }, { html: icon('icebox'), cls: 'mg-cold' }], 'mg-temps',
+    [{ html: icon('lamp'), cls: 'mg-warm' }, { html: icon('icebox'), cls: 'mg-cold' }], 'mg-temps', 'mg-qz-split',
+    `<i class="mg-qz-side l">${icon('sun')}</i><i class="mg-qz-side r">${FLAKE}</i>`,
   );
 }
 
@@ -1117,14 +1213,29 @@ const SHORE_SVG =
   '<circle cx="17" cy="16" r="1.2" fill="#d97b2a"/><circle cx="13.5" cy="14.5" r="0.9" fill="#d97b2a"/><circle cx="20.5" cy="14.5" r="0.9" fill="#d97b2a"/>' +
   '<path d="M40 27 Q39 14 49 13 Q59 14 58 27Z" fill="#fbe9d2" stroke="#d9b98f" stroke-width="1.6" stroke-linejoin="round"/><path d="M49 27 V14 M44.5 27 L45.5 15.5 M53.5 27 L52.5 15.5" stroke="#d9b98f" stroke-width="1.4"/></svg>';
 
+/** Een sterretje dat even oplicht op het glas, op plek `p` (van 0 tot 1). `delay`: zo veel seconden later. */
+function sparkle(water: HTMLElement, p: Spot, delay = 0): void {
+  const el = document.createElement('i');
+  el.className = 'mg-qz-spark';
+  el.style.cssText = `left:${(p.x * 100).toFixed(1)}%;top:${(p.y * 100).toFixed(1)}%;animation-delay:${delay}s`;
+  el.innerHTML = icon('sparkle');
+  water.append(el);
+  window.setTimeout(() => el.remove(), 900 + delay * 1000);
+}
+
+/**
+ * Het aquarium poetsen. Bij de makkelijkste vraag is het één klusje (alleen vegen, of alleen afval vissen), daarna
+ * allebei (zie tankJob). Een schone plek glinstert even; is alles schoon, dan schittert het hele glas.
+ */
 function tankRound(s: Session): void {
-  const { algae, litter } = makeTank(s.step);
+  const job = tankJob(s.step);
+  const { algae, litter } = makeTank(s.step, Math.random, job);
   const sea = shuffle(s.park.filter(sp => (AQUATIC as string[]).includes(sp)));
   const fish = [...sea.slice(0, 2).map(sp => speciesIcon(sp)), icon('fish'), icon('fish')].slice(0, 3);
-  const junk = shuffle(['bottle', 'crisps', 'cup']);
+  const junk = shuffle(['bottle', 'crisps', 'cup', 'paperbag']);
   const pc = (v: number): string => `${(v * 100).toFixed(1)}%`;
   show(
-    t('mini.tank'),
+    t(job === 'wipe' ? 'mini.tank.wipe' : job === 'fish' ? 'mini.tank.fish' : 'mini.tank'),
     '<div class="mg-tank"><div class="mg-water">' +
       '<i class="mg-ray"></i><i class="mg-ray two"></i>' +
       // elke vis in drie lagen: de buitenste zwemt heen en weer en keert om, de middelste deint op en neer, het plaatje kwispelt
@@ -1142,6 +1253,8 @@ function tankRound(s: Session): void {
   const check = (): void => {
     if (junkLeft || algaeLeft || s.busy) return;
     water.classList.add('shiny');
+    // het hele glas schittert: een paar sterretjes na elkaar, overal verspreid
+    for (let i = 0; i < 7; i++) sparkle(water, { x: 0.1 + ((i * 0.37) % 0.8), y: 0.12 + ((i * 0.29) % 0.6) }, i * 0.08);
     roundDone(s);
   };
   const at = (e: PointerEvent): Spot => {
@@ -1158,13 +1271,15 @@ function tankRound(s: Session): void {
       blobs[i].style.setProperty('--dirt', dirt[i].toFixed(2));
       if (dirt[i] > 0) return;
       blobs[i].classList.add('clean');
+      sparkle(water, a);
       algaeLeft--;
       sfx('place', { volume: 0.5, rate: 1.3 });
       check();
     });
   };
   water.addEventListener('pointerdown', e => {
-    if (s.busy) return;
+    // alleen afval vissen: dan is er niets te vegen en blijft het doekje weg
+    if (s.busy || !algae.length) return;
     last = at(e);
     // een los tikje veegt ook een stukje: drie tikjes op een plek maken hem schoon
     rub(last, TANK.rub * 0.34);
@@ -1181,15 +1296,17 @@ function tankRound(s: Session): void {
       last = null;
       cloth.classList.remove('on');
     });
-  for (const j of root!.querySelectorAll<HTMLButtonElement>('.mg-junk'))
+  root!.querySelectorAll<HTMLButtonElement>('.mg-junk').forEach((j, i) =>
     j.addEventListener('click', () => {
       if (s.busy || j.classList.contains('caught')) return;
       j.classList.add('caught');
       j.insertAdjacentHTML('beforeend', `<span class="mg-net">${icon('net')}</span>`);
+      sparkle(water, litter[i]);
       junkLeft--;
       sfx('place', { volume: 0.6, rate: 0.9 });
       check();
-    });
+    }),
+  );
 }
 
 /** Bij elke soort puzzel: wat één vraag op het scherm zet. */

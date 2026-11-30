@@ -8,6 +8,7 @@ import {
   makeMore, makeOdd, makePattern, makeSum, memoryClean, memoryPairs, pickOther, pickSetup, scatter, shadowChoices, soundChoices, sumKey, unseen,
   BINS, CLIMATE_CLEAR, CLIMATE_COUNT, PAY, SCOOPS, SORT_COUNT, TANK, TICKETS, TICKET_ROW, WASTE, coinFits, makeClimate, makePrice, makeScoops, makeTank, makeTickets, makeWaste, scrub,
 } from './miniask';
+import { bedSpots, choiceCount, climatePick, eaterChoices, sortBins, tankJob, turnPlan, wastePick } from './miniask';
 import nl from './nl.json';
 
 /** Een vast rijtje toevalsgetallen, zodat een test elke keer hetzelfde doet. */
@@ -446,5 +447,156 @@ describe('wisselende moeilijkheid', () => {
     expect(wordLength(0)).toBe(3);
     expect([3, 4]).toContain(wordLength(1));
     expect([4, 5]).toContain(wordLength(3));
+  });
+});
+
+describe('plaatjes-quiz: omgekeerde vragen en meer keus', () => {
+  const all = Object.keys(SPECIES) as SpeciesId[];
+  const FOOD_KIND: Record<string, number> = { hay: 0, grain: 0, leaves: 0, bamboo: 0, veg: 1, fruit: 1, meat: 2, fish: 2 };
+  const BED_KIND: Record<string, number> = { straw: 0, shed: 0, rock: 1, cave: 1, shade: 2, climb: 2, nest: 3, coral: 4 };
+
+  it('drie tegels, en bij een moeilijke vraag vier', () => {
+    expect(choiceCount(0)).toBe(3);
+    expect(choiceCount(1)).toBe(3);
+    expect(choiceCount(2)).toBe(4);
+    expect(choiceCount(5)).toBe(4);
+  });
+
+  it('de gewone en de omgekeerde vraag komen allebei, en nooit drie keer dezelfde achter elkaar', () => {
+    const rnd = seeded(21);
+    let firstTurned = 0;
+    for (let i = 0; i < 300; i++)
+      for (const rounds of [1, 2, 3, 4, 5]) {
+        const plan = turnPlan(rounds, rnd);
+        expect(plan).toHaveLength(rounds);
+        if (rounds >= 2) expect(new Set(plan).size).toBe(2);
+        for (let k = 2; k < rounds; k++) expect(plan[k] === plan[k - 1] && plan[k] === plan[k - 2]).toBe(false);
+        if (plan[0]) firstTurned++;
+      }
+    // de eerste vraag is de ene keer gewoon en de andere keer omgekeerd
+    expect(firstTurned).toBeGreaterThan(300);
+    expect(firstTurned).toBeLessThan(1200);
+  });
+
+  it('meer keus bij schaduw, geluid, eten en slapen: nog steeds alles verschillend en duidelijk', () => {
+    const rnd = seeded(22);
+    const park = ['pig', 'cow', 'lion', 'penguin', 'dolphin', 'parrot'];
+    for (const n of [3, 4]) {
+      for (const sp of SHADOW_CLEAR) expect(new Set(shadowChoices(sp, park, rnd, n)).size).toBe(n);
+      for (const sp of SOUND_CLEAR) expect(new Set(soundChoices(sp, park, rnd, n)).size).toBe(n);
+      for (const sp of EAT_CLEAR) {
+        const foods = eatChoices(sp, rnd, n);
+        expect(new Set(foods).size).toBe(n);
+        expect(foods).toContain(SPECIES[sp].food);
+      }
+      for (const sp of all) {
+        const others = bedChoices(sp, park, rnd, n);
+        expect(new Set(others).size).toBe(n);
+        expect(others).toContain(sp);
+      }
+    }
+  });
+
+  it('wie eet dit: het goede dier, en de andere dieren eten iets heel anders', () => {
+    const rnd = seeded(23);
+    for (const n of [3, 4])
+      for (const sp of EAT_CLEAR)
+        for (const park of [[], ['lion', 'cow', 'penguin', 'panda', 'monkey']]) {
+          const options = eaterChoices(sp, park, rnd, n);
+          expect(options).toHaveLength(n);
+          expect(new Set(options).size).toBe(n);
+          expect(options).toContain(sp);
+          for (const o of options) expect(EAT_CLEAR).toContain(o);
+          for (const o of options.filter(o => o !== sp)) expect(FOOD_KIND[SPECIES[o].food]).not.toBe(FOOD_KIND[SPECIES[sp].food]);
+        }
+    // de andere dieren komen het liefst uit het park
+    const park = ['lion', 'cow', 'panda', 'monkey'];
+    for (let i = 0; i < 20; i++) for (const o of eaterChoices('penguin', park, rnd, 3).filter(o => o !== 'penguin')) expect(park).toContain(o);
+  });
+
+  it('waar slaapt dit dier: zijn eigen plek, en de andere plekken lijken er niet op (en niet op elkaar)', () => {
+    const rnd = seeded(24);
+    for (const n of [3, 4])
+      for (const sp of all) {
+        const beds = bedSpots(sp, rnd, n);
+        expect(beds).toHaveLength(n);
+        expect(beds).toContain(SPECIES[sp].bed);
+        expect(new Set(beds.map(b => BED_KIND[b])).size).toBe(n);
+      }
+  });
+
+  it('afval: bij de makkelijkste vraag twee bakken, en dan ook alleen afval voor die twee', () => {
+    const rnd = seeded(25);
+    for (let i = 0; i < 200; i++) {
+      const bins = sortBins(0, rnd);
+      expect(bins).toHaveLength(2);
+      expect(bins).toEqual(BINS.filter(b => bins.includes(b)));
+      for (let round = 0; round < 3; round++) {
+        const items = makeWaste(round, rnd, bins);
+        expect(items).toHaveLength(SORT_COUNT[round]);
+        expect(new Set(items).size).toBe(items.length);
+        for (const k of items) expect(bins).toContain(WASTE[k]);
+        for (const bin of bins) expect(items.some(k => WASTE[k] === bin)).toBe(true);
+      }
+      expect(sortBins(1, rnd)).toEqual(BINS);
+    }
+  });
+
+  it('wat hoort in deze bak: precies één ding hoort erin, de rest komt uit de andere bakken', () => {
+    const rnd = seeded(26);
+    for (let i = 0; i < 100; i++)
+      for (const bin of BINS)
+        for (const n of [3, 4]) {
+          const { items, answer } = wastePick(bin, n, rnd);
+          expect(items).toHaveLength(n);
+          expect(new Set(items).size).toBe(n);
+          expect(items).toContain(answer);
+          expect(items.filter(k => WASTE[k] === bin)).toEqual([answer]);
+          // de foute dingen komen uit allebei de andere bakken
+          expect(new Set(items.filter(k => k !== answer).map(k => WASTE[k])).size).toBe(2);
+        }
+  });
+
+  it('wie wil het warm of koud: precies één dier wil het, de andere juist andersom', () => {
+    const rnd = seeded(27);
+    for (let i = 0; i < 100; i++)
+      for (const want of ['lamp', 'icebox'] as const)
+        for (const n of [3, 4]) {
+          const seen = new Set<string>();
+          const q = climatePick(want, CLIMATE_CLEAR, n, seen, rnd)!;
+          expect(q.options).toHaveLength(n);
+          expect(new Set(q.options).size).toBe(n);
+          expect(q.options.filter(sp => CLIMATE[sp] === want)).toEqual([q.answer]);
+          expect(seen.has(q.answer)).toBe(true);
+        }
+    expect(climatePick('lamp', ['penguin', 'walrus'], 3, new Set(), rnd)).toBeNull();
+    expect(climatePick('icebox', ['penguin', 'walrus'], 3, new Set(), rnd)).toBeNull();
+  });
+
+  it('aquarium: eerst één klusje, later allebei; alleen vissen heeft meer afval en geen alg', () => {
+    const rnd = seeded(28);
+    const jobs = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      const job = tankJob(0, rnd);
+      expect(job).not.toBe('both');
+      jobs.add(job);
+      expect(tankJob(2, rnd)).toBe('both');
+    }
+    expect(jobs).toEqual(new Set(['wipe', 'fish']));
+    for (let round = 0; round < 3; round++) {
+      const fish = makeTank(round, rnd, 'fish'), wipe = makeTank(round, rnd, 'wipe');
+      expect(fish.algae).toHaveLength(0);
+      expect(fish.litter).toHaveLength(TANK.fishOnly[round]);
+      expect(wipe.algae).toHaveLength(TANK.algae[round]);
+      expect(wipe.litter).toHaveLength(0);
+    }
+  });
+
+  it('elke nieuwe vraag wordt ook voorgelezen', () => {
+    for (const key of ['mini.eat.who', 'mini.bed.where', 'mini.sort.pick', 'mini.climate.warm', 'mini.climate.cold', 'mini.tank.wipe', 'mini.tank.fish']) {
+      expect(MINI_SAYS).toContain(key);
+      expect((nl as Record<string, string>)[key], key).toBeTruthy();
+      expect((en as Record<string, string>)[key], key).toBeTruthy();
+    }
   });
 });

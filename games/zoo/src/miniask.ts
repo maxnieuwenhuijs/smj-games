@@ -203,11 +203,25 @@ export const EAT_CLEAR: SpeciesId[] = [
   'cow', 'sheep', 'zebra', 'bison', 'reindeer',
   'rabbit', 'pig', 'turtle', 'chicken', 'duck',
 ];
-/** Wat eet dit dier: het goede voer (uit SPECIES) en twee soorten voer die er niet op lijken, door elkaar. */
-export function eatChoices(sp: SpeciesId, rnd: Rnd = Math.random): FoodId[] {
+/** Wat eet dit dier: het goede voer (uit SPECIES) en `n - 1` soorten voer die er niet op lijken, door elkaar. */
+export function eatChoices(sp: SpeciesId, rnd: Rnd = Math.random, n = 3): FoodId[] {
   const right = SPECIES[sp].food;
-  const wrong = shuffled((Object.keys(FOOD_GROUP) as FoodId[]).filter(f => FOOD_GROUP[f] !== FOOD_GROUP[right]), rnd).slice(0, 2);
+  const wrong = shuffled((Object.keys(FOOD_GROUP) as FoodId[]).filter(f => FOOD_GROUP[f] !== FOOD_GROUP[right]), rnd).slice(0, n - 1);
   return shuffled([right, ...wrong], rnd);
+}
+/**
+ * Wie eet dit (de omgekeerde vraag): het dier `answer` en `n - 1` dieren uit EAT_CLEAR die iets heel anders eten
+ * (ander soort voer, en ook niet hetzelfde als elkaar als dat kan). Het liefst dieren uit `park`.
+ */
+export function eaterChoices(answer: SpeciesId, park: readonly string[], rnd: Rnd = Math.random, n = 3): SpeciesId[] {
+  const food = SPECIES[answer].food;
+  const far = EAT_CLEAR.filter(sp => sp !== answer && FOOD_GROUP[SPECIES[sp].food] !== FOOD_GROUP[food]);
+  const order = [...shuffled(far.filter(sp => park.includes(sp)), rnd), ...shuffled(far.filter(sp => !park.includes(sp)), rnd)];
+  // eerst dieren die elk iets anders eten, dan (als het moet) de rest
+  const picked: SpeciesId[] = [];
+  for (const sp of order) if (picked.length < n - 1 && !picked.some(p => SPECIES[p].food === SPECIES[sp].food)) picked.push(sp);
+  for (const sp of order) if (picked.length < n - 1 && !picked.includes(sp)) picked.push(sp);
+  return shuffled([answer, ...picked], rnd);
 }
 
 /** Slaapplekken die op elkaar lijken (stro of stal, rots of grot, boom of klimboom): daar kies je nooit tussen. */
@@ -216,12 +230,23 @@ const BED_GROUP: Record<BedKind, number> = { straw: 0, shed: 0, rock: 1, cave: 1
  * Wie slaapt hier: het dier `answer` en twee dieren die ergens heel anders slapen, door elkaar. Het liefst dieren uit
  * `park`; wonen daar te weinig andere slapers, dan komen er andere dieren bij.
  */
-export function bedChoices(answer: SpeciesId, park: readonly string[], rnd: Rnd = Math.random): SpeciesId[] {
+export function bedChoices(answer: SpeciesId, park: readonly string[], rnd: Rnd = Math.random, n = 3): SpeciesId[] {
   const group = BED_GROUP[SPECIES[answer].bed];
   const far = (sp: string): sp is SpeciesId => isSpecies(sp) && sp !== answer && BED_GROUP[SPECIES[sp].bed] !== group;
   const own = shuffled([...new Set(park)].filter(far), rnd);
   const rest = shuffled((Object.keys(SPECIES) as SpeciesId[]).filter(sp => far(sp) && !own.includes(sp)), rnd);
-  return shuffled([answer, ...[...own, ...rest].slice(0, 2)], rnd);
+  return shuffled([answer, ...[...own, ...rest].slice(0, n - 1)], rnd);
+}
+/**
+ * Waar slaapt dit dier (de omgekeerde vraag): zijn eigen slaapplek en `n - 1` slaapplekken die er niet op lijken, elk
+ * uit een andere groep (dus nooit stro en een stal samen). Er zijn vijf groepen: hooguit vijf plekken.
+ */
+export function bedSpots(answer: SpeciesId, rnd: Rnd = Math.random, n = 3): BedKind[] {
+  const right = SPECIES[answer].bed;
+  const picked: BedKind[] = [];
+  for (const bed of shuffled(Object.keys(BED_GROUP) as BedKind[], rnd))
+    if (picked.length < n - 1 && BED_GROUP[bed] !== BED_GROUP[right] && !picked.some(p => BED_GROUP[p] === BED_GROUP[bed])) picked.push(bed);
+  return shuffled([right, ...picked], rnd);
 }
 
 /** Dieren met een geluid dat een kind kent. Wie hetzelfde getal heeft, klinkt te veel als de ander (schaap en geit). */
@@ -242,20 +267,40 @@ export const SHADOW_CLEAR = Object.keys(SHADOW_GROUP) as SpeciesId[];
  * Drie dieren om uit te kiezen, door elkaar: `answer` en twee andere uit `clear` die er volgens `group` niet op lijken
  * (en ook niet op elkaar). Het liefst dieren uit `park`.
  */
-function unlikeChoices(answer: SpeciesId, park: readonly string[], group: Partial<Record<SpeciesId, number | string>>, rnd: Rnd): SpeciesId[] {
+function unlikeChoices(answer: SpeciesId, park: readonly string[], group: Partial<Record<SpeciesId, number | string>>, rnd: Rnd, n = 3): SpeciesId[] {
   const clear = Object.keys(group) as SpeciesId[];
   const order = [...shuffled(clear.filter(sp => park.includes(sp)), rnd), ...shuffled(clear.filter(sp => !park.includes(sp)), rnd)];
   const picked = [answer];
   for (const sp of order) {
-    if (picked.length >= 3) break;
+    if (picked.length >= n) break;
     if (!picked.some(p => p === sp || group[p] === group[sp])) picked.push(sp);
   }
   return shuffled(picked, rnd);
 }
-/** Welk dier maakt dit geluid: het goede dier en twee die heel anders klinken. */
-export const soundChoices = (answer: SpeciesId, park: readonly string[], rnd: Rnd = Math.random): SpeciesId[] => unlikeChoices(answer, park, SOUND_GROUP, rnd);
-/** Van welk dier is deze schaduw: het goede dier en twee met een heel andere vorm. */
-export const shadowChoices = (answer: SpeciesId, park: readonly string[], rnd: Rnd = Math.random): SpeciesId[] => unlikeChoices(answer, park, SHADOW_GROUP, rnd);
+/** Welk dier maakt dit geluid: het goede dier en twee (of `n - 1`) die heel anders klinken. */
+export const soundChoices = (answer: SpeciesId, park: readonly string[], rnd: Rnd = Math.random, n = 3): SpeciesId[] => unlikeChoices(answer, park, SOUND_GROUP, rnd, n);
+/** Van welk dier is deze schaduw: het goede dier en twee (of `n - 1`) met een heel andere vorm. */
+export const shadowChoices = (answer: SpeciesId, park: readonly string[], rnd: Rnd = Math.random, n = 3): SpeciesId[] => unlikeChoices(answer, park, SHADOW_GROUP, rnd, n);
+
+/** Uit hoeveel plaatjes je kiest bij een vraag over dieren of afval: drie, en bij een moeilijke vraag (stap 2 en hoger) vier. */
+export const choiceCount = (step: number): number => (step >= 2 ? 4 : 3);
+
+/**
+ * Per vraag: de gewone vraag (false) of de omgekeerde (true), zoals 'wat eet dit dier' en 'wie eet dit'. De eerste is
+ * een gok, daarna meestal de andere, soms dezelfde nog eens, maar nooit drie keer dezelfde achter elkaar. Bij twee of
+ * meer vragen komen ze allebei een keer.
+ */
+export function turnPlan(rounds: number, rnd: Rnd = Math.random): boolean[] {
+  const out: boolean[] = [];
+  for (let i = 0; i < rounds; i++) {
+    const prev = out[i - 1];
+    if (i === 0) out.push(rnd() < 0.5);
+    else if (i >= 2 && out[i - 2] === prev) out.push(!prev);
+    else out.push(rnd() < 0.75 ? !prev : prev);
+  }
+  if (rounds >= 2 && out.every(v => v === out[0])) out[rounds - 1] = !out[0];
+  return out;
+}
 
 // ------------------------------------------------------------ de kassa: betalen met munten
 /**
@@ -325,13 +370,35 @@ export const WASTE: Record<string, Bin> = {
 };
 /** Hoeveel dingen er per vraag weg moeten: 3, 4, 5. */
 export const SORT_COUNT = [3, 4, 5];
-/** De dingen voor één vraag: nooit twee keer hetzelfde, en elke bak komt minstens een keer aan de beurt. */
-export function makeWaste(round: number, rnd: Rnd = Math.random): string[] {
+/** De dingen voor één vraag: nooit twee keer hetzelfde, en elke bak van `bins` komt minstens een keer aan de beurt. */
+export function makeWaste(round: number, rnd: Rnd = Math.random, bins: readonly Bin[] = BINS): string[] {
   const n = SORT_COUNT[Math.max(0, Math.min(round, SORT_COUNT.length - 1))];
-  const all = Object.keys(WASTE);
-  const first = BINS.map(bin => pickOf(all.filter(k => WASTE[k] === bin), rnd));
+  const all = Object.keys(WASTE).filter(k => bins.includes(WASTE[k]));
+  const first = bins.map(bin => pickOf(all.filter(k => WASTE[k] === bin), rnd));
   const rest = shuffled(all.filter(k => !first.includes(k)), rnd).slice(0, Math.max(0, n - first.length));
   return shuffled([...first, ...rest], rnd).slice(0, n);
+}
+
+/** Welke bakken er staan: bij de makkelijkste vraag (stap 0) twee van de drie, daarna alle drie. Altijd in dezelfde volgorde. */
+export function sortBins(step: number, rnd: Rnd = Math.random): Bin[] {
+  if (step > 0) return [...BINS];
+  const skip = pickOf(BINS, rnd);
+  return BINS.filter(b => b !== skip);
+}
+/**
+ * Wat hoort in deze bak (de omgekeerde vraag): één ding dat in `bin` hoort en `n - 1` dingen uit de andere bakken
+ * (om en om uit allebei), door elkaar.
+ */
+export function wastePick(bin: Bin, n: number, rnd: Rnd = Math.random): { items: string[]; answer: string } {
+  const all = Object.keys(WASTE);
+  const answer = pickOf(all.filter(k => WASTE[k] === bin), rnd);
+  const others = shuffled(BINS.filter(b => b !== bin), rnd).map(b => shuffled(all.filter(k => WASTE[k] === b), rnd));
+  const wrong: string[] = [];
+  for (let i = 0; wrong.length < n - 1 && i < 6; i++) {
+    const k = others[i % 2][i >> 1];
+    if (k) wrong.push(k);
+  }
+  return { items: shuffled([answer, ...wrong], rnd), answer };
 }
 
 // ------------------------------------------------------------ warm of koud
@@ -354,18 +421,38 @@ export function makeClimate(round: number, pool: readonly SpeciesId[], seen: Set
   return out;
 }
 
+/**
+ * Wie wil het warm (`want` is 'lamp') of wie wil het koud ('icebox'): één dier dat dat wil en `n - 1` dieren die het
+ * juist andersom willen, uit `pool`. Liefst dieren die nog niet geweest zijn (`seen`). Null als het niet kan.
+ */
+export function climatePick(want: 'lamp' | 'icebox', pool: readonly SpeciesId[], n: number, seen: Set<string>, rnd: Rnd = Math.random): { options: SpeciesId[]; answer: SpeciesId } | null {
+  const fresh = (list: SpeciesId[]): SpeciesId[] => [...shuffled(list.filter(sp => !seen.has(sp)), rnd), ...shuffled(list.filter(sp => seen.has(sp)), rnd)];
+  const yes = fresh(pool.filter(sp => CLIMATE[sp] === want)), no = fresh(pool.filter(sp => CLIMATE[sp] && CLIMATE[sp] !== want));
+  if (!yes.length || !no.length) return null;
+  const answer = yes[0];
+  seen.add(answer);
+  return { options: shuffled([answer, ...no.slice(0, n - 1)], rnd), answer };
+}
+
 // ------------------------------------------------------------ aquarium poetsen
 /**
  * Per vraag: zoveel plekken alg op het glas (3, 4, 5) en zoveel stukjes afval in het water (1, 2, 2). `reach`: zo dicht
  * (van 0 tot 1) moet je vinger bij een plek alg zijn om hem weg te vegen; `rub`: zo lang moet je erover vegen.
  */
-export const TANK = { algae: [3, 4, 5], litter: [1, 2, 2], reach: 0.13, rub: 0.5 };
+export const TANK = { algae: [3, 4, 5], litter: [1, 2, 2], reach: 0.13, rub: 0.5, fishOnly: [2, 3, 4] };
+/** Wat er in het aquarium te doen is: alleen het glas vegen, alleen afval vissen (dan `fishOnly` stukjes), of allebei. */
+export type TankJob = 'wipe' | 'fish' | 'both';
+/** De makkelijkste vraag (stap 0) is één klusje, stap 1 soms één en soms allebei, daarna altijd allebei. */
+export function tankJob(step: number, rnd: Rnd = Math.random): TankJob {
+  if (step >= 2 || (step === 1 && rnd() < 0.5)) return 'both';
+  return rnd() < 0.5 ? 'wipe' : 'fish';
+}
 export interface Spot { x: number; y: number }
 /**
  * Waar de algen en het afval zitten, als punten van 0 tot 1 in het glas. Ze liggen niet op elkaar, en niet helemaal
  * aan de rand of op de bodem (daar ligt het zand).
  */
-export function makeTank(round: number, rnd: Rnd = Math.random): { algae: Spot[]; litter: Spot[] } {
+export function makeTank(round: number, rnd: Rnd = Math.random, job: TankJob = 'both'): { algae: Spot[]; litter: Spot[] } {
   const r = Math.max(0, Math.min(round, TANK.algae.length - 1));
   const spots: Spot[] = [];
   const place = (): Spot => {
@@ -382,8 +469,8 @@ export function makeTank(round: number, rnd: Rnd = Math.random): { algae: Spot[]
     spots.push(best);
     return best;
   };
-  const algae = Array.from({ length: TANK.algae[r] }, place);
-  const litter = Array.from({ length: TANK.litter[r] }, place);
+  const algae = Array.from({ length: job === 'fish' ? 0 : TANK.algae[r] }, place);
+  const litter = Array.from({ length: job === 'wipe' ? 0 : job === 'fish' ? TANK.fishOnly[r] : TANK.litter[r] }, place);
   return { algae, litter };
 }
 /** Hoeveel alg er na een veeg van lengte `len` over is (van 1 naar 0): een paar keer flink heen en weer is genoeg. */
