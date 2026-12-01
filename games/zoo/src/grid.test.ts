@@ -21,6 +21,8 @@ import { LOOKS, RIDES } from './data';
 import { STALLS } from './data';
 import { TOYS, herdOf, homeWorld } from './data';
 import { HOUR_SECONDS, WAGE, wageFor } from './data';
+import { menuHas, menuServe, menuStart, productShop, slotsOf } from './data';
+import { BUNTING_COLORS, FLAG_COLORS, colorIndex } from './data';
 
 /** Zet een hek om het blok tegels van (x0,y0) tot en met (x1,y1). */
 function fenceBox(g: Grid, x0: number, y0: number, x1: number, y1: number): Edge[] {
@@ -1037,5 +1039,72 @@ describe('loon naar gewerkte tijd', () => {
     for (const start of [10, 60, 100, 115, 200, 290]) expect(day([start, start + 105])).toBe(Math.floor((HOUR_SECONDS * 10 - 105) / perCoin));
     // een heel uur weg: precies een heel loon minder
     expect(day([240, 240 + HOUR_SECONDS])).toBe(WAGE * 9);
+  });
+});
+
+describe('de kaart van het restaurant', () => {
+  it('je kiest vier dingen uit al het eten en drinken, en een nieuw restaurant begint met van allebei wat', () => {
+    expect(slotsOf('restaurant')).toBe(4);
+    const all = productsFor('restaurant', 40);
+    expect(all).toEqual([...productsFor('foodstall', 40), ...productsFor('drinkstall', 40)]);
+    expect(all.length).toBeGreaterThan(slotsOf('restaurant'));
+    // in het level waar het restaurant vrijkomt valt er al iets te kiezen
+    expect(productsFor('restaurant', FEATURE.restaurant).length).toBeGreaterThanOrEqual(4);
+    const start = menuStart(FEATURE.restaurant);
+    expect(start.length).toBeLessThanOrEqual(slotsOf('restaurant'));
+    expect(menuHas(start, 'foodstall')).toBe(true);
+    expect(menuHas(start, 'drinkstall')).toBe(true);
+    expect(menuStart(0)).toEqual(['fries', 'lemonade']);
+    expect(productShop('fries')).toBe('foodstall');
+    expect(productShop('milk')).toBe('drinkstall');
+    expect(productShop('niets')).toBeUndefined();
+  });
+
+  it('een gast krijgt wat er op de kaart staat: het liefst waar hij om vroeg, en zonder drinken op de kaart geen drinken', () => {
+    const rnd = (): number => 0;
+    // gevraagd en op de kaart: precies dat
+    expect(menuServe(['fries', 'pancake', 'milk'], { food: 'pancake', drink: 'milk' }, rnd)).toEqual({ food: { id: 'pancake', exact: true }, drink: { id: 'milk', exact: true } });
+    // gevraagd maar niet op de kaart: iets anders, en dat telt niet als gevraagd
+    expect(menuServe(['fries', 'milk'], { food: 'hotdog', drink: 'juice' }, rnd)).toEqual({ food: { id: 'fries', exact: false }, drink: { id: 'milk', exact: false } });
+    // nergens om gevraagd: iets van de kaart
+    expect(menuServe(['fries', 'lemonade'], {}, rnd)).toEqual({ food: { id: 'fries', exact: true }, drink: { id: 'lemonade', exact: true } });
+    // alleen eten op de kaart: geen drinken, en wie dorst heeft komt er niet voor
+    const food = ['fries', 'pancake', 'hotdog'];
+    expect(menuServe(food, { drink: 'milk' }, rnd).drink).toBeUndefined();
+    expect(menuServe(food, {}, rnd).food).toBeTruthy();
+    expect(menuHas(food, 'drinkstall')).toBe(false);
+    expect(menuHas(food, 'foodstall')).toBe(true);
+    // wat er ook uit de dobbelsteen komt: altijd iets wat op de kaart staat
+    for (let k = 0; k <= 10; k++) {
+      const got = menuServe(['fries', 'pancake', 'milk', 'juice'], {}, () => k / 10);
+      expect(['fries', 'pancake']).toContain(got.food!.id);
+      expect(['milk', 'juice']).toContain(got.drink!.id);
+    }
+  });
+});
+
+describe('de kleuren van vlaggen en vlaggetjes', () => {
+  it('er valt echt iets te kiezen, de eerste is de gewone, en elke keuze ziet er anders uit', () => {
+    expect(FLAG_COLORS.length).toBeGreaterThanOrEqual(6);
+    expect(FLAG_COLORS[0]).toEqual([0xe0584f, 0xffd23f]);
+    expect(new Set(FLAG_COLORS.map(c => c.join())).size).toBe(FLAG_COLORS.length);
+    // de streep moet je op het doek kunnen zien
+    for (const [cloth, stripe] of FLAG_COLORS) expect(cloth).not.toBe(stripe);
+    expect(BUNTING_COLORS.length).toBeGreaterThanOrEqual(6);
+    expect(BUNTING_COLORS[0].length).toBeGreaterThanOrEqual(4);
+    expect(new Set(BUNTING_COLORS.map(c => c.join())).size).toBe(BUNTING_COLORS.length);
+    for (const list of BUNTING_COLORS) expect(list.length).toBeGreaterThan(0);
+    // de rondjes passen in het menu (hooguit tien, net als bij de hekken)
+    expect(FLAG_COLORS.length).toBeLessThanOrEqual(10);
+    expect(BUNTING_COLORS.length).toBeLessThanOrEqual(10);
+  });
+
+  it('een kleur die niet bestaat (een ouder of beschadigd spel) wordt de gewone', () => {
+    expect(colorIndex(FLAG_COLORS, undefined)).toBe(0);
+    expect(colorIndex(FLAG_COLORS, 0)).toBe(0);
+    expect(colorIndex(FLAG_COLORS, 3)).toBe(3);
+    expect(colorIndex(FLAG_COLORS, FLAG_COLORS.length)).toBe(0);
+    expect(colorIndex(FLAG_COLORS, -1)).toBe(0);
+    expect(colorIndex(FLAG_COLORS, 1.5)).toBe(0);
   });
 });

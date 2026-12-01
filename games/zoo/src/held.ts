@@ -1,7 +1,7 @@
 // Iets kopen bij een kraam terwijl je rondloopt (de loopstand), en het dan vasthouden, opeten, opdrinken of opzetten.
 // Hier staan alleen de regels: wat je waar krijgt en hoeveel hapjes er in zitten. Geen Three.js en geen DOM, zodat
 // dit los te testen is. Het ding in je hand zit in walkhand.ts, het kopen zelf in game.ts.
-import { PLUSH, PRODUCTS, productsFor, type ShopKind } from './data';
+import { PLUSH, PRODUCTS, menuStart, type ShopKind } from './data';
 import { FACE_PAINTS, paintId, type FacePaint } from './guestfun';
 
 export const HELD = {
@@ -37,15 +37,12 @@ const SELLING: ShopKind[] = ['foodstall', 'drinkstall', 'icecream', 'candy', 'ba
 
 /**
  * Wat je bij deze kraam kunt kiezen: hooguit HELD.most dingen. De kraam verkoopt wat hij aan de gasten verkoopt; de
- * schminktent heeft alle gezichten, het restaurant wat eten en drinken (wat er in dit level te koop is). Leeg: hier
+ * schminktent heeft alle gezichten, het restaurant wat er op zijn kaart staat (zonder kaart: wat eten en drinken). Leeg: hier
  * kun je niets kopen (een bankje, de wc, een prullenbak).
  */
 export function walkOffer(kind: ShopKind, sells: readonly string[], level: number): string[] {
   if (kind === 'facepaint') return FACE_PAINTS.map(paintId);
-  if (kind === 'restaurant') {
-    const menu = [...productsFor('foodstall', level).slice(0, 2), ...productsFor('drinkstall', level).slice(0, 2)];
-    return menu.length ? menu : ['fries', 'lemonade'];
-  }
+  if (kind === 'restaurant') return sells.length ? [...new Set(sells)].slice(0, HELD.most) : menuStart(level);
   if (!SELLING.includes(kind)) return [];
   return [...new Set(sells)].slice(0, HELD.most);
 }

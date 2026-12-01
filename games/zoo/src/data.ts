@@ -520,6 +520,22 @@ export const crowdLoad = (guests: number): number => (guests <= CROWD_EASE ? gue
  * Tien kleuren per soort hek (1 = hout, 3 = steen, 4 = net). De eerste is de gewone kleur. Je kiest de kleur
  * door op een verblijf te tikken.
  */
+/**
+ * De kleuren waaruit je voor een vlag kiest (tik erop met de hand): het doek en de streep erover. De eerste is de
+ * gewone vlag, rood met geel.
+ */
+export const FLAG_COLORS: [number, number][] = [
+  [0xe0584f, 0xffd23f], [0x4a90e2, 0xffffff], [0x6cc04a, 0xffd23f], [0xffd23f, 0xe0584f], [0xff8c2a, 0xffffff], [0xf06aa6, 0xffffff], [0x9b6bd6, 0xffd23f], [0xf7f4ec, 0x4a90e2],
+];
+/**
+ * De kleuren van een slinger met vlaggetjes, om en om (tik op de paal waar hij begint). De eerste is de gewone bonte
+ * slinger; dan rood-wit-blauw, oranje, en een slinger in één kleur.
+ */
+export const BUNTING_COLORS: number[][] = [
+  [0xe0584f, 0xffd23f, 0x4a90e2, 0x6cc04a, 0xf06aa6], [0xe0584f, 0xf7f4ec, 0x4a90e2], [0xff8c2a], [0xe0584f], [0xffd23f], [0x4a90e2], [0x6cc04a], [0xf06aa6], [0x9b6bd6],
+];
+/** De plek in zo'n lijst met kleuren; een kleur die niet (meer) bestaat is de gewone (0). */
+export const colorIndex = (list: readonly unknown[], i: number | undefined): number => (i !== undefined && Number.isInteger(i) && i > 0 && i < list.length ? i : 0);
 export const FENCE_COLORS: Record<1 | 3 | 4 | 5 | 7, number[]> = {
   1: [0xc58a4b, 0xf3ead6, 0xe0584f, 0x4a90e2, 0x6cc04a, 0xffd23f, 0xf48fb1, 0xa06ad9, 0xf08a24, 0x6b4a2a],
   3: [0xa9adb3, 0xe8dcc0, 0xc9553f, 0xf7f4ec, 0x5a6470, 0x8fae7a, 0x8fb4d9, 0xe6a9b8, 0xe5c66a, 0x8a6a4a],
@@ -597,13 +613,40 @@ export const PRODUCTS: Product[] = [
   { id: 'hat_crown', shop: 'hats', from: 40, color: 0xffd23f },
 ];
 /** Een kraam verkoopt hooguit zoveel dingen tegelijk; wil je meer, dan zet je er een kraam bij. */
-export const SHOP_SLOTS: Partial<Record<ShopKind, number>> = { souvenir: 4, hats: 3, balloon: 3 };
+export const SHOP_SLOTS: Partial<Record<ShopKind, number>> = { souvenir: 4, hats: 3, balloon: 3, restaurant: 4 };
 export const slotsOf = (kind: ShopKind): number => SHOP_SLOTS[kind] ?? 2;
 /** Knuffels zijn er van elke diersoort: 'plush_pig', 'plush_lion', ... */
 export const PLUSH = 'plush_';
-/** Wat gasten bij dit soort kraam kunnen vragen als je `done` levels hebt gehaald (knuffels: zie het spel). */
+/**
+ * Wat gasten bij dit soort kraam kunnen vragen als je `done` levels hebt gehaald (knuffels: zie het spel). Het
+ * restaurant heeft alles van de eetkraam en de drinkkraam: daaruit kies je wat er op de kaart staat.
+ */
 export function productsFor(kind: ShopKind, done: number): string[] {
+  if (kind === 'restaurant') return [...productsFor('foodstall', done), ...productsFor('drinkstall', done)];
   return PRODUCTS.filter(p => p.shop === kind && p.from <= done).map(p => p.id);
+}
+/** Bij welke kraam dit ding hoort ('fries' bij de eetkraam); iets wat geen kraam verkoopt: undefined. */
+export const productShop = (id: string): ShopKind | undefined => PRODUCTS.find(p => p.id === id)?.shop;
+/** De kaart waar een nieuw restaurant mee begint: de eerste twee soorten eten en de eerste twee soorten drinken. */
+export function menuStart(done: number): string[] {
+  const menu = [...productsFor('foodstall', done).slice(0, 2), ...productsFor('drinkstall', done).slice(0, 2)];
+  return menu.length ? menu : ['fries', 'lemonade'];
+}
+/** Staat er op deze kaart eten (`foodstall`) of drinken (`drinkstall`)? Wie honger heeft, gaat niet naar een restaurant met alleen drinken. */
+export const menuHas = (menu: readonly string[], kind: ShopKind): boolean => menu.some(id => productShop(id) === kind);
+/**
+ * Wat een gast aan tafel krijgt: één ding te eten en één ding te drinken van de kaart, het liefst waar hij om vroeg
+ * (`asked`). Staat dat er niet op, dan iets anders van de kaart (`exact` is dan nee: het telt niet mee als verkocht
+ * waar om gevraagd is). Staat er geen eten of geen drinken op de kaart, dan krijgt hij dat niet.
+ */
+export function menuServe(menu: readonly string[], asked: { food?: string; drink?: string }, rnd: () => number = Math.random): { food?: { id: string; exact: boolean }; drink?: { id: string; exact: boolean } } {
+  const one = (kind: ShopKind, want?: string): { id: string; exact: boolean } | undefined => {
+    const list = menu.filter(id => productShop(id) === kind);
+    if (!list.length) return undefined;
+    if (want && list.includes(want)) return { id: want, exact: true };
+    return { id: list[Math.floor(rnd() * list.length) % list.length], exact: !want };
+  };
+  return { food: one('foodstall', asked.food), drink: one('drinkstall', asked.drink) };
 }
 export const WORLDS: WorldId[] = ['farm', 'savanna', 'jungle', 'ice', 'far'];
 

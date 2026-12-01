@@ -15,7 +15,7 @@ import {
   BEDS, COIN_CAP, FEATURE, FOODS, LEVELS, PLUSH, PRODUCTS, SHOP_SIZE, SHOP_DEEP, RESIZED_V5, onEdge, shopSpan, herdOf, productsFor, slotsOf, LEVELS_PER_WORLD, LEVEL_BONUS, MAX_POOPS_CLEAN, PRICE, refund, SHOPS, SHOP_PRICE, SPECIES, START_COINS, TERRAINS,
   TERRAIN_INFO, WORLDS, migrateLevel, unlockedSpecies, worldOf,
   type BedKind, type FenceNeed, type FoodId, type Goal, type Level, type ShopKind, type SpeciesId, type Terrain, type Variant,
-  type WishId, type WorldId, TOYS, CARE_TOYS, type ToyKind, HOUR_SECONDS, hourAt, WAGE, wageFor, TOY_LIKES, DECOR, DECORS, type DecorKind, PLAY, FENCE_COLORS, TROUGH, TROUGHS, type TroughKind, ALSO, AQUATIC, BONUS, bonusSpecies, TANK_WATER, LAND_PRICE, DAY_SECONDS, NIGHT_SECONDS, DUSK_SECONDS, GUESTS_HOME, STAFF_HOME, STAFF_BACK, VENDORS_BACK, LIGHT, SPACE, spaceNeed, guestsAt, SERVES,
+  type WishId, type WorldId, TOYS, CARE_TOYS, type ToyKind, HOUR_SECONDS, hourAt, WAGE, wageFor, menuStart, TOY_LIKES, DECOR, DECORS, type DecorKind, PLAY, FENCE_COLORS, FLAG_COLORS, BUNTING_COLORS, colorIndex, TROUGH, TROUGHS, type TroughKind, ALSO, AQUATIC, BONUS, bonusSpecies, TANK_WATER, LAND_PRICE, DAY_SECONDS, NIGHT_SECONDS, DUSK_SECONDS, GUESTS_HOME, STAFF_HOME, STAFF_BACK, VENDORS_BACK, LIGHT, SPACE, spaceNeed, guestsAt, SERVES,
   isPath, PATH_KINDS, PATH_FROM, TOY_FROM, TOY_PRICE, CLIMATE, palsOf, PETTABLE, PETTING_MIN, NATURES, pickRare, RARE_CHANCE, MUD_LOVERS, crowdLoad, CROWD_EASE,
   EDGE_DECOR, POLE_DECOR, LOW_POLES, SMALL_DECOR, PARK_GROUPS, ATTRACTIONS, parkShopGroup, PROP, PROPS, wildProps, PARK_PROPS, WILD_KINDS, wildRange, wildWant, wildFav, type PropKind, type WildKind, DIRT_PER_USE, CART_PRICE, SUIT_COLORS, seasonOn, homeWorld, PALS, RAIN_EVERY, RAIN_SECONDS, RAINBOW_SECONDS, STALLS, type Nature, type Rare, type Season, type Sky, } from './data';
 import { CLIMB_SECONDS, PUSH, SWING, TETHER, TOY_PIVOT, UNDER, likesToy, rockAt, sinceHit, sway, swingAt, tetherAt } from './data';
@@ -363,7 +363,7 @@ export interface SaveData {
   beds?: { x: number; y: number; kind: BedKind; rot?: number }[];
   toys?: { x: number; y: number; kind: ToyKind; rot?: number }[];
   /** `edge`: op een rand ('h', 'v') of op een hoek van een tegel ('c': alleen palen, zie POLE_DECOR). */
-  decor?: { x: number; y: number; kind: DecorKind; edge?: 'h' | 'v' | 'c'; rot?: number; q?: number }[];
+  decor?: { x: number; y: number; kind: DecorKind; edge?: 'h' | 'v' | 'c'; rot?: number; q?: number; color?: number }[];
   /** Natuur op een kwart tegel: `x`, `y` in vakjes (twee per tegel), `r` de draaiing in kwartslagen. */
   props?: { k: PropKind; x: number; y: number; r?: number }[];
   /** `link`, `link2`, `via`, `via2`: de kabelbaan (zie CableEnd in cable.ts): de maatjes van een huisje en de tussenpalen op weg daarheen. */
@@ -435,6 +435,8 @@ interface DecorObj {
   rot?: number;
   /** Iets kleins staat in een kwart van de tegel: 0 = noordwest, 1 = noordoost, 2 = zuidwest, 3 = zuidoost. */
   q?: number;
+  /** De kleur die de speler koos voor een vlag (een plek in FLAG_COLORS) of voor de vlaggetjes aan deze paal (BUNTING_COLORS); 0 of niets is de gewone. */
+  color?: number;
 }
 /** Waar iets op zijn tegel staat: midden in zijn kwart, of (zonder kwart) midden op de tegel. */
 const quarterAt = (q?: number): [number, number] => (q === undefined ? [0.5, 0.5] : [0.25 + 0.5 * (q & 1), 0.25 + 0.5 * (q >> 1)]);
@@ -1019,7 +1021,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (const b of d.beds ?? []) this.addBed(b.x + ox, b.y + oy, b.kind, b.rot);
     for (const b of d.toys ?? []) this.addToy(b.x + ox, b.y + oy, b.kind, b.rot);
     // iets op een rand ligt langs die rand; een heg of bloemperk uit een ouder spel staat nog midden op zijn tegel
-    for (const b of d.decor ?? []) if (DECOR[b.kind]) this.addDecor(b.x + ox, b.y + oy, b.kind, b.edge, b.rot ?? (b.edge === 'v' ? 1 : 0), b.edge ? undefined : b.q);
+    for (const b of d.decor ?? []) if (DECOR[b.kind]) this.addDecor(b.x + ox, b.y + oy, b.kind, b.edge, b.rot ?? (b.edge === 'v' ? 1 : 0), b.edge ? undefined : b.q, b.color);
     for (const p of d.props ?? []) if (PROP[p.k]) this.props.push({ kind: p.k, sx: p.x + ox * 2, sy: p.y + oy * 2, rot: p.r ?? 0 });
     this.syncProps();
     // eerst de losse dingen (bankje, bloemen, afvalbak) en de gebouwen die hun plek houden: die blijven staan waar
@@ -1145,7 +1147,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       staff: this.workers.map(w => ({ role: w.role, gx: w.gx, gy: w.gy, suit: w.suit || undefined, cart: w.cart || undefined, worked: Math.round(w.worked) || undefined })),
       beds: this.beds.map(({ x, y, kind, rot }) => ({ x, y, kind, rot: rot || undefined })),
       toys: this.toys.map(({ x, y, kind, rot }) => ({ x, y, kind, rot: rot || undefined })),
-      decor: this.decors.map(({ x, y, kind, edge, rot, q }) => ({ x, y, kind, edge, rot: rot || undefined, q })),
+      decor: this.decors.map(({ x, y, kind, edge, rot, q, color }) => ({ x, y, kind, edge, rot: rot || undefined, q, color: color || undefined })),
       props: this.props.map(p => ({ k: p.kind, x: p.sx, y: p.sy, r: p.rot || undefined })),
       shops: this.shops.map(({ x, y, kind, sells, edge, turned, set, rot, manual, dirt, link, link2, via, via2 }) => ({ x, y, kind, sells, edge, turned, face: set, rot, manual, dirt: dirt ? Math.round(dirt * 100) / 100 : undefined, link, link2, via, via2 })),
       gw: W,
@@ -1582,6 +1584,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** Waar gasten bij dit soort kraam om kunnen vragen. Knuffels zijn er van de dieren die in het park wonen. */
   products(kind: ShopKind): string[] {
     return kind === 'souvenir' ? this.parkSpecies().map(sp => PLUSH + sp) : productsFor(kind, this.level);
+  }
+
+  /** Waar een nieuwe kraam mee begint: de eerste dingen die hij kan verkopen. Het restaurant: wat eten en wat drinken. */
+  private startSells(kind: ShopKind): string[] {
+    return kind === 'restaurant' ? menuStart(this.level) : this.products(kind).slice(0, slotsOf(kind));
   }
 
   private productIcon(id: string, cls = ''): string {
@@ -3158,10 +3165,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.backToHand();
   }
 
-  private addDecor(x: number, y: number, kind: DecorKind, edge?: 'h' | 'v' | 'c', rot = 0, q?: number): DecorObj {
+  private addDecor(x: number, y: number, kind: DecorKind, edge?: 'h' | 'v' | 'c', rot = 0, q?: number, color = 0): DecorObj {
     // iets kleins staat in zijn kwart van de tegel: een halve tegel van het midden af
     const [qx, qy] = quarterAt(q);
     const decor: DecorObj = { x, y, kind, edge, rot, q, mesh: this.view.makeDecor(x + qx - 0.5, y + qy - 0.5, kind, edge, rot, this.decorShift({ x, y, kind, edge }), this.decorLift({ x, y, kind, edge })) };
+    if (color && (kind === 'flag' || kind === 'bunting')) {
+      decor.color = color;
+      if (kind === 'flag') this.view.flagColor(decor.mesh, color);
+    }
     this.decors.push(decor);
     if (kind === 'bunting' || kind === 'lightstring') this.syncStrings();
     if (kind === 'pond') this.syncPonds();
@@ -4143,7 +4154,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const turn = edge ? undefined : rot ?? this.autoRot(x, y, kind);
     const [w, h] = edge ? [1, 1] : shopSpan(kind, turn ?? 0);
     const shop: ShopObj = {
-      x, y, kind, size: SHOP_SIZE[kind], w, h, sells: sells?.length ? [...sells] : this.products(kind).slice(0, slotsOf(kind)), ride: isRide(kind) ? newRide(kind) : undefined,
+      x, y, kind, size: SHOP_SIZE[kind], w, h, sells: sells?.length ? [...sells] : this.startSells(kind), ride: isRide(kind) ? newRide(kind) : undefined,
       mesh: this.view.makeShop(x, y, kind, edge && { o: edge, face: face!, away }, turn), vendor: Vendor.of(kind), edge, face, away, turned: turned || undefined, set: edge ? set : undefined, rot: turn, manual: manual || undefined,
     };
     if (shop.vendor) shop.mesh.add(shop.vendor.mesh);
@@ -5026,7 +5037,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.backToHand();
   }
 
-  /** Tik op een kraam: kies wat hij verkoopt. Er passen maar een paar dingen tegelijk in; een keuze te veel vervangt de oudste. */
+  /**
+   * Tik op een kraam: kies wat hij verkoopt. Er passen maar een paar dingen tegelijk in; een keuze te veel vervangt de
+   * oudste. Het restaurant heeft zo een kaart: vier dingen uit al het eten en drinken.
+   */
   private shopMenu(shop: ShopObj): void {
     if (shop.kind === 'facepaint') return this.paintMenu(shop);
     const options = [...new Set([...this.products(shop.kind), ...shop.sells])];
@@ -5053,7 +5067,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       shop.vendor?.sold();
       sfx('place');
       this.shopMenu(shop);
-    }, options.length ? `<b class="ask">${t('shop.sells')}</b>` : shop.kind === 'show' ? this.showCountdown(shop) : '');
+    }, options.length ? `<b class="ask">${t(shop.kind === 'restaurant' ? 'shop.menu' : 'shop.sells')}</b>` : shop.kind === 'show' ? this.showCountdown(shop) : '');
   }
 
   private placeAnimal(x: number, y: number): void {
@@ -9534,7 +9548,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** De palen met vlaggetjes en lichtjes: het beeld hangt er slingers tussen. */
   private syncStrings(): void {
     // het beeld rekent met het midden van een tegel; een paal op een rand staat een halve tegel verder
-    const poles = this.decors.filter(d => d.kind === 'bunting' || d.kind === 'lightstring').map(d => ({ x: this.decorPos(d)[0] - 0.5, y: this.decorPos(d)[1] - 0.5, kind: d.kind as 'bunting' | 'lightstring', off: !this.park.lit(d) }));
+    const poles = this.decors.filter(d => d.kind === 'bunting' || d.kind === 'lightstring').map(d => ({ x: this.decorPos(d)[0] - 0.5, y: this.decorPos(d)[1] - 0.5, kind: d.kind as 'bunting' | 'lightstring', off: !this.park.lit(d), color: d.color }));
     this.view.syncStrings(poles);
   }
 
@@ -9551,6 +9565,33 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const flower = decor.kind === 'roses' || decor.kind === 'tulips' || decor.kind === 'sunflowers' || decor.kind === 'cherry';
     if (water) this.view.splash(cx, cy);
     else this.view.burst(cx, cy, DECOR[decor.kind].group === 'green' ? 0.9 : 0.6, fire ? 0xffc21f : flower ? 0xf48fb1 : DECOR[decor.kind].group === 'green' ? 0x5fa544 : 0xfff1a8, 6);
+    // een vlag of een paal met vlaggetjes: kies zelf de kleur
+    if (decor.kind === 'flag' || decor.kind === 'bunting') this.flagMenu(decor);
+  }
+
+  /**
+   * Tik op een vlag of op een paal met vlaggetjes: kies de kleur uit een rij rondjes. Bij een vlag het doek met zijn
+   * streep (FLAG_COLORS); bij de vlaggetjes de slinger die bij deze paal begint (BUNTING_COLORS: bont, rood-wit-blauw,
+   * of één kleur). De keuze wordt met het spel bewaard.
+   */
+  private flagMenu(decor: DecorObj): void {
+    const [cx, cy] = this.decorPos(decor);
+    const s = this.view.toScreen(cx, cy, 1.6);
+    const css = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
+    const looks = decor.kind === 'flag'
+      ? FLAG_COLORS.map(([cloth, stripe]) => `linear-gradient(${css(cloth)} 0 36%, ${css(stripe)} 36% 64%, ${css(cloth)} 64%)`)
+      : BUNTING_COLORS.map(list => (list.length === 1 ? css(list[0]) : `linear-gradient(90deg, ${list.map((c, i) => `${css(c)} ${(i * 100) / list.length}% ${((i + 1) * 100) / list.length}%`).join(', ')})`));
+    const now = colorIndex(looks, decor.color);
+    const swatches: ToolOption[] = looks.map((look, i) => ({ id: String(i), icon: `<span class="swatch" style="background:${look}"></span>`, label: '', on: i === now }));
+    this.hud.showMenu(s.x, s.y, t('pen.color.pick'), swatches, pick => {
+      if (!this.decors.includes(decor)) return;
+      decor.color = Number(pick) || undefined;
+      if (decor.kind === 'flag') this.view.flagColor(decor.mesh, decor.color ?? 0);
+      else this.syncStrings();
+      this.view.pokeDecor(decor.mesh, decor.kind, this.clock);
+      sfx('paint');
+      void this.save();
+    });
   }
 
   // ------------------------------------------------------------ het hulphandje
@@ -9723,7 +9764,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       s.off = this.has('paths') && this.guests.open && !around.some(i => this.guests.reaches(i) && !isRail(this.grid.terrain[i]));
       if (atPath) stats.shops[s.kind] = (stats.shops[s.kind] ?? 0) + 1;
       // een kraam verkoopt altijd iets: staat er niets aan, dan het eerste wat kan
-      if (!s.sells.length) s.sells = this.products(s.kind).slice(0, slotsOf(s.kind));
+      if (!s.sells.length) s.sells = this.startSells(s.kind);
     }
 
     let worst: { a: Animal; wish: WishId; age: number } | null = null;
