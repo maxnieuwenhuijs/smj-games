@@ -412,9 +412,9 @@ De getallen staan in `games/zoo/src/data.ts` (`DAY_SECONDS`, `NIGHT_PARTS`, `GUE
 
 ## Het park uitbreiden
 
-Het park begint als een veld van 28 bij 28 tegels. Links, rechts en achter ligt een strook van 8 tegels breed die te koop is: je ziet er een licht vlak over de grond, een bordje met een vlag en een kaartje met de prijs. Een strook kost 75 munten (de kas gaat tot 99, dus daar spaar je echt voor). Tik op de strook of op het kaartje en kies Kopen; heb je te weinig, dan is de prijs grijs.
+Het park begint als een veld van 28 bij 28 tegels. Links, rechts en achter ligt een strook van 12 tegels breed die te koop is (tot 1 december 2026 was dat 8): je ziet er een licht vlak over de grond, een bordje met een vlag en een kaartje met de prijs. Een strook kost 75 munten (de kas gaat tot 99, dus daar spaar je echt voor). Tik op de strook of op het kaartje en kies Kopen; heb je te weinig, dan is de prijs grijs.
 
-Na het kopen licht de nieuwe grond op, schuift het beeld ernaartoe en zegt de bouwer: "Het park is groter geworden! Hier kun je weer bouwen." De bomen die er stonden zijn weg en je kunt er alles bouwen. Wat er al stond, blijft staan; een verblijf tegen de oude rand blijft een verblijf. Met alle drie de stroken is het park 44 bij 36 tegels, ruim twee keer zo groot. De stroken worden bewaard met het spel, en een ouder opgeslagen park komt vanzelf midden tegen de voorkant te liggen.
+Na het kopen licht de nieuwe grond op, schuift het beeld ernaartoe en zegt de bouwer: "Het park is groter geworden! Hier kun je weer bouwen." De bomen die er stonden zijn weg en je kunt er alles bouwen. Wat er al stond, blijft staan; een verblijf tegen de oude rand blijft een verblijf. Met alle drie de stroken is het park 52 bij 40 tegels (2080 tegels), ruim tweeënhalf keer zo groot. De stroken worden bewaard met het spel, en een ouder opgeslagen park komt vanzelf midden tegen de voorkant te liggen.
 
 De maten staan in `games/zoo/src/grid.ts` (`BASE_W`, `BASE_H`, `PLOT`), de prijs in `data.ts` (`LAND_PRICE`).
 
@@ -482,40 +482,40 @@ Elk level speelt een dier vrij en vraagt om blije dieren van de soort die je net
 | 4 | 6 tegels pad, 3 blije schapen, 3 blije gasten | Paard |
 | 5 | Eetkraam, 2 blije paarden, 8 munten | Ezel |
 | 6 | Drinkkraam, 2 blije ezels, 5 blije gasten | Geit |
-| 7 | 3 blije geiten, 1 jong, 12 munten | Alpaca |
+| 7 | 3 blije geiten, 1 jong, 12 munten, 3 versieringen in het park | Alpaca |
 | 8 | Wc, alpaca en geit samen blij in één verblijf, 6 blije gasten | Kip |
 | 9 | 5 blije kippen, 2 bankjes, 5 poepjes | Eend |
-| 10 | 4 blije eenden, 3 soorten blij, glijbaan | Konijn |
+| 10 | 4 blije eenden, 3 soorten blij, glijbaan, 6 keer natuur in je verblijven | Konijn |
 | 11 | 4 blije konijnen, 2 jonge konijnen, 8 blije gasten | Zebra |
-| 12 | 3 blije zebra's, ijskraam, 18 munten | Giraf |
+| 12 | 3 blije zebra's, ijskraam, 18 munten, schuilhut | Giraf |
 | 13 | Giraf en zebra samen blij in één verblijf, 1 werker, 9 blije gasten | Leeuw |
 | 14 | 2 blije leeuwen, 4 soorten blij, 3 keer schepijs verkopen | Kameel |
 | 15 | 2 blije kamelen, 3 bloembakken, 10 blije dieren van de boerderij | Neushoorn |
 | 16 | 2 blije neushoorns, fontein, 12 blije dieren | Nijlpaard |
 | 17 | 2 blije nijlpaarden, 4 soorten speelgoed in je verblijven, 3 pannenkoeken verkopen | Olifant |
-| 18 | 2 blije olifanten, 2 afvalbakken, 12 blije gasten | Struisvogel |
+| 18 | 2 blije olifanten, 2 afvalbakken, 12 blije gasten, schminktent | Struisvogel |
 | 19 | 3 blije struisvogels, 4 keer afval, 3 jongen | Cheeta |
 | 20 | 2 blije cheeta's, 6 soorten blij, 13 blije gasten, 4 keer waterijs verkopen | Gazelle |
-| 21 | 4 blije gazellen, 1 ziek dier beter, 12 blije dieren van de savanne | Aap |
+| 21 | 4 blije gazellen, 1 ziek dier beter, 12 blije dieren van de savanne, uitkijktoren | Aap |
 | 22 | 4 blije apen, ballonnenkraam, 14 blije gasten | Papegaai |
-| 23 | 3 blije papegaaien, 2 zieke dieren beter, hoedjeskraam | Tijger |
-| 24 | 2 blije tijgers, 3 werkers, 6 soorten speelgoed in je verblijven | Gorilla |
-| 25 | 2 blije gorilla's, 15 blije gasten, 4 hoedjes verkopen | Krokodil |
+| 23 | 3 blije papegaaien, 2 zieke dieren beter, hoedjeskraam, 3 blije dolfijnen | Tijger |
+| 24 | 2 blije tijgers, 3 werkers, 6 soorten speelgoed in je verblijven, showtribune | Gorilla |
+| 25 | 2 blije gorilla's, 15 blije gasten, 4 hoedjes verkopen, restaurant | Krokodil |
 | 26 | 2 blije krokodillen, draaimolen, 6 keer afval | Panda |
 | 27 | 2 blije panda's, 1 jonge panda, knuffelkraam | Pauw |
-| 28 | 2 blije pauwen, 4 werkers, 2 zieke dieren beter | Toekan |
-| 29 | 3 blije toekans, 8 soorten blij, 4 knuffels verkopen | Luiaard |
+| 28 | 2 blije pauwen, 4 werkers, 2 zieke dieren beter, 3 blije roggen | Toekan |
+| 29 | 3 blije toekans, 8 soorten blij, 4 knuffels verkopen, treinhalte | Luiaard |
 | 30 | 2 blije luiaards, 14 blije dieren uit de jungle, 18 blije dieren, 30 munten | Panter |
-| 31 | 2 blije panters, 1 dier gevangen, 16 blije gasten | Pinguïn |
-| 32 | 5 blije pinguïns, 2 zieke dieren beter, 18 blije dieren | Zeehond |
-| 33 | 2 blije zeehonden, 2 dieren gevangen, 30 munten | IJsbeer |
-| 34 | 2 blije ijsberen, 9 soorten blij, 17 blije gasten | Rendier |
+| 31 | 2 blije panters, 1 dier gevangen, 16 blije gasten, 6 gasten in het treintje | Pinguïn |
+| 32 | 5 blije pinguïns, 2 zieke dieren beter, 18 blije dieren, botsauto's | Zeehond |
+| 33 | 2 blije zeehonden, 2 dieren gevangen, 30 munten, 8 gasten in de botsauto's | IJsbeer |
+| 34 | 2 blije ijsberen, 9 soorten blij, 17 blije gasten, 2 blije haaien | Rendier |
 | 35 | 3 blije rendieren, 1 jong rendier, 8 keer afval | Wolf |
-| 36 | 3 blije wolven, 6 werkers, 20 blije dieren | Poolvos |
-| 37 | 2 blije poolvossen, zweefmolen, 3 zieke dieren beter, 18 blije gasten | Beer |
+| 36 | 3 blije wolven, 6 werkers, 20 blije dieren, reuzenrad | Poolvos |
+| 37 | 2 blije poolvossen, zweefmolen, 3 zieke dieren beter, 18 blije gasten, 8 gasten in het reuzenrad | Beer |
 | 38 | 2 blije beren, 8 soorten speelgoed in je verblijven, 8 gasten in de zweefmolen, 4 roze suikerspinnen verkopen | Jak |
 | 39 | Jak en rendier samen blij in één verblijf, schommelschip, 5 jongen, 22 blije dieren | Sneeuwuil |
-| 40 | 2 blije sneeuwuilen, 8 gasten in het schommelschip, 20 blije gasten, 16 blije dieren van ijs en bergen | Walrus |
+| 40 | 2 blije sneeuwuilen, 8 gasten in het schommelschip, 20 blije gasten, 16 blije dieren van ijs en bergen, 2 blije orka's | Walrus |
 | 41 | 2 blije walrussen, luchtballon, 10 soorten blij, 20 blije gasten | Flamingo |
 | 42 | 5 blije flamingo's, 8 gasten in de luchtballon, 5 jongen, 3 dieren gevangen | Schildpad |
 | 43 | 2 blije schildpadden, wildwaterbaan, 24 blije dieren, 10 keer precies verkopen wat een gast vraagt | Otter |
@@ -1439,9 +1439,9 @@ Een bankje dat je tegen een hek zet, kijkt naar het hek: zo kijk je naar de dier
 
 ## Natuur komt stap voor stap vrij (1 december 2026)
 
-Eerst stonden alle tien de dingen van Natuur tegelijk in het menu, vanaf level 9. Dat was veel voor iets wat je niet nodig hebt: voor de dieren telt een den hetzelfde als een boom of een palm, en kiezels hetzelfde als een steen of een rots. De varianten zijn er voor de afwisseling.
+Eerst stonden alle tien de dingen van Natuur tegelijk in het menu, vanaf level 9. Dat was veel voor iets wat je toen niet nodig had: voor de dieren telde een den hetzelfde als een boom of een palm, en kiezels hetzelfde als een steen of een rots. (Dat laatste is later op dezelfde dag veranderd: zie 'Lievelingsnatuur' hieronder.)
 
-Natuur begint nu met vier dingen, van elke soort één: **graspol** en **bloemetjes** (planten), een **steen** en een **boom**. Daarmee is elke natuurwens te vervullen. De rest komt er één voor één bij (`from` bij `PROP` in `data.ts`, de lijst van het moment geeft `wildProps`):
+Natuur begint nu met vier dingen, van elke soort één: **graspol** en **bloemetjes** (planten), een **steen** en een **boom**. Daarmee is elke natuurwens van de boerderij te vervullen. De rest komt er één voor één bij (`from` bij `PROP` in `data.ts`, de lijst van het moment geeft `wildProps`):
 
 | Na zoveel gehaalde levels | Erbij |
 |---|---|
@@ -1456,6 +1456,66 @@ Natuur begint nu met vier dingen, van elke soort één: **graspol** en **bloemet
 - Wat erbij komt staat op de kaart van het gehaalde level en krijgt een sterretje in het menu, ook op de knop Natuur.
 - De tuinman plant alleen wat de speler zelf ook al kan neerzetten.
 - **Een ouder spel:** wat er al staat blijft staan. Wie nog niet ver genoeg is, kan er alleen even geen nieuwe van neerzetten.
+
+## Het park is groter (1 december 2026)
+
+Max vroeg of het park nog past tot level 50. De rekensom: alle 54 soorten in hun kleinste verblijf vragen 746 tegels, van elk gebouw één 302, en met paden en extra kramen kwam het op 1350 tot 1450 van de 1584 tegels. Een kind dat ruim bouwt en elk dier houdt, zat rond level 42 tot 46 vol. Daarom zijn de stroken breder gemaakt.
+
+- **De maten** (`grid.ts`): `PLOT` is 12 in plaats van 8. Het beginpark blijft 28 bij 28; met de drie stroken is het 52 bij 40 = 2080 tegels (was 44 bij 36 = 1584). Een strook kost nog steeds 75 munten, voor anderhalf keer zoveel grond.
+- **Een ouder opgeslagen park** schuift vier tegels op, zodat het weer midden tegen de voorkant ligt en het pad aan de ingang vast blijft. Dat deed het spel al voor nog oudere, kleinere parken (`gw`, `gh` in het opslagbestand en de verschuiving in `load`); alles gaat mee: grond, hekken, dieren, gebouwen, natuur, versiering, slijtage, overwegen, gasten en personeel. De sneeuwpoppen gingen nog niet mee: die schuiven nu ook op. De kabelbaan slaat zijn maatje en tussenpalen op als afstand vanaf het huisje, dus die klopt vanzelf.
+- **Wie een strook al had**, heeft hem nu in de nieuwe breedte: vier tegels grond cadeau.
+- **Beeld:** alles rekent met `W` en `H`, dus de grond, de weg, de mist aan de rand en de schaduw groeien mee. Er staan evenveel bomen per stuk grond rond het park (232 in plaats van 190), en je kunt iets verder uitzoomen (tot `W - 2`), zodat het hele park weer in beeld past.
+- **Nagekeken in het spel:** het testpark uit het oude raster (level 31, met een gekochte strook links, natuur, versiering en slijtage erbij gezet) laadt goed: elk gebouw, elke grondtegel en elk dier staat precies vier tegels verder, de trein en de kabelbaan zitten nog vast, en de strook links is 12 breed. Stroken kopen werkt; het bewaarde park heeft daarna 2080 tegels.
+
+## Lievelingsnatuur: het maakt uit welke plant, steen of boom (1 december 2026)
+
+Max: "maak wel echt onderscheid tussen kiezels, stenen, grassoorten, dat het uitmaakt welke soorten ze willen, net als bomen". Tot nu toe telde het spel alleen bomen, planten en stenen; welke je neerzette maakte niet uit.
+
+- **Elk dier heeft één lieveling per soort natuur** (`WILD_FAV` en `wildFav` in `data.ts`): een lievelingsboom (boom, palm of den), een lievelingsplant (graspol, bloemetjes, struikje of varen) en een lievelingssteen (steen, kiezels of rots). Wie niet in de lijst staat wil een gewone boom, graspollen en een steen.
+- **De regel:** alleen de lieveling telt voor 'genoeg'; alles van die soort samen telt voor 'te veel'. Hoeveel het er moeten zijn is niet veranderd (`wildRange`). Een graspol bij de zebra mag dus, maar helpt hem niet: hij wil struikjes.
+- **Wie wil wat:** op de boerderij willen de grazers graspollen en het varken, de kip, de eend en het konijn bloemetjes. Op de savanne struikjes, en vanaf de kameel kiezels; de olifant en de cheeta willen een rots. In de jungle palmen en varens (de panda een gewone boom met varens, de pauw bloemetjes). Op het ijs dennen en rotsen; de pinguïn, de zeehond en de walrus liggen op kiezels. In de laatste wereld door elkaar: de flamingo kiezels, de bever varens, de koala struikjes, de rode panda een den.
+- **Het past bij wat vrijkomt:** een dier krijgt nooit een lieveling die er nog niet is als het zelf komt (test). Zo krijgen het struikje, de kiezels, de rots, de palm, de varen en de den elk een reden op het moment dat ze in het menu komen. Elk natuurding is van minstens twee dieren de lieveling.
+- **Rotsen** nemen een hele tegel. Alleen grote dieren willen ze (olifant, cheeta, tijger, panter, ijsbeer, wolf, beer), nooit meer dan drie in hun kleinste verblijf. De jak en de zeehond willen veel stenen en houden daarom kleine.
+- **Vriendjes** (`PALS`) hebben dezelfde lievelingen, of er is plek voor allebei (test).
+- **Wat je ziet:** in het wolkje boven het dier staat het plaatje van precies dat ding met hoeveel er nog bij moeten; staat er te veel, dan het ding waar het meest van staat en dat niet de lieveling is. In het menu van het dier staan drie vakjes met zijn lievelingen en een balkje. Onder de knop Natuur staat een hartje op alleen het ding dat een dier nu mist. Zet je iets neer, dan is de smiley groen als het de lieveling is waar het dier te weinig van had, geel als het mag maar niet helpt, en rood als er te veel staat.
+- **Wat je hoort:** de verzorger noemt wat er bij moet, voor alle dieren dezelfde zin per ding ("Een dier wil kiezels in zijn verblijf. Kijk bij Natuur."): tien zinnen (`alert.wild.more.*`). De twee zinnen voor 'te vol' zeggen nu: haal weg wat het niet nodig heeft.
+- **Een ouder spel** (`favorWild`, één keer, onthouden als `favs` in `told`): wat er al in een verblijf staat, wordt de lieveling van wie er woont (een graspol wordt een struikje, een steen wordt kiezels), zodat een dier dat tevreden was dat blijft. Wat een andere maat heeft (een rots voor een steen) zet de tuinman er gratis bij, en wat dan te veel is haalt hij weg. De verzorger vertelt het één keer.
+- **Nagekeken in het spel:** een oud park met graspollen en stenen bij een kangoeroe, een neushoorn, een aap en een varken: na het laden stonden er struikjes, kiezels, een palm en bloemetjes en vroeg geen dier iets. Kiezels weggehaald bij de kangoeroe: het menu toont een rood vakje met kiezels, en onder Natuur staat het hartje alleen op Kiezels.
+
+## Alles komt een keer aan bod in de levels (1 december 2026)
+
+Max: "het aquarium is onderbelicht en ook het treintje, doe dat je soms meer dingen moet doen dan drie missies voor één level", en: "dat geldt voor wel meer dingen die zonder vermelding erbij komen". Veel dingen kwamen vrij zonder dat een level erom vroeg; een kind dat alleen de opdrachten volgt, kwam ze nooit tegen.
+
+Zeventien levels hebben er een opdracht bij (de tabel bij 'Levels' is bijgewerkt). Daarmee hebben zeventien levels drie opdrachten, negenentwintig vier en drie vijf (level 37, 40 en 50); eerst hadden er drieëndertig drie.
+
+| Level | Erbij | Waarom daar |
+|---|---|---|
+| 7 | 3 versieringen in het park | De knop Park is er sinds level 6 |
+| 10 | 6 keer natuur in je verblijven | Natuur is er sinds level 9 |
+| 12 | Schuilhut | Het weer is er sinds level 11 |
+| 18 | Schminktent | Vrij sinds level 18 |
+| 21 | Uitkijktoren | Vrij sinds level 21 |
+| 23 | 3 blije dolfijnen | De dolfijn is er sinds level 21 |
+| 24 | Showtribune | Moet tegen de bak van de dolfijnen |
+| 25 | Restaurant | Vrij sinds level 25 |
+| 28 | 3 blije roggen | De rog is er sinds level 24 |
+| 29 | Treinhalte | Vrij sinds level 28 |
+| 31 | 6 gasten in het treintje | Twee levels na de halte |
+| 32 | Botsauto's | Vrij sinds level 31 |
+| 33 | 8 gasten in de botsauto's | Het level erna |
+| 34 | 2 blije haaien | De haai is er sinds level 28 |
+| 36 | Reuzenrad | Vrij sinds level 36 |
+| 37 | 8 gasten in het reuzenrad | Het level erna, terwijl je voor de zweefmolen spaart (in level 38 erbij duurde het te lang: twee ritjesopdrachten na elkaar) |
+| 40 | 2 blije orka's | De orka is er sinds level 36 |
+
+- **Twee nieuwe soorten doelen** (`decor` en `wild` in `data.ts`, `levels.ts`): zoveel versieringen in het park, en zoveel stuks natuur in de verblijven. Het handje wijst naar de knop Park of Natuur.
+- **Een zeedier als doel** krijgt een eigen zin, zodat een kind hoort wat erbij komt kijken: "Bouw een bak van glas met water erin en maak daar 3 dolfijnen blij." (`goal.happy.aqua`).
+- **Een ritje in het treintje telt nu mee** (en in de kabelbaan ook): dat deed het nog niet, omdat geen level erom vroeg.
+- **Niet te veel tegelijk** (test): nooit twee grote dingen om voor te sparen in één level (een gebouw vanaf 50 munten of een groep zeedieren), een ritje vraag je pas als de attractie er in een eerder level al moest komen, en de showtribune komt na de dolfijnen.
+- **Niet gedaan:** de kabelbaan (twee huisjes met tussenpalen is te lastig om te eisen), het kijkvenster en de kinderboerderij hebben nog geen opdracht.
+- **De proefspeler** (`tools/playtest/autoplay.js`) kan nu ook een bak van glas bouwen (op de strook links, met een voeremmer), de showtribune tegen de bak van de dolfijnen zetten, een treinhalte met zeven tegels spoor aanleggen en versiering neerzetten.
+- **Wat de proefspeler liet zien (1 december):** de snelle proefspeler (foutloos, de kas wordt bijgevuld) haalde met het grotere park, de lievelingsnatuur en de nieuwe opdrachten alle 50 levels zonder een dier kwijt te raken; hij vulde de kas 70 keer bij. De langste levels: 29 (659 tellen, door de 4 knuffels), 31 (617, de 16 blije gasten vielen in de nacht), 46 (595) en 50 (513). De zes treinritjes van level 31 duurden in een eerdere ronde 214 tellen. Als kind (één handeling per acht tellen, kas nooit bijgevuld) is hij deze ronde niet gedraaid: of de munten voor de dure zeedieren (135 voor drie dolfijnen) dan ook kloppen, is dus nog niet gemeten.
+- **Hoe hij draaide:** Playwright staat niet op deze computer. De proefspeler liep daarom in de browser van het spel zelf (`await import('/@fs/<pad>/tools/playtest/autoplay.js')` en dan `T.run(50)`). Let op: verander je intussen iets in `src` of `public`, dan laadt de pagina opnieuw en is de ronde weg.
 
 ## Bekende zwakke punten van de modellen
 

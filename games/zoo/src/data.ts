@@ -822,7 +822,9 @@ export type GoalType =
   // verblijven, en zoveel blije dieren uit één wereld
   | 'together' | 'young' | 'toys' | 'happyworld'
   // zoveel gasten hebben in dit level een ritje gemaakt in een attractie (`shop`), en zoveel tegels glazen tunnel
-  | 'rode' | 'tunnel';
+  | 'rode' | 'tunnel'
+  // zoveel versieringen in het park (de knop Park), en zoveel stuks natuur in de verblijven (de knop Natuur)
+  | 'decor' | 'wild';
 export interface Goal {
   type: GoalType;
   n: number;
@@ -863,6 +865,12 @@ const rode = (n: number, kind: ShopKind): Goal => ({ type: 'rode', shop: kind, n
  * schapen, vijf kippen), twee vriendjes moeten samen in één verblijf, of er moet een jong komen. De rest loopt op:
  * meer gasten, meer soorten tegelijk blij, meer soorten speelgoed, zoveel blije dieren uit één wereld, en vanaf de
  * savanne verzorgers die helpen, en later zieke en ontsnapte dieren.
+ *
+ * Een level heeft drie tot vijf opdrachten. Zeventien levels hebben er een bij die gaat over iets wat net is
+ * vrijgekomen en waar anders niemand om vraagt: versiering, natuur, de schuilhut, de schminktent, de uitkijktoren,
+ * het restaurant, het aquarium (dolfijn, rog, haai, orka en de showtribune), het treintje, de botsauto's en het
+ * reuzenrad. Zo komt alles wat je kunt bouwen een keer aan bod. Een groot ding om voor te sparen staat nooit in
+ * hetzelfde level als een ander groot ding.
  */
 export const LEVELS: Level[] = [
   // ---- wereld 1: boerderij. Eén nieuw ding per level.
@@ -872,44 +880,44 @@ export const LEVELS: Level[] = [
   { goals: [goal('path', 6), happy('sheep', 3), goal('guests', 3)], reward: 'horse' },
   { goals: [shop('foodstall'), happy('horse'), goal('coins', 8)], reward: 'donkey' },
   { goals: [shop('drinkstall'), happy('donkey'), goal('guests', 5)], reward: 'goat' },
-  { goals: [happy('goat', 3), goal('born', 1), goal('coins', 12)], reward: 'alpaca' },
+  { goals: [happy('goat', 3), goal('born', 1), goal('coins', 12), goal('decor', 3)], reward: 'alpaca' },
   { goals: [shop('toilet'), together('alpaca', 'goat'), goal('guests', 6)], reward: 'chicken' },
   { goals: [happy('chicken', 5), shop('bench', 2), goal('cleaned', 5)], reward: 'duck' },
-  { goals: [happy('duck', 4), goal('kinds', 3), shop('slide')], reward: 'rabbit' },
+  { goals: [happy('duck', 4), goal('kinds', 3), shop('slide'), goal('wild', 6)], reward: 'rabbit' },
   // ---- wereld 2: savanne. Stenen muren, meer soorten tegelijk, meer gasten.
   { goals: [happy('rabbit', 4), young('rabbit', 2), goal('guests', 8)], reward: 'zebra' },
-  { goals: [happy('zebra', 3), shop('icecream'), goal('coins', 18)], reward: 'giraffe' },
+  { goals: [happy('zebra', 3), shop('icecream'), goal('coins', 18), shop('shelter')], reward: 'giraffe' },
   { goals: [together('giraffe', 'zebra'), goal('keeper', 1), goal('guests', 9)], reward: 'lion' },
   { goals: [happy('lion'), goal('kinds', 4), sold(3, 'scoop')], reward: 'camel' },
   { goals: [happy('camel'), shop('flowers', 3), happyWorld('farm', 10)], reward: 'rhino' },
   { goals: [happy('rhino'), shop('fountain'), goal('happyany', 12)], reward: 'hippo' },
   { goals: [happy('hippo'), goal('toys', 4), sold(3, 'pancake')], reward: 'elephant' },
-  { goals: [happy('elephant'), shop('bin', 2), goal('guests', 12)], reward: 'ostrich' },
+  { goals: [happy('elephant'), shop('bin', 2), goal('guests', 12), shop('facepaint')], reward: 'ostrich' },
   { goals: [happy('ostrich', 3), goal('tidy', 4), goal('born', 3)], reward: 'cheetah' },
   { goals: [happy('cheetah'), goal('kinds', 6), goal('guests', 13), sold(4, 'lolly')], reward: 'gazelle' },
   // ---- wereld 3: jungle. Hoge netten, zieke dieren en de eerste verzorgers.
-  { goals: [happy('gazelle', 4), goal('healed', 1), happyWorld('savanna', 12)], reward: 'monkey' },
+  { goals: [happy('gazelle', 4), goal('healed', 1), happyWorld('savanna', 12), shop('tower')], reward: 'monkey' },
   { goals: [happy('monkey', 4), shop('balloon'), goal('guests', 14)], reward: 'parrot' },
-  { goals: [happy('parrot', 3), goal('healed', 2), shop('hats')], reward: 'tiger' },
-  { goals: [happy('tiger'), goal('keeper', 3), goal('toys', 6)], reward: 'gorilla' },
-  { goals: [happy('gorilla'), goal('guests', 15), sold(4, 'hats')], reward: 'crocodile' },
+  { goals: [happy('parrot', 3), goal('healed', 2), shop('hats'), happy('dolphin', 3)], reward: 'tiger' },
+  { goals: [happy('tiger'), goal('keeper', 3), goal('toys', 6), shop('show')], reward: 'gorilla' },
+  { goals: [happy('gorilla'), goal('guests', 15), sold(4, 'hats'), shop('restaurant')], reward: 'crocodile' },
   { goals: [happy('crocodile'), shop('carousel'), goal('tidy', 6)], reward: 'panda' },
   { goals: [happy('panda'), young('panda'), shop('souvenir')], reward: 'peacock' },
-  { goals: [happy('peacock'), goal('keeper', 4), goal('healed', 2)], reward: 'toucan' },
-  { goals: [happy('toucan', 3), goal('kinds', 8), sold(4, 'souvenir')], reward: 'sloth' },
+  { goals: [happy('peacock'), goal('keeper', 4), goal('healed', 2), happy('ray', 3)], reward: 'toucan' },
+  { goals: [happy('toucan', 3), goal('kinds', 8), sold(4, 'souvenir'), shop('station')], reward: 'sloth' },
   { goals: [happy('sloth'), happyWorld('jungle', 14), goal('happyany', 18), goal('coins', 30)], reward: 'panther' },
   // ---- wereld 4: ijs en bergen. Sneeuw, vis en dieren die ontsnappen.
-  { goals: [happy('panther'), goal('caught', 1), goal('guests', 16)], reward: 'penguin' },
-  { goals: [happy('penguin', 5), goal('healed', 2), goal('happyany', 18)], reward: 'seal' },
-  { goals: [happy('seal'), goal('caught', 2), goal('coins', 30)], reward: 'polarbear' },
-  { goals: [happy('polarbear'), goal('kinds', 9), goal('guests', 17)], reward: 'reindeer' },
+  { goals: [happy('panther'), goal('caught', 1), goal('guests', 16), rode(6, 'station')], reward: 'penguin' },
+  { goals: [happy('penguin', 5), goal('healed', 2), goal('happyany', 18), shop('bumper')], reward: 'seal' },
+  { goals: [happy('seal'), goal('caught', 2), goal('coins', 30), rode(8, 'bumper')], reward: 'polarbear' },
+  { goals: [happy('polarbear'), goal('kinds', 9), goal('guests', 17), happy('shark')], reward: 'reindeer' },
   { goals: [happy('reindeer', 3), young('reindeer'), goal('tidy', 8)], reward: 'wolf' },
-  { goals: [happy('wolf', 3), goal('keeper', 6), goal('happyany', 20)], reward: 'arcticfox' },
+  { goals: [happy('wolf', 3), goal('keeper', 6), goal('happyany', 20), shop('ferris')], reward: 'arcticfox' },
   // (vanaf hier komt er om het level iets groots bij: eerst sparen en bouwen, het level erna laten de gasten zien dat ze het leuk vinden)
-  { goals: [happy('arcticfox'), shop('swinger'), goal('healed', 3), goal('guests', 18)], reward: 'bear' },
+  { goals: [happy('arcticfox'), shop('swinger'), goal('healed', 3), goal('guests', 18), rode(8, 'ferris')], reward: 'bear' },
   { goals: [happy('bear'), goal('toys', 8), rode(8, 'swinger'), sold(4, 'floss_pink')], reward: 'yak' },
   { goals: [together('yak', 'reindeer'), shop('ship'), goal('born', 5), goal('happyany', 22)], reward: 'owl' },
-  { goals: [happy('owl'), rode(8, 'ship'), goal('guests', 20), happyWorld('ice', 16)], reward: 'walrus' },
+  { goals: [happy('owl'), rode(8, 'ship'), goal('guests', 20), happyWorld('ice', 16), happy('orca')], reward: 'walrus' },
   // ---- wereld 5: water en verre landen. Alles door elkaar, en steeds meer.
   { goals: [happy('walrus'), shop('airballoon'), goal('kinds', 10), goal('guests', 20)], reward: 'flamingo' },
   { goals: [happy('flamingo', 5), rode(8, 'airballoon'), goal('born', 5), goal('caught', 3)], reward: 'turtle' },
@@ -964,9 +972,10 @@ export const WILD_KINDS: WildKind[] = ['tree', 'plant', 'stone'];
  * vrijspeelt; zonder `from` is het er zodra de natuur er is (FEATURE.wild).
  *
  * De natuur begint met vier dingen, van elke soort één: graspol en bloemetjes (planten), een steen en een boom.
- * Daar kan elk dier mee geholpen worden. De rest telt voor de dieren precies hetzelfde en is er voor de afwisseling;
- * die komt er om de drie levels bij, in een level waarin er niets kleins voor het park vrijkomt: het struikje en de
- * kiezels op de savanne, de rots erna, de palm bij het oerwoud, de varen daarin en de den bij het ijs.
+ * Daar kan elk dier van de boerderij mee geholpen worden. De rest komt er om de drie levels bij, in een level waarin
+ * er niets kleins voor het park vrijkomt: het struikje en de kiezels op de savanne, de rots erna, de palm bij het
+ * oerwoud, de varen daarin en de den bij het ijs. Het maakt uit welke je neerzet: elk dier heeft van elke soort
+ * natuur één lieveling (zie WILD_FAV), en een dier krijgt nooit een lieveling die er nog niet is als het zelf komt.
  */
 export const PROP: Record<PropKind, { group: PropGroup; wild?: WildKind; size: 1 | 2; price: number; from?: number }> = {
   tuft: { group: 'green', wild: 'plant', size: 1, price: 1 }, daisies: { group: 'green', wild: 'plant', size: 1, price: 1 }, fern: { group: 'green', wild: 'plant', size: 1, price: 1, from: 23 },
@@ -1044,6 +1053,41 @@ export function wildRange(sp: SpeciesId, land: number): Record<WildKind, [number
     range[kind] = [min, Math.max(min + 1, Math.round(land * want[kind][1]))];
   }
   return range;
+}
+/**
+ * Lievelingsnatuur: van elke soort natuur (boom, plant, steen) heeft een dier één lieveling. Alleen die telt voor
+ * 'genoeg'; alles van die soort samen telt voor 'te veel'. Een zebra wil dus struikjes, een pinguïn kiezels en een
+ * panda varens: een graspol erbij vindt hij best, maar het helpt hem niet. Wie hier niet staat wil een gewone boom,
+ * graspollen en een steen. Vriendjes (PALS) hebben dezelfde lievelingen, zodat ze samen kunnen wonen.
+ */
+export type WildFav = Record<WildKind, PropKind>;
+const WILD_FAV_BASE: WildFav = { tree: 'oak', plant: 'tuft', stone: 'stone' };
+export const WILD_FAV: Partial<Record<SpeciesId, Partial<WildFav>>> = {
+  // boerderij: alleen waar de natuur mee begint. Grazers willen graspollen, de kleintjes bloemetjes
+  pig: { plant: 'daisies' }, chicken: { plant: 'daisies' }, duck: { plant: 'daisies' }, rabbit: { plant: 'daisies' },
+  // savanne: struikjes, en vanaf de kameel kiezels; de olifant en de cheeta willen een rots
+  zebra: { plant: 'shrub' }, giraffe: { plant: 'shrub' }, lion: { plant: 'shrub' }, camel: { stone: 'pebbles' }, rhino: { plant: 'shrub', stone: 'pebbles' },
+  hippo: { stone: 'pebbles' }, elephant: { plant: 'shrub', stone: 'crag' }, ostrich: { stone: 'pebbles' }, cheetah: { plant: 'shrub', stone: 'crag' }, gazelle: { stone: 'pebbles' },
+  // jungle: palmen en varens
+  monkey: { tree: 'coco', plant: 'shrub' }, parrot: { tree: 'coco', plant: 'shrub' }, tiger: { tree: 'coco', plant: 'fern', stone: 'crag' }, gorilla: { tree: 'coco', plant: 'fern' },
+  crocodile: { tree: 'coco', plant: 'fern', stone: 'pebbles' }, panda: { plant: 'fern' }, peacock: { plant: 'daisies', stone: 'pebbles' }, toucan: { tree: 'coco', plant: 'fern' },
+  sloth: { tree: 'coco', plant: 'fern' }, panther: { tree: 'coco', plant: 'fern', stone: 'crag' },
+  // ijs en bergen: dennen en rotsen; de pinguïn, de zeehond en de walrus liggen op kiezels. (De zeehond en de jak
+  // willen veel stenen: met rotsen, een hele tegel per stuk, zou hun verblijf dichtslibben.)
+  penguin: { stone: 'pebbles' }, seal: { stone: 'pebbles' }, polarbear: { stone: 'crag' }, reindeer: { tree: 'fir' }, wolf: { tree: 'fir', plant: 'shrub', stone: 'crag' },
+  arcticfox: { tree: 'fir' }, bear: { tree: 'fir', plant: 'shrub', stone: 'crag' }, yak: { tree: 'fir' }, owl: { tree: 'fir', plant: 'fern' }, walrus: { stone: 'pebbles' },
+  // water en verre landen
+  flamingo: { stone: 'pebbles' }, pelican: { stone: 'pebbles' }, turtle: { plant: 'daisies', stone: 'pebbles' }, otter: { plant: 'fern', stone: 'pebbles' }, beaver: { plant: 'fern', stone: 'pebbles' },
+  koala: { plant: 'shrub' }, redpanda: { tree: 'fir', plant: 'fern' }, lemur: { tree: 'coco', plant: 'fern' }, kangaroo: { plant: 'shrub', stone: 'pebbles' },
+};
+/**
+ * De lievelingsboom, -plant en -steen van deze soort. `done`: hoeveel levels er gehaald zijn; is een lieveling dan
+ * nog niet te koop (dat kan alleen in een park dat van buiten is aangepast), dan wil het dier het gewone.
+ */
+export function wildFav(sp: SpeciesId, done = Infinity): WildFav {
+  const fav = { ...WILD_FAV_BASE, ...WILD_FAV[sp] };
+  for (const kind of WILD_KINDS) if ((PROP[fav[kind]].from ?? 0) > done) fav[kind] = WILD_FAV_BASE[kind];
+  return fav;
 }
 export const bonusSpecies = (done: number): SpeciesId[] => (Object.keys(BONUS) as SpeciesId[]).filter(sp => BONUS[sp]! <= done);
 /** Zo hoog staat het water in een bak van glas. */
@@ -1183,6 +1227,8 @@ export const GOAL_OWNER: Record<GoalType, 'builder' | 'keeper' | 'host' | 'cashi
   path: 'builder',
   tunnel: 'builder',
   rode: 'host',
+  decor: 'host',
+  wild: 'keeper',
   animals: 'keeper',
   happy: 'keeper',
   fed: 'keeper',

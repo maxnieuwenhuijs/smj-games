@@ -4508,6 +4508,7 @@ export class Guest implements Leader {
         this.tired = 0;
         this.fun = Math.min(1, this.fun + 0.3);
         this.joy = 1;
+        if (this.shop) w.rode(this.shop);
       } else this.postpone('ride');
     } else if (this.state === 'sit' && kind === 'cablecar') {
       // uitgestapt bij het andere huisje: blij, en hoe meer soorten hij van bovenaf zag, hoe blijer; dan betalen
@@ -4517,6 +4518,7 @@ export class Guest implements Leader {
         this.fun = Math.min(1, this.fun + 0.25 + 0.04 * Math.min(5, this.airSeen.length));
         this.joy = Math.max(this.joy, 1);
         w.guestSound('guest.laugh', this);
+        w.rode(this.shop);
         w.liftPaid(this.shop, this);
       } else if (!this.rode) {
         // geen stoeltje gekregen (of de kabelbaan stopte): later nog eens

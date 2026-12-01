@@ -1,7 +1,7 @@
 // Alles wat de figuren kunnen zeggen. Het spel bouwt zijn zinnen hier, en het stemmenscript
 // (tools/voice) vraagt hier de volledige lijst op, zodat elke zin ook ingesproken kan worden.
 // Geen DOM en geen Three.js in dit bestand: het draait ook buiten de browser.
-import { ALSO, CLIMATE, GOAL_OWNER, LEVELS, PREY_OF, SEASONS, SPECIES, type FenceNeed, type Goal, type Season, type SpeciesId, type WishId, TOY_OF, SPACE, herdOf } from './data';
+import { ALSO, AQUATIC, CLIMATE, GOAL_OWNER, LEVELS, PREY_OF, SEASONS, SPECIES, type FenceNeed, type Goal, type Season, type SpeciesId, type WishId, TOY_OF, SPACE, WILD_PROPS, herdOf } from './data';
 import { STAFF, TEACHERS, type FigureId, type Mood, type TeacherId } from './figures';
 import { STAR_FACTORS, type StarFactor } from './stars';
 import { VET_GAMES } from './vetplan';
@@ -57,6 +57,8 @@ export function goalKey(g: Goal): string {
   if (g.type === 'sold') return g.product ? `goal.sold.${g.product}` : g.shop ? `goal.sold.shop.${g.shop}` : 'goal.sold';
   if (g.type === 'shop') return `goal.shop.${g.shop}${g.n > 1 ? '.n' : ''}`;
   if (g.type === 'rode') return `goal.rode.${g.shop}`;
+  // een zeedier: de zin zegt erbij dat het in een bak van glas met water woont
+  if (g.type === 'happy' && g.species && AQUATIC.includes(g.species)) return 'goal.happy.aqua';
   return g.n === 1 && (g.type === 'fed' || g.type === 'born' || g.type === 'healed' || g.type === 'caught' || g.type === 'keeper' || g.type === 'young') ? `goal.${g.type}.1` : `goal.${g.type}`;
 }
 
@@ -81,8 +83,9 @@ export function goalLine(tr: Tr, g: Goal): Line {
  * er nog iets bij), dan klinkt er voor alle dieren dezelfde zin.
  */
 export function wishLine(tr: Tr, wish: WishId, sp: SpeciesId, need: FenceNeed | null, urgent: boolean, ask?: string, toy?: string): Line {
-  // groen en steen: voor alle dieren dezelfde zin (`ask`: 'green.more', 'green.less', 'stone.more' of 'stone.less')
-  if (wish === 'wild') return { who: 'keeper', mood: 'worried', key: `alert.wild.${ask ?? 'green.more'}` };
+  // natuur: voor alle dieren dezelfde zin. `ask`: wat er bij moet ('more.tuft', 'more.pebbles', ...: de lieveling
+  // van het dier) of waar te veel van staat ('green.less' of 'stone.less')
+  if (wish === 'wild') return { who: 'keeper', mood: 'worried', key: `alert.wild.${ask ?? 'more.tuft'}` };
   if (wish === 'fun' && toy !== TOY_OF[sp]) return { who: 'keeper', mood: 'worried', key: 'alert.fun.more', id: `alert.fun.${sp}` };
   const fence = wish === 'enclosure' && need;
   return {
@@ -220,6 +223,8 @@ export const say = {
   funNew: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.fun.new' }),
   /** Een ouder spel: de dieren willen nu elk hun eigen speelgoed en hun eigen hoeveelheid groen en steen. */
   keysNew: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.keys.new' }),
+  /** Een ouder spel: elk dier heeft nu een eigen lievelingsplant, -steen en -boom. */
+  favsNew: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.favs.new' }),
   host: (key: 'first' | 'food' | 'drink' | 'toilet' | 'sad' | 'litter' | 'product' | 'new' | 'accident' | 'nopath' | 'dark' | 'astray' | 'rain' | 'wide', mood: Mood = 'worried'): Line => ({ who: 'host', mood, key: `host.${key}` }),
   /** Het is ergens te druk. Heeft de gastvrouw voor die winkel geen eigen zin, dan zegt ze het algemeen. */
   busy: (kind?: string): Line => ({ who: 'host', mood: 'worried', key: `host.busy.${kind && BUSY_KINDS.includes(kind) ? kind : 'any'}` }),
@@ -458,10 +463,11 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
   add(say.tapAnimal());
   for (const key of ['first', 'food', 'drink', 'toilet', 'sad', 'litter', 'product', 'new', 'accident', 'nopath', 'dark', 'astray', 'rain', 'wide'] as const) add(say.host(key));
   for (const season of SEASONS) add(say.season(season));
-  for (const ask of ['green.more', 'green.less', 'stone.more', 'stone.less']) add(wishLine(tr, 'wild', 'pig', null, false, ask));
+  for (const ask of [...WILD_PROPS.map(k => `more.${k}`), 'green.less', 'stone.less']) add(wishLine(tr, 'wild', 'pig', null, false, ask));
   // een dier wil er nog iets bij om mee te spelen (niet zijn lievelingsding): voor alle dieren dezelfde zin
   add(wishLine(tr, 'fun', 'pig', null, false, undefined, 'tyre'));
   add(say.keysNew());
+  add(say.favsNew());
   for (const line of [say.climateNew(), say.wildNew(), say.rare(), say.pals(), say.rain(), say.rainbow(), say.celebHappy(), say.lost(), say.found(), say.trainOne(), say.trainGo(), say.trainOld(), say.trainCrossing(), say.ridesBigger(),
     say.dirty(), say.pettingNew(), say.pettingOpen(), say.pettingSmall(), say.pettingGate(), say.murky(), say.dusty(), say.filterTip(), say.bucketGlass(), say.bucketNew(), say.showWhere(), say.showFirst(),
     say.cableOne(), say.cableWhere(), say.cableNeedPole(), say.cablePath(), say.cablePole(), say.tunnelWhere(), say.tunnelNew(), say.safariWhere(), say.fireworkWorld(), say.fireworkFinale(), say.cableFirst(), say.partyToday(), say.partyGong(), say.partyStart(), say.partyEnd(), say.treatNew(), say.treatFull(), say.treatSick(), say.hoseNew(), say.hoseMud(), say.leavesNew(), say.leavesJump(), say.snowNew(), say.snowman(), say.lampsNew(), say.lampsWave()]) add(line);

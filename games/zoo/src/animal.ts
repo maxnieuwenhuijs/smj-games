@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { dusty } from './care';
 import {
   ALSO, AQUATIC, CLIMATE, MIX_TILES, MUD_LOVERS, PETTABLE, TANK_WATER, TOY_DRINK, TOY_LIFT, type Nature, type Rare, type Terrain, type ToyKind,
-  MAX_POOPS_CLEAN, SPACE, SPECIES, TERRAINS, WISH_ORDER, herdOf, palsOf, scares, spaceNeed, wildRange, WILD_KINDS, type PropGroup, type WildKind, type FenceNeed, type SpeciesId, type Variant, type WishId, type EscapeWay,
+  MAX_POOPS_CLEAN, SPACE, SPECIES, TERRAINS, WISH_ORDER, herdOf, palsOf, scares, spaceNeed, wildRange, wildFav, WILD_KINDS, PROP, PROPS, type PropGroup, type PropKind, type WildKind, type FenceNeed, type SpeciesId, type Variant, type WishId, type EscapeWay,
 } from './data';
 import { CLIMB_SECONDS, PUSH, ROCK_SECONDS, SWING, SWING_SECONDS, TETHER, TOY_PIVOT, UNDER, likesToy, rockAt, swingAt, toyGap, wishOrder, type Beat, type ShowMove } from './data';
 import { MURK, murkyWater } from './data';
@@ -108,7 +108,9 @@ export interface AnimalWorld {
   /** Een bang dier schrikt en rent weg: een uitroepteken boven zijn kop. */
   fright(animal: Animal): void;
   /** Hoeveel bomen, planten en stenen er in dit verblijf staan (in stuks), en hoeveel tegels land het heeft. */
-  wildIn(region: { id: number; tiles: number[] }): Record<WildKind, number> & { land: number };
+  wildIn(region: { id: number; tiles: number[] }): Record<WildKind, number> & { land: number; by: Partial<Record<PropKind, number>> };
+  /** Hoeveel levels er gehaald zijn: welke natuur er al te koop is (zie wildFav). */
+  wildDone(): number;
   /** Staat er op deze tegel een boom of een rots? Daar loopt een dier omheen. */
   solidAt(tile: number): boolean;
   /** Regenplassen in het park: daar rollen varkens en andere modderliefhebbers in. */
@@ -366,9 +368,10 @@ export class Animal {
   unmet: WishId | null = 'enclosure';
   /**
    * Wat er aan natuur niet klopt in het verblijf: te weinig (`more`) of te veel bomen, planten of stenen, en
-   * hoeveel stuks het scheelt (`by`). `group` is groen of steen: daar praat de verzorger over.
+   * hoeveel stuks het scheelt (`by`). `group` is groen of steen: daar praat de verzorger over. `prop`: wat er
+   * precies bij moet (de lieveling van dit dier, zie WILD_FAV) of wat er het best af kan.
    */
-  wildAsk: { kind: WildKind; group: PropGroup; more: boolean; by: number } | null = null;
+  wildAsk: { kind: WildKind; group: PropGroup; prop: PropKind; more: boolean; by: number } | null = null;
   /**
    * Het speelgoed dat dit dier nog mist: het liefste ding uit zijn lijstje dat nog niet in het verblijf staat
    * (`funAsk`), hoeveel verschillende dingen er nog bij moeten (`funShort`), wat er al staat uit zijn lijstje
@@ -2116,11 +2119,18 @@ export class Animal {
       const have = w.wildIn(region), want = wildRange(this.species, have.land);
       // een verblijf met alleen water: daar kan niets staan, dus daar vraagt geen dier erom
       if (want && have.land) {
+        // alleen de lieveling telt voor genoeg; alles van die soort samen telt voor te veel
+        const favs = wildFav(this.species, w.wildDone());
         for (const kind of WILD_KINDS) {
           if (this.wildAsk) break;
-          const group: PropGroup = kind === 'stone' ? 'stone' : 'green', [min, max] = want[kind];
-          if (have[kind] < min) this.wildAsk = { kind, group, more: true, by: min - have[kind] };
-          else if (have[kind] > max) this.wildAsk = { kind, group, more: false, by: have[kind] - max };
+          const group: PropGroup = kind === 'stone' ? 'stone' : 'green', [min, max] = want[kind], fav = favs[kind], mine = have.by[fav] ?? 0;
+          if (mine < min) this.wildAsk = { kind, group, prop: fav, more: true, by: min - mine };
+          else if (have[kind] > max) {
+            // wat er het best af kan: waar het meest van staat en wat niet de lieveling is
+            let spare: PropKind = fav, most = 0;
+            for (const k of PROPS) if (PROP[k].wild === kind && k !== fav && (have.by[k] ?? 0) > most) [spare, most] = [k, have.by[k]!];
+            this.wildAsk = { kind, group, prop: spare, more: false, by: have[kind] - max };
+          }
         }
         result.wild = !this.wildAsk;
       }

@@ -9,6 +9,7 @@ import nl from './nl.json';
 import { AQUATIC, PROP, PROPS, WILD_BASE, WILD_KINDS, propPoints, wildRange, wildWant } from './data';
 import { DECOR, WAYFIND, WAYFIND_PATHS, canStray, wayfound } from './data';
 import { BONUS, TOY_FROM, TOY_OF, likesToy, type ToyKind } from './data';
+import { SHOP_PRICE, bonusSpecies, type Goal } from './data';
 import { PETTABLE, PREY_OF, WISH_ORDER, huntersOf, scares } from './data';
 import { MURK, murkAfter, murkLoad, murkRate, murkyWater } from './data';
 import { guestCard, guestFacts, guestNames } from './traits';
@@ -271,7 +272,11 @@ describe('vijftig levels', () => {
         if (g.type === 'sold' && g.product) expect(productsFor(PRODUCTS.find(p => p.id === g.product)!.shop, i), `level ${i + 1} ${g.product}`).toContain(g.product);
         if (g.type === 'sold' && g.shop) expect(FEATURE[g.shop], `level ${i + 1} ${g.shop}`).toBeLessThanOrEqual(i);
         if (g.type === 'kinds') expect(g.n).toBeLessThanOrEqual(i);
-        if (g.species) expect(unlockedSpecies(i)).toContain(g.species);
+        // (een zeedier is geen beloning van een level: dat komt erbij na een vast aantal levels, zie BONUS)
+        if (g.species) expect([...unlockedSpecies(i), ...bonusSpecies(i)], `level ${i + 1} ${g.species}`).toContain(g.species);
+        if (g.type === 'rode') expect(FEATURE[g.shop!], `level ${i + 1} ${g.shop}`).toBeLessThanOrEqual(i);
+        if (g.type === 'decor') expect(FEATURE.decor, `level ${i + 1}`).toBeLessThanOrEqual(i);
+        if (g.type === 'wild') expect(FEATURE.wild, `level ${i + 1}`).toBeLessThanOrEqual(i);
         if (g.mate) expect(unlockedSpecies(i), `level ${i + 1} ${g.mate}`).toContain(g.mate);
         // zoveel soorten speelgoed zijn er dan ook te koop, en een hele wereld vraag je pas als je die dieren hebt
         if (g.type === 'toys') {
@@ -287,6 +292,32 @@ describe('vijftig levels', () => {
     }
     // gasten vragen pas om iets als de kraam waar het te koop is er ook is
     for (const p of PRODUCTS) expect(p.from, p.id).toBeGreaterThanOrEqual(FEATURE[p.shop]);
+  });
+
+  it('alles wat je kunt bouwen komt een keer aan bod, en soms heeft een level meer dan drie opdrachten', () => {
+    const goals = LEVELS.flatMap(l => l.goals);
+    // elke attractie (behalve de kabelbaan: die is met zijn tussenpalen te lastig om te eisen) en elk zeedier
+    for (const kind of ATTRACTIONS) if (kind !== 'cablecar') expect(goals.some(g => g.type === 'shop' && g.shop === kind), kind).toBe(true);
+    for (const sp of AQUATIC) expect(goals.some(g => g.type === 'happy' && g.species === sp), sp).toBe(true);
+    for (const kind of ['restaurant', 'shelter', 'facepaint'] as const) expect(goals.some(g => g.type === 'shop' && g.shop === kind), kind).toBe(true);
+    for (const type of ['decor', 'wild']) expect(goals.some(g => g.type === type), type).toBe(true);
+    // een ritje vraag je pas als de attractie er in een eerder level al moest komen
+    LEVELS.forEach((level, i) => {
+      for (const g of level.goals) if (g.type === 'rode') expect(LEVELS.slice(0, i).some(l => l.goals.some(k => k.type === 'shop' && k.shop === g.shop)), `level ${i + 1} ${g.shop}`).toBe(true);
+    });
+    // de showtribune komt na de dolfijnen: zij moet tegen hun bak staan
+    const at = (match: (g: Goal) => boolean): number => LEVELS.findIndex(l => l.goals.some(match));
+    expect(at(g => g.shop === 'show')).toBeGreaterThan(at(g => g.species === 'dolphin'));
+    // de meeste levels houden drie opdrachten, een flink aantal heeft er vier of vijf, nooit meer
+    const sizes = LEVELS.map(l => l.goals.length);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(5);
+    expect(sizes.filter(n => n > 3).length).toBeGreaterThanOrEqual(15);
+    expect(sizes.filter(n => n === 3).length).toBeGreaterThanOrEqual(15);
+    // nooit twee grote dingen om voor te sparen in één level (een gebouw vanaf 50 munten, of een groep zeedieren)
+    LEVELS.forEach((level, i) => {
+      const big = level.goals.filter(g => (g.type === 'shop' && SHOP_PRICE[g.shop!] >= 50) || (g.type === 'happy' && AQUATIC.includes(g.species!)));
+      expect(big.length, `level ${i + 1}`).toBeLessThanOrEqual(1);
+    });
   });
 
   it('de doelen worden per wereld zwaarder', () => {

@@ -16,7 +16,7 @@ import {
   type BedKind, type FenceNeed, type FoodId, type Goal, type Level, type ShopKind, type SpeciesId, type Terrain, type Variant,
   type WishId, type WorldId, TOYS, CARE_TOYS, type ToyKind, HOUR_SECONDS, hourAt, WAGE, TOY_LIKES, DECOR, DECORS, type DecorKind, PLAY, FENCE_COLORS, TROUGH, TROUGHS, type TroughKind, ALSO, AQUATIC, BONUS, bonusSpecies, TANK_WATER, LAND_PRICE, DAY_SECONDS, NIGHT_SECONDS, DUSK_SECONDS, GUESTS_HOME, STAFF_HOME, STAFF_BACK, VENDORS_BACK, LIGHT, SPACE, spaceNeed, guestsAt, SERVES,
   isPath, PATH_KINDS, PATH_FROM, TOY_FROM, TOY_PRICE, CLIMATE, palsOf, PETTABLE, PETTING_MIN, NATURES, pickRare, RARE_CHANCE, MUD_LOVERS, crowdLoad, CROWD_EASE,
-  EDGE_DECOR, POLE_DECOR, LOW_POLES, SMALL_DECOR, PARK_GROUPS, ATTRACTIONS, parkShopGroup, PROP, PROPS, wildProps, PARK_PROPS, WILD_KINDS, wildRange, wildWant, type PropKind, type WildKind, DIRT_PER_USE, CART_PRICE, SUIT_COLORS, seasonOn, homeWorld, PALS, RAIN_EVERY, RAIN_SECONDS, RAINBOW_SECONDS, STALLS, type Nature, type Rare, type Season, type Sky, } from './data';
+  EDGE_DECOR, POLE_DECOR, LOW_POLES, SMALL_DECOR, PARK_GROUPS, ATTRACTIONS, parkShopGroup, PROP, PROPS, wildProps, PARK_PROPS, WILD_KINDS, wildRange, wildWant, wildFav, type PropKind, type WildKind, DIRT_PER_USE, CART_PRICE, SUIT_COLORS, seasonOn, homeWorld, PALS, RAIN_EVERY, RAIN_SECONDS, RAINBOW_SECONDS, STALLS, type Nature, type Rare, type Season, type Sky, } from './data';
 import { CLIMB_SECONDS, PUSH, SWING, TETHER, TOY_PIVOT, UNDER, likesToy, rockAt, sinceHit, sway, swingAt, tetherAt } from './data';
 import { WAYFIND, canStray, wayfound, type WaySign } from './data';
 import { scares } from './data';
@@ -474,6 +474,8 @@ const wildIcon = (kind: WildKind): string => icon(WILD_ICON[kind]) + (kind === '
 const PROP_ICON: Record<PropKind, IconId> = { tuft: 'tuft', daisies: 'daisies', fern: 'fern', shrub: 'shrub', pebbles: 'pebbles', stone: 'stone', oak: 'oak', fir: 'pine', coco: 'palm', crag: 'boulder',
   // het kleine spul voor het park heeft een plaatje met dezelfde naam
   pot: 'pot', gnome: 'gnome', pinwheel: 'pinwheel', ducky: 'ducky', birdhouse: 'birdhouse', can: 'can', bucket: 'bucket', snail: 'snail', crate: 'crate' };
+/** Eén natuurding in een wolkje of in het menu van een dier, met klein het plaatje van de knop Natuur erbij. */
+const propAskIcon = (kind: PropKind): string => icon(PROP_ICON[kind]) + (kind === 'tuft' ? '' : `<i class="from">${icon('tuft')}</i>`);
 interface ToyObj {
   x: number;
   y: number;
@@ -861,7 +863,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     }
     this.season = this.seasonNow();
     this.view.setSeason(this.season);
-    this.park.restore(data?.snowmen);
+    // (een sneeuwpop uit een ouder, kleiner raster schuift mee met het park, net als de rest: zie load)
+    const snowX = data ? Math.floor((W - (data.gw ?? 14)) / 2) : 0, snowY = data ? H - (data.gh ?? 14) : 0;
+    this.park.restore(data?.snowmen?.map(s => ({ ...s, gx: s.gx + snowX, gy: s.gy + snowY })));
     // een ouder spel dat al verder is: even vertellen dat de dieren nu iets leuks willen
     if (data && this.has('fun') && !this.toys.length) this.lines.push(say.funNew());
     if (data && this.has('climate') && !this.toys.some(toy => toy.kind === 'lamp' || toy.kind === 'icebox')) this.lines.push(say.climateNew());
@@ -880,6 +884,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       if (this.has('fun') && this.animals.length) this.lines.push(say.keysNew());
     }
     this.told.add('keys');
+    // een ouder spel, van voor de lievelingsnatuur: wat er staat wordt de lieveling van wie er woont, de tuinman
+    // vult één keer gratis aan, en de verzorger vertelt het
+    if (data && !this.told.has('favs') && this.has('wild')) {
+      this.favorWild();
+      this.tuneWild();
+      if (this.animals.length) this.lines.push(say.favsNew());
+    }
+    this.told.add('favs');
     this.syncWear();
     this.syncLand();
     this.refreshGoals();
@@ -1808,7 +1820,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     // met Speelgoed of Natuur open: een hartje op wat een dier in je park nu nog mist
     const wanted = new Set<string>();
     if (this.tool === 'toy' || this.tool === 'care') for (const k of this.tool === 'care' ? cares : toys) if (this.animals.some(a => !a.escaped && this.toyVerdict(a, k) === 'good')) wanted.add(k);
-    if (this.tool === 'prop' && this.wantsWild()) for (const a of this.animals) if (a.wildAsk?.more) for (const k of propRow) if (PROP[k].wild === a.wildAsk.kind) wanted.add(k);
+    if (this.tool === 'prop' && this.wantsWild()) for (const a of this.animals) if (a.wildAsk?.more && propRow.includes(a.wildAsk.prop)) wanted.add(a.wildAsk.prop);
     const key = [this.tool, this.linger, hint, this.level, this.season, ...Object.values(this.option), ...this.fresh, '/', ...wanted].join('|');
     if (!force && key === this.toolsKey) return;
     this.toolsKey = key;
@@ -2010,6 +2022,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       case 'bed': return 'bed';
       case 'path':
       case 'tunnel': return 'terrain';
+      case 'decor': return 'decor';
+      case 'wild': return 'prop';
       case 'rode': return 'rides';
       case 'shop': return goal.shop && parkShopGroup(goal.shop) ? 'decor' : goal.shop && (ATTRACTIONS.includes(goal.shop) || PLAY.includes(goal.shop)) ? 'rides' : 'shop';
       case 'animals':
@@ -2040,6 +2054,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       shop: icon(g.shop ?? 'foodstall'),
       rode: icon(g.shop ?? 'ferris') + icon('guest', 'badge'),
       tunnel: icon('seatunnel'),
+      decor: icon('flag'),
+      wild: icon('tuft') + icon('pen', 'badge'),
       animals: g.species ? speciesIcon(g.species) : icon('paw'),
       happy: (g.species ? speciesIcon(g.species) : icon('paw')) + icon('heart', 'badge'),
       fed: icon(sp ? SPECIES[sp].food : 'veg'),
@@ -3246,7 +3262,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** De tegels met een boom of een rots: daar lopen dieren omheen. */
   private solid = new Set<number>();
   /** Per verblijf hoeveel groen en steen er staat; elk beeldje opnieuw uitgerekend zodra iemand ernaar vraagt. */
-  private wildCache: Map<number, Record<WildKind, number> & { land: number }> | null = null;
+  private wildCache: Map<number, Record<WildKind, number> & { land: number; by: Partial<Record<PropKind, number>> }> | null = null;
   /** Wat er nu in het wenswolkje van elk dier staat, zodat het alleen opnieuw getekend wordt als het verandert. */
   private bubbleShows = new WeakMap<Animal, string>();
   /** De plek uit de melding waar de speler net op tikte: die licht een paar tellen op. */
@@ -3315,16 +3331,16 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.syncProps();
     sfx('place');
     this.floatAt(icon('sparkle'), cx, cy, 0.4);
-    // elk dier laat met een smiley zien wat het ervan vindt: groen als het hier juist om vroeg, geel als het prima
-    // is maar niet nodig was, rood als er nu te veel van staat
+    // elk dier laat met een smiley zien wat het ervan vindt: groen als het hier juist om vroeg (zijn lieveling, en
+    // daar had het er te weinig van), geel als het prima is maar niet nodig was, rood als er nu te veel van staat
     const wild = PROP[kind].wild;
     const have = region ? this.wildIn(region) : null;
     for (const a of here) {
       a.checkWishes(this);
       const want = wild && have && this.wantsWild() && !this.petRegions.has(region!.id) ? wildRange(a.species, have.land) : null;
       if (!want || !wild || !have) continue;
-      const [min, max] = want[wild], n = have[wild];
-      this.react(a, n > max ? 'bad' : n - 1 < min ? 'good' : 'ok', true);
+      const [min, max] = want[wild], n = have[wild], fav = wildFav(a.species, this.level)[wild];
+      this.react(a, kind === fav && (have.by[fav] ?? 0) - 1 < min ? 'good' : n > max ? 'bad' : 'ok', true);
     }
     this.hoverFaces(gx, gy);
   }
@@ -3357,16 +3373,18 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   /** Hoeveel bomen, planten en stenen er in dit verblijf staan (in stuks), en hoeveel tegels land het heeft (water telt niet mee). */
-  wildIn(region: { id: number; tiles: number[] }): Record<WildKind, number> & { land: number } {
+  wildIn(region: { id: number; tiles: number[] }): Record<WildKind, number> & { land: number; by: Partial<Record<PropKind, number>> } {
     const cache = this.wildCache ?? (this.wildCache = new Map());
     let rec = cache.get(region.id);
     if (!rec) {
-      rec = { tree: 0, plant: 0, stone: 0, land: region.tiles.filter(i => this.grid.terrain[i] !== WATER).length };
+      rec = { tree: 0, plant: 0, stone: 0, by: {}, land: region.tiles.filter(i => this.grid.terrain[i] !== WATER).length };
       const inside = new Set(region.tiles);
       // wat voor het park is (zonder `wild`) telt niet mee, ook niet als er later een verblijf omheen is gebouwd
       for (const p of this.props) {
         const wild = PROP[p.kind].wild;
-        if (wild && inside.has(tileIndex(p.sx >> 1, p.sy >> 1))) rec[wild] += 1;
+        if (!wild || !inside.has(tileIndex(p.sx >> 1, p.sy >> 1))) continue;
+        rec[wild] += 1;
+        rec.by[p.kind] = (rec.by[p.kind] ?? 0) + 1;
       }
       cache.set(region.id, rec);
     }
@@ -3382,9 +3400,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (const a of animals) a.checkWishes(this);
     const ask = animals.map(a => a.wildAsk).find(q => q?.more);
     if (!ask) return false;
-    // een boom neemt een hele tegel; van de stenen alleen de kleine, zodat het verblijf niet dichtslibt
-    // (alleen wat de speler zelf ook al kan neerzetten)
-    const kinds = wildProps(this.level).filter(k => PROP[k].wild === ask.kind && PROP[k].size === (ask.kind === 'tree' ? 2 : 1));
+    // precies waar het dier om vraagt: zijn lieveling (een boom of een rots neemt een hele tegel)
+    const kinds = [ask.prop];
     const step = PROP[kinds[0]].size === 2 ? 2 : 1;
     const cells: [number, number][] = [];
     for (const i of region.tiles) {
@@ -3411,11 +3428,46 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const inside = new Set(region.tiles);
     const mine = this.props.filter(p => PROP[p.kind].wild === ask.kind && inside.has(tileIndex(p.sx >> 1, p.sy >> 1)));
     if (!mine.length) return false;
-    const small = mine.filter(p => PROP[p.kind].size === 1), pool = small.length ? small : mine;
+    // eerst wat van geen enkel dier hier de lieveling is, en iets kleins eerder dan iets groots
+    const favs = new Set(animals.map(a => wildFav(a.species, this.level)[ask.kind]));
+    const rest = mine.filter(p => !favs.has(p.kind)), from = rest.length ? rest : mine;
+    const small = from.filter(p => PROP[p.kind].size === 1), pool = small.length ? small : from;
     const gone = pool[Math.floor(Math.random() * pool.length)];
     this.props = this.props.filter(p => p !== gone);
     this.syncProps();
     return true;
+  }
+
+  /**
+   * Een ouder spel, van voor de lievelingsnatuur: wat er al in een verblijf staat, wordt de lieveling van wie er
+   * woont (een graspol wordt een struikje, een steen wordt kiezels), zodat een dier dat tevreden was dat blijft. Wat
+   * een andere maat heeft (een rots voor een steen) kan niet ruilen: dat zet de tuinman er daarna bij (zie tuneWild).
+   */
+  private favorWild(): void {
+    for (const pen of this.pens) {
+      const species = [...new Set(this.animalsIn(pen.region.id).map(a => a.species))];
+      if (!species.length || this.petRegions.has(pen.region.id)) continue;
+      const inside = new Set(pen.region.tiles), land = this.wildIn(pen.region).land;
+      const mine = this.props.filter(p => PROP[p.kind].wild && inside.has(tileIndex(p.sx >> 1, p.sy >> 1)));
+      for (const kind of WILD_KINDS) {
+        // per lieveling: hoeveel er minstens van moeten staan (de soort die het meest wil)
+        const need = new Map<PropKind, number>();
+        for (const sp of species) {
+          const range = wildRange(sp, land), fav = wildFav(sp, this.level)[kind];
+          if (range) need.set(fav, Math.max(need.get(fav) ?? 0, range[kind][0]));
+        }
+        for (const [fav, n] of need) {
+          let short = n - mine.filter(p => p.kind === fav).length;
+          for (const p of mine) {
+            if (short <= 0) break;
+            if (PROP[p.kind].wild !== kind || need.has(p.kind) || PROP[p.kind].size !== PROP[fav].size) continue;
+            p.kind = fav;
+            short--;
+          }
+        }
+      }
+    }
+    this.syncProps();
   }
 
   /** In elk verblijf net zo lang iets erbij zetten of weghalen tot de natuur klopt met wat de dieren daar willen. */
@@ -4355,16 +4407,17 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   /**
-   * Wat een dier ervan zou vinden als er hier nog een boom, plant of steen bij komt. Groen: daar had het te weinig
-   * van. Geel: het klopte al, en het blijft kloppen. Rood: dan staat er te veel. Grijs: het maakt dit dier niet uit.
+   * Wat een dier ervan zou vinden als er hier nog een boom, plant of steen bij komt. Groen: het is zijn lieveling en
+   * daar had het te weinig van. Geel: het mag, maar het helpt dit dier niet. Rood: dan staat er te veel. Grijs: het
+   * maakt dit dier niet uit.
    */
   private propVerdict(a: Animal, kind: PropKind): Verdict {
     const wild = PROP[kind].wild, region = this.grid.regions[this.grid.regionOf[a.tile]];
     if (!wild || !region || !this.wantsWild() || this.petRegions.has(region.id)) return 'none';
     const have = this.wildIn(region), want = wildRange(a.species, have.land);
     if (!want || !have.land) return 'none';
-    const [min, max] = want[wild], n = have[wild];
-    return n < min ? 'good' : n + 1 > max ? 'bad' : 'ok';
+    const [min, max] = want[wild], n = have[wild], fav = wildFav(a.species, this.level)[wild];
+    return kind === fav && (have.by[fav] ?? 0) < min ? 'good' : n + 1 > max ? 'bad' : 'ok';
   }
 
   /**
@@ -5404,7 +5457,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // te weinig bomen, planten of stenen: erbij staat hoeveel er nog bij moeten; te veel: hoeveel eraf
       case 'wild': {
         const ask = a.wildAsk;
-        return wildIcon(ask?.kind ?? 'plant') + (ask ? `<i class="count">${ask.more ? '+' : '−'}${ask.by}</i>` : '');
+        return (ask ? propAskIcon(ask.prop) : wildIcon('plant')) + (ask ? `<i class="count">${ask.more ? '+' : '−'}${ask.by}</i>` : '');
       }
       case 'space': return icon('grow');
       case 'terrain': return icon(a.missing ?? info.terrain);
@@ -5475,21 +5528,23 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   /**
-   * Natuur in het menu van het dier: een vakje voor bomen, planten en stenen, elk met een balkje dat laat zien of
-   * het er genoeg zijn (geen getallen: hoeveel er nog bij of af moeten, staat in het wolkje boven het dier).
+   * Natuur in het menu van het dier: een vakje voor zijn lievelingsboom, -plant en -steen, elk met een balkje dat
+   * laat zien of het er genoeg zijn (geen getallen: hoeveel er nog bij of af moeten, staat in het wolkje boven het dier).
    */
   private wildChips(a: Animal): string {
     const region = this.grid.regions[this.grid.regionOf[a.tile]];
     if (!region) return '';
     const have = this.wildIn(region), want = wildRange(a.species, have.land);
     if (!want || !have.land) return '';
+    const favs = wildFav(a.species, this.level);
     return WILD_KINDS.filter(kind => want[kind][0] > 0 || have[kind] > 0 || a.wildAsk?.kind === kind).map(kind => {
-      const [min, max] = want[kind], ok = have[kind] >= min && have[kind] <= max;
+      // genoeg: alleen de lieveling telt. Te veel: alles van die soort samen
+      const [min, max] = want[kind], mine = have.by[favs[kind]] ?? 0, ok = mine >= min && have[kind] <= max;
       // het balkje: vol als het ruim klopt, goed als het net klopt (op het randje), matig als het bijna klopt
       // (er staat al iets, of er staat er één te veel) en slecht als er niets staat of veel te veel
       const n = have[kind];
-      const level = ok ? (n > min && n < max ? 1 : 0.75) : n < min ? (n > 0 ? 0.5 : 0.1) : n - max <= 1 ? 0.5 : 0.1;
-      return `<span class="wish wild ${ok ? 'ok' : 'no'}">${wildIcon(kind)}${meter(level)}</span>`;
+      const level = ok ? (mine > min && n < max ? 1 : 0.75) : mine < min ? (mine > 0 ? 0.5 : 0.1) : n - max <= 1 ? 0.5 : 0.1;
+      return `<span class="wish wild ${ok ? 'ok' : 'no'}">${propAskIcon(favs[kind])}${meter(level)}</span>`;
     }).join('');
   }
 
@@ -7279,6 +7334,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   wantsWild(): boolean {
     return this.has('wild');
+  }
+
+  wildDone(): number {
+    return this.level;
   }
 
   wantsSafe(): boolean {
@@ -9641,6 +9700,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     stats.soldAll = this.soldAll;
     stats.rode = { ...this.rides };
     stats.tunnels = this.grid.terrain.reduce((n, kind) => n + (kind === TUBE ? 1 : 0), 0);
+    stats.decor = this.decors.length;
+    stats.wild = this.props.filter(p => PROP[p.kind].wild && this.grid.enclosureAt(p.sx >> 1, p.sy >> 1)).length;
     stats.keepers = this.workers.length;
     // een kraam telt pas als hij aan het pad staat, anders kan er niemand bij
     for (const s of this.shops) {
@@ -9748,7 +9809,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const dust = wish === 'clean' && !a.escaped && this.dustOnly(a);
       // vies water: na de melding vertelt de verzorger dat een waterfilter helpt (als die er nog niet in staat)
       if (murky && this.said.has('alert.murky') && !this.toys.some(toy => toy.kind === 'filter' && this.grid.regionOf[tileIndex(toy.x, toy.y)] === this.grid.regionOf[a.tile])) this.mention(say.filterTip(), 600);
-      this.alert(this.lineAbout(a.escaped ? say.escaped(t, a.species, a.fledFence) : murky ? say.murky() : dust ? say.dusty() : wish === 'enclosure' && a.fenceBroken ? say.broken(this.broken.get(this.grid.regionOf[a.tile])) : wish === 'safe' && a.scaredOf ? say.scared(t, a.species, a.scaredOf) : wishLine(t, wish, a.species, a.needsFence, a.neglect > NEGLECT_WARN, a.wildAsk ? `${a.wildAsk.group}.${a.wildAsk.more ? 'more' : 'less'}` : undefined, a.funAsk ?? TOY_LIKES[a.species][0]), a));
+      this.alert(this.lineAbout(a.escaped ? say.escaped(t, a.species, a.fledFence) : murky ? say.murky() : dust ? say.dusty() : wish === 'enclosure' && a.fenceBroken ? say.broken(this.broken.get(this.grid.regionOf[a.tile])) : wish === 'safe' && a.scaredOf ? say.scared(t, a.species, a.scaredOf) : wishLine(t, wish, a.species, a.needsFence, a.neglect > NEGLECT_WARN, a.wildAsk ? (a.wildAsk.more ? `more.${a.wildAsk.prop}` : `${a.wildAsk.group}.less`) : undefined, a.funAsk ?? TOY_LIKES[a.species][0]), a));
       if (a.neglect > NEGLECT_WARN * 1.5 && !this.hud.speaking) this.callForHelp('name.help.1');
     }
     // de gastvrouw let op de gasten

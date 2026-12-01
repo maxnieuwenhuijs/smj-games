@@ -6354,7 +6354,9 @@ export class View {
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const mid = Math.floor(W / 2) + 0.5;
-    while (this.treeSpots.length < 190) {
+    // (190 bomen toen het hele gebied 60 bij 51 was: even dicht nu het groter is)
+    const count = Math.round((190 * (W + 16) * (H + 15)) / (60 * 51));
+    while (this.treeSpots.length < count) {
       const gx = -8 + rnd() * (W + 16), gy = -8 + rnd() * (H + 15);
       const s = 0.8 + rnd() * 0.7, rot = rnd() * Math.PI;
       // niet in het park waar je mee begint, en niet op de weg naar de ingang
@@ -7263,7 +7265,7 @@ export class View {
   }
 
   zoomBy(factor: number): void {
-    this.zoom = Math.max(5, Math.min(42, this.zoom * factor));
+    this.zoom = Math.max(5, Math.min(W - 2, this.zoom * factor));
     this.resize();
   }
 

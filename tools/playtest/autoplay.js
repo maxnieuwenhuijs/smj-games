@@ -27,6 +27,8 @@ const hire = role => {
 /** Elk verblijf krijgt een poort aan de kant van het pad, zodat het personeel naar binnen kan. */
 const gate = n => {
   const game = window.__zoo, slot = SLOTS[n], south = Math.floor(n / 6) % 2 === 0;
+  // een bak van glas krijgt geen poort: de voerder vult de emmer van buiten
+  if (slot.tank) return;
   const e = { o: 'h', x: slot.x0 + 1, y: south ? slot.y1 + 1 : slot.y0 };
   if (game.grid.getEdge(e) !== 2 && game.grid.setEdge(e, 2)) game.gridChanged();
 };
@@ -36,11 +38,16 @@ const { W, H } = await import('/src/grid.ts');
 const OX = Math.floor((W - 20) / 2), OY = H - 20;
 const z = () => window.__zoo;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const KIND = { wall: 3, net: 4 };
+const KIND = { wall: 3, net: 4, glass: 5 };
+/** De zeedieren: die wonen in een bak van glas op de strook links van het park (zie `tank`). */
+const AQ = data.AQUATIC ?? [];
 
 // Plekken voor verblijven: vier rijen van zes, elk 3 bij 3 en los van elkaar, langs twee dwarspaden (y = 4 en y = 12).
 const SLOTS = [];
 for (const y0 of [1, 5, 9, 13]) for (const [x0, x1] of [[-1, 1], [3, 5], [7, 9], [11, 13], [15, 17], [19, 21]]) SLOTS.push({ x0: x0 + OX, y0: y0 + OY, x1: x1 + OX, y1: y0 + 2 + OY });
+// Daarna vier plekken voor bakken van glas, op de strook links van het park: één per soort zeedier, in de volgorde van AQUATIC.
+const LAND_SLOTS = SLOTS.length;
+for (const y0 of [1, 5, 9, 13]) SLOTS.push({ x0: -9 + OX, y0: y0 + OY, x1: -7 + OX, y1: y0 + 2 + OY, tank: true });
 // Plekken voor winkels en attracties. Onder het zijpad bij de ingang (y = 17) is plek voor wat hooguit twee tegels
 // diep is; achter in het park liggen twee paden boven de verblijven (y = -1 en y = -5) met daarboven elk drie rijen.
 // Per pad: de rij van het pad, of het gebouw eronder of erboven staat, en waar een gebouw van twee breed het eerst komt.
@@ -111,12 +118,13 @@ export const T = {
   pen(sp) {
     const game = z();
     if (this.home[sp] !== undefined) return SLOTS[this.home[sp]];
+    if (AQ.includes(sp)) return this.tank(sp);
     const info = SPECIES[sp];
-    let n = this.order.length;
-    if (n >= SLOTS.length) {
+    let n = this.order.filter(s => !AQ.includes(s)).length;
+    if (n >= LAND_SLOTS) {
       const goals = game.levelDef()?.goals ?? [];
       const needed = new Set([...goals.flatMap(g => [g.species, g.mate]), ...goals.filter(g => g.world).flatMap(g => LEVELS.map(l => l.reward).filter(r => data.homeWorld(r) === g.world))].filter(Boolean));
-      const old = this.order.find(s => !needed.has(s));
+      const old = this.order.find(s => !needed.has(s) && !AQ.includes(s));
       n = this.home[old];
       const slot = SLOTS[n];
       const within = o => Math.floor(o.gx ?? o.x) >= slot.x0 && Math.floor(o.gx ?? o.x) <= slot.x1 && Math.floor(o.gy ?? o.y) >= slot.y0 && Math.floor(o.gy ?? o.y) <= slot.y1;
@@ -158,11 +166,35 @@ export const T = {
     return slot;
   },
 
+  /** De dwarspaden doortrekken over de strook links van het park: daar staan de bakken van glas en de treinhalte. */
+  leftPaths() {
+    if (!this.land('left')) return false;
+    for (const py of [4, 12]) this.terrain(-12 + OX, py + OY, -5 + OX, py + OY, 'path');
+    return true;
+  },
+
+  /** Een bak van glas vol water voor een zeedier, op de strook links van het park, met een voeremmer aan het glas. */
+  tank(sp) {
+    const n = LAND_SLOTS + AQ.indexOf(sp), slot = SLOTS[n];
+    if (!this.leftPaths()) return null;
+    this.home[sp] = n;
+    this.order.push(sp);
+    this.terrain(slot.x0, slot.y0, slot.x1, slot.y1, 'water');
+    this.fence(slot, KIND.glass);
+    this.furnish(sp);
+    return slot;
+  },
+
   /** Voerbak en slaapplek; lukt het nu niet (geen munten), dan een volgende keer. */
   furnish(sp) {
     const game = z();
     const slot = SLOTS[this.home[sp]];
-    if (!game.troughs.some(t => t.x === slot.x0 && t.y === slot.y0) && this.pay(PRICE.trough)) game.addTrough(slot.x0, slot.y0, null, 0);
+    if (!game.troughs.some(t => t.x === slot.x0 && t.y === slot.y0) && this.pay(PRICE.trough)) {
+      // in een bak van glas: een voeremmer die aan het glas hangt
+      const rot = slot.tank ? game.bucketRot(slot.x0, slot.y0) : null;
+      if (rot === null || rot === undefined) game.addTrough(slot.x0, slot.y0, null, 0);
+      else game.addTrough(slot.x0, slot.y0, null, 0, 'bucket', rot);
+    }
     if (!game.beds.some(b => b.x === slot.x1 && b.y === slot.y0) && this.pay(PRICE.bed)) game.addBed(slot.x1, slot.y0, SPECIES[sp].bed);
     // vanaf level 10 willen dieren iets leuks in hun verblijf
     const inSlot = b => b.x >= slot.x0 && b.x <= slot.x1 && b.y >= slot.y0 && b.y <= slot.y1;
@@ -231,7 +263,7 @@ export const T = {
     for (const sp of this.order) {
       if (kinds().size >= n) return;
       const slot = SLOTS[this.home[sp]], kind = fun.find(k => !kinds().has(k));
-      if (!kind || game.taken(slot.x0 + 1, slot.y0) || Object.values(this.mates).includes(this.home[sp])) continue;
+      if (!kind || slot.tank || game.taken(slot.x0 + 1, slot.y0) || Object.values(this.mates).includes(this.home[sp])) continue;
       if (this.pay(data.TOY_PRICE?.[kind] ?? PRICE.toy)) game.addToy(slot.x0 + 1, slot.y0, kind);
     }
   },
@@ -254,6 +286,7 @@ export const T = {
     if (!models.hasSpecies(sp)) return false;
     await models.loadSpecies(sp);
     const slot = this.pen(sp);
+    if (!slot) return false;
     let adults = this.animalsOf(sp).filter(a => !a.young);
     while (adults.length < n) {
       if (!this.pay(SPECIES[sp].cost)) return false;
@@ -297,7 +330,7 @@ export const T = {
     const game = z();
     while (game.shops.filter(s => s.kind === kind).length < n) {
       const big = !data.onEdge(kind);
-      const spot = kind === 'safari' ? this.safariSpot() : big ? this.spotFor(kind) : SMALL_SPOTS.find(([x, y]) => !game.shops.some(s => s.x === x && s.y === y && s.edge));
+      const spot = kind === 'safari' ? this.safariSpot() : kind === 'show' ? this.showSpot() : kind === 'station' ? this.stationSpot() : big ? this.spotFor(kind) : SMALL_SPOTS.find(([x, y]) => !game.shops.some(s => s.x === x && s.y === y && s.edge));
       if (!spot || !this.pay(SHOP_PRICE[kind])) return;
       game.addShop(spot[0], spot[1], kind, undefined, big ? undefined : 'h');
     }
@@ -364,6 +397,36 @@ export const T = {
     game.gridChanged();
     for (let y = sy; y <= 4 + OY; y++) game.layGround(sx - 1, y, path);
     return game.shopFits(sx, sy, 'safari', 0) ? [sx, sy] : null;
+  },
+
+  /** De tribune voor de dierenshow: met haar rug tegen de bak van de dolfijnen, aan het dwarspad. */
+  showSpot() {
+    const game = z(), tank = SLOTS[LAND_SLOTS + AQ.indexOf('dolphin')];
+    if (this.home.dolphin === undefined) return null;
+    const x = tank.x1 + 1, y = tank.y0 + 1;
+    return game.shopFits(x, y, 'show', 0) ? [x, y] : null;
+  },
+
+  /** De treinhalte: op de strook links van het park, onder het dwarspad, met een stuk spoor van zeven tegels erlangs. */
+  stationSpot() {
+    const game = z(), x = -12 + OX, y = 13 + OY;
+    if (!this.leftPaths()) return null;
+    for (let ry = 11 + OY; ry <= 17 + OY; ry++) {
+      const lay = game.groundFor(x - 1, ry, 'rails');
+      if (lay) game.layGround(x - 1, ry, lay[0], lay[1]);
+    }
+    game.hud.hush();
+    return game.shopFits(x, y, 'station', 0) ? [x, y] : null;
+  },
+
+  /** Versiering voor het level dat erom vraagt: rozen op de vrije rij boven het zijpad. */
+  decor(n) {
+    const game = z();
+    for (let x = -3; game.decors.length < n && x <= 21; x++) {
+      if (game.taken(x + OX, 16 + OY)) continue;
+      if (!this.pay(data.DECOR.roses.price)) return;
+      game.addDecor(x + OX, 16 + OY, 'roses');
+    }
   },
 
   /** Het vangen van een ontsnapt dier, met dezelfde tik als bij een speler. */
@@ -519,6 +582,8 @@ export const T = {
       // zoveel gasten in een attractie: die moet er dan staan
       if (g.type === 'rode') this.shop(g.shop, 1);
       if (g.type === 'tunnel') this.tunnel(g.n);
+      if (g.type === 'decor') this.decor(g.n);
+      if (g.type === 'wild') for (const sp of this.order) this.plant(sp);
       if (g.type === 'sold' && g.shop) this.shop(g.shop, 1);
       if (g.type === 'sold' && g.product) {
         // de kraam zo instellen dat hij verkoopt waar het level om vraagt
@@ -529,7 +594,7 @@ export const T = {
       }
       if (g.type === 'kinds') for (const sp of have.slice(-Math.min(have.length, g.n + 1))) await this.stock(sp, 2);
       if (g.type === 'happyany') {
-        for (const sp of have.slice(-SLOTS.length)) await this.stock(sp, 2);
+        for (const sp of have.slice(-LAND_SLOTS)) await this.stock(sp, 2);
         for (let extra = 3; extra <= 4 && game.animals.length < g.n + 3; extra++)
           for (const sp of [...this.order].reverse()) {
             const slot = SLOTS[this.home[sp]];
