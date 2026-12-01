@@ -2,7 +2,7 @@
 // kopen iets als ze het naar hun zin hebben en laten met een wolkje zien wat ze willen.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PLUSH, PRODUCTS, SEEK_REACH, STALLS, type FoodId, type ShopKind } from './data';
+import { PLUSH, PRODUCTS, SEEK_REACH, STALLS, menuHas, menuServe, type FoodId, type ShopKind } from './data';
 import { Grid, H, W, tileIndex, tileXY } from './grid';
 import { DARK_FUN, LOOKS, PETTING_GUESTS, PLAY, RIDES, SAFARI, SUIT_COLORS, TRAIN, isPath } from './data';
 import { SHOW_ROWS, SHOW_TIME } from './data';
@@ -3200,6 +3200,8 @@ export class Guest implements Leader {
     const options: { shop: ShopSpot; tile: number }[] = [];
     for (const shop of w.shops) {
       if (!sameUse(shop.kind, kind) || (product && shop.kind === kind && !shop.sells.includes(product))) continue;
+      // een restaurant met alleen drinken op de kaart helpt niet tegen de honger (en andersom)
+      if (shop.kind === 'restaurant' && kind !== 'restaurant' && !menuHas(shop.sells, kind)) continue;
       // bij een halte zonder spoor komt geen treintje
       if (shop.kind === 'station' && !w.trainRuns(shop)) continue;
       // de safaritrein rijdt alleen met een verblijf ernaast waar hij doorheen kan (en niet met een rolstoel of kinderwagen)
@@ -4540,12 +4542,22 @@ export class Guest implements Leader {
       this.curious = 0;
       this.fun = Math.min(1, this.fun + 0.2);
     } else if (this.state === 'sit' && kind === 'restaurant' && this.shop && w.shops.includes(this.shop)) {
-      // samen eten aan tafel: eten én drinken, twee munten
-      this.hunger = 0;
-      this.thirst = 0;
+      // samen eten aan tafel: iets te eten en iets te drinken van de kaart, elk een munt. Staat er geen eten of geen
+      // drinken op de kaart, dan krijgt de gast dat niet (en houdt hij er honger of dorst van over)
+      const { food, drink } = menuServe(this.shop.sells, { food: this.wanted.food, drink: this.wanted.drink });
+      if (food) {
+        this.hunger = 0;
+        this.bought.foodstall = 1;
+        if (food.exact) delete this.wanted.food;
+      }
+      if (drink) {
+        this.thirst = 0;
+        this.bought.drinkstall = 1;
+        if (drink.exact) delete this.wanted.drink;
+      }
       this.tired = Math.max(0, this.tired - 0.4);
-      this.bought.foodstall = this.bought.drinkstall = 1;
-      if (w.buy(this.shop, this, undefined, true)) w.buy(this.shop, this, undefined, true);
+      const first = food ?? drink, second = food ? drink : undefined;
+      if (first && w.buy(this.shop, this, first.id, first.exact) && second) w.buy(this.shop, this, second.id, second.exact);
       this.fun = Math.min(1, this.fun + 0.2);
       this.fire('rub'); // dat was lekker
     } else if (this.state === 'sit' && kind === 'shelter') {
@@ -7370,6 +7382,8 @@ export class Worker implements Leader {
   gy: number;
   /** Heeft de werker dit uur loon gekregen? Zo niet, dan wacht hij. */
   paid = true;
+  /** Zoveel tellen was hij in het park sinds er voor het laatst is afgerekend: daar krijgt hij loon over (zie wageFor). */
+  worked = 0;
   private limbs: THREE.Mesh[];
   /** Het hoofd, voor het gezicht (zie faces.ts), en een vast gokgetal: zo knippert niet iedereen tegelijk. */
   private head: THREE.Mesh;

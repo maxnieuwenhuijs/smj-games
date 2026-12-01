@@ -189,7 +189,7 @@ Alle getallen staan in `CALM` bovenaan `calm.ts`. Wil je het nog rustiger: maak 
   - Ze gaan een verblijf alleen in door een **poort**. Poorten kun je vanaf level 12 bouwen (knop Hek, keuze Poort). Kan een werker ergens niet in, dan verschijnt er een poortje boven die plek en zegt de bouwer dat er een poort moet komen.
   - Bij het neerzetten hangt er een doorzichtige werker boven de plek onder je vinger of muis: hij zweeft, trappelt met zijn benen en zwaait met zijn armen. Mag hij daar niet staan (in een verblijf of op iets anders), dan is hij bijna onzichtbaar en is de tegel rood. Tik je, dan ploft hij neer, veert even in en gaat aan het werk.
   - Al het personeel draagt hetzelfde groene pak. De rol zie je aan de pet en de streep (oranje voor de voerder, blauw voor de schoonmaker) en aan wat ze dragen: een voerzak of een bezem.
-  - Loon: 2 munten per uur per werker. Een uur in het spel duurt twee minuten; rechtsboven staat een klokje met het uur. Is er op het hele uur te weinig geld, dan wachten de werkers die niets kregen tot het volgende uur en zegt de kassier dat.
+  - Loon: 2 munten per uur per werker. Een uur in het spel duurt twee minuten; rechtsboven staat een klokje met het uur. Is er op het hele uur te weinig geld, dan wachten de werkers die niets kregen tot het volgende uur en zegt de kassier dat. Sinds 1 december 2026 gaat het loon naar de tijd dat een werker er was: zie 'Loon naar gewerkte tijd'.
   - Een tik op een werker met het handje laat zien wat hij doet en stuurt hem naar huis.
   - **Uitleg:** zodra het personeel erbij komt (en de eerste keer dat je de knop kiest zonder personeel) verschijnt een kaart met vier stappen en plaatjes, en de verzorger zegt hoe het werkt.
   - Uit een ouder opgeslagen spel, waarin werkers nog bij één verblijf hoorden, loopt nu één werker per vijf van die verblijven rond.
@@ -404,7 +404,7 @@ Vanaf level 15 wordt het ook nacht. Een dag (7 tot 21 uur) duurt zeven en een ha
 - **Donker:** 's nachts ligt er een donkerblauw waas over het park. Alleen bij licht zie je alles goed: rond een lantaarn (3,5 tegel), een kampvuur (3), elke winkel en elk speeltoestel (2,4) en de ingang (4,5). De lantaarns branden dan fel.
 - **Gasten:** staat een gast in het donker naar dieren te kijken, dan heeft hij er maar een kwart van het plezier van en ziet hij zijn lievelingsdier niet. Boven zijn hoofd staat een oranje wolkje met een lantaarn. Zijn er meer gasten in het donker, dan zegt de gastvrouw: "Het is te donker! Zet er lantaarns bij."
 - **Dieren:** de meeste dieren gaan liggen slapen; wie honger heeft, eet eerst. Van 0 tot 5 uur slaapt elk dier en komt er geen honger en geen poep bij.
-- **Iedereen naar huis:** vanaf 22 uur lopen de gasten naar de poort; er komt dan ook geen klas of ander evenement meer, en een klas of feestje dat er nog is, gaat mee naar huis. Vanaf half twaalf gaat het personeel: elke werker maakt zijn klus af, loopt naar de poort en is dan weg (niet allemaal tegelijk). De verkopers zakken dan achter hun toonbank weg. Rond half één is het park leeg, en dat blijft zo tot 5 uur: ruim een minuut zie je alleen slapende dieren en lampen. Om 5 uur komt het personeel een voor een weer binnen door de poort, om half zeven staan de verkopers er weer en om 7 uur komen de gasten. Wie thuis is, krijgt dat uur geen loon en kun je niet aantikken.
+- **Iedereen naar huis:** vanaf 22 uur lopen de gasten naar de poort; er komt dan ook geen klas of ander evenement meer, en een klas of feestje dat er nog is, gaat mee naar huis. Vanaf half twaalf gaat het personeel: elke werker maakt zijn klus af, loopt naar de poort en is dan weg (niet allemaal tegelijk). De verkopers zakken dan achter hun toonbank weg. Rond half één is het park leeg, en dat blijft zo tot 5 uur: ruim een minuut zie je alleen slapende dieren en lampen. Om 5 uur komt het personeel een voor een weer binnen door de poort, om half zeven staan de verkopers er weer en om 7 uur komen de gasten. Wie thuis is, bouwt geen loon op (zie 'Loon naar gewerkte tijd') en kun je niet aantikken.
 - **Uitleg:** de eerste nacht zegt de directeur: "Het wordt donker! Zet lantaarns in je park, dan kunnen de gasten de dieren blijven zien." De lantaarn (5 munten, bij Park onder Licht) komt in hetzelfde level vrij.
 - **Geluid:** 's nachts hoor je krekels en af en toe een uil.
 
@@ -629,7 +629,7 @@ Alles hieronder staat in `games/zoo/src`; de vaste getallen in `data.ts`. De vol
 
 ### Gebouwen
 - **Uitkijktoren** (25 munten, level 21): hoe meer soorten in de buurt, hoe leuker.
-- **Restaurant** (30, level 25): zes plekken aan tafel; eten én drinken in één keer, twee munten.
+- **Restaurant** (30, level 25): zes plekken aan tafel; eten én drinken in één keer, twee munten. (Sinds 1 december 2026 kies je zelf wat er op de kaart staat: zie 'De kaart van het restaurant'.)
 - **Reuzenrad** (80, level 36) en **botsauto's** (45, level 31): ritjes, net als de draaimolen.
 - **Treinhalte** (20, level 28): met twee haltes aan hetzelfde pad rijdt het treintje van halte naar halte; gasten stappen in en bij de volgende halte weer uit. (Sinds 27 november rijdt het over rails die je zelf legt, zie 'Het treintje rijdt over rails' verderop.)
 - **Schuilhut** (10) en **paraplu's** (6), beide vanaf level 11: voor als het regent.
@@ -1551,6 +1551,38 @@ Max: "doe bij het dokterspel ook iets van een spuit in het lijf of een gipsverba
 - Twee nieuwe plaatjes (`syringe`, `bandage`), de uitleg in het Nederlands en Engels, en vier nieuwe stemmetjes. Uitproberen kan op `minispel.html` (de knoppen Prik en Gips).
 - **Nog niet:** de poot is voor elk dier dezelfde tekening (alleen de kleur verschilt); een vogel of pinguin krijgt dus ook een gewone poot.
 
+## Loon naar gewerkte tijd (1 december 2026)
+
+Max: "in de nacht stopt het loon van de per uur betaalde werknemers dan toch wel?" Dat deed het maar half: een werker die thuis was, werd bij de loonbeurt overgeslagen, maar zo'n beurt komt elke twee minuten en het personeel is per nacht maar ruim anderhalve minuut weg. Viel de beurt net buiten die tijd, dan betaalde je gewoon het volle loon; viel hij erin, dan was het hele uur gratis.
+
+- **Nu:** elke werker telt de tellen dat hij in het park is (`Worker.worked`). Bij de loonbeurt krijgt hij daar loon over (`wageFor` in `data.ts`): 1 munt per minuut, dus 2 per uur zoals voorheen. Was hij een stuk van het uur naar huis, dan is het minder; de rest die nog geen hele munt waard is, blijft staan voor de volgende keer. Over een hele dag betaal je zo precies de tijd dat hij er was.
+- **Per nacht** scheelt dat ongeveer 2 munten per werker, elke nacht (eerst soms 2 en soms niets).
+- **Lopen naar de poort telt mee:** een werker die zijn klus afmaakt of nog naar de poort loopt, is er nog en bouwt loon op.
+- **Geen geld:** een werker die niets kreeg, wacht. Wat hij te goed heeft blijft staan, maar loopt niet op zolang hij wacht; bij de volgende beurt betaal je dat bedrag en gaat hij weer aan het werk.
+- **Net aangenomen:** een nieuwe werker betaalt bij zijn eerste beurt alleen de tijd sinds hij kwam (eerst meteen een vol uur).
+- De tellen worden met het spel bewaard (`worked` bij `staff`); een ouder spel begint op nul.
+- **Niet in het spel gemeten:** de regel is met tests nagerekend (een dag van tien uur, met en zonder nacht), niet een hele nacht lang in het park bekeken.
+
+## De kaart van het restaurant (1 december 2026)
+
+Max vroeg wat het restaurant doet, en zei toen: "maar ik kan er niks instellen". Een tik op het restaurant gaf alleen de knop Draaien.
+
+- **De kaart:** tik op het restaurant en kies vier dingen uit al het eten en drinken dat er in dit level is (friet, pannenkoek, hotdog, limonade, melk, sap): `SHOP_SLOTS.restaurant`, `productsFor('restaurant')`. Kies je een vijfde, dan valt de oudste af; er blijft altijd minstens één ding staan. Een nieuw restaurant begint met de eerste twee soorten eten en de eerste twee soorten drinken (`menuStart`); een restaurant uit een ouder spel krijgt die kaart bij het laden.
+- **Wat de gast krijgt** (`menuServe` in `data.ts`): één ding te eten en één ding te drinken van de kaart, het liefst waar hij om vroeg. Dat telt mee bij 'verkocht' (een opdracht als 'verkoop vier pannenkoeken' kan dus ook in het restaurant), en je ziet de plaatjes opzweven.
+- **Het maakt uit wat je kiest:** staat er geen drinken op de kaart, dan krijgt de gast geen drinken: hij houdt dorst en je verdient één munt in plaats van twee. Wie dorst heeft, komt dan ook niet naar dit restaurant (`menuHas` in `spotBeside`). Andersom net zo met alleen drinken.
+- **In de loopstand** kies je aan tafel uit dezelfde kaart (`walkOffer`).
+- **Niet gemeten:** hoeveel een kaart met alleen eten of alleen drinken de kas scheelt; en een gast aan tafel heeft nog niets zichtbaars in zijn hand.
+
+## Vlaggen in je eigen kleur (1 december 2026)
+
+Max: "laat mezelf ook de kleuren van vlaggen kunnen instellen".
+
+- **Vlag:** tik met de hand op een vlag en kies uit acht rondjes, elk een doek met een streep (`FLAG_COLORS`: rood met geel is de gewone, dan blauw, groen, geel, oranje, roze, paars en wit). Het doek is per kleur één keer gemaakt (`flagCloth` in `view.ts`).
+- **Vlaggetjes:** tik op een paal met vlaggetjes en kies de kleuren van de slinger die bij die paal begint (`BUNTING_COLORS`): bont (de gewone), rood-wit-blauw, oranje, of één kleur (rood, geel, blauw, groen, roze, paars). Elke paal kan dus een andere slinger hebben.
+- De keuze wordt met het spel bewaard (`color` bij de versiering); een kleur die niet bestaat wordt de gewone (`colorIndex`).
+- De slingers bij een verjaardag aan een gebouw blijven bont.
+- **Nog niet:** het palet van de lichtsnoeren kun je niet kiezen, en wie een vlag weghaalt en opnieuw neerzet begint weer met de gewone kleur.
+
 ## Elk speeltoestel beweegt als het gebruikt wordt (1 december 2026)
 
 Een aantal toestellen stond stil terwijl een dier of een kind ermee speelde. Alles is in het spel zelf nagemeten met een nieuw proefhulpje (`tools/playtest/toestellen.js`): het zet elk stuk speelgoed met een dier en elk toestel met kinderen in een proefpark, laat ze spelen en meet hoe ver elk onderdeel van zijn plek komt.
@@ -1590,6 +1622,7 @@ De sommen staan in `rides.ts` (met tests in `rides.test.ts`), de onderdelen in `
 
 - **Nagekeken in de browser, in de loopstand:** alle twintig dingen voor in een verblijf met een dier erbij en alle vijftien toestellen met kinderen erop zijn gemeten (elk beweegt nu). Van dichtbij bekeken: het klimrek met een aap en met een kip (ook een kwartslag gedraaid), de vijver met een koe, de waterval met een eend, het ijsblok met een pinguïn, de lamp met een aap, de tunnel met een varken, de heuvel met een geit, en de glijbaan, het springkussen, de kruipheuvel en de zandbak met kinderen.
 - **Niet nagekeken:** het gewone bovenaanzicht (alleen de loopstand is bekeken), de rotsen en de ballenbak van dichtbij (wel gemeten), een zeedier bij een waterval of vijver, een volgeboekt park met veel van deze dingen tegelijk (hoe zwaar het is voor een trage tablet), het geluid, en een echt kind op een echte tablet. Het schepje zand is zandkleurig en valt van een afstand weinig op.
+
 
 ## Bekende zwakke punten van de modellen
 

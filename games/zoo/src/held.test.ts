@@ -20,6 +20,8 @@ describe('wat je bij een kraam krijgt', () => {
     expect(menu.some(id => heldKind(id) === 'food')).toBe(true);
     expect(menu.some(id => heldKind(id) === 'drink')).toBe(true);
     expect(walkOffer('restaurant', [], 0)).toEqual(['fries', 'lemonade']);
+    // heeft het restaurant een kaart, dan kies je daaruit
+    expect(walkOffer('restaurant', ['pancake', 'milk'], 40)).toEqual(['pancake', 'milk']);
   });
 
   it('een bankje, de wc of een prullenbak verkoopt niets', () => {

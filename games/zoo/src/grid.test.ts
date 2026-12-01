@@ -20,6 +20,9 @@ import { ICON_IDS } from './icons';
 import { LOOKS, RIDES } from './data';
 import { STALLS } from './data';
 import { TOYS, herdOf, homeWorld } from './data';
+import { HOUR_SECONDS, WAGE, wageFor } from './data';
+import { menuHas, menuServe, menuStart, productShop, slotsOf } from './data';
+import { BUNTING_COLORS, FLAG_COLORS, colorIndex } from './data';
 
 /** Zet een hek om het blok tegels van (x0,y0) tot en met (x1,y1). */
 function fenceBox(g: Grid, x0: number, y0: number, x1: number, y1: number): Edge[] {
@@ -995,5 +998,113 @@ describe('de knop Verzorging', () => {
     for (const k of CARE_TOYS) expect(TOYS).toContain(k);
     expect(nl['tool.care']).toBe('Verzorging');
     expect(en['tool.care']).toBeTruthy();
+  });
+});
+
+describe('loon naar gewerkte tijd', () => {
+  it('een heel uur is het hele loon, een half uur de helft, en een rest blijft staan', () => {
+    expect(wageFor(0)).toEqual({ coins: 0, left: 0 });
+    expect(wageFor(HOUR_SECONDS)).toEqual({ coins: WAGE, left: 0 });
+    expect(wageFor(HOUR_SECONDS / 2).coins).toBe(WAGE / 2);
+    const part = wageFor(HOUR_SECONDS / WAGE - 1);
+    expect(part.coins).toBe(0);
+    expect(part.left).toBeCloseTo(HOUR_SECONDS / WAGE - 1, 6);
+    // nooit een halve munt, en nooit iets terug
+    for (let s = 0; s < HOUR_SECONDS * 3; s += 7) {
+      const { coins, left } = wageFor(s);
+      expect(Number.isInteger(coins)).toBe(true);
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(left).toBeLessThan(HOUR_SECONDS / WAGE);
+      expect((coins * HOUR_SECONDS) / WAGE + left).toBeCloseTo(s, 6);
+    }
+    expect(wageFor(-5).coins).toBe(0);
+  });
+
+  it('wie een stuk van de nacht naar huis is, kost over de hele dag precies zoveel minder', () => {
+    // tien uren op de klok; `home`: van welke tel tot welke tel de werker weg is
+    const day = (home: [number, number] | null): number => {
+      let worked = 0, coins = 0;
+      for (let s = 0; s < HOUR_SECONDS * 10; s++) {
+        if (!home || s < home[0] || s >= home[1]) worked++;
+        if ((s + 1) % HOUR_SECONDS) continue;
+        const pay = wageFor(worked);
+        coins += pay.coins;
+        worked = pay.left;
+      }
+      return coins;
+    };
+    expect(day(null)).toBe(WAGE * 10);
+    // ruim anderhalve minuut weg, midden in een uur of over de grens van twee uren: het scheelt altijd
+    const perCoin = HOUR_SECONDS / WAGE;
+    for (const start of [10, 60, 100, 115, 200, 290]) expect(day([start, start + 105])).toBe(Math.floor((HOUR_SECONDS * 10 - 105) / perCoin));
+    // een heel uur weg: precies een heel loon minder
+    expect(day([240, 240 + HOUR_SECONDS])).toBe(WAGE * 9);
+  });
+});
+
+describe('de kaart van het restaurant', () => {
+  it('je kiest vier dingen uit al het eten en drinken, en een nieuw restaurant begint met van allebei wat', () => {
+    expect(slotsOf('restaurant')).toBe(4);
+    const all = productsFor('restaurant', 40);
+    expect(all).toEqual([...productsFor('foodstall', 40), ...productsFor('drinkstall', 40)]);
+    expect(all.length).toBeGreaterThan(slotsOf('restaurant'));
+    // in het level waar het restaurant vrijkomt valt er al iets te kiezen
+    expect(productsFor('restaurant', FEATURE.restaurant).length).toBeGreaterThanOrEqual(4);
+    const start = menuStart(FEATURE.restaurant);
+    expect(start.length).toBeLessThanOrEqual(slotsOf('restaurant'));
+    expect(menuHas(start, 'foodstall')).toBe(true);
+    expect(menuHas(start, 'drinkstall')).toBe(true);
+    expect(menuStart(0)).toEqual(['fries', 'lemonade']);
+    expect(productShop('fries')).toBe('foodstall');
+    expect(productShop('milk')).toBe('drinkstall');
+    expect(productShop('niets')).toBeUndefined();
+  });
+
+  it('een gast krijgt wat er op de kaart staat: het liefst waar hij om vroeg, en zonder drinken op de kaart geen drinken', () => {
+    const rnd = (): number => 0;
+    // gevraagd en op de kaart: precies dat
+    expect(menuServe(['fries', 'pancake', 'milk'], { food: 'pancake', drink: 'milk' }, rnd)).toEqual({ food: { id: 'pancake', exact: true }, drink: { id: 'milk', exact: true } });
+    // gevraagd maar niet op de kaart: iets anders, en dat telt niet als gevraagd
+    expect(menuServe(['fries', 'milk'], { food: 'hotdog', drink: 'juice' }, rnd)).toEqual({ food: { id: 'fries', exact: false }, drink: { id: 'milk', exact: false } });
+    // nergens om gevraagd: iets van de kaart
+    expect(menuServe(['fries', 'lemonade'], {}, rnd)).toEqual({ food: { id: 'fries', exact: true }, drink: { id: 'lemonade', exact: true } });
+    // alleen eten op de kaart: geen drinken, en wie dorst heeft komt er niet voor
+    const food = ['fries', 'pancake', 'hotdog'];
+    expect(menuServe(food, { drink: 'milk' }, rnd).drink).toBeUndefined();
+    expect(menuServe(food, {}, rnd).food).toBeTruthy();
+    expect(menuHas(food, 'drinkstall')).toBe(false);
+    expect(menuHas(food, 'foodstall')).toBe(true);
+    // wat er ook uit de dobbelsteen komt: altijd iets wat op de kaart staat
+    for (let k = 0; k <= 10; k++) {
+      const got = menuServe(['fries', 'pancake', 'milk', 'juice'], {}, () => k / 10);
+      expect(['fries', 'pancake']).toContain(got.food!.id);
+      expect(['milk', 'juice']).toContain(got.drink!.id);
+    }
+  });
+});
+
+describe('de kleuren van vlaggen en vlaggetjes', () => {
+  it('er valt echt iets te kiezen, de eerste is de gewone, en elke keuze ziet er anders uit', () => {
+    expect(FLAG_COLORS.length).toBeGreaterThanOrEqual(6);
+    expect(FLAG_COLORS[0]).toEqual([0xe0584f, 0xffd23f]);
+    expect(new Set(FLAG_COLORS.map(c => c.join())).size).toBe(FLAG_COLORS.length);
+    // de streep moet je op het doek kunnen zien
+    for (const [cloth, stripe] of FLAG_COLORS) expect(cloth).not.toBe(stripe);
+    expect(BUNTING_COLORS.length).toBeGreaterThanOrEqual(6);
+    expect(BUNTING_COLORS[0].length).toBeGreaterThanOrEqual(4);
+    expect(new Set(BUNTING_COLORS.map(c => c.join())).size).toBe(BUNTING_COLORS.length);
+    for (const list of BUNTING_COLORS) expect(list.length).toBeGreaterThan(0);
+    // de rondjes passen in het menu (hooguit tien, net als bij de hekken)
+    expect(FLAG_COLORS.length).toBeLessThanOrEqual(10);
+    expect(BUNTING_COLORS.length).toBeLessThanOrEqual(10);
+  });
+
+  it('een kleur die niet bestaat (een ouder of beschadigd spel) wordt de gewone', () => {
+    expect(colorIndex(FLAG_COLORS, undefined)).toBe(0);
+    expect(colorIndex(FLAG_COLORS, 0)).toBe(0);
+    expect(colorIndex(FLAG_COLORS, 3)).toBe(3);
+    expect(colorIndex(FLAG_COLORS, FLAG_COLORS.length)).toBe(0);
+    expect(colorIndex(FLAG_COLORS, -1)).toBe(0);
+    expect(colorIndex(FLAG_COLORS, 1.5)).toBe(0);
   });
 });

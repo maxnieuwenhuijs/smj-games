@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  SAFARI, FENCE_COLORS, BEDS, SHOPS, SHOP_SIZE, SHOP_DEEP, onEdge, shopSpan, TERRAINS, type BedKind, type FoodId, type ShopKind, type WorldId, TOYS, type ToyKind, DECORS, type DecorKind, type TroughKind,
+  SAFARI, FENCE_COLORS, FLAG_COLORS, BUNTING_COLORS, colorIndex, BEDS, SHOPS, SHOP_SIZE, SHOP_DEEP, onEdge, shopSpan, TERRAINS, type BedKind, type FoodId, type ShopKind, type WorldId, TOYS, type ToyKind, DECORS, type DecorKind, type TroughKind,
   RESTAURANT_TABLES, SHOW_ROWS, STALLS, STRING_HEIGHT, TOY_LIFT, TOY_PIVOT, SWING, TRAIN, isPath, type Season, type Sky, PROP, PROPS, type PropKind,
   CROSSING, isRail,
 } from './data';
@@ -4106,6 +4106,17 @@ const SAILS = [0, 1, 2, 3].map(sail);
 // een baan van de vlag: om en om een stukje naar voren en naar achteren gedraaid, zodat het doek golft
 const flagStrip = (i: number, y: number, thick: number): THREE.BufferGeometry =>
   new THREE.BoxGeometry(0.128, 0.1, thick).rotateY(i % 2 ? 0.32 : -0.32).translate(0.03 + 0.0608 + i * 0.1216, y, 0.02);
+/** Het doek van een vlag in een van de kleuren uit FLAG_COLORS: vier banen die golven, met een streep erover. Eén keer gemaakt per kleur. */
+const flagCloths = new Map<number, THREE.BufferGeometry>();
+function flagCloth(i: number): THREE.BufferGeometry {
+  let cloth = flagCloths.get(i);
+  if (!cloth) {
+    const [base, stripe] = FLAG_COLORS[i];
+    cloth = painted([base, ...[0, 1, 2, 3].flatMap(k => [1.4, 1.2].map(y => flagStrip(k, y, 0.02)))], [stripe, ...[0, 1, 2, 3].map(k => flagStrip(k, 1.3, 0.022))]);
+    flagCloths.set(i, cloth);
+  }
+  return cloth;
+}
 // wat op het open gastenboek ligt, ligt net zo schuin als het boek
 const onBook = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.rotateX(0.45).translate(0, 0.736, 0.037);
 // een trede van de waterval: een achtkantige rots met een vlakke voorkant, `k` keer zo diep als breed
@@ -4315,13 +4326,10 @@ const DECOR_PARTS: Record<DecorKind, Part[]> = {
     ]), std(0x3d4f5a, 0.7)],
     [merge([new THREE.IcosahedronGeometry(0.095, 1).translate(-0.24, 0, 0), new THREE.IcosahedronGeometry(0.095, 1).translate(0.24, 0, 0)]), LAMP_MAT, false],
   ],
-  // vlag: het doek golft in vier banen, rood met een gele streep
+  // vlag: het doek golft in vier banen, rood met een gele streep (of de kleur die de speler koos: zie flagCloth)
   flag: [
     [mergeGeometries([tube(0.03, 0.035, 1.5, 0, 0.75, 0), tube(0.1, 0.12, 0.05, 0, 0.025, 0), tube(0.07, 0.09, 0.04, 0, 0.07, 0), tube(0.045, 0.045, 0.03, 0, 0.32, 0), tube(0.04, 0.04, 0.025, 0, 1.46, 0)])!, WHITE_MAT],
-    [painted(
-      [0xe0584f, ...[0, 1, 2, 3].flatMap(i => [1.4, 1.2].map(y => flagStrip(i, y, 0.02)))],
-      [0xffd23f, ...[0, 1, 2, 3].map(i => flagStrip(i, 1.3, 0.022))],
-    ), PAINT_MAT],
+    [flagCloth(0), PAINT_MAT],
     [ball(0.05, 0, 1.52, 0), GOLD_MAT],
   ],
   // wegwijzer: twee borden met een punt, elk een andere kant op
@@ -5318,8 +5326,8 @@ function poseRide(group: THREE.Object3D, kind: ShopKind, s: RideState): void {
 }
 
 // Een slinger van a naar b die een beetje doorhangt: het touw, en de vlaggetjes of lampjes die eraan hangen.
-const PENNANTS = [0xe0584f, 0xffd23f, 0x4a90e2, 0x6cc04a, 0xf06aa6];
-function garland(a: THREE.Vector3, b: THREE.Vector3, kind: 'bunting' | 'lightstring', rope: THREE.BufferGeometry[], hang: THREE.BufferGeometry[]): void {
+// `colors`: de kleuren van de vlaggetjes, om en om (zie BUNTING_COLORS).
+function garland(a: THREE.Vector3, b: THREE.Vector3, kind: 'bunting' | 'lightstring', rope: THREE.BufferGeometry[], hang: THREE.BufferGeometry[], colors: number[] = BUNTING_COLORS[0]): void {
   const dist = a.distanceTo(b), sag = 0.05 + dist * 0.05, steps = Math.max(4, Math.round(dist * 4));
   const at = (s: number): P3 => [a.x + (b.x - a.x) * s, a.y + (b.y - a.y) * s - sag * 4 * s * (1 - s), a.z + (b.z - a.z) * s];
   for (let i = 0; i < steps; i++) rope.push(beam(0.014, at(i / steps), at((i + 1) / steps)));
@@ -5328,7 +5336,7 @@ function garland(a: THREE.Vector3, b: THREE.Vector3, kind: 'bunting' | 'lightstr
   for (let i = 0; i < n; i++) {
     const [x, y, z] = at((i + 0.5) / n);
     hang.push(kind === 'bunting'
-      ? paint(new THREE.ConeGeometry(0.06, 0.14, 4).rotateX(Math.PI).scale(1, 1, 0.14).rotateY(turn).translate(x, y - 0.075, z), PENNANTS[i % PENNANTS.length])
+      ? paint(new THREE.ConeGeometry(0.06, 0.14, 4).rotateX(Math.PI).scale(1, 1, 0.14).rotateY(turn).translate(x, y - 0.075, z), colors[i % colors.length])
       : paint(new THREE.IcosahedronGeometry(0.066, 0).scale(1, 1.25, 1).translate(x, y - 0.07, z), BULBS[i % BULBS.length]));
   }
 }
@@ -5366,14 +5374,14 @@ function partyParts(wide: number, deep: number, cakeAt?: [number, number]): { wh
     ...(cake ? [
       paint(tube(0.11, 0.11, 0.1, cx, 0.57, cz), 0xf48fb1),
       ...[[-0.05, 0.03], [0.05, 0.02], [0, -0.05]].flatMap(([x, z], i) => [
-        paint(boxAt(0.018, 0.07, 0.018, cx + x, 0.675, cz + z), PENNANTS[i]),
+        paint(boxAt(0.018, 0.07, 0.018, cx + x, 0.675, cz + z), BUNTING_COLORS[0][i]),
         paint(boxAt(0.024, 0.03, 0.024, cx + x, 0.725, cz + z), 0xffc21f),
       ]),
     ] : []),
   ]);
   // de ballonnen: om de top van de paal, zodat ze kunnen wiegen
   const spots: P3[] = [[0.02, 0.36, 0], [-0.17, 0.26, 0.05], [0.14, 0.24, -0.1]];
-  const balloons = merge(spots.flatMap((p, i) => [paint(ball(0.13, ...p), PENNANTS[i]), paint(beam(0.008, [0, 0, 0], [p[0], p[1] - 0.12, p[2]]), 0xf7f4ec)]));
+  const balloons = merge(spots.flatMap((p, i) => [paint(ball(0.13, ...p), BUNTING_COLORS[0][i]), paint(beam(0.008, [0, 0, 0], [p[0], p[1] - 0.12, p[2]]), 0xf7f4ec)]));
   const geos = { white, colors, balloons, at: [side, PARTY_POLE, far] as P3 };
   partyGeos.set(key, geos);
   return geos;
@@ -8225,6 +8233,15 @@ export class View {
     return group;
   }
 
+  /** Geeft een vlag die er staat een ander doek: een plek in FLAG_COLORS. */
+  flagColor(flag: THREE.Object3D, i: number): void {
+    const cloths = new Set(flagCloths.values());
+    flag.traverse(o => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh && cloths.has(mesh.geometry)) mesh.geometry = flagCloth(colorIndex(FLAG_COLORS, i));
+    });
+  }
+
   /** Een sneeuwpop die een kind zelf heeft gebouwd: dezelfde als die uit de winkel, met een sjaal in deze kleur. */
   snowmanModel(scarf: number): THREE.Group {
     const group = buildDecor('snowman');
@@ -9093,9 +9110,10 @@ export class View {
   /**
    * Slingers tussen de palen (zie stringLinks: ook schuin, tot STRINGS.reach tegels ver, van paal naar paal), met
    * vlaggetjes ('bunting') of gekleurde lampjes ('lightstring'). Verandert er niets aan de palen, dan gebeurt er niets.
+   * `color`: de kleuren van de vlaggetjes aan de slinger die bij deze paal begint (een plek in BUNTING_COLORS).
    */
-  syncStrings(poles: { x: number; y: number; kind: 'bunting' | 'lightstring'; off?: boolean }[]): void {
-    const key = poles.map(p => `${p.x},${p.y}${p.kind[0]}${p.off ? '-' : ''}`).join(';');
+  syncStrings(poles: { x: number; y: number; kind: 'bunting' | 'lightstring'; off?: boolean; color?: number }[]): void {
+    const key = poles.map(p => `${p.x},${p.y}${p.kind[0]}${p.off ? '-' : ''}${p.color || ''}`).join(';');
     if (key === this.stringKey) return;
     this.stringKey = key;
     if (this.strings) {
@@ -9108,7 +9126,7 @@ export class View {
     // de slinger hoort bij de paal waar hij begint: is die lamp uitgetikt, dan zijn de lampjes erin ook uit
     for (const [i, j] of stringLinks(poles)) {
       const p = poles[i], q = poles[j];
-      garland(top(p.x, p.y), top(q.x, q.y), p.kind, rope, p.kind === 'bunting' ? flags : p.off ? dim : bulbs);
+      garland(top(p.x, p.y), top(q.x, q.y), p.kind, rope, p.kind === 'bunting' ? flags : p.off ? dim : bulbs, BUNTING_COLORS[colorIndex(BUNTING_COLORS, p.color)]);
     }
     if (!rope.length) return;
     const group = new THREE.Group();
