@@ -2762,6 +2762,11 @@ export class Guest implements Leader {
       ride.at ??= [];
       ride.at[visit.seat] = p.on && p.act === 'sit' ? p.x : NaN;
     }
+    if (visit.kind === 'climber') {
+      // waar het kind op het klimkasteel mee bezig is (de brug, de tunnel, de balk): dat stuk beweegt dan mee (zie climberDoing)
+      ride.at ??= [];
+      ride.at[visit.seat] = p.on ? p.w : 0;
+    }
     this.offRide = visitOff(visit, ride);
     this.rideX = cx + p.x * cos + p.z * sin;
     this.rideY = cy - p.x * sin + p.z * cos;

@@ -11,7 +11,7 @@ import {
   AIRBALLOON, COASTER, FLUME, SHIP, SWINGER, balloonAt, lapTime, newSpot, shipAngle, swingerLean, swingerTop, trackAt, trackDist, trackOf, trainCar, type Track, type TrackSpot,
   newRide, seesawTilt, springerTilt, swingAngle, trampolineDip, type RideState, CLIMBER, climberBridge, climberChute,
   SANDBOX, SPLASH, ZIPLINE, ZIP_START, zipCable, BOUNCY, bouncyDip, PIRATE, ROUNDABOUT, NEST, nestAngle, BALLPIT, HILL as CRAWL_HILL, hillH,
-  ballBob, bouncyLean, hillBloom, sandToss,
+  ballBob, bouncyLean, hillBloom, sandToss, TRAMPOLINE_BOWL, climberMoves,
 } from './rides';
 import { BASE_LAND, Grid, H, SIDES, W, edgeKey, tileXY, type Edge, type EdgeKind, type Land, type Side } from './grid';
 import { SIDE_DX, SIDE_DY, railLinks, railPieces, type RailPiece } from './rails';
@@ -2026,16 +2026,21 @@ SHOP_PARTS.trampoline = [
   // de rand: om en om blauwe en gele kussens
   [striped(new THREE.LatheGeometry([[TR.r - 0.02, TR.mat - 0.07], [TR.frame, TR.mat - 0.07], [TR.frame, TR.mat + 0.02], [TR.r - 0.02, TR.mat + 0.02], [TR.r - 0.02, TR.mat - 0.07]].map(([r, y]) => new THREE.Vector2(r, y)), 12), [0x4a90e2, 0xffd23f], 12), PAINT_MAT],
 ];
-/** Het doek: de bovenkant ligt op hoogte 0, zodat het precies onder de voeten van de springers veert. */
-const TRAMPOLINE_MAT_GEO = painted(
-  [0x39424c, new THREE.CylinderGeometry(TR.r, TR.r, 0.02, 24).translate(0, -0.01, 0)],
-  [0xf7f4ec, new THREE.TorusGeometry(0.14, 0.012, 4, 16).rotateX(Math.PI / 2).translate(0, 0.002, 0)],
-);
+/**
+ * Het doek is een kom van 1 diep: de rand ligt op hoogte 0 en zit vast, het midden zakt het diepst. Het beeld maakt
+ * hem zo diep als de springers het doek indrukken (zie TRAMPOLINE_BOWL): in rust is hij plat.
+ */
+const TRAMPOLINE_MAT_GEO = new THREE.LatheGeometry(Array.from({ length: 9 }, (_, i) => new THREE.Vector2((TR.r * (8 - i)) / 8, -(1 - ((8 - i) / 8) ** 2))), 24);
+/** De witte ring midden op het doek: hij ligt op het doek en zakt mee. */
+const TRAMPOLINE_RING = 0.14;
 RIDE_BUILD.trampoline = (group, mat) => {
-  const cloth = piece(TRAMPOLINE_MAT_GEO, MATTE_MAT, mat, false);
+  const cloth = piece(TRAMPOLINE_MAT_GEO, new THREE.MeshStandardMaterial({ color: 0x39424c, roughness: 0.9, side: THREE.DoubleSide }), mat, false);
   cloth.receiveShadow = !mat;
-  group.add(cloth);
-  group.userData.cloth = cloth;
+  cloth.position.y = TR.mat;
+  const ring = piece(new THREE.TorusGeometry(TRAMPOLINE_RING, 0.012, 4, 16).rotateX(Math.PI / 2), std(0xf7f4ec, 0.8), mat, false);
+  cloth.userData.noShade = ring.userData.noShade = true;
+  group.add(cloth, ring);
+  Object.assign(group.userData, { cloth, ring });
 };
 
 // Klimkasteel (10 bij 3 tegels): vier houten torentjes op een rij, elk met een gekleurd dak, verbonden door een
@@ -2126,6 +2131,10 @@ SHOP_PARTS.climber = [
   // een verrekijker op het hekje van toren 4
   [painted([0x3d4f5a, tube(0.035, 0.045, 0.2, 0, 0, 0).rotateX(Math.PI / 2 - 0.3).translate(CB.towers[3][0] - 0.1, CB.towers[3][1] + 0.5, CB.z + CB.towers[3][2])], [0xffd23f, tube(0.012, 0.012, 0.08, CB.towers[3][0] - 0.1, CB.towers[3][1] + 0.44, CB.z + CB.towers[3][2])]), PAINT_MAT],
 ];
+/** De hoeveelste onderdelen van SHOP_PARTS.climber meebewegen (zie RIDE_BUILD.climber): komt er een onderdeel voor, tel dan door. */
+const CLIMB_PART = { rings: 5, tube: 6, beam: 7, net: 11, spy: 12 };
+/** Waar de verrekijker op het hekje van toren 4 staat: om dat paaltje zwenkt hij. */
+const CLIMB_SPY: P3 = [CB.towers[3][0] - 0.1, CB.towers[3][1] + 0.5, CB.z + CB.towers[3][2]];
 /** Waar de wiebelbrug om draait: de lijn waar de touwen in het midden hangen. */
 const CLIMB_SWAY = climberBridge(0.5) + 0.45;
 /** De wiebelbrug: planken en touwen langs climberBridge, rond de lijn CLIMB_SWAY (daar draait hij om). */
@@ -2163,8 +2172,24 @@ RIDE_BUILD.climber = (group, mat) => {
   const flag = piece(CLIMB_FLAG, PAINT_MAT, mat);
   flag.position.set(CB.towers[2][0], CB.towers[2][1] + CLIMB_ROOF + 0.8, CB.z);
   flag.userData.noShade = true;
-  group.add(bridge, wheel, flag);
-  Object.assign(group.userData, { bridge, wheel, flag });
+  // een wimpel op de andere drie daken
+  const pennants = [0, 1, 3].map(i => {
+    const pennant = piece(CLIMB_FLAG, PAINT_MAT, mat);
+    pennant.scale.setScalar(0.8);
+    pennant.position.set(CB.towers[i][0], CB.towers[i][1] + CLIMB_ROOF + 0.55, CB.z);
+    pennant.userData.noShade = true;
+    return pennant;
+  });
+  // de onderdelen die al in het kasteel zitten en meebewegen (de hoeveelste in SHOP_PARTS.climber): de ringen en de
+  // buis van de kruiptunnel, de evenwichtsbalk en het klimnet
+  const kids = group.children, tunnel = [kids[CLIMB_PART.rings], kids[CLIMB_PART.tube]], beamPart = kids[CLIMB_PART.beam], net = kids[CLIMB_PART.net];
+  // de verrekijker zwenkt om zijn paaltje: hij hangt daarom in een eigen groepje op die plek
+  const spy = new THREE.Group(), scope = kids[CLIMB_PART.spy];
+  spy.position.set(CLIMB_SPY[0], 0, CLIMB_SPY[2]);
+  scope.position.set(-CLIMB_SPY[0], 0, -CLIMB_SPY[2]);
+  spy.add(scope);
+  group.add(bridge, wheel, flag, spy, ...pennants);
+  Object.assign(group.userData, { bridge, wheel, flag, pennants, tunnel, beam: beamPart, net, spy });
 };
 
 // ------------------------------------------------------------ de grote speeltuin
@@ -5315,13 +5340,27 @@ function poseRide(group: THREE.Object3D, kind: ShopKind, s: RideState): void {
   else if (kind === 'springer') {
     const [pitch, roll] = springerTilt(s);
     (u.rocker as THREE.Object3D).rotation.set(pitch, 0, roll);
-  } else if (kind === 'trampoline') (u.cloth as THREE.Object3D).position.y = TRAMPOLINE.mat - trampolineDip(s);
-  else if (kind === 'climber') {
+  } else if (kind === 'trampoline') {
+    // het doek zakt als een kom door: de rand blijft liggen, het midden gaat het diepst, en onder de voeten precies genoeg
+    const deep = trampolineDip(s) / TRAMPOLINE_BOWL;
+    (u.cloth as THREE.Object3D).scale.y = Math.max(0.002, deep);
+    (u.ring as THREE.Object3D).position.y = TRAMPOLINE.mat - deep * (1 - (TRAMPOLINE_RING / TRAMPOLINE.r) ** 2) + 0.004;
+  } else if (kind === 'climber') {
     // de wiebelbrug zwaait opzij (met kinderen erop flink, leeg een heel klein beetje), het stuurwiel draait heen en
     // weer als er kinderen zijn, en de vlag wappert altijd
     (u.bridge as THREE.Object3D).rotation.x = (0.015 + 0.075 * s.amp) * Math.sin(s.spin * 1.7) * (s.wake ?? 1);
     (u.wheel as THREE.Object3D).rotation.z = 1.2 * s.amp * Math.sin(s.spin * 0.8);
     (u.flag as THREE.Object3D).rotation.y = 0.35 * Math.sin(s.clock * 2.6) + 0.15 * Math.sin(s.clock * 4.1);
+    // de wimpels op de andere drie daken wapperen mee, elk in zijn eigen tempo
+    const pennants = u.pennants as THREE.Object3D[];
+    for (let i = 0; i < pennants.length; i++) pennants[i].rotation.y = 0.35 * Math.sin(s.clock * (2.2 + i * 0.3) + i * 1.9) + 0.15 * Math.sin(s.clock * 4.4 + i);
+    // de kruiptunnel schudt als er een kind doorheen kruipt, de evenwichtsbalk veert onder een kind, het klimnet
+    // deint en de verrekijker zwenkt zolang er kinderen spelen (zie climberMoves)
+    const move = climberMoves(s);
+    for (const part of u.tunnel as THREE.Object3D[]) part.position.set(0, move.tubeY, move.tubeZ);
+    (u.beam as THREE.Object3D).position.y = move.beam;
+    (u.net as THREE.Object3D).position.z = move.net;
+    (u.spy as THREE.Object3D).rotation.y = move.spy;
   } else animatePlay(kind, u, s);
 }
 

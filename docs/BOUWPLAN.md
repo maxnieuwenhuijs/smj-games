@@ -1616,12 +1616,21 @@ De sommen staan in `rides.ts` (met tests in `rides.test.ts`), de onderdelen in `
 - **Zandbak:** elk kind dat schept, gooit een schepje zand in een boogje naar het midden, op het moment dat zijn schep omhoog is (`sandToss`).
 - **Kruipheuvel:** drie grote wiebelbloemen op de helling die zwiepen als er kinderen spelen (`hillBloom`).
 
+### Het klimkasteel en de trampoline (zelfde dag, tweede ronde)
+
+Max: "en de gigantische speeltuin en trampoline". Aan het klimkasteel bewogen alleen de wiebelbrug, het stuurwiel en de vlag; het doek van de trampoline zakte als een stijve schijf ruim vier centimeter.
+
+- **Trampoline:** het doek is nu een kom (`TRAMPOLINE_BOWL`): de rand zit vast aan de kussens, het midden zakt het diepst, en onder de voeten van de springers zakt het precies zo ver als zij zakken (`trampolineDip`, nu zeven centimeter per springer). De witte ring in het midden zakt mee.
+- **Klimkasteel:** de gasten schrijven per kind op wat het doet (`ride.at` in `ridePlace`, `climberDoing`), en dat stuk van het kasteel beweegt dan mee (`climberMoves`): de kruiptunnel schudt als er een kind doorheen kruipt, de evenwichtsbalk veert onder een kind, het klimnet deint en de verrekijker op toren 4 zwenkt zolang er kinderen spelen. Op de drie andere daken staat nu ook een wimpel die wappert. De onderdelen die al in het model zaten, worden op hun nummer gevonden (`CLIMB_PART`): komt er in `SHOP_PARTS.climber` een onderdeel voor, tel dan door.
+- **Alles nagekeken:** `T.allToys()`, `T.allShops()` en het nieuwe `T.allRides()` (draaimolen, reuzenrad, botsauto's, zweefmolen, schommelschip, luchtballon, boomstammen en achtbaan, elk met drie gasten) geven voor elk ding beweging van het toestel zelf en van wie erop zit, zonder fouten in de console. Het klimkasteel en het speelgoed in het verblijf (waterval, klimrek) zijn ook in het gewone bovenaanzicht bekeken.
+- **Niet nagekeken:** de trampoline in het bovenaanzicht (alleen in de loopstand en gemeten), het treintje, de kabelbaan en de safari (die hebben een spoor, een tweede station of een verblijf nodig en zitten niet in het proefhulpje; er is niets aan veranderd).
+
 ### Het proefhulpje
 
 `tools/playtest/toestellen.js`, te laden zoals `studio.js`: `T.toy('frame', 'monkey')` en `T.shop('crawlhill', 3)` voor één ding, `T.allToys()` en `T.allShops()` voor alles als tabel, `T.lookToy()` en `T.lookShop()` voor de camera van de loopstand. De kinderen worden rechtstreeks op het toestel gezet (zonder wens en zonder rij), dus het pad en de rij worden hier niet mee getest.
 
 - **Nagekeken in de browser, in de loopstand:** alle twintig dingen voor in een verblijf met een dier erbij en alle vijftien toestellen met kinderen erop zijn gemeten (elk beweegt nu). Van dichtbij bekeken: het klimrek met een aap en met een kip (ook een kwartslag gedraaid), de vijver met een koe, de waterval met een eend, het ijsblok met een pinguïn, de lamp met een aap, de tunnel met een varken, de heuvel met een geit, en de glijbaan, het springkussen, de kruipheuvel en de zandbak met kinderen.
-- **Niet nagekeken:** het gewone bovenaanzicht (alleen de loopstand is bekeken), de rotsen en de ballenbak van dichtbij (wel gemeten), een zeedier bij een waterval of vijver, een volgeboekt park met veel van deze dingen tegelijk (hoe zwaar het is voor een trage tablet), het geluid, en een echt kind op een echte tablet. Het schepje zand is zandkleurig en valt van een afstand weinig op.
+- **Niet nagekeken (eerste ronde; zie hierboven wat er in de tweede ronde bij kwam):** het gewone bovenaanzicht (alleen de loopstand is bekeken), de rotsen en de ballenbak van dichtbij (wel gemeten), een zeedier bij een waterval of vijver, een volgeboekt park met veel van deze dingen tegelijk (hoe zwaar het is voor een trage tablet), het geluid, en een echt kind op een echte tablet. Het schepje zand is zandkleurig en valt van een afstand weinig op.
 
 
 ## Bekende zwakke punten van de modellen

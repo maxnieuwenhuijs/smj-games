@@ -204,6 +204,29 @@ export const T = {
     return out;
   },
 
+  /**
+   * De grote attracties waar een gast zo in kan stappen (het treintje, de kabelbaan en de safari hebben een spoor,
+   * een tweede station of een verblijf nodig en doen hier niet mee). Een ritje duurt langer: vandaar meer tellen.
+   */
+  async allRides(seconds = 40) {
+    const out = [];
+    for (const kind of ['carousel', 'ferris', 'bumper', 'swinger', 'ship', 'airballoon', 'flume', 'coaster']) out.push(await this.shop(kind, 3, { seconds }));
+    return out;
+  },
+
+  /** Uit de loopstand, terug naar het gewone bovenaanzicht, met de camera boven (x, y). */
+  async above(x, y, zoom = 6) {
+    const g = z(), view = await import('/src/view.ts');
+    if (g.walk.on) {
+      g.walk.set(false);
+      await S.step(4);
+    }
+    // (het beeld van boven kijkt schuin: het punt midden in beeld ligt zo'n vier tegels voor het punt waar de camera op richt)
+    g.view.target.set(view.toWorldX(x) + 0.2, 0, view.toWorldZ(y) - 4.1);
+    g.view.zoom = zoom;
+    await S.step(0.05);
+  },
+
   /** De camera bij het proeftoestel of het speelgoed: `a` 0 is van voren. */
   lookShop(d = 4, a = 0, pitch = -0.2, h) {
     const s = this.shopObj;

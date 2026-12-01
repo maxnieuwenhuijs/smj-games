@@ -5,6 +5,7 @@ import {
   planVisit, restaurantSeat, rideLocal, rideRunning, rideStep, rideWorld, seatPose, seesawSeat, slideLap, springerSeat, stepCars, swingSeat, trampolineSeat,
   visitPose, visitTime, type RideKind, type RideState, type Visit,
   BALLPIT, BOUNCY, HILL, SANDBOX, SLIDE_MILL, ballBob, bouncyLean, hillBloom, hillH, sandToss, slideGliding,
+  CLIMB_MOVE, TRAMPOLINE_BOWL, climberDoing, climberMoves, trampolineDip,
 } from './rides';
 import { SHOP_DEEP, SHOP_SIZE } from './data';
 
@@ -566,7 +567,8 @@ describe('de speeltoestellen', () => {
         visitPose(p, v, s);
         if (p.act === 'climb') climbed = true;
         // wie nog niet boven is, staat buiten de rand of op het trapje: nooit dwars door het doek
-        if (p.h < TRAMPOLINE.mat - 0.05 && Math.hypot(p.x, p.z) < TRAMPOLINE.frame) {
+        // (lager dan het doek onder een springer ooit doorzakt: dan sta je er nog niet op)
+        if (p.h < TRAMPOLINE.mat - TRAMPOLINE.dip - 0.01 && Math.hypot(p.x, p.z) < TRAMPOLINE.frame) {
           expect(Math.abs(p.x), `van (${fx}, ${fz}) op ${t.toFixed(2)}`).toBeLessThan(0.05);
           expect(p.z).toBeGreaterThan(TRAMPOLINE.frame - 0.12);
         }
@@ -865,5 +867,72 @@ describe('wat er aan de toestellen zelf beweegt als er kinderen spelen', () => {
       // en niet op de glijbaan of de stapstenen
       for (const [tx, tz] of HILL.steps) expect(Math.hypot(x - tx, z - tz)).toBeGreaterThan(0.3);
     }
+  });
+});
+
+describe('de trampoline en het klimkasteel bewegen mee met de kinderen', () => {
+  it('het doek van de trampoline is een kom: de rand ligt stil en onder de voeten zakt het precies genoeg', () => {
+    // onder de voeten (op de ring) zakt het doek minder dan in het midden, maar wel het grootste deel
+    expect(TRAMPOLINE_BOWL).toBeGreaterThan(0.6);
+    expect(TRAMPOLINE_BOWL).toBeLessThan(1);
+    const s = newRide('trampoline');
+    expect(trampolineDip(s)).toBe(0);
+    let most = 0;
+    for (let t = 0; t < 8; t += 1 / 30) {
+      rideStep('trampoline', s, 1 / 30, 0b111);
+      const dip = trampolineDip(s), deep = dip / TRAMPOLINE_BOWL;
+      expect(dip).toBeGreaterThanOrEqual(0);
+      // het midden van de kom komt nooit op de grond
+      expect(deep).toBeLessThan(TRAMPOLINE.mat - 0.05);
+      most = Math.max(most, deep);
+    }
+    // met drie springers zie je het doek echt doorzakken: meer dan vijf centimeter in het midden
+    expect(most).toBeGreaterThan(0.05);
+  });
+
+  it('de tunnel schudt alleen met een kind erin, en de balk veert alleen onder een kind', () => {
+    const s = newRide('climber');
+    for (let t = 0; t < 4; t += 1 / 30) rideStep('climber', s, 1 / 30, 0b11);
+    let m = climberMoves(s);
+    expect(m.tubeY).toBeCloseTo(0, 12);
+    expect(m.beam).toBeCloseTo(0, 12);
+    // kind 0 kruipt door de tunnel, kind 1 loopt over de balk
+    s.at = [CLIMB_DO.crawl, CLIMB_DO.beam];
+    expect(climberDoing(s, CLIMB_DO.crawl)).toBe(1);
+    expect(climberDoing(s, CLIMB_DO.beam)).toBe(1);
+    expect(climberDoing(s, CLIMB_DO.bridge)).toBe(0);
+    let tube = 0, beam = 0, net = 0, spy = 0;
+    for (let t = 0; t < 6; t += 1 / 30) {
+      rideStep('climber', s, 1 / 30, 0b11);
+      m = climberMoves(s);
+      expect(Math.abs(m.tubeY)).toBeLessThanOrEqual(CLIMB_MOVE.tube + 1e-9);
+      // de balk veert alleen omlaag
+      expect(m.beam).toBeLessThanOrEqual(1e-12);
+      expect(m.beam).toBeGreaterThanOrEqual(-CLIMB_MOVE.beam - 1e-9);
+      tube = Math.max(tube, Math.abs(m.tubeY), Math.abs(m.tubeZ));
+      beam = Math.max(beam, -m.beam);
+      net = Math.max(net, Math.abs(m.net));
+      spy = Math.max(spy, Math.abs(m.spy));
+    }
+    expect(tube).toBeGreaterThan(CLIMB_MOVE.tube * 0.9);
+    expect(beam).toBeGreaterThan(CLIMB_MOVE.beam * 0.9);
+    expect(net).toBeGreaterThan(CLIMB_MOVE.net * 0.9);
+    expect(spy).toBeGreaterThan(CLIMB_MOVE.spy * 0.9);
+  });
+
+  it('wie van het klimkasteel af is, laat niets meer bewegen', () => {
+    const s = newRide('climber');
+    s.at = [CLIMB_DO.crawl, CLIMB_DO.beam];
+    // alleen kind 1 is er nog op
+    rideStep('climber', s, 1 / 30, 0b10);
+    expect(climberDoing(s, CLIMB_DO.crawl)).toBe(0);
+    expect(climberDoing(s, CLIMB_DO.beam)).toBe(1);
+    rideStep('climber', s, 1 / 30, 0);
+    expect(climberDoing(s, CLIMB_DO.beam)).toBe(0);
+    for (let t = 0; t < 6; t += 1 / 30) rideStep('climber', s, 1 / 30, 0);
+    const m = climberMoves(s);
+    expect(m.tubeY).toBeCloseTo(0, 12);
+    expect(Math.abs(m.net)).toBeLessThan(0.001);
+    expect(Math.abs(m.spy)).toBeLessThan(0.01);
   });
 });

@@ -970,7 +970,13 @@ export const SPRINGER = { seats: 1, pivot: 0.14, seat: 0.5, max: 0.3, speed: 6, 
  * gedeeld door `speed` tellen). Vooraan staat een trapje, `step` voor de rand: daarlangs klim je erop en eraf.
  * `land`: zoveel tellen voor het eind springt een kind steeds lager, zodat het netjes op het doek staat als het gaat.
  */
-export const TRAMPOLINE = { seats: 3, mat: 0.44, r: 0.66, frame: 0.82, ring: 0.28, jump: 0.55, speed: 4.4, stay: 6.5, step: 0.16, land: 0.5 };
+export const TRAMPOLINE = { seats: 3, mat: 0.44, r: 0.66, frame: 0.82, ring: 0.28, jump: 0.55, speed: 4.4, stay: 6.5, step: 0.16, land: 0.5, dip: 0.07 };
+/**
+ * Het doek van de trampoline is een kom: de rand zit vast en het midden zakt het diepst. Onder de voeten van de
+ * springers (op `ring` van het midden) zakt het precies `trampolineDip`; dit is het deel daarvan ten opzichte van
+ * het midden. Zo diep is de kom in het midden dus: trampolineDip gedeeld door dit getal.
+ */
+export const TRAMPOLINE_BOWL = 1 - (TRAMPOLINE.ring / TRAMPOLINE.r) ** 2;
 
 /** Hoe ver zitje `seat` van de schommel nu uitzwaait (radialen): de twee zitjes gaan niet gelijk. */
 export const swingAngle = (seat: number, s: RideState): number => SWINGSET.max * (s.amps[seat] ?? SWINGSET.calm) * Math.sin(s.spin + seat * 2.2);
@@ -1024,7 +1030,7 @@ export function trampolineDip(s: RideState): number {
   let dip = 0;
   for (let seat = 0; seat < TRAMPOLINE.seats; seat++) {
     const amp = s.amps[seat] ?? 0;
-    if (amp > 0.05) dip += Math.max(0, 1 - trampolineJump(seat, s)[0] / (0.35 * amp)) * 0.045 * amp;
+    if (amp > 0.05) dip += Math.max(0, 1 - trampolineJump(seat, s)[0] / (0.35 * amp)) * TRAMPOLINE.dip * amp;
   }
   return dip;
 }
@@ -1155,6 +1161,31 @@ export const CLIMBER = {
 };
 /** Wat een kind op het klimkasteel doet, als `w` in zijn houding (people.ts kijkt ernaar): op de balk, in de tunnel of op de brug. */
 export const CLIMB_DO = { beam: 1, crawl: 2, bridge: 3 } as const;
+/**
+ * Hoeveel kinderen er nu op dit stuk van het klimkasteel bezig zijn (`what`: zie CLIMB_DO). De gasten schrijven per
+ * kind in `s.at` wat het doet (zie ridePlace in people.ts); rideStep veegt een plek weer schoon als het kind weg is.
+ */
+export function climberDoing(s: RideState, what: number): number {
+  let n = 0;
+  for (let seat = 0; seat < CLIMBER.seats; seat++) if (s.at?.[seat] === what) n++;
+  return n;
+}
+/**
+ * Wat er aan het klimkasteel meebeweegt met de kinderen: de kruiptunnel schudt als er een kind doorheen kruipt
+ * (`tube`: zo ver, in tegels, omhoog en opzij), de evenwichtsbalk veert als er een kind overheen loopt (`beam`, omlaag),
+ * het klimnet deint en de verrekijker zwenkt zolang er kinderen spelen (`net` in tegels, `spy` in radialen).
+ */
+export const CLIMB_MOVE = { tube: 0.022, beam: 0.028, net: 0.03, spy: 0.7 };
+export function climberMoves(s: RideState): { tubeY: number; tubeZ: number; beam: number; net: number; spy: number } {
+  const crawl = Math.min(1, climberDoing(s, CLIMB_DO.crawl)), walk = Math.min(1, climberDoing(s, CLIMB_DO.beam));
+  return {
+    tubeY: CLIMB_MOVE.tube * crawl * Math.sin(s.clock * 15),
+    tubeZ: CLIMB_MOVE.tube * crawl * Math.sin(s.clock * 11 + 1),
+    beam: -CLIMB_MOVE.beam * walk * (0.5 + 0.5 * Math.sin(s.clock * 9)),
+    net: CLIMB_MOVE.net * s.amp * Math.sin(s.spin * 2.3),
+    spy: CLIMB_MOVE.spy * s.amp * Math.sin(s.spin * 0.45),
+  };
+}
 
 /** Hoe hoog de glijbaan van het klimkasteel is op plek `x`: schuin van toren 4 tot de knik, en dan bijna vlak tot het eind. */
 export function climberChute(x: number): number {
@@ -2488,6 +2519,8 @@ export function rideStep(kind: ShopKind, s: RideState, dt: number, aboard: numbe
     s.amp += ((busy ? 1 : 0) - s.amp) * Math.min(1, dt * 2.5);
     const seats = RIDE_SEATS[kind as RideKind], calm = 0;
     for (let i = 0; i < seats; i++) nudge(s, i, (aboard >> i) & 1 ? 1 : calm, dt * 2.5, calm);
+    // het klimkasteel: wie er niet meer op is, doet ook niets meer (de gasten vullen dit elk beeldje opnieuw in)
+    if (kind === 'climber' && s.at) for (let i = 0; i < seats; i++) if (!((aboard >> i) & 1)) s.at[i] = 0;
   }
 }
 
