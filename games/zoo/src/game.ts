@@ -16,7 +16,7 @@ import {
   type BedKind, type FenceNeed, type FoodId, type Goal, type Level, type ShopKind, type SpeciesId, type Terrain, type Variant,
   type WishId, type WorldId, TOYS, CARE_TOYS, type ToyKind, HOUR_SECONDS, hourAt, WAGE, TOY_LIKES, DECOR, DECORS, type DecorKind, PLAY, FENCE_COLORS, TROUGH, TROUGHS, type TroughKind, ALSO, AQUATIC, BONUS, bonusSpecies, TANK_WATER, LAND_PRICE, DAY_SECONDS, NIGHT_SECONDS, DUSK_SECONDS, GUESTS_HOME, STAFF_HOME, STAFF_BACK, VENDORS_BACK, LIGHT, SPACE, spaceNeed, guestsAt, SERVES,
   isPath, PATH_KINDS, PATH_FROM, TOY_FROM, TOY_PRICE, CLIMATE, palsOf, PETTABLE, PETTING_MIN, NATURES, pickRare, RARE_CHANCE, MUD_LOVERS, crowdLoad, CROWD_EASE,
-  EDGE_DECOR, POLE_DECOR, LOW_POLES, SMALL_DECOR, PARK_GROUPS, ATTRACTIONS, parkShopGroup, PROP, PROPS, WILD_PROPS, PARK_PROPS, WILD_KINDS, wildRange, wildWant, type PropKind, type WildKind, DIRT_PER_USE, CART_PRICE, SUIT_COLORS, seasonOn, homeWorld, PALS, RAIN_EVERY, RAIN_SECONDS, RAINBOW_SECONDS, STALLS, type Nature, type Rare, type Season, type Sky, } from './data';
+  EDGE_DECOR, POLE_DECOR, LOW_POLES, SMALL_DECOR, PARK_GROUPS, ATTRACTIONS, parkShopGroup, PROP, PROPS, wildProps, PARK_PROPS, WILD_KINDS, wildRange, wildWant, type PropKind, type WildKind, DIRT_PER_USE, CART_PRICE, SUIT_COLORS, seasonOn, homeWorld, PALS, RAIN_EVERY, RAIN_SECONDS, RAINBOW_SECONDS, STALLS, type Nature, type Rare, type Season, type Sky, } from './data';
 import { CLIMB_SECONDS, PUSH, SWING, TETHER, TOY_PIVOT, UNDER, likesToy, rockAt, sinceHit, sway, swingAt, tetherAt } from './data';
 import { WAYFIND, canStray, wayfound, type WaySign } from './data';
 import { scares } from './data';
@@ -1794,8 +1794,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const cares = CARE_TOYS.filter(k => TOY_FROM[k] <= this.level);
     pickFrom('toy', toys);
     pickFrom('care', cares);
-    // natuur is er meteen helemaal
-    const propRow = WILD_PROPS;
+    // natuur begint met vier dingen; de rest komt er om de paar levels bij (zie PROP in data.ts)
+    const propRow = wildProps(this.level);
     if (!propRow.includes(this.option.prop as PropKind)) this.option.prop = propRow[0];
     const roles = (Object.keys(STAFF_FROM) as WorkerRole[]).filter(r => this.has(STAFF_FROM[r]));
     pickFrom('staff', roles);
@@ -1877,6 +1877,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (this.has('wild'))
       defs.push({
         ...opt('prop', 'tuft', t('tool.prop')),
+        fresh: propRow.some(k => this.fresh.has(k)),
         rows: [{ key: 'prop', active: this.option.prop, options: propRow.map(k => ({ ...opt(k, PROP_ICON[k], t(`prop.${k}`), PROP[k].price), fresh: this.fresh.has(k), wanted: wanted.has(k) })) }],
       });
     if (this.has('decor')) {
@@ -3382,7 +3383,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const ask = animals.map(a => a.wildAsk).find(q => q?.more);
     if (!ask) return false;
     // een boom neemt een hele tegel; van de stenen alleen de kleine, zodat het verblijf niet dichtslibt
-    const kinds = PROPS.filter(k => PROP[k].wild === ask.kind && PROP[k].size === (ask.kind === 'tree' ? 2 : 1));
+    // (alleen wat de speler zelf ook al kan neerzetten)
+    const kinds = wildProps(this.level).filter(k => PROP[k].wild === ask.kind && PROP[k].size === (ask.kind === 'tree' ? 2 : 1));
     const step = PROP[kinds[0]].size === 2 ? 2 : 1;
     const cells: [number, number][] = [];
     for (const i of region.tiles) {
@@ -9830,7 +9832,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // wat er naast het dier nog vrijkomt: iets voor het park of een nieuw speeltoestel
       const soon: string[] = [...TROUGHS.filter(k => TROUGH[k].from === this.level + 1), ...DECORS.filter(k => DECOR[k].from === this.level + 1), ...SHOPS.filter(k => FEATURE[k] === this.level + 1),
         ...TOYS.filter(k => TOY_FROM[k] === this.level + 1 && TOY_FROM[k] > FEATURE.fun), ...PATH_KINDS.filter(k => k !== 'path' && PATH_FROM[k] === this.level + 1), ...(FEATURE.station === this.level + 1 ? ['rails'] : []),
-        ...PARK_PROPS.filter(k => PROP[k].from === this.level + 1), ...CARE_ACTIONS.filter(k => FEATURE[k] === this.level + 1)];
+        ...PROPS.filter(k => PROP[k].from === this.level + 1), ...CARE_ACTIONS.filter(k => FEATURE[k] === this.level + 1)];
       sfx('fanfare');
       this.hud.showLevelDone(this.level + 1, speciesIcon(level.reward), t(`species.${level.reward}`), textOf(t, done), () => {
         void ready.then(() => {
@@ -9862,7 +9864,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
           animalSound(level.reward, false);
           void this.save();
         });
-      }, done.who, [...extra.map(sp => speciesIcon(sp)), ...soon.map(k => icon(k in TROUGH ? TROUGH_ICON[k as TroughKind] : (k as IconId)))]);
+      }, done.who, [...extra.map(sp => speciesIcon(sp)), ...soon.map(k => icon(k in TROUGH ? TROUGH_ICON[k as TroughKind] : k in PROP ? PROP_ICON[k as PropKind] : (k as IconId)))]);
       playVoice(voiceId(done.who, textOf(t, done)));
       return;
     }

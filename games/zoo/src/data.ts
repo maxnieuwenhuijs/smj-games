@@ -962,13 +962,18 @@ export const WILD_KINDS: WildKind[] = ['tree', 'plant', 'stone'];
  * `wild`: waar het voor de dieren als telt (bomen, planten of stenen). Wat voor het park is heeft geen `wild`: het
  * telt voor geen enkel dier mee en staat alleen buiten de verblijven. `from`: na hoeveel gehaalde levels je het
  * vrijspeelt; zonder `from` is het er zodra de natuur er is (FEATURE.wild).
+ *
+ * De natuur begint met vier dingen, van elke soort één: graspol en bloemetjes (planten), een steen en een boom.
+ * Daar kan elk dier mee geholpen worden. De rest telt voor de dieren precies hetzelfde en is er voor de afwisseling;
+ * die komt er om de drie levels bij, in een level waarin er niets kleins voor het park vrijkomt: het struikje en de
+ * kiezels op de savanne, de rots erna, de palm bij het oerwoud, de varen daarin en de den bij het ijs.
  */
 export const PROP: Record<PropKind, { group: PropGroup; wild?: WildKind; size: 1 | 2; price: number; from?: number }> = {
-  tuft: { group: 'green', wild: 'plant', size: 1, price: 1 }, daisies: { group: 'green', wild: 'plant', size: 1, price: 1 }, fern: { group: 'green', wild: 'plant', size: 1, price: 1 },
-  shrub: { group: 'green', wild: 'plant', size: 1, price: 1 },
-  pebbles: { group: 'stone', wild: 'stone', size: 1, price: 1 }, stone: { group: 'stone', wild: 'stone', size: 1, price: 1 },
-  oak: { group: 'green', wild: 'tree', size: 2, price: 3 }, fir: { group: 'green', wild: 'tree', size: 2, price: 3 }, coco: { group: 'green', wild: 'tree', size: 2, price: 3 },
-  crag: { group: 'stone', wild: 'stone', size: 2, price: 3 },
+  tuft: { group: 'green', wild: 'plant', size: 1, price: 1 }, daisies: { group: 'green', wild: 'plant', size: 1, price: 1 }, fern: { group: 'green', wild: 'plant', size: 1, price: 1, from: 23 },
+  shrub: { group: 'green', wild: 'plant', size: 1, price: 1, from: 11 },
+  pebbles: { group: 'stone', wild: 'stone', size: 1, price: 1, from: 14 }, stone: { group: 'stone', wild: 'stone', size: 1, price: 1 },
+  oak: { group: 'green', wild: 'tree', size: 2, price: 3 }, fir: { group: 'green', wild: 'tree', size: 2, price: 3, from: 30 }, coco: { group: 'green', wild: 'tree', size: 2, price: 3, from: 20 },
+  crag: { group: 'stone', wild: 'stone', size: 2, price: 3, from: 17 },
   // voor het park: een paar per keer, vanaf een paar levels na de natuur
   pot: { group: 'park', size: 1, price: 1, from: 10 }, gnome: { group: 'park', size: 1, price: 1, from: 10 }, pinwheel: { group: 'park', size: 1, price: 1, from: 10 },
   ducky: { group: 'park', size: 1, price: 1, from: 12 },
@@ -980,6 +985,8 @@ export const PROPS = Object.keys(PROP) as PropKind[];
 /** De natuur (voor verblijven en park) en het kleine spul dat alleen in het park mag. */
 export const WILD_PROPS = PROPS.filter(k => PROP[k].group !== 'park');
 export const PARK_PROPS = PROPS.filter(k => PROP[k].group === 'park');
+/** De natuur die je na zoveel gehaalde levels kunt neerzetten. */
+export const wildProps = (done: number): PropKind[] => WILD_PROPS.filter(k => (PROP[k].from ?? 0) <= done);
 /** Hoeveel vakjes iets vult: zoveel telt het mee als groen of als steen. */
 export const propPoints = (kind: PropKind): number => PROP[kind].size * PROP[kind].size;
 /**

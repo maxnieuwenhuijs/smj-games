@@ -1437,6 +1437,26 @@ Alle negentien puzzeltjes zijn opnieuw opgemaakt en wisselen meer af (`minigame.
 
 Een bankje dat je tegen een hek zet, kijkt naar het hek: zo kijk je naar de dieren. Voor een afvalbak was dat verkeerd, want dan zat de klep aan de kant van het hek en kon niemand erbij. Een afvalbak tegen een hek staat nu met zijn rug naar het hek en zijn klep naar buiten (`edgeAway` in `game.ts`; `away` in `EdgePose` en bij `edgePose` in `people.ts`). Het doorzichtige voorbeeld bij het neerzetten staat al goed, en bakken die er al stonden draaien vanzelf mee. Langs een pad verandert er niets: daar kijkt de bak naar het pad.
 
+## Natuur komt stap voor stap vrij (1 december 2026)
+
+Eerst stonden alle tien de dingen van Natuur tegelijk in het menu, vanaf level 9. Dat was veel voor iets wat je niet nodig hebt: voor de dieren telt een den hetzelfde als een boom of een palm, en kiezels hetzelfde als een steen of een rots. De varianten zijn er voor de afwisseling.
+
+Natuur begint nu met vier dingen, van elke soort één: **graspol** en **bloemetjes** (planten), een **steen** en een **boom**. Daarmee is elke natuurwens te vervullen. De rest komt er één voor één bij (`from` bij `PROP` in `data.ts`, de lijst van het moment geeft `wildProps`):
+
+| Na zoveel gehaalde levels | Erbij |
+|---|---|
+| 11 (de savanne begint) | Struikje |
+| 14 | Kiezels |
+| 17 | Rots |
+| 20 (het oerwoud begint) | Palm |
+| 23 | Varen |
+| 30 (het ijs begint) | Den |
+
+- Het zijn steeds levels waarin er niets kleins voor het park vrijkomt (dat is na 10, 12, 15, 18 en 21).
+- Wat erbij komt staat op de kaart van het gehaalde level en krijgt een sterretje in het menu, ook op de knop Natuur.
+- De tuinman plant alleen wat de speler zelf ook al kan neerzetten.
+- **Een ouder spel:** wat er al staat blijft staan. Wie nog niet ver genoeg is, kan er alleen even geen nieuwe van neerzetten.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
