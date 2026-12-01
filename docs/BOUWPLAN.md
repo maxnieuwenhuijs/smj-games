@@ -646,7 +646,7 @@ Alles hieronder staat in `games/zoo/src`; de vaste getallen in `data.ts`. De vol
 - **Warmte en kou** (vanaf level 32): krokodil, schildpad en maki willen een warmtelamp; pinguïn, ijsbeer, walrus en poolvos een blok ijs. Een dier wordt er nooit voor opgehaald.
 - **In het verblijf:** heuvel, rotsen en klimrek (om op te klimmen), tunnel, drinkvijver en waterval.
 - **Kijkruit:** een stuk hek met glas dat in elk hek past; gasten zien er 40 procent meer door (net als door het glas van het aquarium).
-- **Dokterspel:** een ziek dier maak je beter in drie stappen: thermometer, pleister, drankje. (Sinds 27 november zijn het zeven kleine spelletjes, zie 'De dokter: zeven spelletjes' verderop.)
+- **Dokterspel:** een ziek dier maak je beter in drie stappen: thermometer, pleister, drankje. (Sinds 27 november zijn het zeven kleine spelletjes, zie 'De dokter: zeven spelletjes' verderop; sinds 1 december zijn het er negen.)
 - **Weetjes:** bij het eerste dier van een soort hoor je een ingesproken weetje; later via het menu van het dier.
 - **Voeren:** het doel in level 2 is nu één keer voeren.
 - **Menu van een dier:** bovenin een levend plaatje van het dier (het park wordt van dichtbij nog eens getekend, `View.portrait`) met eronder in één of twee woorden wat het doet (`Animal.doing`, teksten `doing.*`).
@@ -780,7 +780,7 @@ Op verzoek van Max, als inspiratie uit het genre (niets overgenomen: geen namen,
 Veertien ideeën uit `docs/IDEEEN-INTERACTIEF.md`, gekozen door Max en gebouwd door vijf agents tegelijk.
 
 - **Snoepje** (vanaf level 2, bij Actie): tik op een dier of sleep naar een dier. Een stukje van zijn eigen voer vliegt in een boogje naartoe; het dier springt en vangt het (zeedieren springen uit het water), smult en krijgt een hartje. Minder honger en een poosje extra blij. Gratis, maar per dier één keer per minuut. Een ziek dier eet het niet (`care.ts`).
-- **Tuinslang** (vanaf level 20, bij Actie en als snelknop rechtsboven): houd je vinger op een dier. Het staat stil onder de straal en schudt zich daarna droog met spetters en sterretjes. Dieren worden langzaam stoffig (je ziet stofjes op hun rug; sinds 27 november elk dier in zijn eigen tempo, zie 'Vies worden en wassen' verderop). Regen spoelt het stof er langzaam af. Een heel stoffig dier wil gewassen worden: de wens 'schoon' is dan niet vervuld (plaatje: het dier met de slang, en de verzorger zegt het), maar het wordt er nooit voor opgehaald. Wassen maakt het schoon en een poosje extra blij. Een modderliefhebber rolt daarna gewoon weer in de modder, en de olifant spuit terug.
+- **Tuinslang** (vanaf level 20, bij Actie en als snelknop rechtsboven): houd je vinger op een dier. Het staat stil onder de straal en schudt zich daarna droog met spetters en sterretjes. Dieren worden langzaam stoffig (je ziet het aan vlekken in hun vacht, zie 'Vuil op de vacht' verderop; sinds 27 november elk dier in zijn eigen tempo, zie 'Vies worden en wassen' verderop). Regen spoelt het stof er langzaam af. Een heel stoffig dier wil gewassen worden: de wens 'schoon' is dan niet vervuld (plaatje: het dier met de slang, en de verzorger zegt het), maar het wordt er nooit voor opgehaald. Wassen maakt het schoon en een poosje extra blij. Een modderliefhebber rolt daarna gewoon weer in de modder, en de olifant spuit terug.
 - **Kinderen helpen** (`kids.ts`): zwaaien in het menu van een gast (de gast zwaait terug en een kind springt); een gevallen ijsje (vanaf level 13, tik op het bordje boven het huilende kind en het krijgt een nieuw); een muntje geven aan een kind zonder geld (vanaf level 14, het tekent bij het weggaan een hartje in het gastenboek); een wegvliegende ballon terugvangen (vanaf level 23, tik hem binnen zes tellen aan). Elk hooguit eens per paar minuten.
 - **De weg wijzen**: sleep met het handje vanaf een gast die de weg kwijt is. Een stippellijn volgt je vinger; een roze ring met hartje boven het verblijf met zijn lievelingsdier. Laat je los, dan loopt hij erheen.
 - **Raad het lievelingsdier** (vanaf level 7): een kaartje met drie hints (een kleur, het aantal poten en het geluid) en drie dieren uit het park om uit te kiezen. Goed: een munt en de gast loopt meteen naar zijn dier.
@@ -847,7 +847,7 @@ Max speelde het spel en kwam met een lijst van eenentwintig punten. Hieronder pe
 Het waren steeds dezelfde dieren die vies werden, vooral de varkens. Dat kwam door vier dingen samen: het stof werd niet bewaard (na het laden begon iedereen op nul), een dier dat in de modder rolde kreeg er per tel veel stof bij, na het wassen ging het meteen weer rollen, en elke regenbui waste alle andere dieren helemaal schoon. Nu (`care.ts`):
 
 - **Elk dier zijn eigen tempo:** gemiddeld is een dier in een kwartier stoffig, maar het ene 0,55 en het andere 1,6 keer zo snel (`DUST.pace`, `dustPace`). Het tempo en het stof worden bewaard.
-- **Rollen in de modder** geeft alleen bruine vlekjes die na vier minuten weer weg zijn (`MUDDY`); gewassen hoeft het dier daar niet voor te worden.
+- **Rollen in de modder** geeft alleen moddervlekken op poten, buik en flanken die na vier minuten weer weg zijn (`MUDDY`); gewassen hoeft het dier daar niet voor te worden.
 - **Regen** spoelt nog maar langzaam: pas na vijf minuten regen zou een dier schoon zijn (`DUST.rain`).
 - **Niet te veel tegelijk:** er zijn hooguit twee dieren tegelijk vies, en één erbij per twaalf dieren in het park, nooit meer dan zes (`DIRTY`). Tussen twee dieren die vies worden zit minstens twee minuten, en wie er aan de beurt is wordt geloot uit de dieren die stoffig genoeg zijn. In een proef met 20 dieren van vijf soorten (veertig minuten, waarbij een vies dier na een minuut gewassen werd) werden 6 geiten, 3 koeien, 3 schapen, 3 varkens en 3 paarden vies; eerst waren dat bijna alleen varkens.
 - **Het plaatje:** het kopje van het dier zelf met moddervlekken, stanklijntjes en twee vliegjes eroverheen (`dirt` en `stacked` in `icons.ts`), in het wolkje boven het dier en in zijn menu. De tuinslang alleen was niet duidelijk genoeg.
@@ -1525,6 +1525,31 @@ Max: "schminkopties moet ik ook drie kunnen kiezen en die moeten dan gekozen bli
 - **Wat de kinderen krijgen:** elk kind krijgt door het toeval een van de gekozen gezichten (`paintNext`). Staat er niets aan, dan is het een van alle vier.
 - **De keuze blijft staan:** na het schminken wordt ze niet meer gewist, en ze wordt met het spel bewaard (het veld `sells` van de tent, dat er al was).
 - De vraag in het menu is nu: "Welke gezichten? Kies er drie."
+
+## Vuil op de vacht: vlekken in plaats van losse stofjes (1 december 2026)
+
+Max: "als de dieren vuil zijn is het lelijk, zeker in pov". Het vuil waren zes bruine schijfjes per dier, die aan het hele model hingen en niet aan zijn lijf: ging het dier liggen, rollen of springen, dan zweefden ze ernaast. En omdat elk dier dat wacht tot het vies mag worden op 0,88 stof blijft hangen, had bijna elk dier ze altijd, met om de paar tellen bruine brokjes die opspatten.
+
+- **Vlekken in de vacht zelf** (`dirt.ts`): elk dier krijgt zodra het nodig is eigen materialen, en de tekenkaart tekent het vuil op de plek van het model in rust. Het zit dus vast aan het lijf, in elke houding, en van dichtbij (de loopstand) zie je vlekken met een scherpe rand en een donkerdere kern. Geen losse dingen meer om het dier heen.
+- **De kleur past bij de vacht:** op een lichte vacht donkerder en bruiner, op een donkere vacht (gorilla, panter) licht en stoffig. Dat gaat per punt, dus een zebra of panda krijgt op wit en op zwart de goede kleur.
+- **Het gezicht blijft bijna schoon:** op de kop ligt de drempel hoger (de botten `head` en `lids`), zodat de ogen en de snuit herkenbaar blijven.
+- **Stof en modder zijn twee lagen:** stof overal, modder (van het rollen) donkerder en vooral onderaan: poten, buik en flanken.
+- **Een vies dier valt op** (`dirtCover` in `care.ts`): tot het gewassen wil worden zijn het een paar vlekjes (hooguit 0,2), daarna ineens flinke vlekken (vanaf 0,75). Eerst zag bijna elk dier er even vies uit.
+- **Stuiven** doet alleen nog een dier dat gewassen wil worden (`DUST.puffs` is nu gelijk aan `DUST.dirty`), met een zacht stofwolkje op de grond in plaats van brokjes.
+- **Wassen:** de vlekken spoelen in ruim een tel weg; ze komen er ook zacht bij (`Animal.soil`).
+- **De glimmende vacht** (na het borstelen, of een zeldzaam glimmend dier) gebruikt dezelfde eigen materialen (`ownSkins` in `animal.ts`): glans en vuil zitten elkaar niet in de weg.
+- **Waar je op moet letten:** de vormen van de modellen zijn ingepakt, dus elke vorm loopt van -1 tot 1, hoe groot het dier ook is. De grootte van de vlekken wordt daarom omgerekend met de echte hoogte van het model (`dirtLook`); zonder dat kreeg de ijsbeer vlekken als een legerpak.
+- **Bekeken** in het spel, van boven en in de loopstand, op varken, neushoorn, ijsbeer, gorilla, zebra, panda, geit, giraf, olifant en papegaai. Niet op elk van de andere soorten apart.
+
+## De dokter: een prik en gips erbij (1 december 2026)
+
+Max: "doe bij het dokterspel ook iets van een spuit in het lijf of een gipsverband aanbrengen". Het zijn er allebei geworden: de dokter heeft nu negen spelletjes (`vetgame.ts`, `vetplan.ts`).
+
+- **Een prik** (`shot`): op het dier klopt een blauw rondje. De spuit volgt je vinger; zet de naald op het rondje en houd vast, dan duwt de zuiger het drankje erin (1,4 tel; de balk onderaan loopt vol tot de ster). Loslaten mag, de spuit loopt niet terug, en vijf losse tikjes op het rondje doen het ook. Ergens anders gebeurt er niets. Het dier schrikt één keer even, en aan het eind zit er een pleister op de plek.
+- **Gips** (`cast`): het dier steekt zijn zere poot uit (de poot van dichtbij, in de kleur van het dier; het plaatje schuift naar de hoek, net als bij tanden poetsen). Veeg met de rol heen en weer over de poot: per hoogte komt er een winding omheen, vijf in totaal. Zit alles erom, dan staat er een hartje op het gips.
+- **Geen poten, geen gips:** een dolfijn, rog, haai of orka krijgt dit spelletje niet (`LEG_GAMES`, `skip` bij `playVet`).
+- Twee nieuwe plaatjes (`syringe`, `bandage`), de uitleg in het Nederlands en Engels, en vier nieuwe stemmetjes. Uitproberen kan op `minispel.html` (de knoppen Prik en Gips).
+- **Nog niet:** de poot is voor elk dier dezelfde tekening (alleen de kleur verschilt); een vogel of pinguin krijgt dus ook een gewone poot.
 
 ## Bekende zwakke punten van de modellen
 

@@ -1,10 +1,8 @@
-// Wat je ziet bij het zorgen met de hand: het snoepje dat door de lucht vliegt, de straal van de tuinslang en de
-// stofjes op een vies dier. De regels staan in care.ts.
+// Wat je ziet bij het zorgen met de hand: het snoepje dat door de lucht vliegt en de straal van de tuinslang. De
+// regels staan in care.ts; het vuil op een dier wordt in zijn vacht zelf getekend (dirt.ts).
 import * as THREE from 'three';
 import { arcAt } from './care';
-import { MUD_LOVERS, type FoodId } from './data';
-import type { Animal } from './animal';
-import { MODEL_SCALE } from './models';
+import type { FoodId } from './data';
 import { foodPiece, toWorldX, toWorldZ } from './view';
 
 type Spot = [number, number, number];
@@ -53,12 +51,6 @@ const DROP_MAT = new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: tru
 const MIST_GEO = new THREE.IcosahedronGeometry(0.06, 1);
 const MIST_MAT = new THREE.MeshBasicMaterial({ color: 0xeef9ff, transparent: true, opacity: 0.3, depthWrite: false });
 const FORWARD = new THREE.Vector3(0, 0, 1), DIR = new THREE.Vector3(), QUAT = new THREE.Quaternion(), SCALE = new THREE.Vector3(), MAT4 = new THREE.Matrix4(), ONE = new THREE.Quaternion();
-const SPECK_GEO = new THREE.IcosahedronGeometry(1, 0).scale(1, 0.45, 1);
-const DUST_MAT = new THREE.MeshStandardMaterial({ color: 0x9a8b74, roughness: 1 });
-const MUD_MAT = new THREE.MeshStandardMaterial({ color: 0x6e5338, roughness: 1 });
-/** Zo groot is een stofje, in tegels. */
-const SPECK_SIZE = 0.045;
-const MAX_SPECKS = 6;
 
 /** De spuitmond van de tuinslang: een stukje groene slang met een gele spuitkop, langs z. */
 function makeNozzle(): THREE.Group {
@@ -91,8 +83,6 @@ export class CareFx {
   private heldFood: FoodId | null = null;
   private heldAt: Spot = [0, 0, 0];
   private clock = 0;
-  /** Per dier: de stofjes op zijn vacht (in het model zelf, zodat ze meebewegen). */
-  private specks = new Map<Animal, THREE.Mesh[]>();
 
   constructor(private scene: THREE.Scene) {
     for (const m of [this.dropMesh, this.mistMesh]) {
@@ -184,84 +174,6 @@ export class CareFx {
   stopSpray(): void {
     this.nozzle.visible = false;
     this.jetDue = 0;
-  }
-
-  /** Zoveel stofjes op dit dier (0 tot 6). */
-  setDust(a: Animal, n: number): void {
-    let list = this.specks.get(a);
-    if (!list) {
-      if (n <= 0) return;
-      list = this.makeSpecks(a);
-      this.specks.set(a, list);
-    }
-    list.forEach((m, i) => (m.visible = i < n));
-  }
-
-  /** Het dier is weg uit het park: zijn stofjes ook. */
-  forget(a: Animal): void {
-    const list = this.specks.get(a);
-    if (list) for (const m of list) m.parent?.remove(m);
-    this.specks.delete(a);
-  }
-
-  /** De dieren waar stofjes op zitten. */
-  dusted(): Animal[] {
-    return [...this.specks.keys()];
-  }
-
-  /**
-   * Stofjes op de rug van het dier: op plekken van het model zelf waar de vacht naar boven wijst, in het midden van
-   * het lijf (niet op de kop of de staart). Ze hangen in het model, zodat ze meebewegen.
-   */
-  private makeSpecks(a: Animal): THREE.Mesh[] {
-    const root = a.model.root;
-    root.updateMatrixWorld(true);
-    const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
-    const rel = new THREE.Matrix4(), nm = new THREE.Matrix3();
-    const v = new THREE.Vector3(), nv = new THREE.Vector3();
-    const spots: THREE.Vector3[] = [];
-    root.traverse(o => {
-      const mesh = o as THREE.Mesh;
-      const pos = mesh.isMesh ? mesh.geometry?.attributes.position : undefined;
-      if (!pos) return;
-      const nor = mesh.geometry.attributes.normal;
-      rel.multiplyMatrices(inv, mesh.matrixWorld);
-      nm.getNormalMatrix(rel);
-      const step = Math.max(1, Math.floor(pos.count / 500));
-      for (let i = 0; i < pos.count; i += step) {
-        if (nor) {
-          nv.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize();
-          if (nv.y < 0.6) continue;
-        }
-        spots.push(v.fromBufferAttribute(pos, i).applyMatrix4(rel).clone());
-      }
-    });
-    // alleen het midden van het lijf: tussen een kwart en driekwart van achter naar voren, en in de bovenste helft
-    const info = a.info;
-    let pick = spots;
-    if (spots.length) {
-      const zs = spots.map(s => s.z), ys = spots.map(s => s.y);
-      const z0 = Math.min(...zs), z1 = Math.max(...zs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-      const mid = spots.filter(s => s.z > z0 + (z1 - z0) * 0.25 && s.z < z1 - (z1 - z0) * 0.3 && s.y > y0 + (y1 - y0) * 0.35);
-      if (mid.length >= MAX_SPECKS) pick = mid;
-    }
-    if (pick.length < MAX_SPECKS) {
-      // geen goede plekken in het model: dan ongeveer op de rug
-      pick = Array.from({ length: MAX_SPECKS }, (_, i) => new THREE.Vector3((i % 2 ? 1 : -1) * info.length * 0.08, info.height * 0.72, -info.back * 0.4 + (info.length * 0.5 * i) / MAX_SPECKS));
-    }
-    const mat = MUD_LOVERS.includes(a.species) ? MUD_MAT : DUST_MAT;
-    const out: THREE.Mesh[] = [];
-    for (let i = 0; i < MAX_SPECKS; i++) {
-      const s = pick[Math.floor(((i * 0.618 + 0.13) % 1) * pick.length)];
-      const m = new THREE.Mesh(SPECK_GEO, mat);
-      m.position.copy(s);
-      m.scale.setScalar((SPECK_SIZE / MODEL_SCALE) * (0.7 + ((i * 0.37) % 0.6)));
-      m.rotation.y = i * 1.3;
-      m.visible = false;
-      root.add(m);
-      out.push(m);
-    }
-    return out;
   }
 
   update(dt: number): void {

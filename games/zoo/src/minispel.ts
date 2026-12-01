@@ -94,7 +94,7 @@ swap.addEventListener('click', () => {
 $('knoppen').append(swap);
 
 // de dokter: een heel bezoek (twee of drie spelletjes, zoals in het spel), of één spelletje apart
-const VET_LABELS: Record<VetGame, string> = { thermo: 'Koorts', plaster: 'Pleisters', stetho: 'Hart', thorn: 'Doorn', syrup: 'Drankje', cotton: 'Watje', teeth: 'Tanden' };
+const VET_LABELS: Record<VetGame, string> = { thermo: 'Koorts', plaster: 'Pleisters', stetho: 'Hart', thorn: 'Doorn', syrup: 'Drankje', cotton: 'Watje', teeth: 'Tanden', shot: 'Prik', cast: 'Gips' };
 function vet(games?: VetGame[]): void {
   const sp = ($('patient') as HTMLSelectElement).value || PARK[Math.floor(Math.random() * PARK.length)];
   playVet({ picture: speciesIcon(sp), games, voice: () => animalSound(sp, false), onDone: cured => note(`dokter ${games?.join('+') ?? 'bezoek'} (${sp}): ${cured ? 'beter' : 'weggeklikt'}  (open: ${cardOpen()})`) });

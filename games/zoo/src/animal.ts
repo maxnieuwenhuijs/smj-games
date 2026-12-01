@@ -8,6 +8,7 @@ import {
 import { CLIMB_SECONDS, PUSH, ROCK_SECONDS, SWING, SWING_SECONDS, TETHER, TOY_PIVOT, UNDER, likesToy, rockAt, swingAt, toyGap, wishOrder, type Beat, type ShowMove } from './data';
 import { MURK, murkyWater } from './data';
 import { CATCH } from './care';
+import { dirtLook, dirtSkin, setDirt, type DirtLook } from './dirt';
 import { Grid, tileIndex, tileXY } from './grid';
 import { MODEL_SCALE, modelInfo, spawnModel, type ModelInfo, type Spawned } from './models';
 import { BonePose, Rig } from './rig';
@@ -565,34 +566,63 @@ export class Animal {
     return this.gy + this.ny;
   }
 
-  /** De gewone materialen van dit dier, bewaard zolang het een glimmende vacht heeft. */
-  private matte: { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }[] | null = null;
+  /**
+   * De eigen materialen van dit ene dier, met hoe mat ze van zichzelf zijn. Pas gemaakt als het nodig is: voor een
+   * glimmende vacht, of voor vuil op de vacht (zie dirt.ts). Tot dan deelt het dier zijn materiaal met zijn soortgenoten.
+   */
+  private skins: { mat: THREE.MeshStandardMaterial; rough: number; metal: number }[] | null = null;
+  private glossy = false;
+  /** Het vuil op de vacht: wat de tekenkaart moet weten, en hoeveel stof en modder er nu te zien is (0 tot 1). */
+  private dirtLook: DirtLook | null = null;
+  private dirtNow: [number, number] = [0, 0];
 
-  /** Een glimmende vacht: dit ene dier krijgt eigen materialen die het licht fel weerkaatsen. */
-  private setGloss(on: boolean): void {
-    if (on === !!this.matte) return;
-    if (!on) {
-      for (const m of this.matte!) m.mesh.material = m.material;
-      this.matte = null;
-      return;
-    }
-    const matte: { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }[] = [];
+  private ownSkins(): { mat: THREE.MeshStandardMaterial; rough: number; metal: number }[] {
+    if (this.skins) return this.skins;
+    const skins: { mat: THREE.MeshStandardMaterial; rough: number; metal: number }[] = [];
     this.model.root.traverse(o => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      matte.push({ mesh, material: mesh.material });
+      const mesh = o as THREE.SkinnedMesh;
+      if (!mesh.isSkinnedMesh) return;
+      const names = mesh.skeleton?.bones.map(bone => bone.name) ?? [];
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      const box = mesh.geometry.boundingBox!;
+      const look = (this.dirtLook ??= dirtLook(this.info.height, box.min.y, box.max.y, this.seed, names.indexOf('head'), names.indexOf('lids')));
       const many = Array.isArray(mesh.material);
       const own = ((many ? mesh.material : [mesh.material]) as THREE.Material[]).map(m => {
-        const shiny = m.clone() as THREE.MeshStandardMaterial;
-        if ('roughness' in shiny) {
-          shiny.roughness = 0.16;
-          shiny.metalness = 0.3;
+        // (een model zonder kleuren in de punten heeft voor zijn zeldzame kleur al eigen materialen: zie setRare)
+        const mine = this.painted.length ? m : m.clone();
+        if (mine instanceof THREE.MeshStandardMaterial) {
+          dirtSkin(mine, look);
+          skins.push({ mat: mine, rough: mine.roughness, metal: mine.metalness });
         }
-        return shiny;
+        return mine;
       });
       mesh.material = many ? own : own[0];
     });
-    this.matte = matte;
+    return (this.skins = skins);
+  }
+
+  /** Een glimmende vacht: dit ene dier weerkaatst het licht fel. */
+  private setGloss(on: boolean): void {
+    if (on === this.glossy) return;
+    this.glossy = on;
+    for (const s of this.ownSkins()) {
+      s.mat.roughness = on ? 0.16 : s.rough;
+      s.mat.metalness = on ? 0.3 : s.metal;
+    }
+  }
+
+  /**
+   * Zoveel stof en modder hoort er op de vacht te zitten (allebei 0 tot 1, zie dirtCover en mudCover in care.ts). Het
+   * komt er zacht bij en gaat er zacht af (na het wassen spoelt het in een tel weg). Het zijn vlekken in de vacht zelf.
+   */
+  soil(dust: number, mud: number, dt: number): void {
+    const now = this.dirtNow;
+    if (now[0] === dust && now[1] === mud) return;
+    const k = Math.min(1, dt * 2.5);
+    now[0] = Math.abs(dust - now[0]) < 0.01 ? dust : now[0] + (dust - now[0]) * k;
+    now[1] = Math.abs(mud - now[1]) < 0.01 ? mud : now[1] + (mud - now[1]) * k;
+    this.ownSkins();
+    if (this.dirtLook) setDirt(this.dirtLook, now[0], now[1]);
   }
 
   /**

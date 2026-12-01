@@ -1,6 +1,6 @@
-// De dokter: een ziek dier maak je beter met een paar kleine spelletjes. Er zijn er zeven (koorts meten, pleisters
-// plakken, het hart zoeken, een doorn eruit trekken, een drankje geven, een wondje schoonvegen en tanden poetsen); een
-// bezoek krijgt er twee of drie, elke keer andere. De patiënt is het plaatje van het dier zelf: eerst grijs en sip, na
+// De dokter: een ziek dier maak je beter met een paar kleine spelletjes. Er zijn er negen (koorts meten, pleisters
+// plakken, het hart zoeken, een doorn eruit trekken, een drankje geven, een wondje schoonvegen, tanden poetsen, een
+// prik geven en gips om een zere poot doen); een bezoek krijgt er twee of drie, elke keer andere. De patiënt is het plaatje van het dier zelf: eerst grijs en sip, na
 // elk spelletje met wat meer kleur, en aan het eind springt het blij op tussen de hartjes.
 // Fout gaan kan niet: een verkeerde tik doet niets of schudt even. Wegklikken mag altijd; dan blijft het dier ziek.
 // Het spel roept playVet aan en hoort via onDone of het dier beter is. De getallen en regels staan in vetplan.ts.
@@ -9,13 +9,15 @@ import { t } from '@smj/shared';
 import { drum, sfx } from './audio';
 import { icon, type IconId } from './icons';
 import { burst, openCard, track, type PlayCard, type Point } from './playcard';
-import { VET, heartBeat, pickSpots, pickVisit, sickAfter, thornOut, warmUp, wipe, type VetGame } from './vetplan';
+import { VET, VET_GAMES, castStrips, heartBeat, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, warmUp, wipe, type VetGame } from './vetplan';
 
 export interface VetOptions {
   /** Het plaatje van het zieke dier (HTML, van speciesIcon). */
   picture: string;
   /** Welke spelletjes, in deze volgorde. Zonder kiest de dokter er zelf twee of drie, andere dan de vorige keer. */
   games?: VetGame[];
+  /** Spelletjes die dit dier niet krijgt (gips om de poot bij een dier zonder poten); mag ontbreken. */
+  skip?: readonly VetGame[];
   /** De uitleg van elk spelletje wordt hiermee voorgelezen (de tekst zelf staat er ook); mag ontbreken. */
   say?: (text: string) => void;
   /** Het dier laat zich horen, als het weer beter is; mag ontbreken. */
@@ -25,7 +27,7 @@ export interface VetOptions {
 }
 
 /** Het plaatje bij elk spelletje, voor de bolletjes bovenaan de kaart. */
-const TOOL: Record<VetGame, IconId> = { thermo: 'thermo', plaster: 'plaster', stetho: 'stetho', thorn: 'tweezers', syrup: 'syrup', cotton: 'cotton', teeth: 'toothbrush' };
+const TOOL: Record<VetGame, IconId> = { thermo: 'thermo', plaster: 'plaster', stetho: 'stetho', thorn: 'tweezers', syrup: 'syrup', cotton: 'cotton', teeth: 'toothbrush', shot: 'syringe', cast: 'bandage' };
 /** De kleuren van de drankjes. */
 const SYRUPS = ['#f06aa6', '#6cc04a', '#f5a623', '#4a90e2', '#9b6bd6'];
 /** De spelletjes van het vorige bezoek, zodat het volgende anders is. */
@@ -44,6 +46,8 @@ interface Visit {
   tray: HTMLElement;
   /** Zit er op deze plek van het plaatje dier (en geen lucht)? */
   solid: (x: number, y: number) => boolean;
+  /** De kleur van het dier (het gemiddelde van zijn plaatje) en een donkerdere voor de rand: voor de poot die getekend wordt. */
+  coat: [string, string];
   /** Wat het spelletje van nu moet stoppen als het klaar is. */
   stop: (() => void)[];
 }
@@ -74,6 +78,32 @@ function solidOf(img: HTMLImageElement | null): (x: number, y: number) => boolea
     return (x, y) => x >= 0 && x < 1 && y >= 0 && y < 1 && data[(Math.floor(y * n) * n + Math.floor(x * n)) * 4 + 3] > 128;
   } catch {
     return round;
+  }
+}
+
+/** De kleur van het dier: het gemiddelde van zijn plaatje, en een donkerdere voor de rand. Zonder plaatje: zandkleur. */
+function coatOf(img: HTMLImageElement | null): [string, string] {
+  const sand: [string, string] = ['#dcbf94', '#a98556'];
+  if (!img || !img.naturalWidth) return sand;
+  try {
+    const n = 24, canvas = document.createElement('canvas');
+    canvas.width = canvas.height = n;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(img, 0, 0, n, n);
+    const data = ctx.getImageData(0, 0, n, n).data;
+    let r = 0, g = 0, b = 0, count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 128) continue;
+      r += data[i];
+      g += data[i + 1];
+      b += data[i + 2];
+      count++;
+    }
+    if (!count) return sand;
+    const rgb = (k: number): string => `rgb(${Math.round((r / count) * k)},${Math.round((g / count) * k)},${Math.round((b / count) * k)})`;
+    return [rgb(1), rgb(0.68)];
+  } catch {
+    return sand;
   }
 }
 
@@ -337,8 +367,9 @@ function syrupGame(v: Visit, done: () => void): void {
 /**
  * Vegen met iets in je hand (een watje, een tandenborstel): het volgt je vinger over `pad`, en elk plekje waar je
  * overheen veegt wordt schoner (`--dirt` van 1 naar 0). Een los tikje veegt ook een stukje. Alles schoon: klaar.
+ * `wide`: zoveel keer zo breed als hoog is een plekje (een winding gips loopt over de hele breedte van de poot).
  */
-function rubGame(v: Visit, tool: IconId, marks: { el: Element; at: Point }[], reach: number, rub: number, sound: string, done: () => void): void {
+function rubGame(v: Visit, tool: IconId, marks: { el: Element; at: Point }[], reach: number, rub: number, sound: string, done: () => void, wide = 1): void {
   v.layer.insertAdjacentHTML('beforeend', `<span class="vg-tool vg-rubber">${icon(tool)}</span><div class="vg-pad"></div>`);
   const hand = v.layer.querySelector<HTMLElement>('.vg-rubber')!;
   const dirt = marks.map(() => 1);
@@ -350,7 +381,7 @@ function rubGame(v: Visit, tool: IconId, marks: { el: Element; at: Point }[], re
   };
   const clean = (p: Point, len: number): void => {
     marks.forEach((mark, i) => {
-      if (dirt[i] <= 0 || Math.hypot(p.x - mark.at.x, p.y - mark.at.y) > reach) return;
+      if (dirt[i] <= 0 || Math.hypot((p.x - mark.at.x) / wide, p.y - mark.at.y) > reach) return;
       dirt[i] = wipe(dirt[i], len, rub);
       (mark.el as HTMLElement).style.setProperty('--dirt', dirt[i].toFixed(2));
       if (dirt[i] > 0) return;
@@ -422,14 +453,142 @@ function teethGame(v: Visit, done: () => void): void {
   rubGame(v, 'toothbrush', marks, VET.teeth.reach, VET.teeth.rub, 'sweep', done);
 }
 
+// ------------------------------------------------------------ een prik geven
+/**
+ * De spuit als tekening: de punt van de naald zit links (op 0, 15). De zuiger (`vg-plunger`) schuift naar links en het
+ * drankje (`vg-juice`) wordt korter naarmate de spuit leger is.
+ */
+const SYRINGE_TRAVEL = 42.5, SYRINGE_FULL = 45;
+const SYRINGE_SVG =
+  '<svg viewBox="0 0 140 30" aria-hidden="true"><path d="M1 15 H30" stroke="#8a8f98" stroke-width="2.4" stroke-linecap="round"/>' +
+  '<rect x="26" y="11" width="8" height="8" rx="2" fill="#c8cdd4" stroke="#3a2a1a" stroke-width="1.6"/>' +
+  '<rect x="33" y="4" width="50" height="22" rx="4" fill="#fff" stroke="#3a2a1a" stroke-width="2.2"/>' +
+  `<rect class="vg-juice" x="35.5" y="6.5" width="${SYRINGE_FULL}" height="17" rx="2" fill="#6fc3ee"/>` +
+  '<path d="M45 4 v6 M55 4 v6 M65 4 v6 M75 4 v6" stroke="#3a2a1a" stroke-width="1.4"/><path d="M83 1 V29" stroke="#3a2a1a" stroke-width="3.4" stroke-linecap="round"/>' +
+  '<g class="vg-plunger"><rect x="83" y="12.5" width="48" height="5" fill="#c8cdd4" stroke="#3a2a1a" stroke-width="1.4"/><rect x="78" y="6" width="5" height="18" rx="1.5" fill="#3a2a1a"/>' +
+  '<path d="M132 5 V25" stroke="#3a2a1a" stroke-width="4.5" stroke-linecap="round"/></g></svg>';
+
+/**
+ * Op het dier klopt een blauw rondje: daar moet de prik. De spuit volgt je vinger; zet de naald op het rondje en houd
+ * vast, dan duwt de zuiger het drankje erin. Loslaten mag, de spuit loopt niet terug; een paar losse tikjes op het
+ * rondje doen het ook. Ergens anders gebeurt er niets. Is de spuit leeg, dan komt er een pleister op.
+ */
+function shotGame(v: Visit, done: () => void): void {
+  const [at] = pickSpots(v.solid, 1, 0);
+  // de spuit komt van de kant waar de meeste ruimte is
+  const angle = at.x > 0.55 ? -142 : -38;
+  v.layer.innerHTML =
+    `<span class="vg-mark" style="${spot(at)}"><i></i></span><span class="vg-syringe" style="--a:${angle}deg">${SYRINGE_SVG}</span><div class="vg-pad"></div>`;
+  v.tray.innerHTML = `<div class="vg-gauge vg-dose"><span class="vg-doseicon">${icon('syringe')}</span><span class="vg-tube"><i class="vg-fill"></i></span><span class="vg-goal">${icon('star')}</span></div>`;
+  const mark = v.layer.querySelector<HTMLElement>('.vg-mark')!, syringe = v.layer.querySelector<HTMLElement>('.vg-syringe')!;
+  const juice = syringe.querySelector('.vg-juice')!, plunger = syringe.querySelector('.vg-plunger')!;
+  const fill = v.tray.querySelector<HTMLElement>('.vg-fill')!, gauge = v.tray.querySelector<HTMLElement>('.vg-gauge')!;
+  // de spuit begint zo ver mogelijk van de plek
+  let tip: Point = { x: at.x < 0.5 ? 0.82 : 0.18, y: at.y < 0.5 ? 0.85 : 0.18 }, level = 0, pressed = false, pricked = false, aimed = false, over = false;
+  const good = (): boolean => onSpot(Math.hypot(tip.x - at.x, tip.y - at.y));
+  const show = (): void => {
+    // staat de spuit goed en druk je, dan zit de naald precies op de plek
+    const p = over || (pressed && good()) ? at : tip;
+    syringe.style.left = pct(p.x);
+    syringe.style.top = pct(p.y);
+    mark.classList.toggle('on', good());
+    juice.setAttribute('width', (SYRINGE_FULL * (1 - level)).toFixed(1));
+    plunger.setAttribute('transform', `translate(${(-SYRINGE_TRAVEL * level).toFixed(1)} 0)`);
+    fill.style.width = pct(level);
+    // staat hij voor het eerst goed, dan wijst het handje: hier vasthouden
+    if (good() && !aimed && !over) {
+      aimed = true;
+      v.card.hint(v.layer, 'hold', at);
+    }
+  };
+  const give = (next: number): void => {
+    if (over || !good()) return;
+    if (!pricked) {
+      pricked = true;
+      react(v, 'ouch');
+      sfx('tap', { volume: 0.6 });
+    }
+    level = Math.min(1, next);
+    sfx('pour', { volume: 0.25, every: 0.5 });
+    if (level >= 1) {
+      over = true;
+      gauge.classList.add('full');
+      syringe.classList.add('gone');
+      mark.classList.add('done');
+      mark.innerHTML = icon('plaster');
+      sfx('place', { volume: 0.7 });
+    }
+    show();
+    if (over) done();
+  };
+  const place = (p: Point): void => {
+    if (over) return;
+    tip = within(p);
+    show();
+  };
+  show();
+  track(v.layer.querySelector<HTMLElement>('.vg-pad')!, {
+    down: p => {
+      pressed = true;
+      place(p);
+      give(level + VET.shot.tap);
+    },
+    move: place,
+    up: () => {
+      pressed = false;
+      show();
+    },
+  });
+  v.stop.push(v.card.frame(dt => {
+    if (pressed && !over) give(shotIn(level, dt));
+  }));
+  v.card.hint(v.layer, 'drag', tip, at);
+}
+
+// ------------------------------------------------------------ gips om een zere poot
+/** Een poot van dichtbij met een zere plek, en de windingen gips die eromheen komen. De plekken zijn in het vak van het dier. */
+function leg(coat: [string, string]): { html: string; strips: Point[] } {
+  const strips = castStrips();
+  let bands = '';
+  strips.forEach((p, i) => {
+    const y = p.y * 100;
+    bands +=
+      `<g class="vg-strip" transform="rotate(${i % 2 ? 5 : -5} 50 ${y})"><rect x="28" y="${y - 7.5}" width="44" height="15" rx="6" fill="#fff" stroke="#c9d3da" stroke-width="1.6"/>` +
+      `<path d="M33 ${y + 1.5} H67" stroke="#e3e9ee" stroke-width="2" stroke-linecap="round"/></g>`;
+  });
+  return {
+    strips,
+    html:
+      '<svg class="vg-leg" viewBox="0 0 100 100" aria-hidden="true"><path d="M36 2 H64 V78 Q79 80 79 90 Q79 97 69 97 H33 Q25 97 25 90 Q25 82 36 78Z" fill="' + coat[0] + '" stroke="' + coat[1] + '" stroke-width="3" stroke-linejoin="round"/>' +
+      '<path d="M40 96 V89 M52 96 V89 M64 96 V89" stroke="' + coat[1] + '" stroke-width="2.5" stroke-linecap="round"/>' +
+      '<g class="vg-crack"><circle cx="50" cy="46" r="10" fill="#f0837c" opacity=".75"/><path d="M44 41 l6 4 l-4 3 l7 5" fill="none" stroke="#c9302c" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></g>' +
+      bands + '<path class="vg-castheart" d="M50 53 C40 46 43 37 50 42 C57 37 60 46 50 53Z" fill="#e0584f"/></svg>',
+  };
+}
+
+/**
+ * Het dier steekt zijn zere poot uit (het plaatje schuift naar de hoek). Veeg met de rol gips heen en weer over de
+ * poot: bij elke hoogte komt er een winding omheen. Zit alles erom, dan staat er een hartje op het gips.
+ */
+function castGame(v: Visit, done: () => void): void {
+  const l = leg(v.coat);
+  v.patient.classList.add('mouth');
+  v.layer.innerHTML = l.html;
+  const marks = [...v.layer.querySelectorAll('.vg-strip')].map((el, i) => ({ el, at: l.strips[i] }));
+  rubGame(v, 'bandage', marks, VET.cast.reach, VET.cast.rub, 'sweep', () => {
+    v.layer.querySelector('.vg-leg')?.classList.add('set');
+    done();
+  }, 2.4);
+}
+
 const GAMES: Record<VetGame, (v: Visit, done: () => void) => void> = {
-  thermo: thermoGame, plaster: plasterGame, stetho: stethoGame, thorn: thornGame, syrup: syrupGame, cotton: cottonGame, teeth: teethGame,
+  thermo: thermoGame, plaster: plasterGame, stetho: stethoGame, thorn: thornGame, syrup: syrupGame, cotton: cottonGame, teeth: teethGame, shot: shotGame, cast: castGame,
 };
 
 // ------------------------------------------------------------ voor het spel
 /** Opent de dokter over het spel heen. Staat er al een kaart open, dan gaat die eerst dicht. */
 export function playVet(opts: VetOptions): void {
-  const games = opts.games?.length ? opts.games : pickVisit(lastVisit);
+  const games = opts.games?.length ? opts.games : pickVisit(lastVisit, Math.random, VET_GAMES.filter(g => !opts.skip?.includes(g)));
   if (!opts.games?.length) lastVisit = games;
   const card = openCard({ kind: 'vet', label: t('vet.title'), picture: icon('vet'), say: opts.say, onClose: opts.onDone });
   card.stage.innerHTML = `<div class="vg-patient sick"><span class="vg-pic">${opts.picture}</span><div class="vg-layer"></div></div><div class="vg-tray"></div>`;
@@ -439,6 +598,7 @@ export function playVet(opts: VetOptions): void {
     layer: patient.querySelector<HTMLElement>('.vg-layer')!,
     tray: card.stage.querySelector<HTMLElement>('.vg-tray')!,
     solid: () => true,
+    coat: coatOf(null),
     stop: [],
   };
   patient.addEventListener('animationend', e => {
@@ -449,6 +609,7 @@ export function playVet(opts: VetOptions): void {
   const begin = (): void => {
     if (!card.open) return;
     v.solid = solidOf(img);
+    v.coat = coatOf(img);
     next(v);
   };
   if (img && !img.complete) {

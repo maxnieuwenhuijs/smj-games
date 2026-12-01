@@ -7,6 +7,7 @@ import { miniOpen, playMini, type MiniKind, type MiniOptions } from './minigame'
 import { pickSetup } from './miniask';
 import { cardOpen } from './playcard';
 import { playVet } from './vetgame';
+import { LEG_GAMES } from './vetplan';
 import { playFix } from './fixgame';
 import { MEND, MEND_ICON, MEND_SOUND, WEAR, needsGame, pushable, wearGap, wearStep, wears, type Mend } from './wear';
 import { ambience, animalSound, hasVoice, heard, isMuted, layer, listen, music, playTune, playVoice, preload, reshuffle, sfx } from './audio';
@@ -55,7 +56,7 @@ import { guestCard } from './traits';
 import { CALM, Calm, alertGap, sizeOf, type Weight } from './calm';
 import { BOOK_HEART, KID_MOMENT, KID_MOMENTS, SPLAT_MELT, momentReady, type KidMoment } from './kids';
 import { DAY_HOUR, EDGE_SHIFT, FENCE_TOP, View, toWorldX, toWorldZ, type FenceWobble, type ParkLight, type TroughMesh } from './view';
-import { CARE_ACTIONS, CATCH, DIRTY, DUST, HOSE, TREAT, dirtyMost, dustAfter, dustPace, dustSpecks, flightTime, isCare, muddyAfter, treatFor, treatReady, type CareAction, dusty } from './care';
+import { CARE_ACTIONS, CATCH, DIRTY, DUST, HOSE, TREAT, dirtCover, dirtyMost, dustAfter, dustPace, flightTime, isCare, mudCover, muddyAfter, treatFor, treatReady, type CareAction, dusty } from './care';
 import { CareFx } from './carefx';
 import { WALK, type Body, type Box, type WalkGround } from './walk';
 import { AnimalPlay, type PlayHost } from './animalplay';
@@ -4171,7 +4172,6 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.unmet.delete(a);
     this.frightAt.delete(a);
     this.reacted.delete(a);
-    this.careFx?.forget(a);
     if (this.moving === a) this.moving = null;
     this.animals = this.animals.filter(x => x !== a);
   }
@@ -6807,7 +6807,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   // ------------------------------------------------------------ zorgen met de hand: snoepjes en de tuinslang (care.ts)
-  /** Het snoepje dat vliegt, de straal van de slang en de stofjes op de dieren. Pas gemaakt als het nodig is. */
+  /** Het snoepje dat vliegt en de straal van de slang. Pas gemaakt als het nodig is. */
   private careFx: CareFx | null = null;
   /** Waar je vinger is terwijl je mikt (met het snoepje) of spuit (met de slang); `start` is waar je begon. */
   private careAim: { cx: number; cy: number; start: { gx: number; gy: number } | null } | null = null;
@@ -6939,7 +6939,6 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     a.shakeDry(this, from.gx, from.gy);
     a.glee = HOSE.glee;
     if (dirty) a.neglect = Math.max(0, a.neglect - HOSE.neglect);
-    this.fx.setDust(a, 0);
     this.shaking.set(a, this.clock + 1.3);
     this.view.burst(a.px, a.py, a.top * 0.6, 0xd6f1ff, 8);
     for (let k = 0; k < 3; k++) this.floatAt(icon('sparkle'), a.px + (Math.random() - 0.5) * 0.6, a.py, a.top * (0.5 + Math.random() * 0.5));
@@ -6962,7 +6961,6 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   private updateCare(dt: number): void {
-    const fx = this.careFx;
     // twee vingers (inzoomen) of een ander gereedschap: dan mik je niet meer
     if (this.careAim && (!this.drag || this.tool !== 'action' || !isCare(this.option.action))) this.careUp(0, 0, false, false);
     const aim = this.careAim;
@@ -7030,9 +7028,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
           this.dirtySince.delete(a);
           if (a.dust >= DUST.held - 1e-6 && !a.escaped) waiting.push(a);
         }
-        const n = dustSpecks(Math.max(a.dust, a.muddy));
-        if (n || fx) this.fx.setDust(a, n);
-        if (a.dust >= DUST.puffs && !a.sleeping && Math.random() < dt * 0.25) this.view.burst(a.px, a.py, a.top * 0.5, 0xb8ab94, 3);
+        // het vuil zie je als vlekken in de vacht (dirt.ts); een dier dat gewassen wil worden stuift af en toe
+        a.soil(dirtCover(a.dust), mudCover(a.muddy), dt);
+        if (a.dust >= DUST.puffs && !a.sleeping && Math.random() < dt * 0.2) this.view.dust(a.px, a.py, 3, 0.55, 0xc4b494);
       }
       // er mag er een bij: een gok uit de dieren die al zo ver zijn, zodat het niet steeds dezelfde is
       if (waiting.length && dirty < dirtyMost(this.animals.length) && this.clock - this.dirtyAt >= DIRTY.gap) {
@@ -7050,7 +7048,6 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       for (const a of this.treatAt.keys()) if (!this.animals.includes(a)) this.treatAt.delete(a);
       for (const a of this.mudBack.keys()) if (!this.animals.includes(a)) this.mudBack.delete(a);
       for (const a of this.dirtySince.keys()) if (!this.animals.includes(a)) this.dirtySince.delete(a);
-      for (const a of fx?.dusted() ?? []) if (!this.animals.includes(a)) fx!.forget(a);
     }
   }
 
@@ -9493,6 +9490,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     animalSound(a.species, a.young, 0.6, [a.gx, a.gy]);
     playVet({
       picture: speciesIcon(a.species),
+      // een dier zonder poten (dolfijn, rog, haai, orka) krijgt geen gips om zijn poot
+      skip: AQUATIC.includes(a.species) ? LEG_GAMES : [],
       say: text => void playVoice(voiceId('keeper', text)),
       voice: () => animalSound(a.species, a.young, 0.8),
       onDone: cured => {

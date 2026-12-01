@@ -3,7 +3,7 @@ import en from './en.json';
 import { ICON_IDS } from './icons';
 import { VET_SAYS, allLines, fill, type Tr } from './lines';
 import nl from './nl.json';
-import { VET, VET_GAMES, VISIT, heartBeat, pickSpots, pickVisit, sickAfter, thornOut, warmUp, wipe, type VetGame } from './vetplan';
+import { LEG_GAMES, VET, VET_GAMES, VISIT, castStrips, heartBeat, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, warmUp, wipe, type VetGame } from './vetplan';
 
 /** Een vast rijtje toevalsgetallen, zodat een test elke keer hetzelfde doet. */
 function seeded(seed: number): () => number {
@@ -40,7 +40,7 @@ describe('een bezoek aan de dokter', () => {
     for (let i = 0; i < 300; i++) {
       const visit = pickVisit(last, rnd);
       if (last.length) {
-        // het begint met een ander spelletje, en met zeven spelletjes zit er niets van de vorige keer bij
+        // het begint met een ander spelletje, en met negen spelletjes zit er niets van de vorige keer bij
         expect(visit[0]).not.toBe(last[0]);
         for (const game of visit) expect(last).not.toContain(game);
       }
@@ -149,6 +149,52 @@ describe('de spelletjes van de dokter', () => {
   });
 });
 
+describe('de prik en het gips', () => {
+  it('de spuit gaat alleen leeg op de plek, in een paar tellen of met een paar tikjes', () => {
+    expect(onSpot(0)).toBe(true);
+    expect(onSpot(VET.shot.reach)).toBe(true);
+    expect(onSpot(VET.shot.reach + 0.01)).toBe(false);
+    // de plek is groot genoeg voor een kleine vinger
+    expect(VET.shot.reach * 2).toBeGreaterThanOrEqual(0.3);
+    let level = 0, seconds = 0;
+    while (level < 1 && seconds < 10) {
+      const next = shotIn(level, 0.05);
+      expect(next).toBeGreaterThan(level);
+      level = next;
+      seconds += 0.05;
+    }
+    expect(seconds).toBeGreaterThan(VET.shot.seconds - 0.1);
+    expect(seconds).toBeLessThan(VET.shot.seconds + 0.1);
+    expect(VET.shot.seconds).toBeLessThanOrEqual(3);
+    expect(shotIn(0.98, 5)).toBe(1);
+    expect(Math.ceil(1 / VET.shot.tap)).toBeLessThanOrEqual(6);
+  });
+
+  it('het gips komt in windingen om de poot, van boven naar beneden, en elke veeg raakt er minstens een', () => {
+    const strips = castStrips();
+    expect(strips).toHaveLength(VET.cast.strips);
+    for (let i = 0; i < strips.length; i++) {
+      expect(strips[i].x).toBe(0.5);
+      expect(strips[i].y).toBeGreaterThan(0.1);
+      expect(strips[i].y).toBeLessThan(0.9);
+      if (i) {
+        expect(strips[i].y).toBeGreaterThan(strips[i - 1].y);
+        // geen gat tussen twee windingen waar het vegen niets doet
+        expect(strips[i].y - strips[i - 1].y).toBeLessThanOrEqual(VET.cast.reach * 2);
+      }
+    }
+    expect(castStrips(1)).toHaveLength(1);
+    // een winding is er in een paar vegen
+    expect(Math.ceil(VET.cast.rub / 0.1)).toBeLessThanOrEqual(4);
+  });
+
+  it('een dier zonder poten krijgt geen gips: dan komen er alleen andere spelletjes', () => {
+    expect(LEG_GAMES).toContain('cast');
+    const rnd = seeded(5), games = VET_GAMES.filter(g => !LEG_GAMES.includes(g));
+    for (let i = 0; i < 200; i++) for (const game of pickVisit([], rnd, games)) expect(LEG_GAMES).not.toContain(game);
+  });
+});
+
 describe('teksten en plaatjes van de dokter', () => {
   it('elk spelletje heeft een uitleg in beide talen, en de verzorger leest hem voor', () => {
     expect(VET_SAYS).toHaveLength(VET_GAMES.length);
@@ -161,6 +207,6 @@ describe('teksten en plaatjes van de dokter', () => {
   });
 
   it('de plaatjes van het gereedschap bestaan', () => {
-    for (const id of ['thermo', 'plaster', 'stetho', 'tweezers', 'syrup', 'cotton', 'toothbrush', 'vet']) expect(ICON_IDS, id).toContain(id);
+    for (const id of ['thermo', 'plaster', 'stetho', 'tweezers', 'syrup', 'cotton', 'toothbrush', 'syringe', 'bandage', 'vet']) expect(ICON_IDS, id).toContain(id);
   });
 });

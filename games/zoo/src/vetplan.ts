@@ -1,9 +1,14 @@
 // De dokter (vetgame.ts), zonder scherm: welke spelletjes een bezoek krijgt, en de getallen en rekenregels van elk
 // spelletje. Alles hier is zonder beeld en krijgt zijn toeval van buiten (`rnd`), zodat het te testen is.
 
-/** De spelletjes van de dokter: koorts meten, pleisters plakken, het hart zoeken, een doorn eruit, een drankje, een wondje schoonmaken en tanden poetsen. */
-export type VetGame = 'thermo' | 'plaster' | 'stetho' | 'thorn' | 'syrup' | 'cotton' | 'teeth';
-export const VET_GAMES: VetGame[] = ['thermo', 'plaster', 'stetho', 'thorn', 'syrup', 'cotton', 'teeth'];
+/**
+ * De spelletjes van de dokter: koorts meten, pleisters plakken, het hart zoeken, een doorn eruit, een drankje, een
+ * wondje schoonmaken, tanden poetsen, een prik geven en gips om een zere poot doen.
+ */
+export type VetGame = 'thermo' | 'plaster' | 'stetho' | 'thorn' | 'syrup' | 'cotton' | 'teeth' | 'shot' | 'cast';
+export const VET_GAMES: VetGame[] = ['thermo', 'plaster', 'stetho', 'thorn', 'syrup', 'cotton', 'teeth', 'shot', 'cast'];
+/** Spelletjes met een poot: die krijgt een dier zonder poten (een dolfijn, een haai) niet. */
+export const LEG_GAMES: VetGame[] = ['cast'];
 /** Een bezoek aan de dokter heeft minstens en hooguit zoveel spelletjes. */
 export const VISIT: [number, number] = [2, 3];
 
@@ -17,6 +22,9 @@ export const VISIT: [number, number] = [2, 3];
  *   syrup: zoveel lepels om uit te kiezen.
  *   cotton: zoveel vieze plekjes; `reach`: zo dichtbij raakt het watje een plekje; `rub`: zo ver moet je eroverheen vegen.
  *   teeth: zoveel tanden; verder net als het watje.
+ *   shot: binnen `reach` van de plek staat de spuit goed; zo lang (in tellen) moet je hem daar vasthouden tot hij leeg
+ *         is; zoveel gaat erin met één los tikje op de plek.
+ *   cast: zoveel windingen gips om de poot; verder net als het watje.
  */
 export const VET = {
   thermo: { seconds: 1.7, tap: 0.15 },
@@ -26,6 +34,8 @@ export const VET = {
   syrup: { spoons: 3 },
   cotton: { spots: 3, reach: 0.15, rub: 0.3 },
   teeth: { teeth: 6, reach: 0.11, rub: 0.22 },
+  shot: { reach: 0.17, seconds: 1.4, tap: 0.2 },
+  cast: { strips: 5, reach: 0.13, rub: 0.24 },
 };
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
@@ -66,6 +76,17 @@ export const heartBeat = (d: number): number => clamp01(1 - (d - VET.stetho.near
 export function thornOut(dx: number, dy: number, ux: number, uy: number): number {
   const len = Math.hypot(ux, uy) || 1;
   return clamp01((dx * ux + dy * uy) / len / VET.thorn.pull);
+}
+
+/** De prik: hoe leeg de spuit is (0 tot 1) na `dt` tellen duwen. */
+export const shotIn = (level: number, dt: number): number => clamp01(level + dt / VET.shot.seconds);
+
+/** De prik: staat de punt van de naald, op afstand `d` van de plek, goed? Alleen dan gaat de spuit leeg. */
+export const onSpot = (d: number): boolean => d <= VET.shot.reach;
+
+/** Het gips: waar de windingen om de poot komen, van boven naar beneden, in het vak van het dier (0 tot 1). */
+export function castStrips(n = VET.cast.strips): { x: number; y: number }[] {
+  return Array.from({ length: n }, (_, i) => ({ x: 0.5, y: 0.22 + (0.48 * i) / Math.max(1, n - 1) }));
 }
 
 /** Vegen met het watje of de tandenborstel: hoe vies een plekje nog is (1 tot 0) na een veeg van `len` lang eroverheen. */

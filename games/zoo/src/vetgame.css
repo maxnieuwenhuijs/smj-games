@@ -126,6 +126,32 @@
 .vg-plaque { opacity: var(--dirt, 1); transition: opacity 0.1s; }
 .vg-tooth.clean rect { fill: #fff; stroke: #9fd0ee; }
 
+/* ---------- een prik geven ---------- */
+/* de plek voor de prik: een blauw rondje dat klopt; staat de spuit goed, dan wordt het vol */
+.vg-mark { position: absolute; width: 22%; aspect-ratio: 1; transform: translate(-50%, -50%); display: grid; place-items: center; pointer-events: none; z-index: 1; font-size: calc(var(--vg) * 0.24); }
+.vg-mark i { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 4px dashed #2f8fd0; background: rgba(111, 195, 238, 0.28); animation: vg-throb 0.9s ease-in-out infinite; }
+.vg-mark.on i { border-style: solid; background: rgba(111, 195, 238, 0.6); animation: none; }
+.vg-mark.done .ic { animation: pc-pop 0.25s ease-out; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.18)); }
+/* de punt van de naald (links in de tekening) zit op de plek van je vinger; de spuit draait om die punt */
+.vg-syringe {
+  position: absolute; width: calc(var(--vg) * 0.62); height: calc(var(--vg) * 0.133); margin-top: calc(var(--vg) * -0.0665); pointer-events: none; z-index: 3;
+  transform-origin: 0 50%; transform: rotate(var(--a, -38deg)); transition: left 0.08s ease-out, top 0.08s ease-out, opacity 0.4s; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.2));
+}
+.vg-syringe svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.vg-syringe.gone { transform: rotate(var(--a, -38deg)) translateX(calc(var(--vg) * 0.45)); opacity: 0; transition: transform 0.5s ease-in, opacity 0.5s ease-in; }
+/* onderaan: hoeveel van het drankje er al in zit */
+.vg-doseicon { flex: none; display: flex; font-size: 46px; margin-right: 4px; }
+.vg-dose .vg-tube { border-radius: 14px; padding-left: 4px; }
+.vg-dose .vg-fill { border-radius: 10px; background: #6fc3ee; }
+
+/* ---------- gips om een zere poot ---------- */
+/* de poot van dichtbij over het hele vak; een winding gips wordt per veeg witter (--dirt van 1 naar 0) */
+.vg-leg { position: absolute; inset: 0; width: 100%; height: 100%; animation: pc-pop 0.3s ease-out; }
+.vg-strip { opacity: calc(1 - var(--dirt, 1)); transition: opacity 0.1s; }
+.vg-strip.clean { opacity: 1; }
+.vg-castheart { opacity: 0; transition: opacity 0.3s; }
+.vg-leg.set .vg-castheart { opacity: 1; }
+
 /* ---------- laag scherm (telefoon op zijn kant) ---------- */
 @media (max-height: 480px) {
   .vg-patient { margin: 12px 0 2px; }
@@ -135,11 +161,12 @@
   .vg-beat { font-size: 46px; }
   .vg-loud { height: 42px; }
   .vg-gauge { padding: 2px 0; }
+  .vg-doseicon { font-size: 36px; }
 }
 
 /* ---------- liever weinig beweging ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .vg-patient.sick, .vg-patient.hop, .vg-patient.held .vg-inmouth, .vg-glow.on, .vg-bottle { animation: none; }
+  .vg-patient.sick, .vg-patient.hop, .vg-patient.held .vg-inmouth, .vg-glow.on, .vg-bottle, .vg-mark i { animation: none; }
   .vg-glow.on { opacity: 0.6; }
   .vg-patient.well { animation-duration: 0.9s; }
   .vg-sore i { animation-duration: 2.4s; }

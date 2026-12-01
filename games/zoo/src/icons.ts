@@ -1054,6 +1054,15 @@ const ICONS = {
     `<path d="M33 20 V12.5 M36.3 20 V11.5 M39.6 20 V11.5 M42.9 20 V12.5" stroke="#9fb1c2" stroke-width="3.6" stroke-linecap="round"/>` +
     `<path d="M33 20 V12.5 M36.3 20 V11.5 M39.6 20 V11.5 M42.9 20 V12.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>` +
     `<path d="M32 12 Q34 7 38 9 Q42 6 44 12 Q38 15 32 12Z" fill="#9be3c8" stroke="#5fbf9c" stroke-width="1.4" stroke-linejoin="round"/></g>`,
+  // de dokter: een spuit voor de prik en een rol gips voor een zere poot
+  syringe:
+    `<g transform="rotate(45 24 24)"><path d="M24 36 V47" stroke="${GREY}" stroke-width="2.2" stroke-linecap="round"/><rect x="17.5" y="12" width="13" height="24" rx="3" fill="#fff" stroke="${INK}" stroke-width="2"/>` +
+    `<rect x="19.5" y="21" width="9" height="13" rx="1.5" fill="#6fc3ee"/><path d="M30.5 17 h-4 M30.5 22 h-4 M30.5 27 h-4" stroke="${INK}" stroke-width="1.4"/>` +
+    `<path d="M24 12 V5" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M17.5 4 H30.5" stroke="${INK}" stroke-width="3.6" stroke-linecap="round"/><path d="M15 12 H33" stroke="${INK}" stroke-width="3" stroke-linecap="round"/></g>`,
+  bandage:
+    '<path d="M22 31 H45 V43 H22Z" fill="#fff" stroke="#aab4bd" stroke-width="2" stroke-linejoin="round"/><path d="M33 31 V43 M39 31 V43" stroke="#dfe5ea" stroke-width="1.8"/>' +
+    '<circle cx="20" cy="24" r="17" fill="#fff" stroke="#aab4bd" stroke-width="2.2"/><circle cx="20" cy="24" r="11" fill="none" stroke="#dfe5ea" stroke-width="2.2"/>' +
+    `<circle cx="20" cy="24" r="5" fill="#f3f6f8" stroke="#aab4bd" stroke-width="1.8"/><path d="M20 6.5 V12 M17.2 9.2 H22.8" stroke="${RED}" stroke-width="2.2" stroke-linecap="round"/>`,
   // het weer en de seizoenen
   rain:
     '<g fill="#9fb2c4"><circle cx="15" cy="19" r="9"/><circle cx="27" cy="14" r="11"/><circle cx="37" cy="20" r="7.5"/><rect x="6" y="18" width="39" height="10" rx="5"/></g>' +

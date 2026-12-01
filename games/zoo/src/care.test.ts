@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARE_ACTIONS, CATCH, DIRTY, DUST, HOSE, MUDDY, TREAT, arcAt, dirtyMost, dustAfter, dustPace, dustSpecks, flightTime, isCare, muddyAfter, treatFor, treatReady, dusty } from './care';
+import { CARE_ACTIONS, CATCH, DIRTY, DIRT_LOOK, DUST, HOSE, MUDDY, TREAT, arcAt, dirtCover, dirtyMost, dustAfter, dustPace, flightTime, mudCover, isCare, muddyAfter, treatFor, treatReady, dusty } from './care';
 import { FEATURE, FOODS, MUD_LOVERS, SPECIES, type SpeciesId } from './data';
 import { ICON_IDS } from './icons';
 import en from './en.json';
@@ -47,10 +47,20 @@ describe('wassen met de tuinslang', () => {
   it('een dier wordt langzaam stoffig, en nooit meer dan helemaal', () => {
     expect(dustAfter(0, DUST.full / 2, land)).toBeCloseTo(0.5, 5);
     expect(dustAfter(0.9, DUST.full, land)).toBe(1);
-    expect(dustSpecks(0)).toBe(0);
-    expect(dustSpecks(DUST.shows - 0.01)).toBe(0);
-    expect(dustSpecks(DUST.shows)).toBeGreaterThan(0);
-    expect(dustSpecks(1)).toBe(6);
+  });
+
+  it('je ziet het vuil als vlekken in de vacht: eerst een paar, en flink als het dier gewassen wil worden', () => {
+    expect(dirtCover(0)).toBe(0);
+    expect(dirtCover(DUST.shows - 0.01)).toBe(0);
+    expect(dirtCover(DUST.shows)).toBeGreaterThan(0);
+    // een dier dat wacht tot het aan de beurt is om vies te worden, heeft maar een paar vlekjes
+    expect(dirtCover(DUST.held)).toBeLessThanOrEqual(DIRT_LOOK.light);
+    // wil het gewassen worden, dan is het ineens goed te zien: zo valt het op tussen de andere dieren
+    expect(dirtCover(DUST.dirty)).toBeGreaterThanOrEqual(DIRT_LOOK.clear);
+    expect(dirtCover(DUST.dirty) - dirtCover(DUST.held)).toBeGreaterThan(0.4);
+    expect(dirtCover(1)).toBe(1);
+    // het wordt nooit minder vies als er stof bij komt
+    for (let d = 0; d < 1; d += 0.01) expect(dirtCover(d + 0.01)).toBeGreaterThanOrEqual(dirtCover(d));
   });
 
   it('een modderliefhebber die rolt krijgt modder op zijn vacht, maar wordt er niet eerder vies van', () => {
@@ -58,10 +68,12 @@ describe('wassen met de tuinslang', () => {
     const pig = { species: 'pig' as SpeciesId, swimming: false, rolling: true };
     // een keer rollen (een paar tellen) en je ziet de modder
     expect(muddyAfter(0, 2.6, pig)).toBeGreaterThanOrEqual(DUST.shows);
-    expect(dustSpecks(muddyAfter(0, 2.6, pig))).toBeGreaterThan(0);
+    expect(mudCover(muddyAfter(0, 2.6, pig))).toBeGreaterThan(0.5);
+    expect(mudCover(0)).toBe(0);
+    expect(mudCover(MUDDY.top)).toBe(1);
     // hoe lang hij ook rolt: nooit zo veel dat het op een dier lijkt dat gewassen moet worden
     expect(muddyAfter(0, 600, pig)).toBe(MUDDY.top);
-    expect(MUDDY.top).toBeLessThan(DUST.puffs);
+    expect(MUDDY.top).toBeLessThan(DUST.dirty);
     // de modder slijt er vanzelf weer af, en zwemmen spoelt hem er meteen af
     expect(muddyAfter(MUDDY.top, MUDDY.fade, { ...pig, rolling: false })).toBe(0);
     expect(muddyAfter(0.5, 0.1, { ...pig, swimming: true })).toBe(0);
@@ -93,7 +105,9 @@ describe('wassen met de tuinslang', () => {
     expect(dusty(dustAfter(DUST.held, 600, { ...land, room: true }))).toBe(true);
     expect(dusty(dustAfter(0.95, 10, { ...land, room: false }))).toBe(true);
     expect(DUST.held).toBeLessThan(DUST.dirty);
-    expect(DUST.held).toBeGreaterThan(DUST.puffs);
+    // en het stuift nog niet: een stofwolkje is er alleen voor een dier dat echt gewassen wil worden
+    expect(DUST.held).toBeLessThan(DUST.puffs);
+    expect(DUST.puffs).toBeGreaterThanOrEqual(DUST.dirty);
   });
 
   it('een bui spoelt er wat stof af, maar niet alles: anders zou alleen wie in de modder rolt ooit vies worden', () => {
