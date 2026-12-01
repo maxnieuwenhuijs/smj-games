@@ -15,7 +15,7 @@ import {
   BEDS, COIN_CAP, FEATURE, FOODS, LEVELS, PLUSH, PRODUCTS, SHOP_SIZE, SHOP_DEEP, RESIZED_V5, onEdge, shopSpan, herdOf, productsFor, slotsOf, LEVELS_PER_WORLD, LEVEL_BONUS, MAX_POOPS_CLEAN, PRICE, refund, SHOPS, SHOP_PRICE, SPECIES, START_COINS, TERRAINS,
   TERRAIN_INFO, WORLDS, migrateLevel, unlockedSpecies, worldOf,
   type BedKind, type FenceNeed, type FoodId, type Goal, type Level, type ShopKind, type SpeciesId, type Terrain, type Variant,
-  type WishId, type WorldId, TOYS, CARE_TOYS, type ToyKind, HOUR_SECONDS, hourAt, WAGE, TOY_LIKES, DECOR, DECORS, type DecorKind, PLAY, FENCE_COLORS, TROUGH, TROUGHS, type TroughKind, ALSO, AQUATIC, BONUS, bonusSpecies, TANK_WATER, LAND_PRICE, DAY_SECONDS, NIGHT_SECONDS, DUSK_SECONDS, GUESTS_HOME, STAFF_HOME, STAFF_BACK, VENDORS_BACK, LIGHT, SPACE, spaceNeed, guestsAt, SERVES,
+  type WishId, type WorldId, TOYS, CARE_TOYS, type ToyKind, HOUR_SECONDS, hourAt, WAGE, wageFor, TOY_LIKES, DECOR, DECORS, type DecorKind, PLAY, FENCE_COLORS, TROUGH, TROUGHS, type TroughKind, ALSO, AQUATIC, BONUS, bonusSpecies, TANK_WATER, LAND_PRICE, DAY_SECONDS, NIGHT_SECONDS, DUSK_SECONDS, GUESTS_HOME, STAFF_HOME, STAFF_BACK, VENDORS_BACK, LIGHT, SPACE, spaceNeed, guestsAt, SERVES,
   isPath, PATH_KINDS, PATH_FROM, TOY_FROM, TOY_PRICE, CLIMATE, palsOf, PETTABLE, PETTING_MIN, NATURES, pickRare, RARE_CHANCE, MUD_LOVERS, crowdLoad, CROWD_EASE,
   EDGE_DECOR, POLE_DECOR, LOW_POLES, SMALL_DECOR, PARK_GROUPS, ATTRACTIONS, parkShopGroup, PROP, PROPS, wildProps, PARK_PROPS, WILD_KINDS, wildRange, wildWant, wildFav, type PropKind, type WildKind, DIRT_PER_USE, CART_PRICE, SUIT_COLORS, seasonOn, homeWorld, PALS, RAIN_EVERY, RAIN_SECONDS, RAINBOW_SECONDS, STALLS, type Nature, type Rare, type Season, type Sky, } from './data';
 import { CLIMB_SECONDS, PUSH, SWING, TETHER, TOY_PIVOT, UNDER, likesToy, rockAt, sinceHit, sway, swingAt, tetherAt } from './data';
@@ -359,7 +359,7 @@ export interface SaveData {
   /** `keeper`, `feeder` en `cleaner` komen uit oudere spellen, toen een werker bij één verblijf hoorde. */
   pens?: { tile: number; name: string; color?: number; keeper?: boolean; feeder?: boolean; cleaner?: boolean; murk?: number }[];
   /** Het personeel dat door het park loopt. */
-  staff?: { role: WorkerRole; gx: number; gy: number; suit?: number; cart?: boolean }[];
+  staff?: { role: WorkerRole; gx: number; gy: number; suit?: number; cart?: boolean; worked?: number }[];
   beds?: { x: number; y: number; kind: BedKind; rot?: number }[];
   toys?: { x: number; y: number; kind: ToyKind; rot?: number }[];
   /** `edge`: op een rand ('h', 'v') of op een hoek van een tegel ('c': alleen palen, zie POLE_DECOR). */
@@ -1096,7 +1096,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (const p of d.poops) this.dropPoop(p.gx + ox, p.gy + oy);
     for (const p of d.litter ?? []) this.dropLitter(p.gx + ox, p.gy + oy);
     this.guests.restore(d.guests ?? [], ox, oy);
-    for (const w of d.staff ?? []) this.addWorker(w.role, w.gx + ox, w.gy + oy, w.suit, w.cart);
+    for (const w of d.staff ?? []) this.addWorker(w.role, w.gx + ox, w.gy + oy, w.suit, w.cart).worked = Math.max(0, Math.min(HOUR_SECONDS * 2, w.worked ?? 0));
     if (!d.staff) {
       // een ouder spel: werkers hoorden toen bij één verblijf. Eén werker per vijf van die verblijven loopt nu rond.
       const [ex, ey] = tileXY(ENTRANCE);
@@ -1142,7 +1142,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       guests: this.guests.snapshot(),
       wear: Object.fromEntries(this.wear),
       pens: this.pens.map(p => ({ tile: p.region.tiles[0], name: p.name, color: p.color || undefined, murk: p.murk ? Math.round(p.murk * 1000) / 1000 : undefined })),
-      staff: this.workers.map(w => ({ role: w.role, gx: w.gx, gy: w.gy, suit: w.suit || undefined, cart: w.cart || undefined })),
+      staff: this.workers.map(w => ({ role: w.role, gx: w.gx, gy: w.gy, suit: w.suit || undefined, cart: w.cart || undefined, worked: Math.round(w.worked) || undefined })),
       beds: this.beds.map(({ x, y, kind, rot }) => ({ x, y, kind, rot: rot || undefined })),
       toys: this.toys.map(({ x, y, kind, rot }) => ({ x, y, kind, rot: rot || undefined })),
       decor: this.decors.map(({ x, y, kind, edge, rot, q }) => ({ x, y, kind, edge, rot: rot || undefined, q })),
@@ -2423,17 +2423,26 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.alert(this.lineAbout(say.noGate(), { gx, gy }));
   }
 
-  /** Een nieuw uur: elke werker krijgt loon. Is het geld op, dan wachten de werkers die niets kregen. */
+  /**
+   * Een nieuw uur: elke werker krijgt loon over de tijd dat hij er was (zie wageFor). Wie een deel van het uur naar
+   * huis was, krijgt minder; wie het hele uur weg was, niets. Is het geld op, dan wachten de werkers die niets kregen:
+   * wat ze nog te goed hebben blijft staan, maar het loopt niet op zolang ze wachten.
+   */
   private payWages(): void {
-    let short = false;
-    // wie naar huis is, krijgt dat uur geen loon
-    const here = this.workers.filter(w => !w.away);
-    for (const worker of here) {
-      worker.paid = this.coins >= WAGE;
-      if (worker.paid) this.coins -= WAGE;
-      else short = true;
+    let short = false, payed = false;
+    for (const worker of this.workers) {
+      const { coins, left } = wageFor(worker.worked);
+      if (!coins) continue;
+      worker.paid = this.coins >= coins;
+      if (!worker.paid) {
+        short = true;
+        continue;
+      }
+      this.coins -= coins;
+      worker.worked = left;
+      payed = true;
     }
-    if (here.length) sfx('coin', { volume: 0.35, every: 1 });
+    if (payed) sfx('coin', { volume: 0.35, every: 1 });
     if (short) this.alert(say.cash('wage'), 300);
   }
 
@@ -10119,7 +10128,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.updateMurk(dt);
     if (this.staffGhost?.worker.mesh.visible) this.staffGhost.worker.dangle(this.staffGhost.gx, this.staffGhost.gy, this.clock, this.staffGhost.ok);
     this.animateProps();
-    for (const worker of this.workers) worker.update(dt, this, this.claimed);
+    for (const worker of this.workers) {
+      worker.update(dt, this, this.claimed);
+      // loon bouwt alleen op zolang de werker er is en niet zonder loon staat te wachten
+      if (!worker.away && worker.paid) worker.worked += dt;
+    }
     // de schaduwvlekjes: nu staat iedereen op zijn plek voor dit beeldje
     this.blobs.update(this.animals, this.guests.guests, this.workers, this.night);
     const hour = Math.floor(this.clock / HOUR_SECONDS);

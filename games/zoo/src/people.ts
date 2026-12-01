@@ -7370,6 +7370,8 @@ export class Worker implements Leader {
   gy: number;
   /** Heeft de werker dit uur loon gekregen? Zo niet, dan wacht hij. */
   paid = true;
+  /** Zoveel tellen was hij in het park sinds er voor het laatst is afgerekend: daar krijgt hij loon over (zie wageFor). */
+  worked = 0;
   private limbs: THREE.Mesh[];
   /** Het hoofd, voor het gezicht (zie faces.ts), en een vast gokgetal: zo knippert niet iedereen tegelijk. */
   private head: THREE.Mesh;

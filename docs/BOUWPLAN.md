@@ -189,7 +189,7 @@ Alle getallen staan in `CALM` bovenaan `calm.ts`. Wil je het nog rustiger: maak 
   - Ze gaan een verblijf alleen in door een **poort**. Poorten kun je vanaf level 12 bouwen (knop Hek, keuze Poort). Kan een werker ergens niet in, dan verschijnt er een poortje boven die plek en zegt de bouwer dat er een poort moet komen.
   - Bij het neerzetten hangt er een doorzichtige werker boven de plek onder je vinger of muis: hij zweeft, trappelt met zijn benen en zwaait met zijn armen. Mag hij daar niet staan (in een verblijf of op iets anders), dan is hij bijna onzichtbaar en is de tegel rood. Tik je, dan ploft hij neer, veert even in en gaat aan het werk.
   - Al het personeel draagt hetzelfde groene pak. De rol zie je aan de pet en de streep (oranje voor de voerder, blauw voor de schoonmaker) en aan wat ze dragen: een voerzak of een bezem.
-  - Loon: 2 munten per uur per werker. Een uur in het spel duurt twee minuten; rechtsboven staat een klokje met het uur. Is er op het hele uur te weinig geld, dan wachten de werkers die niets kregen tot het volgende uur en zegt de kassier dat.
+  - Loon: 2 munten per uur per werker. Een uur in het spel duurt twee minuten; rechtsboven staat een klokje met het uur. Is er op het hele uur te weinig geld, dan wachten de werkers die niets kregen tot het volgende uur en zegt de kassier dat. Sinds 1 december 2026 gaat het loon naar de tijd dat een werker er was: zie 'Loon naar gewerkte tijd'.
   - Een tik op een werker met het handje laat zien wat hij doet en stuurt hem naar huis.
   - **Uitleg:** zodra het personeel erbij komt (en de eerste keer dat je de knop kiest zonder personeel) verschijnt een kaart met vier stappen en plaatjes, en de verzorger zegt hoe het werkt.
   - Uit een ouder opgeslagen spel, waarin werkers nog bij één verblijf hoorden, loopt nu één werker per vijf van die verblijven rond.
@@ -404,7 +404,7 @@ Vanaf level 15 wordt het ook nacht. Een dag (7 tot 21 uur) duurt zeven en een ha
 - **Donker:** 's nachts ligt er een donkerblauw waas over het park. Alleen bij licht zie je alles goed: rond een lantaarn (3,5 tegel), een kampvuur (3), elke winkel en elk speeltoestel (2,4) en de ingang (4,5). De lantaarns branden dan fel.
 - **Gasten:** staat een gast in het donker naar dieren te kijken, dan heeft hij er maar een kwart van het plezier van en ziet hij zijn lievelingsdier niet. Boven zijn hoofd staat een oranje wolkje met een lantaarn. Zijn er meer gasten in het donker, dan zegt de gastvrouw: "Het is te donker! Zet er lantaarns bij."
 - **Dieren:** de meeste dieren gaan liggen slapen; wie honger heeft, eet eerst. Van 0 tot 5 uur slaapt elk dier en komt er geen honger en geen poep bij.
-- **Iedereen naar huis:** vanaf 22 uur lopen de gasten naar de poort; er komt dan ook geen klas of ander evenement meer, en een klas of feestje dat er nog is, gaat mee naar huis. Vanaf half twaalf gaat het personeel: elke werker maakt zijn klus af, loopt naar de poort en is dan weg (niet allemaal tegelijk). De verkopers zakken dan achter hun toonbank weg. Rond half één is het park leeg, en dat blijft zo tot 5 uur: ruim een minuut zie je alleen slapende dieren en lampen. Om 5 uur komt het personeel een voor een weer binnen door de poort, om half zeven staan de verkopers er weer en om 7 uur komen de gasten. Wie thuis is, krijgt dat uur geen loon en kun je niet aantikken.
+- **Iedereen naar huis:** vanaf 22 uur lopen de gasten naar de poort; er komt dan ook geen klas of ander evenement meer, en een klas of feestje dat er nog is, gaat mee naar huis. Vanaf half twaalf gaat het personeel: elke werker maakt zijn klus af, loopt naar de poort en is dan weg (niet allemaal tegelijk). De verkopers zakken dan achter hun toonbank weg. Rond half één is het park leeg, en dat blijft zo tot 5 uur: ruim een minuut zie je alleen slapende dieren en lampen. Om 5 uur komt het personeel een voor een weer binnen door de poort, om half zeven staan de verkopers er weer en om 7 uur komen de gasten. Wie thuis is, bouwt geen loon op (zie 'Loon naar gewerkte tijd') en kun je niet aantikken.
 - **Uitleg:** de eerste nacht zegt de directeur: "Het wordt donker! Zet lantaarns in je park, dan kunnen de gasten de dieren blijven zien." De lantaarn (5 munten, bij Park onder Licht) komt in hetzelfde level vrij.
 - **Geluid:** 's nachts hoor je krekels en af en toe een uil.
 
@@ -1550,6 +1550,18 @@ Max: "doe bij het dokterspel ook iets van een spuit in het lijf of een gipsverba
 - **Geen poten, geen gips:** een dolfijn, rog, haai of orka krijgt dit spelletje niet (`LEG_GAMES`, `skip` bij `playVet`).
 - Twee nieuwe plaatjes (`syringe`, `bandage`), de uitleg in het Nederlands en Engels, en vier nieuwe stemmetjes. Uitproberen kan op `minispel.html` (de knoppen Prik en Gips).
 - **Nog niet:** de poot is voor elk dier dezelfde tekening (alleen de kleur verschilt); een vogel of pinguin krijgt dus ook een gewone poot.
+
+## Loon naar gewerkte tijd (1 december 2026)
+
+Max: "in de nacht stopt het loon van de per uur betaalde werknemers dan toch wel?" Dat deed het maar half: een werker die thuis was, werd bij de loonbeurt overgeslagen, maar zo'n beurt komt elke twee minuten en het personeel is per nacht maar ruim anderhalve minuut weg. Viel de beurt net buiten die tijd, dan betaalde je gewoon het volle loon; viel hij erin, dan was het hele uur gratis.
+
+- **Nu:** elke werker telt de tellen dat hij in het park is (`Worker.worked`). Bij de loonbeurt krijgt hij daar loon over (`wageFor` in `data.ts`): 1 munt per minuut, dus 2 per uur zoals voorheen. Was hij een stuk van het uur naar huis, dan is het minder; de rest die nog geen hele munt waard is, blijft staan voor de volgende keer. Over een hele dag betaal je zo precies de tijd dat hij er was.
+- **Per nacht** scheelt dat ongeveer 2 munten per werker, elke nacht (eerst soms 2 en soms niets).
+- **Lopen naar de poort telt mee:** een werker die zijn klus afmaakt of nog naar de poort loopt, is er nog en bouwt loon op.
+- **Geen geld:** een werker die niets kreeg, wacht. Wat hij te goed heeft blijft staan, maar loopt niet op zolang hij wacht; bij de volgende beurt betaal je dat bedrag en gaat hij weer aan het werk.
+- **Net aangenomen:** een nieuwe werker betaalt bij zijn eerste beurt alleen de tijd sinds hij kwam (eerst meteen een vol uur).
+- De tellen worden met het spel bewaard (`worked` bij `staff`); een ouder spel begint op nul.
+- **Niet in het spel gemeten:** de regel is met tests nagerekend (een dag van tien uur, met en zonder nacht), niet een hele nacht lang in het park bekeken.
 
 ## Bekende zwakke punten van de modellen
 

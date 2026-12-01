@@ -687,6 +687,17 @@ export const TROUGH: Record<TroughKind, { price: number; portions: number; from:
 /** Werkers (voerder, schoonmaker) kosten loon: zoveel munten per uur. Een uur in het spel duurt twee minuten. */
 export const WAGE = 2;
 export const HOUR_SECONDS = 120;
+/**
+ * Loon naar gewerkte tijd. `worked`: zoveel tellen was de werker in het park sinds er voor het laatst is afgerekend
+ * (wie 's nachts naar huis is, of zonder loon staat te wachten, bouwt niets op). Geeft hoeveel hele munten hij nu
+ * krijgt en hoeveel tellen er blijven staan voor de volgende keer: de rest die nog geen hele munt waard is. Zo betaal
+ * je over een hele dag precies de tijd dat hij er was, en nooit een halve munt.
+ */
+export function wageFor(worked: number): { coins: number; left: number } {
+  const perCoin = HOUR_SECONDS / WAGE;
+  const coins = Math.max(0, Math.floor(worked / perCoin + 1e-9));
+  return { coins, left: Math.max(0, worked - coins * perCoin) };
+}
 /** Wat je terugkrijgt als je iets weghaalt of een dier laat verhuizen: de helft, naar beneden afgerond. */
 export const refund = (price: number): number => Math.floor(price / 2);
 export const SHOP_PRICE: Record<ShopKind, number> = {

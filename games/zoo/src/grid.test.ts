@@ -20,6 +20,7 @@ import { ICON_IDS } from './icons';
 import { LOOKS, RIDES } from './data';
 import { STALLS } from './data';
 import { TOYS, herdOf, homeWorld } from './data';
+import { HOUR_SECONDS, WAGE, wageFor } from './data';
 
 /** Zet een hek om het blok tegels van (x0,y0) tot en met (x1,y1). */
 function fenceBox(g: Grid, x0: number, y0: number, x1: number, y1: number): Edge[] {
@@ -995,5 +996,46 @@ describe('de knop Verzorging', () => {
     for (const k of CARE_TOYS) expect(TOYS).toContain(k);
     expect(nl['tool.care']).toBe('Verzorging');
     expect(en['tool.care']).toBeTruthy();
+  });
+});
+
+describe('loon naar gewerkte tijd', () => {
+  it('een heel uur is het hele loon, een half uur de helft, en een rest blijft staan', () => {
+    expect(wageFor(0)).toEqual({ coins: 0, left: 0 });
+    expect(wageFor(HOUR_SECONDS)).toEqual({ coins: WAGE, left: 0 });
+    expect(wageFor(HOUR_SECONDS / 2).coins).toBe(WAGE / 2);
+    const part = wageFor(HOUR_SECONDS / WAGE - 1);
+    expect(part.coins).toBe(0);
+    expect(part.left).toBeCloseTo(HOUR_SECONDS / WAGE - 1, 6);
+    // nooit een halve munt, en nooit iets terug
+    for (let s = 0; s < HOUR_SECONDS * 3; s += 7) {
+      const { coins, left } = wageFor(s);
+      expect(Number.isInteger(coins)).toBe(true);
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(left).toBeLessThan(HOUR_SECONDS / WAGE);
+      expect((coins * HOUR_SECONDS) / WAGE + left).toBeCloseTo(s, 6);
+    }
+    expect(wageFor(-5).coins).toBe(0);
+  });
+
+  it('wie een stuk van de nacht naar huis is, kost over de hele dag precies zoveel minder', () => {
+    // tien uren op de klok; `home`: van welke tel tot welke tel de werker weg is
+    const day = (home: [number, number] | null): number => {
+      let worked = 0, coins = 0;
+      for (let s = 0; s < HOUR_SECONDS * 10; s++) {
+        if (!home || s < home[0] || s >= home[1]) worked++;
+        if ((s + 1) % HOUR_SECONDS) continue;
+        const pay = wageFor(worked);
+        coins += pay.coins;
+        worked = pay.left;
+      }
+      return coins;
+    };
+    expect(day(null)).toBe(WAGE * 10);
+    // ruim anderhalve minuut weg, midden in een uur of over de grens van twee uren: het scheelt altijd
+    const perCoin = HOUR_SECONDS / WAGE;
+    for (const start of [10, 60, 100, 115, 200, 290]) expect(day([start, start + 105])).toBe(Math.floor((HOUR_SECONDS * 10 - 105) / perCoin));
+    // een heel uur weg: precies een heel loon minder
+    expect(day([240, 240 + HOUR_SECONDS])).toBe(WAGE * 9);
   });
 });
