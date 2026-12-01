@@ -4565,6 +4565,8 @@ export const FENCE_TOP: Record<number, [number, number]> = { 1: [0.5, 0.41], 2: 
 export interface EdgePose {
   o: 'h' | 'v';
   face: number;
+  /** Het staat met zijn rug naar de rand in plaats van ernaar te kijken (een afvalbak tegen een hek). */
+  away?: boolean;
 }
 
 // Kijkvenster (soort 6): stenen palen, een lage stenen rand, een dunne bovenlat en een grote ruit ertussen.
@@ -8262,6 +8264,7 @@ export class View {
       group.position.set(toWorldX(x + off), 0, toWorldZ(y + 0.5));
       group.rotation.y = edge.face < 0 ? -Math.PI / 2 : Math.PI / 2;
     }
+    if (edge.away) group.rotation.y += Math.PI;
   }
 
   ghostShop(x: number, y: number, kind: ShopKind, ok: boolean, edge?: EdgePose, rot = 0): void {

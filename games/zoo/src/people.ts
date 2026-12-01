@@ -52,6 +52,8 @@ export interface ShopSpot {
   edge?: 'h' | 'v';
   /** Naar welke kant het kijkt: 1 = zuid of oost, -1 = noord of west. Het spel houdt dit bij. */
   face?: number;
+  /** Het staat met zijn rug naar de rand in plaats van ernaar te kijken: een afvalbak tegen een hek. Het spel houdt dit bij. */
+  away?: boolean;
   /** Uit oudere spellen: de speler had het omgedraaid, het kijkt van het pad af. */
   turned?: boolean;
   /** De kant die de speler bij het neerzetten heeft gekozen (1 of -1). Staat dit er, dan draait het niet meer vanzelf. */
@@ -77,10 +79,10 @@ export interface ShopSpot {
 
 /** Waar een bankje op een rand precies staat en hoe het gedraaid is: [x, y, draaiing]. Zelfde regels als in het beeld. */
 export function edgePose(shop: ShopSpot): [number, number, number] {
-  const face = shop.face ?? 1;
+  const face = shop.face ?? 1, turn = shop.away ? Math.PI : 0;
   return shop.edge === 'h'
-    ? [shop.x + 0.5, shop.y - 0.2 * face, face < 0 ? Math.PI : 0]
-    : [shop.x - 0.2 * face, shop.y + 0.5, face < 0 ? -Math.PI / 2 : Math.PI / 2];
+    ? [shop.x + 0.5, shop.y - 0.2 * face, (face < 0 ? Math.PI : 0) + turn]
+    : [shop.x - 0.2 * face, shop.y + 0.5, (face < 0 ? -Math.PI / 2 : Math.PI / 2) + turn];
 }
 
 /** Hoeveel tegels een winkel beslaat: [van west naar oost, van noord naar zuid]. */

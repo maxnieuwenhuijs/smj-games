@@ -1433,6 +1433,10 @@ Alle negentien puzzeltjes zijn opnieuw opgemaakt en wisselen meer af (`minigame.
 - **Plaatjes-quiz:** elk een eigen podium (toneeltje met gordijnen voor de schaduw, tafelkleed voor eten, nachtlucht voor slapen, luidspreker voor geluid, warm-oranje en ijsblauw, een stukje stoep voor afval). Soms omgekeerd: welke schaduw, wie eet dit, waar slaapt dit dier, wie wil het warm of koud, wat hoort in deze bak. Drie of vier keuzes, bij afval soms twee bakken; het aquarium soms alleen vegen of alleen afval vissen.
 - **Winkeltjes:** de kassa is een winkeltje met luifel, prijskaartje en een kassa die meetelt; soms twee dingen tegelijk of munten uit een portemonnee, en vanaf moeilijk een munt van twee. De ijssalon met horen of bekertje, en soms een kers, wafeltje of parasolletje erop. Het kaartjeshokje met de rij gasten; soms gaat het om het plaatje op het kaartje in plaats van de kleur.
 
+## De afvalbak tegen een hek (1 december 2026)
+
+Een bankje dat je tegen een hek zet, kijkt naar het hek: zo kijk je naar de dieren. Voor een afvalbak was dat verkeerd, want dan zat de klep aan de kant van het hek en kon niemand erbij. Een afvalbak tegen een hek staat nu met zijn rug naar het hek en zijn klep naar buiten (`edgeAway` in `game.ts`; `away` in `EdgePose` en bij `edgePose` in `people.ts`). Het doorzichtige voorbeeld bij het neerzetten staat al goed, en bakken die er al stonden draaien vanzelf mee. Langs een pad verandert er niets: daar kijkt de bak naar het pad.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

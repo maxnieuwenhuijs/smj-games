@@ -2802,6 +2802,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return this.grid.inBounds(e.x, e.y) && !this.grid.enclosureAt(e.x, e.y) ? -1 : 1;
   }
 
+  /**
+   * Staat dit met zijn rug naar de rand? Een afvalbak tegen een hek wel: anders zit de klep aan de kant van het hek
+   * en kan niemand erbij. Een bankje kijkt juist naar het hek, naar de dieren.
+   */
+  private edgeAway(kind: ShopKind, e: Edge): boolean {
+    return kind === 'bin' && this.fencedFace(e) !== 0;
+  }
+
   /** De rand van tegel (x, y) waar een los ding uit een ouder spel het best past: het liefst langs het pad. */
   private edgeNear(x: number, y: number): Edge | null {
     const options: Edge[] = [{ o: 'h', x, y }, { o: 'h', x, y: y + 1 }, { o: 'v', x, y }, { o: 'v', x: x + 1, y }];
@@ -2913,7 +2921,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         continue;
       }
       s.face = this.faceOf(s);
-      this.view.poseShop(s.mesh, s.x, s.y, s.kind, { o: s.edge, face: s.face });
+      s.away = this.edgeAway(s.kind, { o: s.edge, x: s.x, y: s.y }) || undefined;
+      this.view.poseShop(s.mesh, s.x, s.y, s.kind, { o: s.edge, face: s.face, away: s.away });
     }
   }
 
@@ -4065,12 +4074,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** `set`: de kant waar een bankje of bak naartoe kijkt, zoals de speler die bij het neerzetten koos. */
   private addShop(x: number, y: number, kind: ShopKind, sells?: string[], edge?: 'h' | 'v', turned?: boolean, rot?: number, manual?: boolean, set?: number): ShopObj {
     const face = edge ? this.faceOf({ x, y, edge, turned, set }) : undefined;
+    const away = (edge && this.edgeAway(kind, { o: edge, x, y })) || undefined;
     // een gebouw kijkt vanzelf naar het pad, tenzij de speler het zelf heeft gedraaid
     const turn = edge ? undefined : rot ?? this.autoRot(x, y, kind);
     const [w, h] = edge ? [1, 1] : shopSpan(kind, turn ?? 0);
     const shop: ShopObj = {
       x, y, kind, size: SHOP_SIZE[kind], w, h, sells: sells?.length ? [...sells] : this.products(kind).slice(0, slotsOf(kind)), ride: isRide(kind) ? newRide(kind) : undefined,
-      mesh: this.view.makeShop(x, y, kind, edge && { o: edge, face: face! }, turn), vendor: Vendor.of(kind), edge, face, turned: turned || undefined, set: edge ? set : undefined, rot: turn, manual: manual || undefined,
+      mesh: this.view.makeShop(x, y, kind, edge && { o: edge, face: face!, away }, turn), vendor: Vendor.of(kind), edge, face, away, turned: turned || undefined, set: edge ? set : undefined, rot: turn, manual: manual || undefined,
     };
     if (shop.vendor) shop.mesh.add(shop.vendor.mesh);
     if (kind === 'show') {
@@ -5816,7 +5826,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         if (onEdge(kind)) {
           const e = this.itemEdge(g.gx, g.gy);
           // het voorbeeld staat al zoals het komt: naar het pad, of anders naar de kant waar je bent
-          if (e) this.view.ghostShop(e.x, e.y, kind, this.edgeFits(e), { o: e.o, face: this.faceFor(e, this.edgeSide(e, g.gx, g.gy)) * this.flip });
+          if (e) this.view.ghostShop(e.x, e.y, kind, this.edgeFits(e), { o: e.o, face: this.faceFor(e, this.edgeSide(e, g.gx, g.gy)) * this.flip, away: this.edgeAway(kind, e) });
           return this.hud.setCursor(CUR[this.shopKind()]);
         }
         const [ax, ay, rot] = this.shopPose(g, kind);
@@ -5852,7 +5862,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         const loose = this.eraseLoose(g.gx, g.gy);
         const e = nearestEdge(g.gx, g.gy, 0.3);
         const item = loose?.item, post = loose?.decor;
-        if (item) this.view.ghostShop(item.x, item.y, item.kind, false, { o: item.edge!, face: item.face ?? 1 });
+        if (item) this.view.ghostShop(item.x, item.y, item.kind, false, { o: item.edge!, face: item.face ?? 1, away: item.away });
         else if (post?.edge) this.view.ghostDecor(post.x, post.y, post.kind, false, post.edge, post.rot ?? 0, this.decorShift(post), this.decorLift(post));
         else if (post) {
           const [qx, qy] = quarterAt(post.q);
