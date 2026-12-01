@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FEATURE, SPECIES, type SpeciesId } from './data';
 import { Grid, FULL_LAND, W, tileIndex, tileXY } from './grid';
-import { CLUES, FACE_PAINTS, PARADE, guessChoices, nearestTile, paintId, paintNext, paradeLoop, paradeWait } from './guestfun';
+import { CLUES, FACE_PAINTS, PAINT_SLOTS, PARADE, guessChoices, nearestTile, paintId, paintNext, paintToggle, paradeLoop, paradeWait } from './guestfun';
 
 /** Een vaste rij gokgetallen, zodat een test elke keer hetzelfde doet. */
 function seeded(seed: number): () => number {
@@ -27,6 +27,24 @@ describe('de schminktent', () => {
     const seen = new Set<string>();
     for (let i = 0; i < 200; i++) seen.add(paintNext([], rnd));
     expect([...seen].sort()).toEqual([...FACE_PAINTS].sort());
+  });
+
+  it('je kiest hooguit drie gezichten, en de kinderen krijgen alleen die', () => {
+    expect(PAINT_SLOTS).toBe(3);
+    let chosen: string[] = [];
+    for (const f of ['tiger', 'cat', 'panda'] as const) chosen = paintToggle(chosen, paintId(f));
+    expect(chosen).toEqual(['paint_tiger', 'paint_cat', 'paint_panda']);
+    const rnd = seeded(11);
+    const seen = new Set<string>();
+    for (let i = 0; i < 200; i++) seen.add(paintNext(chosen, rnd));
+    expect([...seen].sort()).toEqual(['cat', 'panda', 'tiger']);
+    // een vierde erbij: de oudste keuze valt af
+    expect(paintToggle(chosen, 'paint_butterfly')).toEqual(['paint_cat', 'paint_panda', 'paint_butterfly']);
+    // nog een tik op een gekozen gezicht zet het uit; met niets gekozen is elk gezicht een verrassing
+    expect(paintToggle(chosen, 'paint_cat')).toEqual(['paint_tiger', 'paint_panda']);
+    expect(paintToggle(['paint_cat'], 'paint_cat')).toEqual([]);
+    // wat geen gezicht is (uit een heel oud spel) verdwijnt uit de keuze
+    expect(paintToggle(['fries', 'paint_cat'], 'paint_tiger')).toEqual(['paint_cat', 'paint_tiger']);
   });
 
   it('komt in een eigen level, na de paden', () => {

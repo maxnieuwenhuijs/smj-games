@@ -1220,7 +1220,7 @@
   "paint.cat": "Cat",
   "paint.butterfly": "Butterfly",
   "paint.panda": "Panda",
-  "paint.ask": "Which face?",
+  "paint.ask": "Which faces? Pick three.",
   "event.guess": "Guess the favourite animal",
   "say.event.guess.1": "This visitor has a favourite animal. Can you guess which one?",
   "say.event.guess.2": "Can you guess which animal this visitor likes best?",

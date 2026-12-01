@@ -40,7 +40,7 @@ import { PEN, POKE_TIME } from './people';
 import { WalkFx } from './walkfx';
 import { CableCar, type TrainSeat } from './people';
 import { Clown } from './people';
-import { CLUES, FACE_PAINTS, PARADE, WAY, guessChoices, nearestTile, paintId, paradeLoop, paradeWait } from './guestfun';
+import { CLUES, FACE_PAINTS, PARADE, WAY, guessChoices, nearestTile, paintId, paintToggle, paradeLoop, paradeWait } from './guestfun';
 import { WayLine } from './guestui';
 import { STRINGS, glowSpots, stringLinks } from './strings';
 import { HISTORY, addSample, funBands, newHistory, tally, topCounts } from './parkstats';
@@ -7159,7 +7159,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return { tile, view, fav: !!guest.fav && here.includes(guest.fav) };
   }
 
-  /** De schminktent: kies welk dierengezicht het volgende kind krijgt. Nog een tik op hetzelfde gezicht: weer een verrassing. */
+  /**
+   * De schminktent: kies hooguit drie dierengezichten. De kinderen krijgen er een van, en de keuze blijft staan (ook
+   * na het opslaan). Staat er niets aan, dan is elk gezicht een verrassing.
+   */
   private paintMenu(shop: ShopObj): void {
     const s = this.view.toScreen(...blockCenter(shop), 1.5);
     const items: ToolOption[] = [
@@ -7175,7 +7178,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         sfx('place');
         return this.paintMenu(shop);
       }
-      shop.sells = shop.sells.includes(id) ? [] : [id];
+      shop.sells = paintToggle(shop.sells, id);
       shop.vendor?.sold();
       sfx('place');
       this.paintMenu(shop);

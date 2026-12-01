@@ -785,7 +785,7 @@ Veertien ideeën uit `docs/IDEEEN-INTERACTIEF.md`, gekozen door Max en gebouwd d
 - **De weg wijzen**: sleep met het handje vanaf een gast die de weg kwijt is. Een stippellijn volgt je vinger; een roze ring met hartje boven het verblijf met zijn lievelingsdier. Laat je los, dan loopt hij erheen.
 - **Raad het lievelingsdier** (vanaf level 7): een kaartje met drie hints (een kleur, het aantal poten en het geluid) en drie dieren uit het park om uit te kiezen. Goed: een munt en de gast loopt meteen naar zijn dier.
 - **Optocht** (vanaf level 14): de trommel in het overzicht van je park (tik op de poort) laat een clown een rondje over de paden lopen; kinderen in de buurt lopen springend en zwaaiend mee, grote mensen klappen. Daarna rust de clown tweeënhalve minuut uit.
-- **Schminktent** (vanaf level 18, bij Winkels, 12 munten): kinderen krijgen er zin in en dragen daarna een tijger-, poezen-, vlinder- of pandagezicht. Tik op de tent om het volgende gezicht te kiezen.
+- **Schminktent** (vanaf level 18, bij Winkels, 12 munten): kinderen krijgen er zin in en dragen daarna een tijger-, poezen-, vlinder- of pandagezicht. Tik op de tent om het volgende gezicht te kiezen. (Sinds 1 december 2026 kies je er hooguit drie en blijft die keuze staan: zie 'De schminktent: drie gezichten kiezen'.)
 - **Bladeren harken** (in de herfst, vanaf level 17): onder bomen vallen blaadjes. Met de hark (bij Actie) veeg je ze op een hoop; is die groot, dan springt er een kind in. Harken geeft een munt; blaadjes op het pad tellen als rommel voor de sterren (`parkplay.ts`).
 - **Sneeuwpop bouwen** (in de winter): met Sneeuw (bij Actie) rol je een sneeuwbal over het besneeuwde gras; drie tikken en het is een sneeuwpop met een sjaal. Kinderen komen kijken en gooien een sneeuwballetje. Na de winter smelt hij.
 - **Lampjes aan en uit** (vanaf level 15, 's nachts): tik op een lamp en hij gaat uit of aan, met een plopje. Zet je er snel een paar weer aan, of tik op de grote lamp boven de ingang, dan gaat er een golfje kleuren langs alle lampen. Elke avond gaan alle lampen vanzelf aan.
@@ -1516,6 +1516,15 @@ Zeventien levels hebben er een opdracht bij (de tabel bij 'Levels' is bijgewerkt
 - **De proefspeler** (`tools/playtest/autoplay.js`) kan nu ook een bak van glas bouwen (op de strook links, met een voeremmer), de showtribune tegen de bak van de dolfijnen zetten, een treinhalte met zeven tegels spoor aanleggen en versiering neerzetten.
 - **Wat de proefspeler liet zien (1 december):** de snelle proefspeler (foutloos, de kas wordt bijgevuld) haalde met het grotere park, de lievelingsnatuur en de nieuwe opdrachten alle 50 levels zonder een dier kwijt te raken; hij vulde de kas 70 keer bij. De langste levels: 29 (659 tellen, door de 4 knuffels), 31 (617, de 16 blije gasten vielen in de nacht), 46 (595) en 50 (513). De zes treinritjes van level 31 duurden in een eerdere ronde 214 tellen. Als kind (één handeling per acht tellen, kas nooit bijgevuld) is hij deze ronde niet gedraaid: of de munten voor de dure zeedieren (135 voor drie dolfijnen) dan ook kloppen, is dus nog niet gemeten.
 - **Hoe hij draaide:** Playwright staat niet op deze computer. De proefspeler liep daarom in de browser van het spel zelf (`await import('/@fs/<pad>/tools/playtest/autoplay.js')` en dan `T.run(50)`). Let op: verander je intussen iets in `src` of `public`, dan laadt de pagina opnieuw en is de ronde weg.
+
+## De schminktent: drie gezichten kiezen (1 december 2026)
+
+Max: "schminkopties moet ik ook drie kunnen kiezen en die moeten dan gekozen blijven". Eerst koos je één gezicht voor het volgende kind en sprong de tent daarna terug naar 'verrassing'.
+
+- **Kiezen:** in het menu van de tent zet je gezichten aan en uit, hooguit drie tegelijk (`PAINT_SLOTS`, `paintToggle` in `guestfun.ts`). Kies je een vierde, dan valt de oudste keuze af, net als bij een kraam.
+- **Wat de kinderen krijgen:** elk kind krijgt door het toeval een van de gekozen gezichten (`paintNext`). Staat er niets aan, dan is het een van alle vier.
+- **De keuze blijft staan:** na het schminken wordt ze niet meer gewist, en ze wordt met het spel bewaard (het veld `sells` van de tent, dat er al was).
+- De vraag in het menu is nu: "Welke gezichten? Kies er drie."
 
 ## Bekende zwakke punten van de modellen
 

@@ -4666,8 +4666,8 @@ export class Guest implements Leader {
   /** In de schminktent: het gezicht dat bij de tent gekozen is (of een gok); daarna mag de volgende weer kiezen. */
   private getPainted(shop: ShopSpot): void {
     this.paintWish = 0;
+    // (de keuze van de speler blijft staan: het volgende kind krijgt weer een van de gekozen gezichten)
     this.paintFace(paintNext(shop.sells));
-    shop.sells = [];
     this.fun = Math.min(1, this.fun + PAINT.fun);
   }
 

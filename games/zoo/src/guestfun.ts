@@ -41,9 +41,20 @@ export type FacePaint = 'tiger' | 'cat' | 'butterfly' | 'panda';
 export const FACE_PAINTS: FacePaint[] = ['tiger', 'cat', 'butterfly', 'panda'];
 /** Zo heet een gezicht als keuze bij de tent (en als plaatje). */
 export const paintId = (face: FacePaint): `paint_${FacePaint}` => `paint_${face}`;
-/** Welk gezicht er nu geschilderd wordt: wat er bij de tent gekozen is, en anders een gok. */
+/** Zoveel gezichten kun je bij een tent tegelijk kiezen (net als de dingen die een kraam verkoopt, zie SHOP_SLOTS). */
+export const PAINT_SLOTS = 3;
+/**
+ * Welk gezicht er nu geschilderd wordt: een van de gezichten die bij de tent gekozen zijn (elke keer een ander, door
+ * het toeval), en is er niets gekozen, dan een van allemaal. De keuze blijft staan tot de speler haar verandert.
+ */
 export function paintNext(chosen: readonly string[], rnd: () => number = Math.random): FacePaint {
-  return FACE_PAINTS.find(f => chosen.includes(paintId(f))) ?? pickOf(FACE_PAINTS, rnd);
+  const mine = FACE_PAINTS.filter(f => chosen.includes(paintId(f)));
+  return pickOf(mine.length ? mine : FACE_PAINTS, rnd);
+}
+/** Tik op een gezicht in het menu van de tent: het gaat aan of uit. Bij een vierde keuze valt de oudste af. */
+export function paintToggle(chosen: readonly string[], id: string): string[] {
+  const mine = chosen.filter(k => FACE_PAINTS.some(f => paintId(f) === k));
+  return mine.includes(id) ? mine.filter(k => k !== id) : [...mine, id].slice(-PAINT_SLOTS);
 }
 /** Zo snel krijgt een kind zin in schmink (hoe hoger, hoe langzamer) en zoveel blijer wordt het ervan. */
 export const PAINT = { want: 80, fun: 0.25 };
