@@ -548,7 +548,7 @@ De opname van de naam komt uit een van deze vier bronnen:
 2. De naam is eerder op dit apparaat ingesproken en bewaard.
 3. In het oudermenu staat een eigen ElevenLabs-sleutel: dan spreekt het spel elke nieuwe naam ter plekke in en bewaart die op het apparaat. De sleutel blijft in de browser van dat apparaat en zit nooit in het spel of in de repo.
 
-4. Er is een servertje aangezet (`tools/name-proxy`, een Cloudflare Worker): dat bewaart de ElevenLabs-sleutel als geheim en spreekt alleen de vaste zinnen met een naam in. Het adres staat in `games/zoo/public/config.json`; zolang dat leeg is, doet het spel dit niet. Zo werkt elke naam op de live site zonder dat de sleutel openbaar wordt. Aanzetten staat in `tools/name-proxy/README.md`.
+4. Er is een servertje aangezet (`tools/name-proxy`): dat draait op de eigen server achter https://zoo.smj.games/namen (`server.mjs` in pm2, de sleutel in `/var/www/smj-zoo-namen/.env`), en kan ook als Cloudflare Worker. Het bewaart de ElevenLabs-sleutel als geheim en spreekt alleen de vaste zinnen met een naam in. Het adres staat in `games/zoo/public/config.json`; zolang dat leeg is, doet het spel dit niet. Zo werkt elke naam op de live site zonder dat de sleutel openbaar wordt. Aanzetten staat in `tools/name-proxy/README.md`.
 
 Is er geen opname, dan staat de naam alleen in beeld en klinken de gewone complimenten.
 

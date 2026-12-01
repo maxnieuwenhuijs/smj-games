@@ -8,7 +8,7 @@
 // - Is er een KV-opslag NAMES gekoppeld, dan worden er per dag hooguit MAX_NAMES_PER_DAY nieuwe namen gemaakt.
 import LINES from './lines.js';
 
-const ORIGINS = ['https://maxnieuwenhuijs.github.io', 'http://localhost:5173'];
+const ORIGINS = ['https://zoo.smj.games', 'https://maxnieuwenhuijs.github.io', 'http://localhost:5173'];
 const NAME = /^[\p{L}\p{M}' -]{1,14}$/u;
 const MAX_NAMES_PER_DAY = 40;
 
