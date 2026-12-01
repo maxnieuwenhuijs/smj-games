@@ -4,6 +4,7 @@ import {
   bumperSeat, carouselAt, carouselLift, carouselSeat, chuteHeight, ferrisAngle, ferrisSeat, ferrisSway, fountainJet, fountainSpot, newCars, newPose, newRide,
   planVisit, restaurantSeat, rideLocal, rideRunning, rideStep, rideWorld, seatPose, seesawSeat, slideLap, springerSeat, stepCars, swingSeat, trampolineSeat,
   visitPose, visitTime, type RideKind, type RideState, type Visit,
+  BALLPIT, BOUNCY, HILL, SANDBOX, SLIDE_MILL, ballBob, bouncyLean, hillBloom, hillH, sandToss, slideGliding,
 } from './rides';
 import { SHOP_DEEP, SHOP_SIZE } from './data';
 
@@ -752,5 +753,117 @@ describe('de grote speeltuin', () => {
     const n = newRide('nestswing');
     run('nestswing', n, 4, 1);
     expect(n.amp).toBeGreaterThan(0.9);
+  });
+});
+
+describe('wat er aan de toestellen zelf beweegt als er kinderen spelen', () => {
+  /** Laat een toestel `seconds` tellen lopen met deze zitjes bezet, en roep `each` elk stapje aan. */
+  const run = (kind: RideKind, s: RideState, seconds: number, aboard: number, each?: () => void): void => {
+    for (let t = 0; t < seconds; t += 1 / 30) {
+      rideStep(kind, s, 1 / 30, aboard);
+      each?.();
+    }
+  };
+
+  it('het molentje op de glijbaan staat stil zonder kinderen, draait met kinderen en snort als er een glijdt', () => {
+    const empty = newRide('slide');
+    run('slide', empty, 10, 0);
+    expect(empty.spin).toBe(0);
+    expect(empty.amp).toBe(0);
+    const s = newRide('slide');
+    let fast = 0, slow = 1, glides = 0;
+    run('slide', s, SLIDE_LAP * 2, 1, () => {
+      if (slideGliding(s.clock, 1)) glides++;
+      fast = Math.max(fast, s.amp);
+      if (s.clock > 2) slow = Math.min(slow, s.amp);
+    });
+    expect(s.spin).not.toBe(0);
+    // twee rondjes: twee keer glijden, elk zo lang als het glijden in het rondje duurt
+    expect(glides / 30).toBeCloseTo(SLIDE.lap[3] * 2, 0);
+    expect(fast).toBeGreaterThan(0.9);
+    // op de trap draait het rustig door, maar het staat niet stil
+    expect(slow).toBeGreaterThan(SLIDE_MILL.idle * 0.9);
+    expect(slow).toBeLessThan(0.5);
+    // alleen wie echt aan de beurt is, telt: een lege beurt glijdt niet
+    expect(slideGliding(s.clock, 0)).toBe(false);
+  });
+
+  it('het molentje valt weer stil als de kinderen weg zijn', () => {
+    const s = newRide('slide');
+    run('slide', s, 8, 1);
+    run('slide', s, 6, 0);
+    expect(s.amp).toBeLessThan(0.01);
+  });
+
+  it('de torens van het springkussen zwiepen met kinderen erop, elk anders, en staan leeg recht', () => {
+    const s = newRide('bouncy');
+    expect(bouncyLean(0, s)).toEqual([0, 0]);
+    const most = [0, 0, 0, 0];
+    let apart = 0;
+    run('bouncy', s, 8, 0b11111, () => {
+      for (let i = 0; i < 4; i++) {
+        const [x, z] = bouncyLean(i, s);
+        expect(Math.abs(x)).toBeLessThanOrEqual(BOUNCY.lean + 1e-9);
+        expect(Math.abs(z)).toBeLessThanOrEqual(BOUNCY.lean + 1e-9);
+        most[i] = Math.max(most[i], Math.abs(x), Math.abs(z));
+      }
+      apart = Math.max(apart, Math.abs(bouncyLean(0, s)[0] - bouncyLean(1, s)[0]));
+    });
+    for (const m of most) expect(m).toBeGreaterThan(BOUNCY.lean * 0.8);
+    expect(apart).toBeGreaterThan(BOUNCY.lean * 0.5);
+    run('bouncy', s, 6, 0);
+    expect(Math.abs(bouncyLean(2, s)[0])).toBeLessThan(0.001);
+  });
+
+  it('de ballen in de ballenbak deinen in twee lagen tegen elkaar in, en alleen met kinderen erin', () => {
+    const s = newRide('ballpit');
+    run('ballpit', s, 3, 0);
+    expect(ballBob(0, s)).toBe(0);
+    let most = 0;
+    run('ballpit', s, 6, 0b1111, () => {
+      expect(ballBob(0, s)).toBeCloseTo(-ballBob(1, s), 9);
+      expect(Math.abs(ballBob(0, s))).toBeLessThanOrEqual(BALLPIT.bob + 1e-9);
+      most = Math.max(most, Math.abs(ballBob(0, s)));
+    });
+    expect(most).toBeGreaterThan(BALLPIT.bob * 0.9);
+    // de ballen komen nooit boven de rand van het bad
+    expect(BALLPIT.balls + BALLPIT.bob).toBeLessThan(BALLPIT.rim);
+  });
+
+  it('een kind in de zandbak gooit schepjes zand op, de graafmachine en een lege plek niet', () => {
+    const s = newRide('sandbox');
+    let flew = 0, top = 0;
+    run('sandbox', s, 8, 0b0001, () => {
+      const k = sandToss(0, s);
+      if (k >= 0) {
+        flew++;
+        expect(k).toBeLessThan(1);
+        top = Math.max(top, k);
+      }
+      // op plek 1 zit niemand, en het laatste zitje is de graafmachine
+      expect(sandToss(1, s)).toBe(-1);
+      expect(sandToss(SANDBOX.spots.length, s)).toBe(-1);
+    });
+    expect(flew).toBeGreaterThan(30);
+    expect(top).toBeGreaterThan(0.9);
+  });
+
+  it('de wiebelbloemen op de kruipheuvel zwiepen met kinderen erop en staan op de heuvel', () => {
+    const s = newRide('crawlhill');
+    expect(hillBloom(0, s)).toEqual([0, 0]);
+    let most = 0;
+    run('crawlhill', s, 10, 0b00111, () => {
+      for (let i = 0; i < HILL.blooms.length; i++) most = Math.max(most, Math.abs(hillBloom(i, s)[0]));
+    });
+    expect(most).toBeGreaterThan(HILL.sway * 0.9);
+    expect(most).toBeLessThanOrEqual(HILL.sway + 1e-9);
+    for (const [x, z] of HILL.blooms) {
+      // op de helling, niet bovenop (daar staan de kinderen) en niet ernaast
+      expect(hillH(x, z)).toBeGreaterThan(0.1);
+      expect(hillH(x, z)).toBeLessThan(HILL.top * 0.8);
+      for (const [sx, sz] of HILL.spots) expect(Math.hypot(x - sx, z - sz)).toBeGreaterThan(0.4);
+      // en niet op de glijbaan of de stapstenen
+      for (const [tx, tz] of HILL.steps) expect(Math.hypot(x - tx, z - tz)).toBeGreaterThan(0.3);
+    }
   });
 });

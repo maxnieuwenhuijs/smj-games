@@ -11,6 +11,7 @@ import {
   AIRBALLOON, COASTER, FLUME, SHIP, SWINGER, balloonAt, lapTime, newSpot, shipAngle, swingerLean, swingerTop, trackAt, trackDist, trackOf, trainCar, type Track, type TrackSpot,
   newRide, seesawTilt, springerTilt, swingAngle, trampolineDip, type RideState, CLIMBER, climberBridge, climberChute,
   SANDBOX, SPLASH, ZIPLINE, ZIP_START, zipCable, BOUNCY, bouncyDip, PIRATE, ROUNDABOUT, NEST, nestAngle, BALLPIT, HILL as CRAWL_HILL, hillH,
+  ballBob, bouncyLean, hillBloom, sandToss,
 } from './rides';
 import { BASE_LAND, Grid, H, SIDES, W, edgeKey, tileXY, type Edge, type EdgeKind, type Land, type Side } from './grid';
 import { SIDE_DX, SIDE_DY, railLinks, railPieces, type RailPiece } from './rails';
@@ -24,6 +25,7 @@ import { SkyDome, useHaze } from './sky';
 import { dayLook, newLook } from './daylight';
 import { wears } from './wear';
 import { Poofs } from './poof';
+import { FLOW, LAND, LAP, MIST, flakeAt, lampAt, landAt, lapAt, puffAt, reedAt, ringAt, rumbleAt, shimmerAt, swell } from './toymotion';
 
 /**
  * Het licht: tone mapping laat felle plekken zacht aflopen in plaats van hard wit af te kappen. Neutral houdt de
@@ -1887,6 +1889,24 @@ SHOP_PARTS.slide = [
   ), PAINT_MAT],
 ];
 
+// Het molentje op het dak van de glijbaan: vier wieken in vier kleuren om een witte knop. Het draait als er kinderen
+// spelen en snort als er een naar beneden zoeft (zie rideStep in rides.ts).
+const SLIDE_MILL_AT: P3 = [0, SLIDE_ROOF + 0.9, (SL.chuteTop + SL.back - 0.36) / 2 + 0.05];
+const SLIDE_MILL_GEO = painted(
+  ...[0xe0584f, 0xffd23f, 0x4a90e2, 0x6cc04a].map((color, i): [number, THREE.BufferGeometry] =>
+    [color, new THREE.ConeGeometry(0.1, 0.24, 3).scale(1, 1, 0.14).translate(0.045, 0.13, 0).rotateZ((i * Math.PI) / 2)]),
+  [0xf7f4ec, ball(0.035, 0, 0, 0.015)],
+);
+RIDE_BUILD.slide = (group, mat) => {
+  // het stokje staat op de bol van het dak
+  const stick = piece(tube(0.014, 0.016, 0.36, SLIDE_MILL_AT[0], SLIDE_ROOF + 0.73, SLIDE_MILL_AT[2] - 0.035), std(0x8a8f98, 0.6), mat);
+  const mill = piece(SLIDE_MILL_GEO, PAINT_MAT, mat);
+  mill.position.set(...SLIDE_MILL_AT);
+  mill.userData.noShade = stick.userData.noShade = true;
+  group.add(stick, mill);
+  group.userData.mill = mill;
+};
+
 // Schommel (2 bij 1 tegel): twee schuine poten aan elke kant, een balk erbovenop en twee zitjes aan kettingen, die
 // los van elkaar heen en weer gaan (zie RIDE_BUILD).
 const SW = SWINGSET;
@@ -2199,7 +2219,15 @@ RIDE_BUILD.sandbox = (group, mat) => {
   arm.position.set(SB.digger[0] - 0.08, SB.sand + 0.2, SB.digger[1]);
   arm.userData.noShade = true;
   group.add(arm);
-  group.userData.arm = arm;
+  // de schepjes zand die de kinderen opgooien: een per plek in het zand (zie sandToss)
+  const scoops = SB.spots.map(() => {
+    const scoop = piece(blob(0.05, 1, 0.7, 1, 0, 0, 0, 0), std(0xcfa962, 1), mat, false);
+    scoop.userData.noShade = true;
+    scoop.visible = false;
+    group.add(scoop);
+    return scoop;
+  });
+  Object.assign(group.userData, { arm, scoops });
 };
 
 // Waterspeeltuin (3 bij 2): een blauwe tegelvloer met roostertjes waar fonteintjes uit spuiten, een groene pomp met
@@ -2306,9 +2334,14 @@ const BC = BOUNCY;
 const BOUNCY_GEO = painted(
   [0xe0584f, boxAt(2.6, BC.floor - 0.06, 2.4, 0, (BC.floor - 0.06) / 2, -0.05), ...[-1.25, 1.25].map(x => boxAt(0.22, 0.55, 2.2, x, BC.floor + 0.25, -0.1)), boxAt(2.3, 0.6, 0.22, 0, BC.floor + 0.28, -1.15)],
   [0xffd23f, boxAt(2.3, 0.06, 2.1, 0, BC.floor - 0.03, -0.05), ...[-1.25, 1.25].map(x => new THREE.CylinderGeometry(0.12, 0.12, 2.15, 10).rotateX(Math.PI / 2).translate(x, BC.floor + 0.53, -0.1)), new THREE.CylinderGeometry(0.12, 0.12, 2.3, 10).rotateZ(Math.PI / 2).translate(0, BC.floor + 0.58, -1.15)],
-  [0x4a90e2, ...CORNERS.map(([x, z]) => tube(0.24, 0.26, 1.1, x * 1.22, 0.55, z > 0 ? 1.05 : -1.12)), boxAt(2.4, 0.16, 0.16, 0, 0.12, 1.1)],
-  [0xf7f4ec, ...CORNERS.map(([x, z]) => cone(0.3, 0.38, x * 1.22, 1.29, z > 0 ? 1.05 : -1.12, 8)), ...[-0.6, 0, 0.6].map(x => blob(0.12, 1, 1.25, 0.6, x, BC.floor + 0.55, -1.27))],
-  [0x6cc04a, ...CORNERS.map(([x, z]) => ball(0.07, x * 1.22, 1.52, z > 0 ? 1.05 : -1.12))],
+  [0x4a90e2, boxAt(2.4, 0.16, 0.16, 0, 0.12, 1.1)],
+  [0xf7f4ec, ...[-0.6, 0, 0.6].map(x => blob(0.12, 1, 1.25, 0.6, x, BC.floor + 0.55, -1.27))],
+);
+/** Een toren van het springkussen, om zijn eigen voet: de vier torens zwiepen los van elkaar (zie bouncyLean). */
+const BOUNCY_TOWER = painted(
+  [0x4a90e2, tube(0.24, 0.26, 1.1, 0, 0.55, 0)],
+  [0xf7f4ec, cone(0.3, 0.38, 0, 1.29, 0, 8)],
+  [0x6cc04a, ball(0.07, 0, 1.52, 0)],
 );
 SHOP_PARTS.bouncy = [
   // de blazer achterop: een kastje met een slang naar het kussen
@@ -2317,8 +2350,16 @@ SHOP_PARTS.bouncy = [
 RIDE_BUILD.bouncy = (group, mat) => {
   const body = piece(BOUNCY_GEO, PAINT_MAT, mat);
   body.userData.noShade = true;
+  // de torens zitten aan het kussen vast: ze veren mee in, en zwiepen daar nog bovenop
+  const towers = CORNERS.map(([x, z]) => {
+    const tower = piece(BOUNCY_TOWER, PAINT_MAT, mat);
+    tower.position.set(x * 1.22, 0, z > 0 ? 1.05 : -1.12);
+    tower.userData.noShade = true;
+    body.add(tower);
+    return tower;
+  });
   group.add(body);
-  group.userData.body = body;
+  Object.assign(group.userData, { body, towers });
 };
 
 // Piratenschip (4 bij 3): een bruin schip op een blauwe zee-mat, met een loopplank, een reling, een mast met een
@@ -2449,20 +2490,23 @@ SHOP_PARTS.ballpit = [
   [striped(new THREE.ConeGeometry(0.8, 0.32, 8, 1, true).rotateY(Math.PI / 8).translate(-0.7, 1.7, -0.7), [0xe0584f, 0xffd23f], 8, -0.7, -0.7), PAINT_MAT],
   [painted([0xe0584f, new THREE.ConeGeometry(0.08, 0.14, 3).rotateZ(-Math.PI / 2).scale(1, 1, 0.12).translate(-0.63, 2.02, -0.7)]), PAINT_MAT],
 ];
-/** De ballen: een hoop kleine bollen in het bad, tot BP.balls hoog. */
-const BALLPIT_BALLS = painted(...sprinkle(150, BALL_COLORS, 0.05, i => {
+/** De ballen: een hoop kleine bollen in het bad, tot BP.balls hoog, in twee lagen door elkaar die tegen elkaar in deinen (zie ballBob). */
+const BALLPIT_BALLS = [0, 75].map(seed => painted(...sprinkle(75, BALL_COLORS, 0.05, i => {
   const a = hash(i, 3) * TURN, r = Math.sqrt(hash(i, 7)) * (BP.r - 0.15);
   return [Math.sin(a) * r, 0.05 + hash(i, 11) * (BP.balls - 0.07), Math.cos(a) * r];
-}, 0));
+}, seed)));
 RIDE_BUILD.ballpit = (group, mat) => {
-  const balls = piece(BALLPIT_BALLS, PAINT_MAT, mat);
-  balls.userData.noShade = true;
+  const balls = BALLPIT_BALLS.map(geo => {
+    const layer = piece(geo, PAINT_MAT, mat);
+    layer.userData.noShade = true;
+    return layer;
+  });
   const flying = Array.from({ length: 4 }, (_, i) => {
     const b = piece(new THREE.IcosahedronGeometry(0.05, 1), std(BALL_COLORS[i % BALL_COLORS.length], 0.6), mat, false);
     group.add(b);
     return b;
   });
-  group.add(balls);
+  group.add(...balls);
   Object.assign(group.userData, { balls, flying });
 };
 
@@ -2490,12 +2534,32 @@ RIDE_BUILD.crawlhill = (group, mat) => {
   flag.position.set(0.1, hillH(0.1, -0.62) + 0.5, -0.62);
   flag.userData.noShade = true;
   group.add(flag);
-  group.userData.flag = flag;
+  // de wiebelbloemen: grote bloemen op een veer, die zwiepen als er kinderen op de heuvel spelen (zie hillBloom)
+  const blooms = HL.blooms.map(([x, z], i) => {
+    const flower = piece(merge([
+      paint(tube(0.014, 0.018, 0.3, 0, 0.15, 0), 0x4f9e45),
+      ...bloom(0, 0.31, 0, [0xf06aa6, 0xffd23f, 0xf7f4ec][i % 3], 0.13),
+    ]), PAINT_MAT, mat);
+    flower.position.set(x, hillH(x, z) - 0.02, z);
+    flower.userData.noShade = true;
+    group.add(flower);
+    return flower;
+  });
+  Object.assign(group.userData, { flag, blooms });
 };
 
 /** Laat de toestellen van de grote speeltuin bewegen: graven, spuiten, zoeven, deinen, zwaaien, draaien en wapperen. */
 function animatePlay(kind: ShopKind, u: Record<string, unknown>, s: RideState): void {
-  if (kind === 'sandbox') (u.arm as THREE.Object3D).rotation.z = -0.15 + 0.45 * s.amp * Math.sin(s.spin * 0.6);
+  if (kind === 'sandbox') {
+    (u.arm as THREE.Object3D).rotation.z = -0.15 + 0.45 * s.amp * Math.sin(s.spin * 0.6);
+    const scoops = u.scoops as THREE.Object3D[];
+    for (let i = 0; i < scoops.length; i++) {
+      // een schepje zand: van de schep van het kind in een boogje naar het midden van de bak
+      const k = sandToss(i, s), [sx, sz] = SANDBOX.spots[i];
+      scoops[i].visible = k >= 0;
+      if (k >= 0) scoops[i].position.set(sx * mix(0.7, 0.4, k), SANDBOX.sand + 0.2 * (1 - k) + 0.24 * Math.sin(Math.PI * k), sz * mix(0.7, 0.4, k));
+    }
+  } else if (kind === 'slide') (u.mill as THREE.Object3D).rotation.z = s.spin;
   else if (kind === 'splash') {
     const jets = u.jets as THREE.Object3D[], lively = (0.5 + 0.5 * s.amp) * (s.wake ?? 1);
     for (let i = 0; i < jets.length; i++) {
@@ -2524,8 +2588,13 @@ function animatePlay(kind: ShopKind, u: Record<string, unknown>, s: RideState): 
     }
   } else if (kind === 'bouncy') {
     const body = u.body as THREE.Object3D, d = bouncyDip(s);
-    body.scale.set(1 + d * 0.3, 1 - d * 0.8 + 0.01 * Math.sin(s.clock * 1.7), 1 + d * 0.3);
+    body.scale.set(1 + d * 0.5, 1 - d * 1.6 + 0.01 * Math.sin(s.clock * 1.7), 1 + d * 0.5);
     body.rotation.z = 0.012 * s.amp * Math.sin(s.spin * 1.3);
+    const towers = u.towers as THREE.Object3D[];
+    for (let i = 0; i < towers.length; i++) {
+      const [lx, lz] = bouncyLean(i, s);
+      towers[i].rotation.set(lx, 0, lz);
+    }
   } else if (kind === 'pirate') {
     (u.wheel as THREE.Object3D).rotation.z = 1.4 * s.amp * Math.sin(s.spin * 0.7);
     (u.sail as THREE.Object3D).scale.x = 1 + 3 * (0.6 + 0.4 * Math.sin(s.clock * 0.9));
@@ -2533,7 +2602,8 @@ function animatePlay(kind: ShopKind, u: Record<string, unknown>, s: RideState): 
   } else if (kind === 'roundabout') (u.plate as THREE.Object3D).rotation.y = s.spin;
   else if (kind === 'nestswing') (u.nest as THREE.Object3D).rotation.x = -nestAngle(s);
   else if (kind === 'ballpit') {
-    (u.balls as THREE.Object3D).position.y = 0.012 * s.amp * Math.sin(s.clock * 3.1);
+    const balls = u.balls as THREE.Object3D[];
+    for (let i = 0; i < balls.length; i++) balls[i].position.y = ballBob(i, s);
     const flying = u.flying as THREE.Object3D[];
     for (let i = 0; i < flying.length; i++) {
       // een bal die een kind omhoog gooit: een boogje uit het bad en weer terug
@@ -2542,7 +2612,14 @@ function animatePlay(kind: ShopKind, u: Record<string, unknown>, s: RideState): 
       const t = k / 0.6;
       flying[i].position.set(sx * (1 - t * 0.6), BALLPIT.balls + 0.55 * Math.sin(Math.PI * t), sz * (1 - t * 0.6) + 0.05);
     }
-  } else if (kind === 'crawlhill') (u.flag as THREE.Object3D).rotation.y = 0.4 * Math.sin(s.clock * 2.5) + 0.15 * Math.sin(s.clock * 4.2);
+  } else if (kind === 'crawlhill') {
+    (u.flag as THREE.Object3D).rotation.y = 0.4 * Math.sin(s.clock * 2.5) + 0.15 * Math.sin(s.clock * 4.2);
+    const blooms = u.blooms as THREE.Object3D[];
+    for (let i = 0; i < blooms.length; i++) {
+      const [lx, lz] = hillBloom(i, s);
+      blooms[i].rotation.set(lx, 0, lz);
+    }
+  }
 }
 
 // Schuilhut: vier palen, een schuin dak, wanden links en achter en een bank langs de achterwand.
@@ -3715,20 +3792,35 @@ const HILL_SHAPE = [[0.48, 0], [0.45, 0.1], [0.37, 0.21], [0.25, 0.29], [0.12, 0
 TOY_PARTS.hill = [
   [new THREE.LatheGeometry(HILL_SHAPE, 11), std(0x7cc053, 1)],
   [merge([[0.34, 0.14, 0.12], [-0.3, 0.14, -0.2], [-0.1, 0.13, 0.36], [0.22, 0.26, -0.16], [-0.26, 0.2, 0.16], [0.08, 0.17, -0.38]].map(([x, y, z], i) => cone(0.035, 0.12, x, y + 0.04, z, 4).rotateY(i))), LEAF2],
-  [merge([blooms([[-0.36, 0.17, 0.14, 0xffd23f], [0.14, 0.18, -0.34, 0xf7f4ec], [0.3, 0.21, 0.2, 0xf06aa6]], 0.065), paint(stone(0.14, 0.1, 0.12, -0.16, 0.14, 0.38, 0.5), 0xa9adb3)]), PAINT_MAT],
+  [blooms([[-0.36, 0.17, 0.14, 0xffd23f], [0.14, 0.18, -0.34, 0xf7f4ec], [0.3, 0.21, 0.2, 0xf06aa6]], 0.065), PAINT_MAT],
+  [paint(stone(0.14, 0.1, 0.12, -0.16, 0.14, 0.38, 0.5), 0xa9adb3), PAINT_MAT],
 ];
-// rotsen: platte keien op elkaar, de bovenste is vlak
+// rotsen: platte keien op elkaar, de bovenste is vlak (die ligt los: hij wiebelt als er een dier op stapt)
+/** Het punt waar de bovenste kei om wiebelt: midden onder de kei. */
+const ROCK_TIP: P3 = [-0.06, 0.14, -0.04];
 TOY_PARTS.rocks = [
   [merge([prism(0.42, 0.47, 0.14, 0, 0.07, 0, 7, 0.3).scale(1, 1, 0.86), stone(0.3, 0.24, 0.26, 0.3, -0.03, 0.29, 0.5), stone(0.13, 0.1, 0.12, 0.36, -0.02, -0.3, 2)]), ROCK_MAT],
-  [merge([prism(0.28, 0.33, ROCKS - 0.14, -0.06, (ROCKS + 0.14) / 2, -0.04, 6, 0.8), stone(0.22, 0.18, 0.2, -0.34, -0.03, 0.31, 1.3)]), STONE_MAT],
+  [prism(0.28, 0.33, ROCKS - 0.14, ROCK_TIP[0], (ROCKS + 0.14) / 2, ROCK_TIP[2], 6, 0.8), STONE_MAT],
+  [stone(0.22, 0.18, 0.2, -0.34, -0.03, 0.31, 1.3), STONE_MAT],
 ];
-// drinkvijver: een rand van ronde keien met water erin, en wat riet erbij
+// Een kring op het water (om zijn eigen midden: het beeld zet hem op zijn plek en laat hem groeien, zie animateToy).
+const waterRing = (): Part => [new THREE.TorusGeometry(0.25, 0.009, 4, 22).rotateX(Math.PI / 2), SPRAY_MAT, false];
+/** Het midden van het water van de vijver en van het bakje onder de waterval: daar beginnen de kringen. */
+const POND_AT: P3 = [0, 0.119, 0], POOL_AT: P3 = [0, 0.099, 0.12];
+/** Waar het riet in de vijver staat: om dat punt wuift het. */
+const REED_FOOT: P3 = [-0.3, 0.1, -0.22];
+// drinkvijver: een rand van ronde keien met water erin, wat riet erbij, een leliblad en twee kringen op het water
 TOY_PARTS.drink = [
   [merge([tube(0.38, 0.42, 0.1, 0, 0.05, 0), ...around(8, 0.37, (x, z, i) => stone(0.18 + (i % 3) * 0.02, 0.12 + (i % 2) * 0.03, 0.16, x, 0.02, z, i * 1.3))]), STONE],
-  [merge([rod(0.012, [-0.3, 0.1, -0.22], [-0.33, 0.46, -0.24], 4), rod(0.012, [-0.24, 0.1, -0.28], [-0.22, 0.38, -0.3], 4), rod(0.012, [-0.34, 0.1, -0.14], [-0.4, 0.34, -0.12], 4), tube(0.07, 0.07, 0.012, 0.1, 0.118, 0.08)]), STEM_MAT],
+  [merge([rod(0.012, [-0.3, 0.1, -0.22], [-0.33, 0.46, -0.24], 4), rod(0.012, [-0.24, 0.1, -0.28], [-0.22, 0.38, -0.3], 4), rod(0.012, [-0.34, 0.1, -0.14], [-0.4, 0.34, -0.12], 4)]), STEM_MAT],
   [tube(0.3, 0.3, 0.02, 0, 0.105, 0), WATER_MAT, false],
+  [tube(0.07, 0.07, 0.012, 0.1, 0.118, 0.08), STEM_MAT],
+  waterRing(), waterRing(),
 ];
-// waterval: een rots met keien ertegen en een bakje ervoor; het vallende water als laatste
+/** De waterval: zo hoog begint het vallende water en zo laag komt het in het bakje; daar tussenin zakken de vlokken schuim. */
+const FALL_DROP = { top: 0.7, foot: 0.09, z: -0.138 };
+// waterval: een rots met keien ertegen en een bakje ervoor, het vallende water, de vlokken schuim die erlangs zakken
+// en twee kringen in het bakje
 TOY_PARTS.fall = [
   [merge([
     boxAt(0.7, 0.4, 0.3, 0, 0.2, -0.3), boxAt(0.5, 0.3, 0.26, -0.04, 0.55, -0.32), boxAt(0.24, 0.14, 0.2, 0.22, 0.47, -0.3),
@@ -3738,6 +3830,8 @@ TOY_PARTS.fall = [
   [tube(0.27, 0.27, 0.02, 0, 0.085, 0.12), WATER_MAT, false],
   [boxAt(0.18, 0.03, 0.2, -0.04, 0.715, -0.26), WATER_MAT, false],
   [boxAt(0.18, 0.64, 0.04, -0.04, 0.4, -0.165), SPRAY_MAT, false],
+  ...Array.from({ length: FLOW.flakes }, (): Part => [blob(0.034, 1.25, 0.8, 0.45, 0, 0, 0, 0), WHITE_MAT, false]),
+  waterRing(), waterRing(),
 ];
 // warmtelamp: een paal met een hangende lamp die oranjerood gloeit, en een warme gloed op de grond
 const HEAT_MAT = new THREE.MeshStandardMaterial({ color: 0xff6a3a, emissive: 0xff3a10, emissiveIntensity: 1.3, roughness: 0.4 });
@@ -3750,6 +3844,13 @@ TOY_PARTS.lamp = [
 ];
 // ijsblok: doorzichtige blauwe blokken ijs met wat sneeuw erop
 const ICE_MAT = new THREE.MeshStandardMaterial({ color: 0xa9dcf5, roughness: 0.15, transparent: true, opacity: 0.8 });
+const MIST_MAT = new THREE.MeshBasicMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.6, depthWrite: false });
+/** Waar de wolkjes kou boven het ijsblok beginnen: boven elk van de drie blokken één. */
+const MIST_AT: P3[] = [[-0.12, 0.46, -0.08], [0.24, 0.3, 0.2], [-0.22, 0.22, 0.3]];
+/** Het punt waar de kap van de warmtelamp aan hangt: daar wiegt hij om. */
+const LAMP_HANG: P3 = [0, 0.97, 0];
+/** Vanaf het hoeveelste onderdeel van TOY_PARTS de losse stukjes komen die het beeld zelf op hun plek zet (zie poseToy). */
+const TOY_FLOAT: Partial<Record<ToyKind, number>> = { drink: 4, fall: 5, icebox: 2 };
 TOY_PARTS.icebox = [
   [mergeGeometries([
     boxAt(0.46, 0.4, 0.42, -0.12, 0.2, -0.08),
@@ -3760,6 +3861,8 @@ TOY_PARTS.icebox = [
     blob(0.25, 1, 0.2, 0.9, -0.12, 0.41, -0.08), blob(0.15, 1, 0.25, 1, 0.24, 0.265, 0.2), blob(0.11, 1, 0.25, 1, -0.22, 0.185, 0.3),
     tube(0.44, 0.47, 0.02, 0, 0.01, 0), blob(0.07, 1, 0.8, 1, 0.34, 0.04, -0.2), blob(0.05, 1, 0.8, 1, -0.38, 0.03, 0.08),
   ]), WHITE_MAT, false],
+  // de wolkjes kou die opstijgen als er een dier bij ligt (om hun eigen midden: het beeld zet ze op hun plek)
+  ...MIST_AT.map((): Part => [blob(0.075, 1.2, 0.75, 1, 0, 0, 0), MIST_MAT, false]),
 ];
 // waterfilter: een blauw kastje met een ruitje, twee lampjes en een rooster waar het water in gaat, een pijp die boven
 // het water uitkomt, en als laatste onderdeel de bellen (het spel laat ze omhoog borrelen, zie animateToys in game.ts)
@@ -3776,7 +3879,8 @@ TOY_PARTS.filter = [
   [merge([tube(0.045, 0.045, 0.34, 0.12, 0.74, -0.06), tube(0.065, 0.065, 0.04, 0.12, 0.91, -0.06)]), std(0x8a8f98, 0.5)],
   [merge([[0.12, 0.98, -0.06, 0.05], [0.16, 1.08, -0.03, 0.036], [0.09, 1.16, -0.08, 0.028], [-0.12, 0.64, 0.06, 0.04], [-0.05, 0.72, -0.08, 0.03]].map(([x, y, z, r]) => ball(r, x, y, z))), BUBBLE_MAT, false],
 ];
-// klimrek: een vlonder op vier palen (bovenop is het vrij: daar staat een dier), een ladder, sporten en een touw
+// klimrek: een vlonder op vier palen (bovenop is het vrij: daar staat een dier), een ladder (aan de kant van +z: daar
+// klimt een dier omhoog), sporten en als laatste een touw met een ring (los: het bungelt om TOY_PIVOT.frame, zie swayToy)
 TOY_PARTS.frame = [
   [merge([
     ...CORNERS.map(([x, z]) => boxAt(0.08, FRAME - 0.06, 0.08, x * 0.37, (FRAME - 0.06) / 2, z * 0.37)),
@@ -5672,8 +5776,102 @@ function buildToy(kind: ToyKind, mat?: THREE.Material): THREE.Group {
     loose.push(piece);
   }
   if (loose.length) group.userData.loose = loose;
+  // wat boven het ding zweeft of op het water drijft, krijgt geen schaduw in zijn kleuren (het staat niet op de grond)
+  const float = TOY_FLOAT[kind];
+  if (float !== undefined) for (const part of group.children.slice(float)) part.userData.noShade = true;
   if (!mat) shadeGroup(group);
+  // in rust: de kringen en de wolkjes zijn er niet, de vlokken van de waterval hangen op hun plek
+  poseToy(group, kind, -1, 0, false);
+  if (kind === 'fall') poseFall(group, 0, 0);
   return group;
+}
+
+/** Zet een onderdeel `angle` radialen scheef om de as die langs z door het punt `pivot` loopt: het punt zelf blijft waar het is. */
+function tiltAbout(part: THREE.Object3D, pivot: P3, angle: number, lift = 0): void {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  part.rotation.z = angle;
+  part.position.set(pivot[0] - (pivot[0] * c - pivot[1] * s), pivot[1] - (pivot[0] * s + pivot[1] * c) + lift, 0);
+}
+
+/** De kringen op het water (de onderdelen vanaf `from`): ze lopen van het midden `at` naar de rand, en zijn er alleen als er een dier drinkt. */
+function poseRings(kids: THREE.Object3D[], from: number, at: P3, u: number, seconds: number): void {
+  for (let i = 0; i < LAP.rings; i++) {
+    const ring = kids[from + i], p = ringAt(i, u, seconds);
+    ring.visible = p >= 0;
+    if (p < 0) continue;
+    // de kring groeit van het midden naar de rand, en zakt aan het eind onder water weg
+    const size = 0.15 + 0.85 * p;
+    ring.scale.set(size, 1, size);
+    ring.position.set(at[0], at[1] - 0.03 * p ** 4, at[2]);
+  }
+}
+
+/**
+ * De waterval stroomt altijd (zie FLOW in toymotion.ts): het vallende water wordt steeds iets breder en smaller en
+ * de vlokken schuim zakken erlangs. `lively`: 1 als er een dier onder staat, dan spat het harder.
+ */
+function poseFall(group: THREE.Object3D, t: number, lively: number): void {
+  const kids = group.children;
+  kids[4].scale.x = shimmerAt(t, lively);
+  for (let i = 0; i < FLOW.flakes; i++) {
+    const flake = kids[5 + i], [down, size] = flakeAt(i, t);
+    flake.position.set(-0.04 + 0.055 * Math.sin(i * 2.4), FALL_DROP.top + (FALL_DROP.foot - FALL_DROP.top) * down, FALL_DROP.z);
+    flake.scale.setScalar(Math.max(0.001, size * (1 + (FLOW.big - 1) * lively)));
+  }
+}
+
+/**
+ * Speelgoed dat vast staat en geen los onderdeel om een scharnier heeft, doet toch mee als een dier ermee speelt (de
+ * sommen staan in toymotion.ts): de planken van de tunnel rammelen, het water van de vijver en de waterval klotst en
+ * krijgt kringen, het gras en de bloemen op de heuvel wuiven, de bovenste kei van de rotsen wiebelt, de warmtelamp
+ * wiegt en boven het ijsblok stijgen wolkjes kou op. `u`: zoveel tellen speelt het dier al, van de `seconds`; onder
+ * nul staat alles weer stil. `through`: het dier rent door de tunnel (en kijkt er niet alleen in). Geeft terug of dit
+ * zulk speelgoed is.
+ */
+function poseToy(group: THREE.Object3D, kind: ToyKind, u: number, seconds: number, through: boolean): boolean {
+  const kids = group.children, on = u >= 0 && u < seconds;
+  if (kind === 'tunnel') {
+    // de planken van de boog kantelen om en om de andere kant op: zo rammelen ze tegen elkaar
+    const [roll, rattle] = on ? rumbleAt(u, through) : [0, 0];
+    kids[0].rotation.x = roll;
+    kids[1].rotation.x = -roll;
+    kids[0].position.y = 0.014 * rattle * Math.abs(Math.sin(u * 17));
+    kids[1].position.y = 0.014 * rattle * Math.abs(Math.cos(u * 17));
+  } else if (kind === 'drink' || kind === 'fall') {
+    const pond = kind === 'drink', [rise, wide] = on ? lapAt(u, seconds) : [0, 0];
+    kids[2].position.y = rise;
+    kids[2].scale.set(1 + wide, 1, 1 - wide);
+    poseRings(kids, TOY_FLOAT[kind]! + (pond ? 0 : FLOW.flakes), pond ? POND_AT : POOL_AT, on ? u : -1, seconds);
+    if (pond) {
+      // het riet wuift om zijn voet, en het leliblad deint mee op het water
+      tiltAbout(kids[1], REED_FOOT, on ? reedAt(u, seconds) : 0);
+      kids[3].position.y = rise;
+      kids[3].rotation.y = on ? 0.5 * swell(u, seconds) * Math.sin(u * 1.7) : 0;
+    }
+  } else if (kind === 'hill') {
+    // de heuvel is rond: het gras en de bloemen schuiven er een stukje omheen, tegen elkaar in, en alles veert even in
+    const a = on ? landAt(u) : 0, squash = 1 - LAND.squash * a;
+    for (const part of kids) part.scale.y = squash;
+    kids[1].rotation.y = 0.16 * a;
+    kids[2].rotation.y = -0.2 * a;
+  } else if (kind === 'rocks') {
+    // de bovenste kei wiebelt op de onderste (en tilt daarbij zijn rand op, zodat hij er niet doorheen zakt)
+    const a = on ? 0.075 * landAt(u) : 0;
+    tiltAbout(kids[1], ROCK_TIP, a, Math.abs(a) * 0.26);
+  } else if (kind === 'lamp') {
+    const [swing, glow] = on ? lampAt(u, seconds) : [0, 1];
+    tiltAbout(kids[1], LAMP_HANG, swing);
+    tiltAbout(kids[2], LAMP_HANG, swing);
+    kids[3].scale.set(glow, 1, glow);
+  } else if (kind === 'icebox') {
+    MIST_AT.forEach(([x, y, z], i) => {
+      const puff = kids[TOY_FLOAT.icebox! + i], [up, size] = on ? puffAt(i, u, seconds) : [0, 0];
+      puff.visible = size > 0.02;
+      puff.position.set(x + 0.03 * Math.sin(up * 6 + i), y + MIST.high * up, z);
+      puff.scale.setScalar(Math.max(0.001, size));
+    });
+  } else return false;
+  return true;
 }
 /** De as waar een los stuk omheen rolt: één keer gemaakt, elke keer opnieuw gebruikt. */
 const ROLL_AXIS = new THREE.Vector3();
@@ -8227,6 +8425,19 @@ export class View {
     if (yaw) part.quaternion.premultiply(SPIN.setFromAxisAngle(UP, yaw));
     // draaien om het punt: het punt zelf blijft waar het is
     part.position.set(pivot[0], pivot[1], pivot[2]).sub(ROLL_AXIS.set(pivot[0], pivot[1], pivot[2]).applyQuaternion(part.quaternion));
+  }
+
+  /**
+   * Speelgoed dat vast staat, in de stand van tel `u` van de `seconds` dat een dier ermee speelt (zie poseToy); met
+   * `u` onder nul staat het weer stil. Geeft terug of dit zulk speelgoed is.
+   */
+  animateToy(group: THREE.Object3D, kind: ToyKind, u: number, seconds: number, through: boolean): boolean {
+    return poseToy(group, kind, u, seconds, through);
+  }
+
+  /** De waterval stroomt altijd; `lively`: 1 als er een dier onder staat (zie poseFall). */
+  flowToy(group: THREE.Object3D, t: number, lively: number): void {
+    poseFall(group, t, lively);
   }
 
   ghostToy(x: number, y: number, kind: ToyKind, ok: boolean, rot = 0): void {

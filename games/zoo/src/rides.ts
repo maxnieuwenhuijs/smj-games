@@ -825,6 +825,22 @@ export function chuteHeight(z: number): number {
 /** Hoe ver kind `slot` nu is in zijn rondje (tellen vanaf de voet van de trap). */
 const slidePhase = (slot: number, clock: number): number => (((clock - (slot * SLIDE_LAP) / SLIDE.slots) % SLIDE_LAP) + SLIDE_LAP) % SLIDE_LAP;
 
+/** Glijdt er nu een kind naar beneden? `aboard`: welke beurten bezet zijn (een bit per beurt). */
+export function slideGliding(clock: number, aboard: number): boolean {
+  const [climb, cross, sit, glide] = SLIDE.lap;
+  for (let slot = 0; slot < SLIDE.slots; slot++) {
+    if (!(aboard & (1 << slot))) continue;
+    const p = slidePhase(slot, clock) - climb - cross - sit;
+    if (p >= 0 && p < glide) return true;
+  }
+  return false;
+}
+/**
+ * Het molentje op het dak van de glijbaan: zo snel draait het (radialen per tel) als er een kind naar beneden zoeft.
+ * Met kinderen op de trap draait het `idle` keer zo snel; zonder kinderen staat het stil.
+ */
+export const SLIDE_MILL = { speed: 11, idle: 0.22 };
+
 /** Waar een kind is dat `p` tellen bezig is met een rondje: de trap op, over het torentje, glijden, en terug naar de trap. */
 export function slideLap(out: RidePose, p: number): RidePose {
   const [climb, cross, sit, glide, rise] = SLIDE.lap;
@@ -1398,6 +1414,15 @@ export const SANDBOX = {
   spots: [[-0.42, -0.38], [0.36, -0.44], [-0.46, 0.3]] as [number, number][], digger: [0.4, 0.28] as [number, number],
 };
 const sandSpot = (seat: number): [number, number] => (seat < SANDBOX.spots.length ? SANDBOX.spots[seat] : SANDBOX.digger);
+/**
+ * Het schepje zand dat kind `seat` opgooit: hoe ver het op zijn boogje is (0 tot 1), of -1 als er nu niets vliegt.
+ * Het gaat de lucht in op het moment dat het kind zijn schep omhoog heeft (zie `spot` hieronder: dezelfde golf).
+ */
+export function sandToss(seat: number, s: RideState): number {
+  if (seat >= SANDBOX.spots.length || (s.amps[seat] ?? 0) < 0.5) return -1;
+  const f = (((s.clock * 0.8 + seat * 0.37) % 1) + 1) % 1;
+  return f >= 0.5 && f < 0.9 ? (f - 0.5) / 0.4 : -1;
+}
 const SANDBOX_KIT: PlayKit = {
   seats: SANDBOX.spots.length + 1,
   stay: SANDBOX.stay,
@@ -1523,15 +1548,20 @@ const ZIPLINE_KIT: PlayKit = {
 };
 
 // --- het springkussen (3 bij 3): een opgeblazen kasteel met torens, waar vijf kinderen op springen
-/** `floor`: zo hoog is de bovenkant van het kussen; `front` (z): daar stap je erop; `jump`: zo hoog springen ze, `speed` hoe snel. */
+/** `floor`: zo hoog is de bovenkant van het kussen; `front` (z): daar stap je erop; `jump`: zo hoog springen ze, `speed` hoe snel. `lean`: zo ver zwiepen de torens (radialen). */
 export const BOUNCY = {
-  floor: 0.3, front: 1.0, jump: 0.42, speed: 4.2, stay: 7,
+  floor: 0.3, front: 1.0, jump: 0.42, speed: 4.2, stay: 7, lean: 0.1,
   spots: [[-0.6, -0.45], [0.55, -0.5], [0, -0.05], [-0.55, 0.42], [0.6, 0.38]] as [number, number][],
 };
 /** Hoe hoog kind `seat` nu boven het kussen springt (0 tot 1). Een gedeeld getal: elk kind springt in zijn eigen tempo. */
 export const bouncyJump = (seat: number, s: RideState): number => Math.abs(Math.sin(s.clock * BOUNCY.speed * (0.9 + 0.05 * seat) + seat * 1.3));
 /** Hoe ver het kussen nu inveert, door de kinderen erop. */
 export const bouncyDip = (s: RideState): number => 0.04 * s.amp * (0.6 + 0.4 * Math.sin(s.spin * 2));
+/** Hoe ver toren `i` van het springkussen nu overhelt (radialen, om x en om z): met kinderen erop zwiepen de torens, elk in zijn eigen tempo. */
+export function bouncyLean(i: number, s: RideState): [x: number, z: number] {
+  const a = BOUNCY.lean * s.amp;
+  return [a * Math.sin(s.spin * 1.9 + i * 1.7), a * Math.sin(s.spin * 1.3 + i * 2.6 + 1)];
+}
 const BOUNCY_KIT: PlayKit = {
   seats: BOUNCY.spots.length,
   stay: BOUNCY.stay,
@@ -1668,7 +1698,9 @@ const NEST_KIT: PlayKit = {
 
 // --- de ballenbak (2 bij 2): een rond bad vol gekleurde ballen onder een tentje
 /** De rand ligt op `r` en is `rim` hoog; de ballen liggen tot `balls`. De kinderen zitten op `sit` en duiken af en toe onder (`dive`). */
-export const BALLPIT = { r: 0.74, rim: 0.3, balls: 0.24, sit: 0.06, stay: 8, speed: 2.4, spots: [[-0.32, -0.25], [0.3, -0.28], [-0.3, 0.2], [0.28, 0.18]] as [number, number][] };
+export const BALLPIT = { r: 0.74, rim: 0.3, balls: 0.24, sit: 0.06, stay: 8, speed: 2.4, bob: 0.024, spots: [[-0.32, -0.25], [0.3, -0.28], [-0.3, 0.2], [0.28, 0.18]] as [number, number][] };
+/** De ballen liggen in twee lagen door elkaar, die tegen elkaar in deinen: hoe hoog laag `layer` (0 of 1) nu ligt. Alleen met kinderen erin. */
+export const ballBob = (layer: number, s: RideState): number => BALLPIT.bob * s.amp * Math.sin(s.clock * 3.1 + layer * Math.PI);
 /** Duikt kind `seat` nu onder de ballen? (0 tot 1: hoe diep.) */
 export const ballDive = (seat: number, s: RideState): number => {
   const t = (s.clock * 0.22 + seat * 0.29) % 1;
@@ -1708,11 +1740,18 @@ const BALLPIT_KIT: PlayKit = {
 // --- de kruipheuvel (3 bij 3): een grasheuvel met stapstenen omhoog, een glijbaan eraf en een tunnel erdoorheen
 /** De heuvel is `top` hoog en `rx` bij `rz` breed (midden op `cz`). De glijbaan loopt van `slide0` naar `slide1`, de tunnel op `tunnelZ` dwars erdoor. */
 export const HILL = {
-  top: 1.0, rx: 1.32, rz: 1.18, cz: -0.12, tunnelZ: -0.15, stay: 6, speed: 1.2,
+  top: 1.0, rx: 1.32, rz: 1.18, cz: -0.12, tunnelZ: -0.15, stay: 6, speed: 1.2, sway: 0.32,
+  // de drie wiebelbloemen: grote bloemen op een veer, die heen en weer zwiepen als er kinderen spelen
+  blooms: [[-0.78, -0.6], [0.72, -0.78], [1.0, 0.08]] as [number, number][],
   steps: [[-0.95, 1.1], [-0.82, 0.78], [-0.62, 0.5], [-0.4, 0.26], [-0.2, 0.08]] as [number, number][],
   slide0: [0.32, 0.12] as [number, number], slide1: [1.2, 1.12] as [number, number],
   spots: [[-0.22, -0.28], [0.22, -0.32], [0.02, -0.02], [-0.3, 0.05], [0.3, -0.05]] as [number, number][],
 };
+/** Hoe ver wiebelbloem `i` nu overhelt (radialen, om x en om z). Alleen met kinderen op de heuvel. */
+export function hillBloom(i: number, s: RideState): [x: number, z: number] {
+  const a = HILL.sway * s.amp;
+  return [a * Math.sin(s.spin * 2.2 + i * 2.1), a * 0.6 * Math.sin(s.spin * 3.1 + i * 1.3)];
+}
 /** Hoe hoog de heuvel is op plek (x, z). */
 export function hillH(x: number, z: number): number {
   const u = x / HILL.rx, w = (z - HILL.cz) / HILL.rz, r = u * u + w * w;
@@ -2434,6 +2473,10 @@ export function rideStep(kind: ShopKind, s: RideState, dt: number, aboard: numbe
   } else if (kind === 'fountain') {
     // met kijkers aan de rand spuit het water wat hoger
     s.amp += ((busy ? 1 : 0) - s.amp) * Math.min(1, dt);
+  } else if (kind === 'slide') {
+    // het molentje op het dak draait rustig als er kinderen spelen en snort als er een naar beneden zoeft
+    s.amp += ((slideGliding(s.clock, aboard) ? 1 : busy ? SLIDE_MILL.idle : 0) - s.amp) * Math.min(1, dt * 2.5);
+    s.spin = (s.spin + dt * SLIDE_MILL.speed * s.amp) % TAU;
   } else if (kind === 'roundabout') {
     // het draaimolentje draait alleen met kinderen erop: het komt rustig op gang en draait leeg langzaam uit
     s.amp += ((busy ? 1 : 0) - s.amp) * Math.min(1, dt * 0.8);

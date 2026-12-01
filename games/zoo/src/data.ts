@@ -138,6 +138,8 @@ export const TOY_LIFT: Partial<Record<ToyKind, number>> = { hill: 0.34, rocks: 0
  */
 export const TOY_PIVOT: Partial<Record<ToyKind, [number, number, number]>> = {
   tyreswing: [0, 1.25, 0], tetherball: [0, 0.97, 0], rocker: [0, 0.16, 0], logarch: [0, 0.88, 0], pole: [0.25, 0.95, 0.1],
+  // het touw met de ring aan de zijkant van het klimrek
+  frame: [0.45, 0.78, 0.1],
 };
 /** De bandenschommel: `hop` seconden om erop te springen, dan `swings` keer heen en weer. `seat`: zo hoog zit het dier. */
 export const SWING = { hop: 0.5, period: 1.8, swings: 4, angle: 0.32, seat: 0.4 };

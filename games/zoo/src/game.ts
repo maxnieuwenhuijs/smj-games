@@ -3551,7 +3551,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /**
    * Een tik op speelgoed: het veert op (een bal of een stam rolt weg) en een dier uit het verblijf komt ermee
-   * spelen (het liefst een dier dat er dol op is).
+   * spelen (het liefst een dier dat er dol op is). `STIR_TOYS` (onderaan dit bestand): wat vast staat en bij een tik
+   * toch zelf even beweegt.
    */
   private pokeToy(toy: ToyObj): void {
     const region = this.grid.enclosureAt(toy.x, toy.y);
@@ -3563,8 +3564,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       }
     } else {
       this.pulse(toy.mesh, 0.18);
-      // wat hangt of wipt, krijgt een zetje (als er niet net een dier mee speelt)
-      if (TOY_PIVOT[toy.kind] && toy.playUntil === undefined) {
+      // wat hangt of wipt, krijgt een zetje (als er niet net een dier mee speelt), en wat vast staat doet ook even mee:
+      // de planken van de tunnel rammelen, het water krijgt kringen, de kei wiebelt (zie animateToy in view.ts)
+      if ((TOY_PIVOT[toy.kind] || STIR_TOYS.includes(toy.kind)) && toy.playUntil === undefined) {
         toy.playFrom = this.clock;
         toy.playUntil = this.clock + 3;
         toy.hits = -1;
@@ -3579,7 +3581,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /**
    * Speelgoed waar een dier mee speelt, beweegt. Wat los ligt, rolt echt: de ballen door het verblijf, de stam een
-   * stukje opzij en terug. Wat geplant is, ritselt of wuift. Wat vast staat (tunnel, vijver), trilt alleen even.
+   * stukje opzij en terug. Wat geplant is, ritselt of wuift. Wat vast staat (de tunnel, de vijver, de waterval, de
+   * heuvel, de rotsen, de warmtelamp en het ijsblok) doet op zijn eigen manier mee (zie animateToy in view.ts).
    */
   private animateToys(dt: number): void {
     for (const toy of this.toys) {
@@ -3596,6 +3599,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         if (bubbles) bubbles.position.y = u * 0.22;
         continue;
       }
+      // de waterval stroomt altijd, en spat harder als er een dier onder staat
+      if (toy.kind === 'fall') this.view.flowToy(m, this.clock + toy.x * 0.37, toy.playUntil === undefined ? 0 : 1);
       if (toy.playUntil === undefined) continue;
       // zo staat het ding gedraaid; het bewegen komt daar bovenop
       const base = ((toy.rot ?? 0) * Math.PI) / 2;
@@ -3605,11 +3610,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         m.rotation.set(0, toy.kind === 'hoop' ? toy.facing ?? base : base, 0);
         m.scale.set(1, 1, 1);
         this.swayToy(toy, 0, true);
+        this.view.animateToy(m, toy.kind, -1, 0, false);
         continue;
       }
-      const t = this.clock;
+      const t = this.clock, u = t - (toy.playFrom ?? t);
       // speelgoed met een los onderdeel beweegt op zijn eigen manier
-      if (this.swayToy(toy, t - (toy.playFrom ?? t), false)) continue;
+      if (this.swayToy(toy, u, false)) continue;
+      // wat vast staat, doet op zijn eigen manier mee: de tunnel rammelt, het water klotst, het gras op de heuvel wuift
+      if (this.view.animateToy(m, toy.kind, u, toy.playUntil - (toy.playFrom ?? t), (toy.hits ?? 0) > 0)) continue;
       if (toy.kind === 'hoop') {
         // de hoepel staat dwars op de sprong en trilt even na
         m.rotation.y = toy.facing ?? base;
@@ -3621,16 +3629,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         // de bloemen wuiven; het perk zelf draait niet mee
         m.rotation.z = Math.sin(t * 5) * 0.03;
         m.scale.y = 1 + Math.sin(t * 8) * 0.07;
-      } else {
-        // wat vast staat (de tunnel, de vijver, de waterval) trilt alleen een beetje
-        m.scale.y = 1 + Math.sin(t * 14) * 0.025;
       }
     }
   }
 
   /**
    * Speelgoed met een los onderdeel dat zelf beweegt (altijd het laatste onderdeel, zie TOY_PARTS in view.ts): de band
-   * van de schommel, de bal aan de paal, de wipplank, de slierten van de kruipboog en het touw van de klimpaal.
+   * van de schommel, de bal aan de paal, de wipplank, de slierten van de kruipboog en het touw van de klimpaal en het klimrek.
    * `u`: zoveel seconden beweegt het al, met dezelfde tel als het dier dat ermee speelt. `still`: het is uitgespeeld
    * en hangt of ligt weer stil. Geeft terug of dit zulk speelgoed is.
    */
@@ -3670,6 +3675,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // de slierten zwaaien mee met het dier dat eronderdoor loopt, en hangen daarna langzaam weer stil
       const a = poke ? 0.5 * sway(u, 7, 1.3) : -0.7 * sway(u - UNDER.touch, 7, 1.3) * dir(0);
       this.view.swingPart(part, pivot, 1, 0, still ? 0 : a);
+    } else if (toy.kind === 'frame') {
+      // het klimrek: het touw met de ring slingert zolang het dier de ladder op klimt en bungelt daarna uit; het rek
+      // zelf schudt een beetje mee
+      const climbing = !still && !poke && u < CLIMB_SECONDS;
+      const a = poke ? 0.45 * sway(u, 5.5, 1.1) : climbing ? Math.sin((u / CLIMB_SECONDS) * Math.PI * 6) * 0.22 * Math.min(1, u * 4) : 0.34 * sway(u - CLIMB_SECONDS, 5.5, 1);
+      this.view.swingPart(part, pivot, 1, 0, still ? 0 : a);
+      m.rotation.z = climbing ? Math.sin(u * 23) * 0.01 : 0;
     } else {
       // de klimpaal: het touw schudt zolang het dier klimt en bungelt daarna uit; de paal zelf trilt een beetje mee
       const climbing = !still && !poke && u < CLIMB_SECONDS;
@@ -10242,3 +10254,6 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     }
   }
 }
+
+/** Speelgoed dat vast staat en bij een tik van de speler toch zelf even beweegt (zie pokeToy en animateToy in view.ts). */
+const STIR_TOYS: string[] = ['tunnel', 'drink', 'fall', 'hill', 'rocks', 'lamp', 'icebox'];

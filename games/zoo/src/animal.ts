@@ -6,6 +6,7 @@ import {
   MAX_POOPS_CLEAN, SPACE, SPECIES, TERRAINS, WISH_ORDER, herdOf, palsOf, scares, spaceNeed, wildRange, wildFav, WILD_KINDS, PROP, PROPS, type PropGroup, type PropKind, type WildKind, type FenceNeed, type SpeciesId, type Variant, type WishId, type EscapeWay,
 } from './data';
 import { CLIMB_SECONDS, PUSH, ROCK_SECONDS, SWING, SWING_SECONDS, TETHER, TOY_PIVOT, UNDER, likesToy, rockAt, swingAt, toyGap, wishOrder, type Beat, type ShowMove } from './data';
+import { climbGo, slopeLift } from './toymotion';
 import { MURK, murkyWater } from './data';
 import { CATCH } from './care';
 import { dirtLook, dirtSkin, setDirt, type DirtLook } from './dirt';
@@ -414,6 +415,10 @@ export class Animal {
   fenceBroken = false;
   /** Het speelgoed waar het dier naartoe loopt om mee te spelen. */
   private playAt: Toy | null = null;
+  /** Hoe hoog het dier klimt bij het kunstje 'climb': de vlonder van de klimpaal of van het klimrek. */
+  private climbTop = TOY_LIFT.pole ?? 1;
+  /** De heuvel of de rotsen waar het dier op loopt, op staat of net af komt: zo hoog als de helling daar is, staat het dier. */
+  private slope: Toy | null = null;
   /**
    * Het ontsnappen: eerst stiekem rondkijken op (fx, fy) (`peek` tellen), dan rennen naar (ix, iy) vlak voor het hek
    * (`run` tellen), dan op de eigen manier over of door het hek bij (ex, ey) naar (tx, ty) buiten (`seconds` tellen).
@@ -1288,9 +1293,25 @@ export class Animal {
       } else if (k.kind === 'climb') {
         // de klimpaal op: een stapje achteruit, rechtop tegen de paal, met kleine rukjes omhoog en bovenaan de vlonder op
         const p = Math.min(1, u / CLIMB_SECONDS), rear = clamp(p / 0.2, 0, 1) * clamp((1 - p) / 0.2, 0, 1), rise = clamp((p - 0.15) / 0.65, 0, 1);
-        along = -0.4 * rear;
-        pitch = -1.15 * rear;
-        this.lift = (TOY_LIFT.pole ?? 1) * (rise + Math.sin(rise * Math.PI * 8) * 0.02);
+        const d = this.dash, wings = !this.rig.info.frontLegs;
+        if (d) {
+          // het klimrek: eerst naar de voet van de ladder, daar omhoog, en bovenaan de vlonder op (zie climbGo)
+          const q = climbGo(p, Math.hypot(d.tx - d.fx, d.ty - d.fy));
+          this.gx = d.fx + (d.tx - d.fx) * q;
+          this.gy = d.fy + (d.ty - d.fy) * q;
+        }
+        if (d && wings) {
+          // een vogel klimt niet: die fladdert in een paar slagen omhoog
+          const flap = Math.sin(u * 26) * clamp(p / 0.1, 0, 1) * clamp((1 - p) / 0.1, 0, 1);
+          pitch = -0.35 * rear;
+          B.fl = B.fr = -0.5 * Math.abs(flap);
+          B.spread = 0.5 + 0.5 * flap;
+          y += Math.sin(rise * Math.PI) * 0.12 + flap * 0.02;
+        } else {
+          along = d ? -0.12 * rear : -0.4 * rear;
+          pitch = -1.15 * rear;
+        }
+        this.lift = this.climbTop * (rise + Math.sin(rise * Math.PI * 8) * 0.02);
       } else if (k.kind === 'under' && this.dash) {
         // onder de kruipboog door: bukken (een hoog dier maakt zich klein) en aan de andere kant weer rechtop
         const d = this.dash, p = Math.min(1, u / d.seconds), q = Math.min(1, p / 0.3);
@@ -1851,6 +1872,7 @@ export class Animal {
     this.lift = 0;
     this.napBed = null;
     this.playAt = null;
+    this.slope = null;
     this.route = [];
     this.perched = false;
     this.dash = null;
@@ -2213,6 +2235,12 @@ export class Animal {
   /** De tegels vanwaar het dier met dit ding speelt: ernaast, erbovenop (heuvel, rotsen, klimrek) of voor de ingang (tunnel). */
   private toySpots(w: AnimalWorld, toy: Toy, regionId: number, blocked: (i: number) => boolean): number[] {
     const ti = tileIndex(toy.x, toy.y);
+    if (toy.kind === 'frame') {
+      // het klimrek: naar de tegel voor de ladder, als daar plek is (anders klimt het dier er van onderen in)
+      const base = ((toy.rot ?? 0) * Math.PI) / 2, dx = Math.round(Math.sin(base)), dy = Math.round(Math.cos(base));
+      const foot = w.grid.inBounds(toy.x + dx, toy.y + dy) ? tileIndex(toy.x + dx, toy.y + dy) : -1;
+      if (foot >= 0 && w.grid.regionOf[ti] === regionId && w.grid.regionOf[foot] === regionId && w.grid.canStep(toy.x, toy.y, dx, dy) && !blocked(foot)) return [foot];
+    }
     if (TOY_LIFT[toy.kind as ToyKind] !== undefined) return w.grid.regionOf[ti] === regionId && !this.dry(w, ti) ? [ti] : [];
     const near = w.grid.neighbors(ti).filter(i => !blocked(i) && w.grid.regionOf[i] === regionId);
     // de tunnel ligt langs x; onder de kruipboog door en op de bandenschommel gaat het juist dwars daarop (langs z)
@@ -2238,6 +2266,7 @@ export class Animal {
     if (!best) return false;
     this.drop();
     this.playAt = toy;
+    this.slope = toy.kind === 'hill' || toy.kind === 'rocks' ? toy : null;
     if (best.length > 1) {
       this.startWalk(best);
       if (run) {
@@ -2272,7 +2301,20 @@ export class Animal {
       // de klimpaal: omhoog klimmen en boven op de vlonder rondkijken
       this.gx = cx;
       this.gy = cy;
+      this.climbTop = TOY_LIFT.pole ?? 1;
       w.playWith(toy, CLIMB_SECONDS + 2.5);
+      this.doTrick('climb', CLIMB_SECONDS, 'Walk');
+      this.encore = Math.random() < 0.6 ? 'survey' : 'peek';
+      this.perched = true;
+      return true;
+    }
+    if (kind === 'frame') {
+      // het klimrek: de ladder op (een vogel fladdert omhoog) en boven op de vlonder rondkijken; het touw slingert mee
+      const far = Math.hypot(cx - this.gx, cy - this.gy);
+      if (far > 0.2) this.heading = Math.atan2(cx - this.gx, cy - this.gy);
+      this.dash = { fx: this.gx, fy: this.gy, tx: cx, ty: cy, seconds: CLIMB_SECONDS };
+      this.climbTop = TOY_LIFT.frame ?? 0.8;
+      w.playWith(toy, CLIMB_SECONDS + 3);
       this.doTrick('climb', CLIMB_SECONDS, 'Walk');
       this.encore = Math.random() < 0.6 ? 'survey' : 'peek';
       this.perched = true;
@@ -2346,6 +2388,8 @@ export class Animal {
       this.gx = cx;
       this.gy = cy;
       this.lift = up;
+      // het gras op de heuvel wuift na, de bovenste kei wiebelt
+      w.playWith(toy, 3.2);
       const p = Math.random();
       if (p < 0.45) this.show('survey');
       else if (p < 0.7) this.show('peek');
@@ -2365,7 +2409,8 @@ export class Animal {
       this.heading = Math.atan2(dx, dy);
       const far = tileIndex(toy.x + dx, toy.y + dy);
       const free = w.grid.canStep(toy.x, toy.y, dx, dy) && w.grid.regionOf[far] === w.grid.regionOf[this.tile] && !isTroughTile(w, far) && !this.dry(w, far);
-      w.playWith(toy, 2);
+      // de planken rammelen als het dier erdoor rent (en een beetje als het er alleen in kijkt)
+      w.playWith(toy, free ? 3.2 : 2.4, undefined, free ? 1 : 0);
       if (!free) return this.doTrick('peekin', 2.2, 'Walk');
       this.dash = { fx: this.gx, fy: this.gy, tx: cx + dx, ty: cy + dy, seconds: 2, down };
       return this.doTrick('tunnel', 2, 'Run');
@@ -2386,7 +2431,10 @@ export class Animal {
     if (kind === 'lamp' || kind === 'icebox') {
       // lekker bij de warmte of de kou gaan liggen
       if (CLIMATE[this.species] === kind) w.heart(this.gx, this.gy, this.top);
-      return this.rest('Lie', 7 + Math.random() * 4);
+      // de lamp wiegt en gloeit, boven het ijsblok stijgen wolkjes kou op, zolang het dier erbij ligt
+      const seconds = 7 + Math.random() * 4;
+      w.playWith(toy, seconds);
+      return this.rest('Lie', seconds);
     }
     if (toy.kind === 'hoop') {
       // de hoepel: erdoorheen springen naar de tegel aan de andere kant (als die vrij is)
@@ -3326,7 +3374,7 @@ export class Animal {
         w.boltFx(this, fx, x, y, h, b.ex, b.ey, b.nx, b.ny);
       }
     }
-    if (this.dash && this.trick?.kind !== 'tunnel' && this.trick?.kind !== 'under' && this.trick?.kind !== 'swing' && this.trick?.kind !== 'slide') this.dash = null;
+    if (this.dash && this.trick?.kind !== 'tunnel' && this.trick?.kind !== 'under' && this.trick?.kind !== 'swing' && this.trick?.kind !== 'slide' && this.trick?.kind !== 'climb') this.dash = null;
     // voor de gasten: het geluid bij een kunstje (even na het begin), het water van de olifant, en meedraven met een kind
     if (this.cryIn > 0) {
       this.cryIn = this.trick ? this.cryIn - dt : 0;
@@ -3372,7 +3420,13 @@ export class Animal {
     }
 
     if (this.state === 'walk') {
-      const next = this.route[0];
+      const next = this.route[0], slope = this.slope;
+      if (slope) {
+        // de heuvel of de rotsen op of af: het dier volgt de helling in plaats van er ineens bovenop te staan
+        const far = Math.hypot(slope.x + 0.5 - this.gx, slope.y + 0.5 - this.gy);
+        this.lift = slopeLift(slope.kind as 'hill' | 'rocks', TOY_LIFT[slope.kind as ToyKind] ?? 0, far);
+        if (far > 0.75 && this.playAt !== slope) this.slope = null;
+      }
       // het laatste stukje naar de plas: precies naar die plek
       const toSpot = next === undefined && (this.goal === 'roll' || (this.goal === 'play' && this.exact)) && Math.hypot(this.spotX - this.gx, this.spotY - this.gy) > 0.03;
       if (next === undefined && !toSpot) {

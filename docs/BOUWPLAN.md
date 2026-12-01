@@ -1551,6 +1551,46 @@ Max: "doe bij het dokterspel ook iets van een spuit in het lijf of een gipsverba
 - Twee nieuwe plaatjes (`syringe`, `bandage`), de uitleg in het Nederlands en Engels, en vier nieuwe stemmetjes. Uitproberen kan op `minispel.html` (de knoppen Prik en Gips).
 - **Nog niet:** de poot is voor elk dier dezelfde tekening (alleen de kleur verschilt); een vogel of pinguin krijgt dus ook een gewone poot.
 
+## Elk speeltoestel beweegt als het gebruikt wordt (1 december 2026)
+
+Een aantal toestellen stond stil terwijl een dier of een kind ermee speelde. Alles is in het spel zelf nagemeten met een nieuw proefhulpje (`tools/playtest/toestellen.js`): het zet elk stuk speelgoed met een dier en elk toestel met kinderen in een proefpark, laat ze spelen en meet hoe ver elk onderdeel van zijn plek komt.
+
+### Wat stilstond
+
+- **Speelgoed van de dieren:** het klimrek, de heuvel en de rotsen (het dier stond er ineens bovenop en het ding deed niets), de tunnel, de vijver en de waterval (alleen een trilling van 2,5 procent, niet te zien), de warmtelamp en het ijsblok (niets).
+- **Toestellen van de gasten:** de glijbaan (alleen het kind bewoog), de kruipheuvel (alleen de vlag), het springkussen (4 procent inveren), de zandbak (alleen de arm van de graafmachine) en de ballenbak (de ballen deinden ruim een centimeter).
+- **Wat al goed bewoog en niet is aangeraakt:** bal, stam, autoband, wipplank, slingerbal, kruipboog, bandenschommel, klimpaal, hoepel, struik en bloemperk; schommel, wipwap, wipkip, trampoline, klimkasteel, draaimolentje, nestschommel, waterspeeltuin, tokkelbaan en piratenschip.
+
+### Speelgoed van de dieren
+
+De sommen staan in `toymotion.ts` (met tests in `toymotion.test.ts`), het beeld in `poseToy` en `poseFall` in `view.ts`. Het dier en het ding rekenen met dezelfde tel, net als bij het speelgoed met een los onderdeel.
+
+- **Klimrek:** een dier loopt naar de tegel voor de ladder (`toySpots`), klimt de ladder op en stapt bovenaan de vlonder op (het kunstje `climb` van de klimpaal, nu met `climbGo` voor de weg ernaartoe). Een vogel fladdert in een paar slagen omhoog. Het touw met de ring is een los onderdeel geworden (`TOY_PIVOT.frame`): het slingert tijdens het klimmen en bungelt daarna uit. Is de tegel voor de ladder niet vrij, dan klimt het dier onder het klimrek omhoog (dat is niet van dichtbij bekeken).
+- **Heuvel en rotsen:** het dier loopt de helling op (`slopeLift`: de heuvel is rond, de rotsen hebben een trede) en ook weer af, in plaats van er ineens bovenop te staan. Boven wuiven het gras en de bloemen na en veert de heuvel een beetje in; bij de rotsen ligt de bovenste kei los en wiebelt hij.
+- **Tunnel:** de planken van de boog kantelen om en om de andere kant op zolang het dier erin zit: ze rammelen. Steekt het dier alleen zijn kop erin, dan is het veel minder.
+- **Vijver:** het water klotst, er lopen kringen van het midden naar de rand (twee nieuwe onderdelen, alleen te zien tijdens het drinken), het riet wuift om zijn voet en het leliblad deint mee.
+- **Waterval:** stroomt nu altijd: vier vlokken schuim zakken langs het water en het vallende water wordt steeds iets breder en smaller. Met een dier eronder spat het harder en krijgt het bakje kringen.
+- **Warmtelamp:** de kap en de lamp wiegen aan hun stang en de gloed op de grond wordt groter en kleiner, zolang er een dier bij ligt.
+- **IJsblok:** er stijgen drie wolkjes kou op, na elkaar, zolang er een dier bij ligt.
+- **Een tik van de speler** laat dit speelgoed nu ook zelf even bewegen (`STIR_TOYS` in `game.ts`), net als het speelgoed met een los onderdeel: kringen in de vijver, een wiebelende kei, rammelende planken.
+
+### Toestellen van de gasten
+
+De sommen staan in `rides.ts` (met tests in `rides.test.ts`), de onderdelen in `RIDE_BUILD` en `animatePlay` in `view.ts`. Zonder kinderen staat alles stil, zoals bij de andere toestellen.
+
+- **Glijbaan:** een molentje met vier gekleurde wieken op het dak. Het draait rustig als er kinderen op de trap zijn en snort als er een naar beneden glijdt (`slideGliding`, `SLIDE_MILL`).
+- **Springkussen:** de vier torens zijn losse onderdelen die elk in hun eigen tempo zwiepen (`bouncyLean`), en het kussen veert twee keer zo diep in.
+- **Ballenbak:** de ballen liggen in twee lagen door elkaar die tegen elkaar in deinen (`ballBob`), ruim twee centimeter.
+- **Zandbak:** elk kind dat schept, gooit een schepje zand in een boogje naar het midden, op het moment dat zijn schep omhoog is (`sandToss`).
+- **Kruipheuvel:** drie grote wiebelbloemen op de helling die zwiepen als er kinderen spelen (`hillBloom`).
+
+### Het proefhulpje
+
+`tools/playtest/toestellen.js`, te laden zoals `studio.js`: `T.toy('frame', 'monkey')` en `T.shop('crawlhill', 3)` voor één ding, `T.allToys()` en `T.allShops()` voor alles als tabel, `T.lookToy()` en `T.lookShop()` voor de camera van de loopstand. De kinderen worden rechtstreeks op het toestel gezet (zonder wens en zonder rij), dus het pad en de rij worden hier niet mee getest.
+
+- **Nagekeken in de browser, in de loopstand:** alle twintig dingen voor in een verblijf met een dier erbij en alle vijftien toestellen met kinderen erop zijn gemeten (elk beweegt nu). Van dichtbij bekeken: het klimrek met een aap en met een kip (ook een kwartslag gedraaid), de vijver met een koe, de waterval met een eend, het ijsblok met een pinguïn, de lamp met een aap, de tunnel met een varken, de heuvel met een geit, en de glijbaan, het springkussen, de kruipheuvel en de zandbak met kinderen.
+- **Niet nagekeken:** het gewone bovenaanzicht (alleen de loopstand is bekeken), de rotsen en de ballenbak van dichtbij (wel gemeten), een zeedier bij een waterval of vijver, een volgeboekt park met veel van deze dingen tegelijk (hoe zwaar het is voor een trage tablet), het geluid, en een echt kind op een echte tablet. Het schepje zand is zandkleurig en valt van een afstand weinig op.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
