@@ -308,6 +308,31 @@ export function animalSound(species: string, young: boolean, volume = 1, at?: [n
  * luidsprekertje van een telefoon of tablet bijna niet: deze heeft een toon die zakt, een boventoon en een tikje van
  * de stok, zodat je elke tel goed hoort en kunt tellen.
  */
+/** De tonen van het nadoen-spel: do, mi, sol (en daarboven). Elke knop zijn eigen toon. */
+const BELL_NOTES = [523.25, 659.25, 783.99, 1046.5];
+/**
+ * Een heldere belletjestoon, zonder bestand: bij het nadoen-spel heeft elke knop zijn eigen toon (`step`), net zo
+ * bij het voordoen als bij jouw tik. Zo kun je het rijtje ook onthouden met je oren.
+ */
+export function bell(step: number, volume = 1): void {
+  if (!ctx || !master || muted || ctx.state !== 'running' || volume < 0.04) return;
+  const audio = ctx, now = audio.currentTime, out = audio.createGain();
+  out.gain.value = GAIN.sfx * volume;
+  out.connect(master);
+  const freq = BELL_NOTES[((step % BELL_NOTES.length) + BELL_NOTES.length) % BELL_NOTES.length];
+  for (const [type, mul, level, len] of [['sine', 1, 0.9, 0.55], ['triangle', 2, 0.25, 0.3]] as const) {
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    osc.type = type;
+    osc.frequency.value = freq * mul;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(level, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + len);
+    osc.connect(gain).connect(out);
+    osc.start(now);
+    osc.stop(now + len + 0.02);
+  }
+}
+
 export function tom(volume = 1): void {
   if (!ctx || !master || muted || ctx.state !== 'running' || volume < 0.04) return;
   const audio = ctx, now = audio.currentTime, out = audio.createGain();

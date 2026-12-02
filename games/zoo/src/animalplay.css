@@ -108,6 +108,21 @@
 .float.call { animation: pp-call 0.8s ease-out forwards; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.2)); }
 .float.call svg { display: block; width: 76px; height: 76px; position: relative; }
 .float.call .pp-ring { position: absolute; inset: 2px; border: 6px solid; border-radius: 50%; animation: pp-call-ring 0.8s ease-out forwards; }
+/* nadoen: groot het plaatje van de beweging die het dier nu doet; hij blijft staan zolang de beweging duurt */
+.float.call.move { animation: pp-move 1.5s ease-out forwards; }
+.float.call.move .pp-ring { border-color: #ffd23f; }
+.pp-movecall { position: relative; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 6px #ffd23f; }
+.pp-movecall svg { width: 60px; height: 60px; display: block; }
+@keyframes pp-move {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+  10% { transform: translate(-50%, -56%) scale(1.25); opacity: 1; }
+  20% { transform: translate(-50%, -60%) scale(1); }
+  85% { transform: translate(-50%, -60%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -66%) scale(0.9); opacity: 0; }
+}
+/* nadoen: zoveel stappen heeft het rijtje; elke goede tik kleurt er een groen */
+.pp-steps i { background: #e4ddcf; animation: none; }
+.pp-steps i.ok { background: #6cc04a; animation: pp-dot 0.3s cubic-bezier(0.3, 1.7, 0.5, 1); }
 @keyframes pp-call {
   0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
   16% { transform: translate(-50%, -56%) scale(1.3); opacity: 1; }

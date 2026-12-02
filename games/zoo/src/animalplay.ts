@@ -7,7 +7,7 @@ import './animalplay.css';
 import * as THREE from 'three';
 import { t } from '@smj/shared';
 import { NUDGE_AT, PICK_AT, type Animal, type AnimalWorld } from './animal';
-import { hush, sfx, tom, type Voice } from './audio';
+import { bell, hush, sfx, tom, type Voice } from './audio';
 import type { SpeciesId } from './data';
 import { H, W, tileXY } from './grid';
 import { icon } from './icons';
@@ -15,7 +15,7 @@ import { MODEL_SCALE, speciesIcon } from './models';
 import { PlayHand } from './playhand';
 import { gameIcon, moveIcon, rubIcon } from './playicons';
 import { TOSS, planToss, ropeAt, spring, tossAt, type Spot, type Toss, type TossStyle } from './playmotion';
-import { BEAT, BRUSH, PLAY_OF, PLAY_ROUNDS, beatCount, beatGap, beatJudge, brushAfter, hideSpot, movesOf, simonRow, tugAfter, type PlayKind } from './playplan';
+import { BEAT, BRUSH, PLAY_OF, PLAY_ROUNDS, SIMON, beatCount, beatGap, beatJudge, brushAfter, hideSpot, movesOf, simonRow, tugAfter, type PlayKind, type PlayMove } from './playplan';
 import { DRUM, Rope, TOY_REST, makeDrum, makeKnot, makeRibbon, makeToss, type Drum, type TossKind } from './playtoys';
 import { starColor } from './poof';
 import { toWorldX, toWorldZ } from './view';
@@ -45,7 +45,8 @@ export interface PlayHost {
   bump(gx: number, gy: number): void;
   /** Een paar plukjes haar of veertjes die op deze plek wegdwarrelen. */
   tufts(gx: number, gy: number, h: number, color: number, n: number): void;
-  float(text: string, gx: number, gy: number, h: number, cls?: string): void;
+  /** Een plaatje of woordje dat even boven deze plek zweeft; `ms`: zolang blijft het staan (anders 1,2 tel). */
+  float(text: string, gx: number, gy: number, h: number, cls?: string, ms?: number): void;
   /** Een snoepje naar het dier gooien (het vangt hem in de lucht); zonder wachttijd, het is een spelletje. */
   toss(a: Animal, from: [number, number, number]): void;
   /** Het geluid van het dier. `cut`: alleen de eerste zoveel tellen ervan (het ritmespel), hard en zonder plek. */
@@ -199,7 +200,7 @@ export class AnimalPlay {
 
   /** Loopt het trommelspel? Dan moet je goed kunnen luisteren: de verzorger en de andere figuren wachten even met praten. */
   get listening(): boolean {
-    return !!this.animal && this.kind === 'rhythm';
+    return !!this.animal && (this.kind === 'rhythm' || this.kind === 'simon');
   }
 
   /** Kan dit dier een spelletje spelen, en welk? Null: niet (ziek, in slaap, of er kan nu niets). */
@@ -364,7 +365,7 @@ export class AnimalPlay {
     if (this.kit) this.drumStep(dt);
     if (this.toy) this.toyStep(dt);
     // het hele trommelspel lang staat de rest van het park bijna stil: je hoort alleen het dier, de trommel en de stem
-    if (this.kind === 'rhythm' && this.stage === 'play') hush(0.6);
+    if ((this.kind === 'rhythm' || this.kind === 'simon') && this.stage === 'play') hush(0.6);
     // het dier is weg, ziek, ontsnapt, of de speler loopt weg: dan is het spelletje voorbij
     if (a.playGone && this.stage !== 'end') return this.stop();
     if (Math.hypot(a.px - gx, a.py - gy) > TOO_FAR + 3 || (this.kind !== 'hide' && this.kind !== 'fetch' && Math.hypot(a.px - gx, a.py - gy) > TOO_FAR)) return this.stop();
@@ -853,51 +854,72 @@ export class AnimalPlay {
   }
 
   // ------------------------------------------------------------ nadoen
-  /** Het dier doet het rijtje voor; de knop van elke beweging licht op. */
-  private simonShow(): void {
-    const a = this.animal!, moves = movesOf(a.species as SpeciesId);
-    this.row = simonRow(this.round);
+  /**
+   * Het dier doet het rijtje voor. Bij elke beweging: het kunstje (helemaal, niet afgebroken door het volgende), naast
+   * zijn kop groot het plaatje van die beweging, de knop die zolang oplicht en de eigen toon van die knop. Daarna is het
+   * jouw beurt; de bolletjes onder de titel laten zien hoeveel stappen het rijtje heeft. `again`: het ging mis, dus het
+   * dier doet hetzelfde rijtje nog een keer voor. De eerste keer wordt de uitleg eerst helemaal uitgesproken.
+   */
+  private simonShow(again = false): void {
+    const a = this.animal!, moves = movesOf(a.species as SpeciesId), run = ++this.showNo;
+    const mine = (): boolean => this.animal === a && this.kind === 'simon' && this.showNo === run;
+    if (!again || !this.row.length) this.row = simonRow(this.round);
     this.pos = 0;
     this.showing = true;
+    const first = this.round === 0 && !again;
     const buttons = moves.map((m, i) => `<button class="pp-btn" type="button" data-i="${i}">${moveIcon(m)}<b>${t(`play.move.${m}`)}</b></button>`).join('');
-    this.draw(t('play.simon.watch'), buttons, this.round === 0);
+    this.draw(t('play.simon.watch'), buttons);
+    this.bar.querySelector('.pp-head')?.insertAdjacentHTML('beforeend', `<span class="pp-dots pp-steps">${this.row.map(() => '<i></i>').join('')}</span>`);
     this.bindButtons(i => this.simonTap(i));
-    const gap = 1.7;
-    this.row.forEach((k, n) => {
-      setTimeout(() => {
-        if (this.animal !== a || this.kind !== 'simon') return;
-        a.playMove(this.host.world, moves[k] as never);
-        this.flash(k, 'show');
-      }, 500 + n * gap * 1000);
+    afterVoice(first ? this.host.say(t('play.simon.watch')) : null, mine, () => {
+      this.row.forEach((k, n) => {
+        window.setTimeout(() => {
+          if (!mine()) return;
+          a.playMove(this.host.world, moves[k] as never, SIMON.move);
+          this.flash(k, 'show', SIMON.move * 1000);
+          bell(k);
+          this.moveAt(a, moves[k]);
+        }, 500 + n * SIMON.gap * 1000);
+      });
+      window.setTimeout(() => {
+        if (!mine()) return;
+        this.showing = false;
+        this.retitle(t('play.simon.you'));
+        if (first) this.host.say(t('play.simon.you'));
+      }, 500 + (this.row.length - 1) * SIMON.gap * 1000 + SIMON.move * 1000 + 200);
     });
-    setTimeout(() => {
-      if (this.animal !== a || this.kind !== 'simon') return;
-      this.showing = false;
-      this.retitle(t('play.simon.you'));
-      if (this.round === 0) this.host.say(t('play.simon.you'));
-    }, 500 + this.row.length * gap * 1000);
+  }
+
+  /** Groot het plaatje van de beweging naast de kop van het dier, zolang het dier hem doet. */
+  private moveAt(a: Animal, m: PlayMove): void {
+    const [gx, gy] = this.host.walker(), d = Math.hypot(a.px - gx, a.py - gy) || 1, side = Math.max(0.35, a.info.height * MODEL_SCALE * 0.4);
+    this.host.float(`<span class="pp-ring"></span><span class="pp-movecall">${moveIcon(m)}</span>`, a.px - ((a.py - gy) / d) * side, a.py + ((a.px - gx) / d) * side, a.top * 0.8, 'call move', SIMON.move * 1000 + 150);
   }
 
   private simonTap(i: number): void {
-    const a = this.animal!;
+    const a = this.animal!, run = this.showNo;
     if (this.showing || this.stage !== 'play') return;
+    const again = (): boolean => this.animal === a && this.kind === 'simon' && this.stage === 'play' && this.showNo === run;
     if (i === this.row[this.pos]) {
       this.flash(i, 'ok');
-      sfx('place', { volume: 0.5, rate: 1 + this.pos * 0.1 });
+      bell(i);
+      this.bar.querySelectorAll('.pp-steps i')[this.pos]?.classList.add('ok');
       this.pos++;
       if (this.pos < this.row.length) return;
+      this.showing = true;
       this.star();
       if (this.stage !== 'play') return;
       a.playMove(this.host.world, 'hop');
-      setTimeout(() => this.animal === a && this.kind === 'simon' && this.stage === 'play' && this.simonShow(), 1600);
+      window.setTimeout(() => again() && this.simonShow(), 1600);
       return;
     }
-    // fout: het dier doet het nog een keer voor
+    // fout: het dier doet hetzelfde rijtje nog een keer voor
     this.flash(i, 'no');
+    this.bar.querySelectorAll('.pp-steps i').forEach(d => d.classList.add('no'));
     sfx('nope', { volume: 0.5 });
     this.host.float(t('play.again'), a.px, a.py, a.top + 0.4, 'word');
     this.showing = true;
-    setTimeout(() => this.animal === a && this.kind === 'simon' && this.stage === 'play' && this.simonShow(), 1100);
+    window.setTimeout(() => again() && this.simonShow(true), 1300);
   }
 
   // ------------------------------------------------------------ ritme
@@ -1175,13 +1197,13 @@ export class AnimalPlay {
   }
 
   /** Een knop licht even op: het dier doet hem voor ('show'), goed ('ok') of fout ('no'). */
-  private flash(i: number, cls: 'show' | 'ok' | 'no'): void {
+  private flash(i: number, cls: 'show' | 'ok' | 'no', ms = 900): void {
     const b = this.bar.querySelector<HTMLElement>(`.pp-btn[data-i="${i}"]`);
     if (!b) return;
     b.classList.remove('show', 'ok', 'no');
     void b.offsetWidth;
     b.classList.add(cls);
-    // na een tel is de knop weer gewoon
-    window.setTimeout(() => b.classList.remove(cls), 900);
+    // na een tel (of `ms`) is de knop weer gewoon
+    window.setTimeout(() => b.classList.remove(cls), ms);
   }
 }

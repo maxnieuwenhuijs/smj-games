@@ -1673,7 +1673,24 @@ Bij een wens in een wolkje boven een dier (en in het menu van het dier) staat kl
 - **Bij de slaapplek** staat nu het huisje van de knop Slaapplek (`wishIcon`, case `bed`; niet bij het huisje zelf).
 - **Groter, en naast de wens:** in het wolkje een wit rondje van 22 beeldpunten met een plaatje van 16, links in het wolkje op een eigen plekje (`.bubble:has(> .from)` krijgt ruimte links), zodat het niet meer over het andere plaatje heen staat. In het menu van een dier 25 en 19, ook links naast de wens. In het kleine menu van een gast blijft het zoals het was. Na een eerste, grotere versie vond Max hem net te groot en over het andere plaatje heen: daarom deze maat.
 - **Nagekeken in de browser:** de wolkjes voor een slaapboom, een eik van Natuur, voer en speelgoed (vergroot bekeken) en het menu van een dier met vijf van zulke wensen.
+- **Daarna (zelfde dag), op vraag van Max: bij elke wens zijn hoofdknop.** `wishIcon` zet nu bij elke wens het plaatje van de knop onderaan waar je het vindt (`fromKnop`): ziek: Hand (tik op het dier, de dokter); een muur, net of glas, meer ruimte en bang: Hek; een kapot hek en alles wat schoon moet (poep, troebel water, een vies dier): Actie (de veger zolang dat de enige actie is); grond: Grond; een vriendje: Dier; voer: Voerbak; slaapplek: Slaapplek; speelgoed: Speelgoed; de warmtelamp, het ijsblok en het filter: Verzorging (`toyKnop`); boom, plant of steen: Natuur. Is het plaatje van de wens al dat van de knop (het hek, de bal, de lamp, het grasplukje), dan staat het er niet nog een keer bij. Nagekeken met alle dertien soorten wensen naast elkaar, vergeleken met de werkbalk.
 - **Niet nagekeken:** op een smal telefoonscherm.
+
+## Het nadoen-spel duidelijker ("Kijk goed wat het dier doet") (2 december 2026)
+
+Het dier doet een rijtje bewegingen voor en jij tikt ze na. Dat werkte slecht:
+
+- **De uitleg praatte door de eerste beweging heen.** Nu wacht het spel tot de stem klaar is (`afterVoice`, net als bij het trommelspel).
+- **Bewegingen werden afgebroken.** Een kunstje duurt vaak langer dan de 1,7 tel tussen twee bewegingen (rollen 2,6 tel), dus de volgende begon halverwege. Nu doet het dier elke beweging in 1,5 tel (`SIMON.move`), met 2,1 tel tussen het begin van twee bewegingen (`SIMON.gap`): een korte rust ertussen.
+- **Na een fout kwam er een ander rijtje.** Nu doet het dier hetzelfde rijtje nog een keer voor (`simonShow(true)`), zoals de uitleg al zei.
+- **Goed te zien wat het dier doet:** naast zijn kop staat groot het plaatje van de beweging (hetzelfde als op de knop, `moveAt`, zolang de beweging duurt), en de knop licht zolang op.
+- **Ook te horen:** elke knop heeft een eigen belletjestoon (`bell` in `audio.ts`: do, mi, sol), bij het voordoen en bij jouw tik.
+- **Hoeveel stappen:** onder de titel staan bolletjes voor het rijtje; elke goede tik kleurt er een groen, een fout kleurt ze rood.
+- **Rustig:** net als bij het trommelspel staat de rest van het park bijna stil en wachten de figuren met praten (`listening`, `hush`).
+- Oude tijdklokjes van een vorig rijtje doen niets meer (`showNo`), zodat er nooit twee rijtjes door elkaar lopen.
+- **Tests:** `playplan.test.ts` (nadoen: elke beweging helemaal).
+- **Nagekeken in de browser:** met een kangoeroe: twee bewegingen van 1,5 tel met de knop zolang verlicht, daarna "Nu jij!"; een foute tik gaf hetzelfde rijtje terug; het goede rijtje kleurde de bolletjes een voor een groen, gaf een ster en de volgende ronde had drie stappen; het grote plaatje (Salto) stond naast de kop van het dier. Geen fouten.
+- **Niet nagekeken:** de belletjes en de stem beluisterd, op een echte telefoon.
 
 ## Bekende zwakke punten van de modellen
 

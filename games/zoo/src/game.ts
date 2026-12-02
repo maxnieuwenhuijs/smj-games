@@ -472,7 +472,11 @@ const WILD_ICON: Record<WildKind, IconId> = { tree: 'oak', plant: 'tuft', stone:
  * Speelgoed bij, zodat je weet waar je het vindt: een rots of een vijver staat ook bij Natuur, Park en Slaapplek.
  * Bij de bal zelf hoeft dat niet: dat is hetzelfde plaatje.
  */
-const toyIcon = (kind: string): string => icon(kind as IconId) + (kind === 'ball' ? '' : `<i class="from">${icon('ball')}</i>`);
+/** Klein het plaatje van een hoofdknop bij een wens: daar vind je wat het dier wil (zie `.from` in style.css). */
+const fromKnop = (knop: IconId): string => `<i class="from">${icon(knop)}</i>`;
+/** De warmtelamp, het ijsblok en het waterfilter staan bij Verzorging (met de lamp op de knop), de rest bij Speelgoed (de bal). */
+const toyKnop = (kind: string): IconId => (CARE_TOYS.includes(kind as ToyKind) ? 'lamp' : 'ball');
+const toyIcon = (kind: string): string => icon(kind as IconId) + (kind === toyKnop(kind) ? '' : fromKnop(toyKnop(kind)));
 const wildIcon = (kind: WildKind): string => icon(WILD_ICON[kind]) + (kind === 'plant' ? '' : `<i class="from">${icon('tuft')}</i>`);
 const PROP_ICON: Record<PropKind, IconId> = { tuft: 'tuft', daisies: 'daisies', fern: 'fern', shrub: 'shrub', pebbles: 'pebbles', stone: 'stone', oak: 'oak', fir: 'pine', coco: 'palm', crag: 'boulder',
   // het kleine spul voor het park heeft een plaatje met dezelfde naam
@@ -5497,11 +5501,21 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     }
   }
 
+  /**
+   * Het plaatje van een wens, met klein het plaatje van de hoofdknop waar je vindt wat het dier wil: Hand (tik op het
+   * dier, voor de dokter), Actie (vegen, timmeren, de slang), Grond, Hek, Dier, Voerbak, Slaapplek, Speelgoed,
+   * Verzorging of Natuur. Is het plaatje van de wens zelf al dat van de knop (het hek, de bal), dan staat het er niet
+   * nog een keer bij.
+   */
   private wishIcon(a: Animal, wish: WishId): string {
     const info = SPECIES[a.species];
+    // de knop Actie heeft de veger als plaatje zolang hij alleen kan vegen, en daarna het plaatje van alle acties
+    const act: IconId = this.actionOptions().length > 1 ? 'action' : 'broom';
     switch (wish) {
-      case 'health': return icon('sick');
-      case 'enclosure': return icon(a.needsFence ? NEED_ICON[a.needsFence] : a.fenceBroken ? 'hammer' : 'fence');
+      // ziek: tik met de hand op het dier en kies de dokter
+      case 'health': return icon('sick') + fromKnop('hand');
+      // een muur, net of glas staat bij Hek; een kapot hek maak je met de hamer van Actie
+      case 'enclosure': return a.needsFence ? icon(NEED_ICON[a.needsFence]) + fromKnop('fence') : a.fenceBroken ? icon('hammer') + fromKnop(act) : icon('fence');
       // bij het voer staat klein het plaatje van de knop Voerbak: daar zet je het neer
       case 'food': return icon(info.food) + `<i class="from">${icon('trough_empty')}</i>`;
       // bij de slaapplek staat klein het plaatje van de knop Slaapplek: een slaapboom lijkt anders op een boom van Natuur
@@ -5514,15 +5528,18 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         const ask = a.wildAsk;
         return (ask ? propAskIcon(ask.prop) : wildIcon('plant')) + (ask ? `<i class="count">${ask.more ? '+' : '−'}${ask.by}</i>` : '');
       }
-      case 'space': return icon('grow');
-      case 'terrain': return icon(a.missing ?? info.terrain);
+      // meer ruimte: het verblijf groter maken met Hek
+      case 'space': return icon('grow') + fromKnop('fence');
+      case 'terrain': return icon(a.missing ?? info.terrain) + fromKnop('terrain');
       // bij een groepsdier staat erbij hoeveel er nog bij moeten
-      case 'friend': return speciesIcon(a.species) + (a.lonely > 1 ? `<i class="count">+${a.lonely}</i>` : icon('plus', 'badge'));
+      case 'friend': return speciesIcon(a.species) + fromKnop('paw') + (a.lonely > 1 ? `<i class="count">+${a.lonely}</i>` : icon('plus', 'badge'));
       // een zeedier in vies water: een vieze druppel; anders de poep
       // een vies dier: zijn kop vol moddervlekken, met stanklijntjes en vliegjes; klein erbij de slang, want daar was je het mee
-      case 'clean': return this.murkyFor(a) ? icon('murky') : this.justDusty(a) ? stacked(speciesIcon(a.species), 'dirt') + `<i class="from">${icon('hose')}</i>` : icon('poop');
+      // alles schoonmaken (vegen, het water helder maken, de slang) doe je met Actie
+      case 'clean': return (this.murkyFor(a) ? icon('murky') : this.justDusty(a) ? stacked(speciesIcon(a.species), 'dirt') : icon('poop')) + fromKnop(act);
       // bang: de kop van het roofdier, met een uitroepteken
-      case 'safe': return speciesIcon(a.scaredOf ?? 'lion') + icon('scared', 'badge');
+      // bang: geef ze elk een eigen verblijf, met Hek
+      case 'safe': return speciesIcon(a.scaredOf ?? 'lion') + icon('scared', 'badge') + fromKnop('fence');
     }
   }
 
@@ -7869,7 +7886,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         if (thing) this.pulse('group' in thing.mesh ? thing.mesh.group : thing.mesh, 0.14, 0.5);
       },
       tufts: (gx, gy, h, color, n) => this.view.feathers(gx, gy, h, color, n),
-      float: (text, gx, gy, h, cls) => this.floatAt(text, gx, gy, h, cls),
+      float: (text, gx, gy, h, cls, ms) => this.floatAt(text, gx, gy, h, cls, ms),
       toss: (a, from) => {
         const seconds = flightTime(Math.hypot(a.px - from[0], a.py - from[1]));
         const height = a.awaitTreat(from[0], from[1], seconds - CATCH.up / 2);

@@ -123,6 +123,12 @@ export function pickPlay(sp: SpeciesId, last: PlayKind | null, can: (k: PlayKind
 /** Hoeveel keer je iets doet in een spelletje: drie snoepjes, drie keer gooien, drie rondjes nadoen of ritme. */
 export const PLAY_ROUNDS: Record<PlayKind, number> = { treats: 3, fetch: 3, tug: 1, simon: 3, brush: 1, rhythm: 3, hide: 3 };
 
+/**
+ * Nadoen: zo lang doet het dier elke beweging voor (tellen), en zo lang zit er tussen het begin van twee bewegingen.
+ * Het verschil is een korte rust, zodat je ziet waar de ene beweging ophoudt en de volgende begint.
+ */
+export const SIMON = { move: 1.5, gap: 2.1 };
+
 /** Nadoen: een rijtje van 2, 3 en dan 4 bewegingen (nummers 0 tot 2 in het lijstje van het dier), nooit drie keer dezelfde achter elkaar. */
 export function simonRow(round: number, rnd: Rnd = Math.random): number[] {
   const n = 2 + Math.max(0, Math.min(2, round));

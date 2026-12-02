@@ -3,7 +3,7 @@ import { AQUATIC, SPECIES, type SpeciesId } from './data';
 import en from './en.json';
 import { PLAY_SAYS, allLines, fill, type Tr } from './lines';
 import nl from './nl.json';
-import { BEAT, BRUSH, PLAY_KINDS, PLAY_OF, TUG, beatCount, beatGap, beatJudge, brushAfter, hideSpot, movesOf, pickPlay, simonRow, tugAfter } from './playplan';
+import { BEAT, BRUSH, PLAY_KINDS, PLAY_OF, SIMON, TUG, beatCount, beatGap, beatJudge, brushAfter, hideSpot, movesOf, pickPlay, simonRow, tugAfter } from './playplan';
 
 /** Een vast rijtje toevalsgetallen, zodat een test elke keer hetzelfde doet. */
 function seeded(seed: number): () => number {
@@ -141,5 +141,12 @@ describe('spelen met een dier in de loopstand', () => {
       for (const key of ['play.offer', 'play.come', 'play.again', 'play.no', 'play.found', 'play.more', 'play.less']) expect(table[key], key).toBeTruthy();
       for (const m of moves) expect(table[`play.move.${m}`], m).toBeTruthy();
     }
+  });
+});
+
+describe('nadoen: elke beweging helemaal', () => {
+  it('er zit een rust tussen twee bewegingen, en een beweging is lang genoeg om te zien', () => {
+    expect(SIMON.gap).toBeGreaterThan(SIMON.move + 0.3);
+    expect(SIMON.move).toBeGreaterThanOrEqual(1.2);
   });
 });
