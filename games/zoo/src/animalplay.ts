@@ -77,13 +77,21 @@ const smooth = (k: number): number => {
   return v * v * (3 - 2 * v);
 };
 
-/** Een nootje dat bij elke tel van het ritme boven het dier opstijgt en danst; elke tel een andere kleur. */
+/**
+ * Bij elke tel van het ritme, als het dier één keer roept: een groot rondje met geluidsgolfjes dat boven zijn kop
+ * opploft, met een ring die uitdijt. Elke tel een andere kleur. Zo zie je elke roep, ook met het geluid uit.
+ */
 const NOTE_COLORS = ['#e0584f', '#4a90e2', '#f08a24', '#6cc04a', '#a06ad9', '#f06aa6'];
-const note = (k: number): string => {
-  const c = NOTE_COLORS[k % NOTE_COLORS.length];
-  return k % 3 === 2
-    ? `<svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M19 35V11l19-5v23" fill="none" stroke="${c}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 18l19-5" stroke="${c}" stroke-width="4" stroke-linecap="round"/><ellipse cx="13" cy="36" rx="7" ry="5.5" fill="${c}"/><ellipse cx="32" cy="30" rx="7" ry="5.5" fill="${c}"/><ellipse cx="11" cy="34" rx="2.4" ry="1.5" fill="#fff" opacity="0.7"/></svg>`
-    : `<svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M22 36V8c6 2 12 5 12 13" fill="none" stroke="${c}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="16" cy="37" rx="7.5" ry="5.8" fill="${c}"/><ellipse cx="14" cy="35" rx="2.6" ry="1.6" fill="#fff" opacity="0.7"/></svg>`;
+const call = (k: number): string => {
+  const c = NOTE_COLORS[k % NOTE_COLORS.length], ink = '#3a2a1a';
+  const wave = (d: string): string => `<path d="${d}" fill="none" stroke="${ink}" stroke-width="4.5" stroke-linecap="round"/>`;
+  return (
+    `<span class="pp-ring" style="border-color:${c}"></span>` +
+    `<svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="28" fill="#fff" stroke="${c}" stroke-width="6"/>` +
+    `<circle cx="36" cy="36" r="5.5" fill="${ink}"/>` +
+    wave('M44 28 Q48.5 36 44 44') + wave('M51 22 Q58 36 51 50') + wave('M28 28 Q23.5 36 28 44') + wave('M21 22 Q14 36 21 50') +
+    `</svg>`
+  );
 };
 
 /** Zo groot is het ding in je hand, vergeleken met in de wereld. */
@@ -187,6 +195,11 @@ export class AnimalPlay {
   /** Is er nu een spelletje bezig? */
   get on(): boolean {
     return !!this.animal;
+  }
+
+  /** Loopt het trommelspel? Dan moet je goed kunnen luisteren: de verzorger en de andere figuren wachten even met praten. */
+  get listening(): boolean {
+    return !!this.animal && this.kind === 'rhythm';
   }
 
   /** Kan dit dier een spelletje spelen, en welk? Null: niet (ziek, in slaap, of er kan nu niets). */
@@ -350,6 +363,8 @@ export class AnimalPlay {
     if (this.rope) this.ropeStep(dt);
     if (this.kit) this.drumStep(dt);
     if (this.toy) this.toyStep(dt);
+    // het hele trommelspel lang staat de rest van het park bijna stil: je hoort alleen het dier, de trommel en de stem
+    if (this.kind === 'rhythm' && this.stage === 'play') hush(0.6);
     // het dier is weg, ziek, ontsnapt, of de speler loopt weg: dan is het spelletje voorbij
     if (a.playGone && this.stage !== 'end') return this.stop();
     if (Math.hypot(a.px - gx, a.py - gy) > TOO_FAR + 3 || (this.kind !== 'hide' && this.kind !== 'fetch' && Math.hypot(a.px - gx, a.py - gy) > TOO_FAR)) return this.stop();
@@ -948,21 +963,20 @@ export class AnimalPlay {
     this.bindButtons(() => this.rhythmTap());
     // eerst de uitleg helemaal uitspreken: anders praat de stem door de eerste tellen heen
     afterVoice(first ? this.host.say(t('play.rhythm.watch')) : null, mine, () => {
-      hush((600 + n * gap + 300) / 1000 + 0.3);
       for (let k = 0; k < n; k++)
         window.setTimeout(() => {
           if (!mine()) return;
           // elke tel: het kunstje, één duidelijke slag op de trommel (precies zoals jouw eigen tik straks klinkt), kort
           // het begin van het geluid van het dier (een hele roep loopt door de volgende tel heen), stof bij de poten
-          // (of een golfje in het water), de trommelknop die oplicht en een gekleurd nootje dat danst (zo kun je ook
-          // tellen met het geluid uit)
+          // (of een golfje in het water), de trommelknop die oplicht en een grote roep boven zijn kop (zo zie je elke
+          // keer dat het dier roept, en kun je ook tellen met het geluid uit)
           a.playMove(this.host.world, beat, Math.min(0.75, (gap / 1000) * 0.85));
           tom(1);
           this.host.sound(a, Math.min(0.4, (gap / 1000) * 0.45));
           this.drumHit();
           this.flash(0, 'show');
           this.host.puff(a.px, a.py, 3, 0.45);
-          this.noteAt(a, k);
+          this.callAt(a, k);
         }, 600 + k * gap);
       window.setTimeout(() => {
         if (!mine()) return;
@@ -974,13 +988,13 @@ export class AnimalPlay {
   }
 
   /**
-   * Een gekleurd nootje naast de kop van het dier, om en om links en rechts van waar jij staat (boven een groot dier
-   * dat vlak voor je staat, zou je het niet zien).
+   * Een grote roep naast de kop van het dier (zie `call`): één keer per tel, precies als het dier roept. Om en om
+   * links en rechts van waar jij staat (boven een groot dier dat vlak voor je staat, viel hij buiten beeld).
    */
-  private noteAt(a: Animal, k: number): void {
-    const [gx, gy] = this.host.walker(), d = Math.hypot(a.px - gx, a.py - gy) || 1, side = (k % 2 ? 1 : -1) * Math.max(0.3, a.info.height * MODEL_SCALE * 0.42);
-    // dwars op de lijn van jou naar het dier
-    this.host.float(note(k), a.px - ((a.py - gy) / d) * side, a.py + ((a.px - gx) / d) * side, a.top * 0.72, k % 2 ? 'note right' : 'note');
+  private callAt(a: Animal, k: number): void {
+    const [gx, gy] = this.host.walker(), d = Math.hypot(a.px - gx, a.py - gy) || 1, side = (k % 2 ? 1 : -1) * Math.max(0.35, a.info.height * MODEL_SCALE * 0.4);
+    // dwars op de lijn van jou naar het dier, op de hoogte van zijn kop
+    this.host.float(call(k), a.px - ((a.py - gy) / d) * side, a.py + ((a.px - gx) / d) * side, a.top * 0.8, 'call');
   }
 
   /** Een tik op de trommel. Te vaak is meteen fout; of het genoeg was, blijkt als je even niet meer tikt. */
@@ -989,8 +1003,6 @@ export class AnimalPlay {
     const a = this.animal!, n = this.beatN, run = this.showNo;
     this.beats++;
     tom(0.9);
-    // de rest van het geluid blijft zachter tot je klaar bent met tikken
-    hush(BEAT.wait + 0.6);
     this.drumHit();
     this.flash(0, 'show');
     this.bar.querySelector('.pp-dots')?.append(document.createElement('i'));

@@ -196,8 +196,8 @@ export function listen(x: number, y: number, reach: number, far: number, rx: num
 
 /** Tot wanneer (in de tijd van het geluid) de rest even zachter staat: zie hush. */
 let hushUntil = 0;
-/** Zo zacht staat de rest dan: muziek, achtergrond, geroezemoes en de andere geluiden uit het park. */
-const HUSH = 0.2;
+/** Zo zacht staat de rest dan: muziek, achtergrond, geroezemoes en de andere geluiden uit het park (bijna weg). */
+const HUSH = 0.08;
 const hushed = (): number => (ctx && ctx.currentTime < hushUntil ? HUSH : 1);
 
 /**
@@ -207,6 +207,8 @@ const hushed = (): number => (ctx && ctx.currentTime < hushUntil ? HUSH : 1);
 export function hush(seconds: number): void {
   if (!ctx) return;
   const now = ctx.currentTime;
+  // wordt elk beeldje opnieuw gevraagd (zolang het ritmespel loopt): alleen als het bijna afloopt, opnieuw zachter zetten
+  if (hushUntil > now + seconds - 0.25) return;
   hushUntil = Math.max(hushUntil, now + seconds);
   const back = hushUntil;
   const duck = (param: AudioParam, normal: number): void => {

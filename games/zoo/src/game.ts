@@ -2160,7 +2160,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** Een melding die mag wachten: alleen als het stil is en hij niet net al gezegd is. */
   private alert(line: Line, cooldown = REPEAT_AFTER): void {
-    if (this.hud.speaking || this.lines.length || this.clock < Math.max(this.quietUntil, this.calmUntil) || this.celebrating) return;
+    if (this.hud.speaking || this.lines.length || this.clock < Math.max(this.quietUntil, this.calmUntil) || this.celebrating || this.animalPlay.listening) return;
     // was het net druk, of is het nog maar kort stil? Dan wacht dit, behalve als het dringend is
     const busy = this.lines.busy(this.clock);
     if (line.mood !== 'urgent' && (busy >= CALM.alertBelow || !this.lines.rested('news', this.clock))) return;
@@ -4322,6 +4322,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   private floatAt(html: string, gx: number, gy: number, height = 0.4, cls = '', ms?: number): void {
     const s = this.view.toScreen(gx, gy, height);
+    // de roep van het ritmespel moet je altijd zien: ook bij een groot dier vlak voor je blijft hij in beeld
+    if (cls.split(' ').includes('call')) s.y = Math.max(90, Math.min(innerHeight * 0.55, s.y));
     this.hud.float(html, s.x, s.y, cls, ms);
   }
 
@@ -10250,7 +10252,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     }
 
     // de rij: na elk bericht een adempauze, die langer is naarmate er net meer gezegd is (zie calm.ts)
-    const turn = this.lines.next(this.clock, this.hud.speaking, this.celebrating);
+    // tijdens het trommelspel wacht de rij: anders praat iemand door de tellen heen
+    const turn = this.lines.next(this.clock, this.hud.speaking, this.celebrating || this.animalPlay.listening);
     for (const line of turn.missed) this.noteQuietly(line);
     if (turn.say) this.sayNow(turn.say);
 

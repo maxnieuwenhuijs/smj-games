@@ -1655,6 +1655,7 @@ Het dier doet een paar tellen voor en jij tikt net zo vaak op de trommel. Dat wa
 - **De trommel was uit een telefoon bijna niet te horen.** De oude slag was een lage bom (150 naar 52 trillingen per tel): dat geven kleine luidsprekers niet weer. `tom` heeft een toon die van 280 naar 140 zakt, een boventoon en een tikje van de stok. De optocht houdt zijn eigen `drum`.
 - **De rest van het park klonk erdoorheen.** Tijdens het voordoen en terwijl jij tikt staan muziek, achtergrond, geroezemoes en de andere parkgeluiden op een vijfde (`hush`); daarna komt alles vanzelf terug.
 - **Iets langzamer:** de tellen liggen nu 1,05 / 0,95 / 0,85 tel uit elkaar (was 0,9 / 0,78 / 0,68).
+- **Tweede ronde (zelfde dag), na een opmerking van Max:** het hele trommelspel lang (niet alleen tijdens het voordoen) staat de rest van het park op 8 procent: `AnimalPlay.update` vraagt elk beeldje `hush`, en die zet het alleen opnieuw zachter als het bijna afloopt. De verzorger en de andere figuren wachten met praten zolang het trommelspel loopt (`AnimalPlay.listening`: de rij van `calm.ts` wacht en `alert` zegt niets). Elke keer dat het dier roept, ploft er naast zijn kop een groot gekleurd rondje met geluidsgolfjes op, met een ring die uitdijt (`call` en `callAt`, om en om links en rechts; was een klein dansend nootje). `floatAt` houdt die roep altijd in beeld, ook bij een groot dier vlak voor je.
 - **Nieuwe zin:** "Luister en tel mee." (was "Luister goed."), in het Nederlands en Engels opnieuw ingesproken.
 
 ### Bouwen en weghalen aan de rand
@@ -1662,6 +1663,7 @@ Zolang je een strook grond nog niet gekocht hebt, kreeg je bij bouwen of weghale
 
 - **Tests:** `grid.test.ts` (een tik vlak buiten de rand van het park).
 - **Nagekeken in de browser:** met een boom in de hand een tik 0,45 tegel boven de bovenrand: de boom staat op de randtegel en er komt geen menu; weghalen op dezelfde plek haalt hem weg; een tik vier tegels de strook in, en een tik met de lege hand vlak bij de rand, openen Meer grond. Het ritmespel met een kangoeroe: de stem is klaar na 1,7 tel, de eerste slag komt 0,65 tel later, de tellen liggen 1,05 tel uit elkaar en de knop licht bij elke tel op; geen fouten.
+- **Nagekeken in de tweede ronde:** met een kangoeroe vlak voor je verschijnt de roep bij alle vier tellen naast de kop, goed in beeld; in 22 tellen trommelspel kwam er geen tip of melding, terwijl er vijf in de rij stonden.
 - **Niet nagekeken:** het geluid zelf beluisterd (de testbrowser speelt geen hoorbaar geluid voor mij), op een echte telefoon; een hek slepen langs de rand.
 
 ## Bekende zwakke punten van de modellen
