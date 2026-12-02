@@ -1704,6 +1704,16 @@ Een tik op de poort opent het overzicht van je park. Daar staat nu ook een vak P
 - **Nagekeken in de browser:** leeg vak; vier werkers (een wacht op loon) met de goede regels en 8 munten per uur; een echte klik op Karretje (munten eraf, knop geel, overzicht blijft open) en op Naar huis (werker weg uit de lijst).
 - **Niet nagekeken:** het vak bij heel veel werkers, en op een smal telefoonscherm.
 
+## Nieuwe grond in de winter eerst zonder sneeuw (2 december 2026)
+
+In de winter krijgen gras, bos, wei en steppe een plaatje dat voor het grootste deel wit is. Maakte je van gras bos (of andersom), dan zag je bijna niet dat er iets veranderd was. Nu laat net veranderde grond eerst gewoon zijn eigen zomerplaatje zien, en pas na een tijdje sneeuwt het weer dicht.
+
+- **Hoe:** `Ground.paint` vergelijkt de grond met die van de vorige keer; elke tegel die in de winter verandert, krijgt een klokje (`fresh`). Per hoekpunt van het raster staat in het vlak hoeveel zomergrond je ziet (`thaw`), en de materialen van gras, bos, wei en steppe mengen hun winterplaatje met een eigen zomerplaatje (`thawSkin`, `freshTexture`). Omdat hoekpunten gedeeld worden, loopt de rand zacht een stukje de buurtegels in, alsof daar ook net de sneeuw weg is.
+- **Hoe lang:** 25 tellen helemaal zonder sneeuw, daarna sneeuwt het in 35 tellen weer dicht (`FRESH`, `freshLeft`).
+- **Tests:** `ground.test.ts`.
+- **Nagekeken in de browser:** in de winter negen tegels gras omgezet naar bos: meteen groen tussen de sneeuw; na 49 tellen half wit; na een minuut weer helemaal sneeuw.
+- **Niet nagekeken:** hoe het eruitziet als je een groot stuk tegelijk omzet, en op een zwakke telefoon.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

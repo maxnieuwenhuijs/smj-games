@@ -682,6 +682,31 @@ function texture(kind: Surface, season: Season, sharp: number): THREE.Texture | 
   return tex;
 }
 
+/** De zomerplaatjes van gras, bos, wei en steppe, los van de gewone (die in de winter wit worden): zie FRESH. */
+const freshMade = new Map<Surface, THREE.Texture | null>();
+function freshTexture(kind: Surface, sharp: number): THREE.Texture | null {
+  if (freshMade.has(kind)) return freshMade.get(kind)!;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = S;
+  let tex: THREE.CanvasTexture | null = null;
+  if (paint(canvas, kind, 'summer')) {
+    tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = Math.max(1, Math.min(4, sharp));
+  }
+  freshMade.set(kind, tex);
+  return tex;
+}
+
+/**
+ * Net veranderde grond in de winter (en de rest van het jaar, waar het niets uitmaakt): je ziet eerst gewoon wat je
+ * gemaakt hebt, gras of bos zonder sneeuw. Pas na `hold` tellen sneeuwt het in `fade` tellen weer dicht.
+ */
+export const FRESH = { hold: 25, fade: 35 };
+/** Hoeveel van de zomergrond je ziet, `age` tellen nadat de tegel veranderd is (1 = helemaal, 0 = weer sneeuw). */
+export const freshLeft = (age: number): number => (age <= FRESH.hold ? 1 : Math.max(0, 1 - (age - FRESH.hold) / FRESH.fade));
+
 /**
  * Het plaatje van een soort grond. Gras, bos, wei en steppe kleuren mee met het seizoen; de rest is het hele
  * jaar hetzelfde. `sharp`: hoe scherp het plaatje schuin van boven mag blijven (zie de mogelijkheden van het beeld).
@@ -703,6 +728,28 @@ export function aroundTexture(size: number, sharp = 1): THREE.Texture | null {
 }
 
 // ------------------------------------------------------------ het vlak met alle tegels
+/**
+ * Laat dit materiaal (gras, bos, wei of steppe) op net veranderde tegels het zomerplaatje zien in plaats van het
+ * winterplaatje: `thaw` per hoekpunt zegt hoeveel (zie FRESH). In de andere seizoenen is het hetzelfde plaatje.
+ */
+function thawSkin(mat: THREE.MeshStandardMaterial): void {
+  const fresh = { value: null as THREE.Texture | null };
+  mat.userData.thaw = fresh;
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.freshMap = fresh;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float thaw;\nvarying float vThaw;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvThaw = thaw;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D freshMap;\nvarying float vThaw;')
+      .replace(
+        '#include <map_fragment>',
+        '#ifdef USE_MAP\n  vec4 sampledDiffuseColor = mix( texture2D( map, vMapUv ), texture2D( freshMap, vMapUv ), clamp( vThaw, 0.0, 1.0 ) );\n  diffuseColor *= sampledDiffuseColor;\n#endif',
+      );
+  };
+  mat.customProgramCacheKey = () => 'groundthaw';
+}
+
 /** Een tegel zonder grond (in het lijstje dat `paint` krijgt): daar zit een gat in het vlak. */
 export const GROUND_HOLE = 255;
 /** Welk materiaal bij een soort grond hoort (het nummer in TERRAINS): de brug deelt dat van water. */
@@ -722,7 +769,14 @@ export class Ground {
   private terrain: ArrayLike<number> | null = null;
   private season: Season = 'summer';
   private water: THREE.Texture | null = null;
+  /** De grond van de vorige keer: zo zie je welke tegels er net veranderd zijn. */
+  private before: Uint8Array | null = null;
+  /** Per hoekpunt van het raster: hoeveel van de zomergrond je ziet (zie FRESH), in het vlak als `thaw`. */
+  private thaw = new Float32Array((W + 1) * (H + 1));
+  /** Per tegel: hoe lang geleden hij veranderd is (tellen), zolang dat nog te zien is. */
+  private fresh = new Map<number, number>();
   private flowX = 0;
+  private thawWait = 0;
   private flowY = 0;
 
   constructor(private sharp = 1) {
@@ -740,9 +794,14 @@ export class Ground {
     this.geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.geo.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
     this.geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    this.geo.setAttribute('thaw', new THREE.BufferAttribute(this.thaw, 1));
     this.geo.setIndex(new THREE.BufferAttribute(this.order, 1));
     this.mesh = new THREE.Mesh(this.geo, this.mats);
     this.mesh.receiveShadow = true;
+    // gras, bos, wei en steppe kunnen net veranderde tegels nog even zonder sneeuw laten zien (zie FRESH)
+    TERRAINS.forEach((kind, k) => {
+      if (SEASONAL.includes(surfaceOf(kind)) && SLOT[k] === k) thawSkin(this.mats[k]);
+    });
     this.rebuild();
   }
 
@@ -754,13 +813,44 @@ export class Ground {
 
   /** De ondergrond van elke tegel (zie Grid.terrain) en het seizoen van nu. */
   paint(terrain: ArrayLike<number>, season: Season): void {
+    // in de winter: wat er net anders is geworden, laat eerst zijn eigen grond zien (zie FRESH)
+    const was = this.before;
+    if (was && season === 'winter' && season === this.season)
+      for (let i = 0; i < terrain.length; i++) if (terrain[i] !== was[i] && terrain[i] !== GROUND_HOLE) this.fresh.set(i, 0);
+    this.before = Uint8Array.from(terrain);
     this.terrain = terrain;
     this.season = season;
+    if (season !== 'winter') this.fresh.clear();
     this.rebuild();
+    this.thawCorners();
+  }
+
+  /** Zet per hoekpunt hoeveel zomergrond er te zien is: het meeste van de tegels eromheen. */
+  private thawCorners(): void {
+    this.thaw.fill(0);
+    const row = W + 1;
+    for (const [tile, age] of this.fresh) {
+      const v = freshLeft(age), x = tile % W, y = Math.floor(tile / W), a = x + y * row;
+      for (const c of [a, a + 1, a + row, a + row + 1]) if (this.thaw[c] < v) this.thaw[c] = v;
+    }
+    (this.geo.getAttribute('thaw') as THREE.BufferAttribute).needsUpdate = true;
   }
 
   /** Elk beeldje: het water stroomt heel rustig (alleen het plaatje schuift, er wordt niets opnieuw getekend). */
   update(dt: number): void {
+    // net veranderde grond sneeuwt langzaam weer dicht
+    if (this.fresh.size) {
+      for (const [tile, age] of this.fresh) {
+        if (age + dt >= FRESH.hold + FRESH.fade) this.fresh.delete(tile);
+        else this.fresh.set(tile, age + dt);
+      }
+      // alleen opnieuw doorgeven als er iets te zien verandert
+      this.thawWait -= dt;
+      if (this.thawWait <= 0 || !this.fresh.size) {
+        this.thawWait = 0.2;
+        this.thawCorners();
+      }
+    }
     if (!this.water) return;
     this.flowX = (this.flowX + dt * 0.016) % 1;
     this.flowY = (this.flowY + dt * 0.009) % 1;
@@ -803,6 +893,9 @@ export class Ground {
   /** Geeft het materiaal van een soort grond zijn plaatje, in het seizoen van nu. */
   private dress(k: number): void {
     const kind = TERRAINS[k], mat = this.mats[k], tex = groundTexture(kind, this.season, this.sharp);
+    // het zomerplaatje voor net veranderde tegels (alleen nodig in de winter)
+    const thaw = mat.userData.thaw as { value: THREE.Texture | null } | undefined;
+    if (thaw) thaw.value = this.season === 'winter' ? freshTexture(surfaceOf(kind), this.sharp) : tex;
     if (kind === 'water') this.water = tex;
     if (mat.map === tex && tex) return;
     mat.map = tex;
