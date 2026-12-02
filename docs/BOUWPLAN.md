@@ -1692,6 +1692,18 @@ Het dier doet een rijtje bewegingen voor en jij tikt ze na. Dat werkte slecht:
 - **Nagekeken in de browser:** met een kangoeroe: twee bewegingen van 1,5 tel met de knop zolang verlicht, daarna "Nu jij!"; een foute tik gaf hetzelfde rijtje terug; het goede rijtje kleurde de bolletjes een voor een groen, gaf een ster en de volgende ronde had drie stappen; het grote plaatje (Salto) stond naast de kop van het dier. Geen fouten.
 - **Niet nagekeken:** de belletjes en de stem beluisterd, op een echte telefoon.
 
+## Personeel in het overzicht bij de poort (2 december 2026)
+
+Een tik op de poort opent het overzicht van je park. Daar staat nu ook een vak Personeel (`staffView` in `game.ts`, `StaffView` en `staffBox` in `hud.ts`):
+
+- **In de kop:** hoeveel mensen er in dienst zijn en wat ze samen per uur kosten (`WAGE` per werker).
+- **Per werker:** het plaatje van zijn taak met een stipje in de kleur van zijn pak, zijn taak, en wat hij nu doet: aan het werk, thuis ('s nachts) of wacht op loon.
+- **Knoppen:** Karretje (de upgrade, `CART_PRICE`, alleen voor voerder, schoonmaker, klusser en dierenarts zodra het karretje vrijgespeeld is; heeft hij er al een, dan staat de knop geel aan) en Naar huis (wegsturen). Daarna wordt het overzicht meteen opnieuw getekend, op dezelfde plek.
+- **Waar is hij?** Een tik op het plaatje van de werker sluit het overzicht en het beeld gaat naar hem toe.
+- Zonder personeel staat er een regel dat je bij Personeel onderaan iemand kunt neerzetten.
+- **Nagekeken in de browser:** leeg vak; vier werkers (een wacht op loon) met de goede regels en 8 munten per uur; een echte klik op Karretje (munten eraf, knop geel, overzicht blijft open) en op Naar huis (werker weg uit de lijst).
+- **Niet nagekeken:** het vak bij heel veel werkers, en op een smal telefoonscherm.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

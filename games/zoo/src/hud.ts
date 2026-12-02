@@ -60,6 +60,27 @@ function button(opt: ToolOption, cls: string): HTMLButtonElement {
   return b;
 }
 
+/**
+ * Het personeel in het overzicht van je park (een tik op de poort): hoeveel mensen er in dienst zijn en wat ze per
+ * uur kosten, en per werker wat hij doet, met knoppen om hem een karretje te geven of naar huis te sturen.
+ */
+export interface StaffView {
+  title: string;
+  /** Kant-en-klaar stukje rechts in de kop: hoeveel in dienst, en het loon per uur (alleen cijfers en plaatjes). */
+  summary: string;
+  /** Als er nog niemand is. */
+  empty: string;
+  rows: {
+    icon: string;
+    label: string;
+    note: string;
+    /** Uitleg bij een tik op het plaatje: het beeld gaat naar de werker toe. */
+    where: string;
+    tap: () => void;
+    buttons: (ToolOption & { tap: () => void })[];
+  }[];
+}
+
 export class Hud {
   private toolbar = $('toolbar');
   private options = $('options');
@@ -641,7 +662,9 @@ export class Hud {
    * daaronder grote knoppen om iets te doen, zoals de optocht. Een knop met `rest` is grijs met een schaduw die
    * rondloopt (nog even wachten); een tik op een knop sluit de kaart en doet het.
    */
-  showPark(title: string, stats: { icon: string; text: string; tip: string }[], acts: { icon: string; label: string; rest: number; on: boolean; tap: () => void }[], panels: ParkPanel[], ok: string): void {
+  showPark(title: string, stats: { icon: string; text: string; tip: string }[], acts: { icon: string; label: string; rest: number; on: boolean; tap: () => void }[], panels: ParkPanel[], ok: string, staff?: StaffView): void {
+    // opnieuw getekend (na wegsturen of een karretje): op dezelfde plek blijven staan
+    const keep = this.overlay.hidden ? 0 : (this.overlay.querySelector<HTMLElement>('.card.park')?.scrollTop ?? 0);
     const card = el('div', 'card park');
     const head = el('div', 'big');
     head.textContent = title;
@@ -668,6 +691,7 @@ export class Hud {
       }
       card.append(deeds);
     }
+    if (staff) card.append(this.staffBox(staff));
     if (panels.length) {
       const grid = el('div', 'panels');
       for (const pn of panels) grid.append(parkPanel(pn));
@@ -675,6 +699,46 @@ export class Hud {
     }
     card.append(this.okButton(card, ok));
     this.openCard(card, () => (this.overlay.hidden = true));
+    card.scrollTop = keep;
+  }
+
+  /** Het vak Personeel in het overzicht van je park (zie StaffView). */
+  private staffBox(staff: StaffView): HTMLElement {
+    const box = el('div', 'staff');
+    const head = el('div', 'phead', `${icon('keeper')}<b></b><span class="sum">${staff.summary}</span>`);
+    head.querySelector('b')!.textContent = staff.title;
+    box.append(head);
+    if (!staff.rows.length) {
+      const none = el('div', 'none');
+      none.textContent = staff.empty;
+      box.append(none);
+      return box;
+    }
+    const crew = el('div', 'crew');
+    for (const row of staff.rows) {
+      const mate = el('div', 'mate');
+      const who = el('button', 'who', row.icon) as HTMLButtonElement;
+      who.type = 'button';
+      who.title = row.where;
+      who.addEventListener('click', () => {
+        this.overlay.hidden = true;
+        row.tap();
+      });
+      const text = el('div', 'txt', '<b></b><i></i>');
+      text.querySelector('b')!.textContent = row.label;
+      text.querySelector('i')!.textContent = row.note;
+      const does = el('div', 'do');
+      for (const opt of row.buttons) {
+        const b = button(opt, 'small');
+        b.classList.toggle('on', !!opt.on);
+        b.addEventListener('click', () => opt.tap());
+        does.append(b);
+      }
+      mate.append(who, text, does);
+      crew.append(mate);
+    }
+    box.append(crew);
+    return box;
   }
 
   /** Wist je dat? Een groot plaatje van het dier, zijn naam, één weetje en een knop om verder te gaan. */

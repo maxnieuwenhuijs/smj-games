@@ -29,7 +29,7 @@ import { planRails, railLinks } from './rails';
 import { ESCAPE_WAY, escapeChance, escapeWay, pickEscaper, type EscapeWay } from './data';
 import { Grid, H, SIDES, W, edgeAlong, edgeKey, nearestEdge, nearestSpot, spotEdges, spotPos, spotTiles, tileIndex, tileXY, type Edge, type EdgeKind, type Region, type Side, type Spot } from './grid';
 import { bucketSides, glassSides, hangAt, pullInside } from './grid';
-import { Hud, type GoalView, type ParkPanel, type ToolDef, type ToolOption } from './hud';
+import { Hud, type GoalView, type ParkPanel, type StaffView, type ToolDef, type ToolOption } from './hud';
 import { ICON_IDS, cursor, icon, stacked, type IconId } from './icons';
 import { emptyStats, goalProgress, levelDone, pairKey, type Stats } from './levels';
 import { CHEERS, EVENT_SAYS, NAMED, PRAISE, callText, goalLine, say, textOf, voiceId, wishLine, type EventPart, type Line } from './lines';
@@ -6724,7 +6724,51 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       acts.push({ icon: icon('drum'), label: t('parade.drum'), rest, on: !!this.parade && !this.parade.over, tap: () => void this.startParade() });
     }
     if (this.decors.some(d => d.kind === 'guestbook')) acts.push({ icon: icon('guestbook'), label: t('book.title'), rest: 0, on: false, tap: () => this.openBook() });
-    this.hud.showPark(t('park.title'), stats, acts, this.parkPanels(), t('guide.ok'));
+    this.hud.showPark(t('park.title'), stats, acts, this.parkPanels(), t('guide.ok'), this.has('keeper') ? this.staffView() : undefined);
+  }
+
+  /**
+   * Het personeel in het overzicht van je park: hoeveel mensen er in dienst zijn en het loon per uur, en per werker
+   * wat hij doet (aan het werk, 's nachts thuis, of wachten op loon). Met een tik geef je hem een karretje of stuur je
+   * hem naar huis; daarna wordt het overzicht meteen opnieuw getekend. Een tik op het plaatje laat zien waar hij is.
+   */
+  private staffView(): StaffView {
+    const order = Object.keys(ROLE_ICON) as WorkerRole[];
+    const crew = [...this.workers].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
+    const redraw = (): void => {
+      this.openPark();
+      void this.save();
+    };
+    return {
+      title: t('staff.title'),
+      summary: crew.length ? `${icon('guest')}${crew.length}<span class="wage">${crew.length * WAGE}${icon('coin')}${t('per.hour')}</span>` : '',
+      empty: t('staff.none'),
+      rows: crew.map(w => ({
+        icon: icon(ROLE_ICON[w.role]) + `<span class="suitdot" style="background:#${SUIT_COLORS[w.suit % SUIT_COLORS.length].toString(16).padStart(6, '0')}"></span>`,
+        label: t(`staff.${w.role}`),
+        note: w.away ? t('staff.state.home') : !w.paid ? t('staff.state.wait') : t('staff.state.work'),
+        where: t('staff.where'),
+        tap: () => this.view.flyTo(w.gx, w.gy),
+        buttons: [
+          // de upgrade: een karretje, daarmee loopt en werkt hij sneller (heeft hij er al een, dan staat de knop aan)
+          ...(this.has('cart') && CART_ROLES.includes(w.role)
+            ? [w.cart
+                ? { id: 'cart', icon: icon('cart'), label: t('staff.cart'), on: true, tap: () => undefined }
+                : { id: 'cart', icon: icon('cart'), label: t('staff.cart'), price: CART_PRICE, cant: this.coins < CART_PRICE, tap: () => {
+                    if (!this.pay(CART_PRICE, w.gx, w.gy)) return;
+                    w.setCart(true);
+                    sfx('place');
+                    redraw();
+                  } }]
+            : []),
+          { id: 'bye', icon: icon('empty'), label: t('staff.bye'), tap: () => {
+            this.removeWorker(w);
+            sfx('erase');
+            redraw();
+          } },
+        ],
+      })),
+    };
   }
 
   /** Een tik op de gong zelf (niet op het bordje): vlak bij de schijf op het scherm. */
