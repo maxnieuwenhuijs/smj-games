@@ -1666,6 +1666,15 @@ Zolang je een strook grond nog niet gekocht hebt, kreeg je bij bouwen of weghale
 - **Nagekeken in de tweede ronde:** met een kangoeroe vlak voor je verschijnt de roep bij alle vier tellen naast de kop, goed in beeld; in 22 tellen trommelspel kwam er geen tip of melding, terwijl er vijf in de rij stonden.
 - **Niet nagekeken:** het geluid zelf beluisterd (de testbrowser speelt geen hoorbaar geluid voor mij), op een echte telefoon; een hek slepen langs de rand.
 
+## Het knopplaatje in de wenswolkjes groter en ernaast (2 december 2026)
+
+Bij een wens in een wolkje boven een dier (en in het menu van het dier) staat klein het plaatje van de knop waar je het vindt: het grasplukje van Natuur bij een boom of steen, de bal van Speelgoed, de voerbak bij het voer, de slang bij een vies dier. Dat plaatje was zo klein (13 beeldpunten) dat je een slaapboom en een boom van Natuur slecht uit elkaar hield, en bij een slaapplek stond er helemaal niets.
+
+- **Bij de slaapplek** staat nu het huisje van de knop Slaapplek (`wishIcon`, case `bed`; niet bij het huisje zelf).
+- **Groter, en naast de wens:** in het wolkje een wit rondje van 22 beeldpunten met een plaatje van 16, links in het wolkje op een eigen plekje (`.bubble:has(> .from)` krijgt ruimte links), zodat het niet meer over het andere plaatje heen staat. In het menu van een dier 25 en 19, ook links naast de wens. In het kleine menu van een gast blijft het zoals het was. Na een eerste, grotere versie vond Max hem net te groot en over het andere plaatje heen: daarom deze maat.
+- **Nagekeken in de browser:** de wolkjes voor een slaapboom, een eik van Natuur, voer en speelgoed (vergroot bekeken) en het menu van een dier met vijf van zulke wensen.
+- **Niet nagekeken:** op een smal telefoonscherm.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

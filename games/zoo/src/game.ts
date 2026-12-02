@@ -5504,7 +5504,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       case 'enclosure': return icon(a.needsFence ? NEED_ICON[a.needsFence] : a.fenceBroken ? 'hammer' : 'fence');
       // bij het voer staat klein het plaatje van de knop Voerbak: daar zet je het neer
       case 'food': return icon(info.food) + `<i class="from">${icon('trough_empty')}</i>`;
-      case 'bed': return icon(info.bed);
+      // bij de slaapplek staat klein het plaatje van de knop Slaapplek: een slaapboom lijkt anders op een boom van Natuur
+      case 'bed': return icon(info.bed) + (info.bed === 'shed' ? '' : `<i class="from">${icon('shed')}</i>`);
       // het liefste ding uit zijn lijstje dat er nog niet staat; moeten er meer bij, dan staat erbij hoeveel
       case 'fun': return toyIcon(a.funAsk ?? TOY_LIKES[a.species][0] ?? 'ball') + (a.funShort > 1 ? `<i class="count">+${a.funShort}</i>` : '');
       case 'climate': return toyIcon(CLIMATE[a.species] ?? 'lamp');
