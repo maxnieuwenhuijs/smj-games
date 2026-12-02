@@ -28,7 +28,7 @@ import { CROSSING, FIREWORK, RAILS, SAFARI, TRAIN, TUBE, isRail } from './data';
 import { planRails, railLinks } from './rails';
 import { ESCAPE_WAY, escapeChance, escapeWay, pickEscaper, type EscapeWay } from './data';
 import { Grid, H, SIDES, W, edgeAlong, edgeKey, nearestEdge, nearestSpot, spotEdges, spotPos, spotTiles, tileIndex, tileXY, type Edge, type EdgeKind, type Region, type Side, type Spot } from './grid';
-import { bucketSides, glassSides, hangAt } from './grid';
+import { bucketSides, glassSides, hangAt, pullInside } from './grid';
 import { Hud, type GoalView, type ParkPanel, type ToolDef, type ToolOption } from './hud';
 import { ICON_IDS, cursor, icon, stacked, type IconId } from './icons';
 import { emptyStats, goalProgress, levelDone, pairKey, type Stats } from './levels';
@@ -2508,6 +2508,18 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       if (gx >= p.x0 && gx < p.x1 && gy >= p.y0 && gy < p.y1) return side;
     }
     return null;
+  }
+
+  /**
+   * De plek op de grond onder een tik of veeg. Heb je iets in de hand om te bouwen of weg te halen (of draag je een
+   * dier), dan telt een punt vlak buiten de rand van het park als de rand zelf (zie pullInside): een hek of een boom
+   * aan de rand steekt in het beeld boven de rand uit, en zonder dit kreeg je daar steeds het menu Meer grond in
+   * plaats van dat er iets gebeurde. Met de lege hand blijft een tik buiten het park een tik op de grond die te koop is.
+   */
+  private aim(cx: number, cy: number): { gx: number; gy: number } | null {
+    const g = this.view.groundPoint(cx, cy);
+    if (!g || (this.tool === 'hand' && !this.moving)) return g;
+    return pullInside(g.gx, g.gy, this.grid.land);
   }
 
   /** Tik op een strook grond die te koop is: kopen voor LAND_PRICE munten. */
@@ -5832,7 +5844,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.hoverWorn = null;
     this.hoverPen = null;
     this.hoverAt = null;
-    const g = this.view.groundPoint(cx, cy);
+    const g = this.aim(cx, cy);
     if (!g) return this.showFaces(null);
     this.hoverFaces(g.gx, g.gy);
     const x = Math.floor(g.gx), y = Math.floor(g.gy);
@@ -6029,11 +6041,12 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** Eén punt van een tik of sleepbeweging. `along` is de sleeprichting; bij een tik is die er niet. */
   private paint(cx: number, cy: number, along?: 'h' | 'v'): void {
-    const g = this.view.groundPoint(cx, cy);
+    const g = this.aim(cx, cy);
     if (!g) return;
     const first = !along;
     const x = Math.floor(g.gx), y = Math.floor(g.gy);
-    // ook met het hek of de grond in de hand: een tik op grond die te koop is, opent het koopmenu
+    // ook met het hek of de grond in de hand: een tik op grond die te koop is, opent het koopmenu. Een tik vlak
+    // buiten de rand is hier al naar de rand geschoven (zie aim): die bouwt gewoon in je eigen park
     if (first && !this.grid.inBounds(x, y)) {
       const side = this.plotAt(g.gx, g.gy);
       if (side) return this.landMenu(side);
@@ -6211,7 +6224,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    * hekken komen er pas te staan als je loslaat. Een poort, kijkruit of poortje zet je los neer, met een tik.
    */
   private fenceDrag(cx: number, cy: number): void {
-    const g = this.view.groundPoint(cx, cy), L = this.line;
+    const g = this.aim(cx, cy), L = this.line;
     if (!g || !L) return;
     const kind = FENCE_KIND[this.option.fence];
     if (kind === 2 || kind === 6 || kind === 8 || kind === 9) return;
@@ -6285,7 +6298,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (this.gongTapped(cx, cy)) return;
     // een tik op de poort: het overzicht van je park
     if (this.tool === 'hand' && !this.moving && this.gateTapped(cx, cy)) return this.openPark();
-    const g = this.view.groundPoint(cx, cy);
+    const g = this.aim(cx, cy);
     const x = g ? Math.floor(g.gx) : -1, y = g ? Math.floor(g.gy) : -1;
     const inside = this.grid.inBounds(x, y);
 
@@ -6477,7 +6490,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // begin je op een gast die de weg kwijt is, dan wijs je met deze veeg de weg (zie wayStart)
       if (!pan) this.wayStart(e.clientX, e.clientY);
       this.stroke.clear();
-      const start = paint && this.tool === 'fence' ? this.view.groundPoint(e.clientX, e.clientY) : null;
+      const start = paint && this.tool === 'fence' ? this.aim(e.clientX, e.clientY) : null;
       this.line = start ? { gx0: start.gx, gy0: start.gy, e0: nearestEdge(start.gx, start.gy), axis: null, fixed: 0, from: 0 } : null;
       // grond kleurt meteen; hek en weghalen wachten tot duidelijk is of het een tik of een veeg wordt
       if (paint && this.tool === 'terrain') this.paint(e.clientX, e.clientY);
@@ -7863,7 +7876,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
           this.floatAt(icon('heart'), a.px, a.py, a.top + 0.15);
         });
       },
-      sound: a => animalSound(a.species, a.young, 0.9, [a.gx, a.gy]),
+      // met `cut` (het ritmespel): alleen het begin van het geluid, en hard, ook als het dier niet midden in beeld staat
+      sound: (a, cut) => (cut ? animalSound(a.species, a.young, 1, undefined, cut) : animalSound(a.species, a.young, 0.9, [a.gx, a.gy])),
       pen: a => this.grid.enclosureAt(...tileXY(a.tile))?.tiles ?? [],
       hideSpots: a => {
         const region = this.grid.enclosureAt(...tileXY(a.tile));
@@ -7884,7 +7898,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         this.react(a, 'good', true);
         for (let i = 0; i < 3; i++) this.floatAt(icon('heart'), a.px + (i - 1) * 0.25, a.py, a.top + 0.2 + i * 0.1);
       },
-      say: text => void playVoice(voiceId('keeper', text)),
+      say: text => playVoice(voiceId('keeper', text)),
     };
   }
 

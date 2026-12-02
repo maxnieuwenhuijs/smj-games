@@ -10,6 +10,25 @@ export const PLOT = 12;
 export const W = BASE_W + 2 * PLOT;
 export const H = BASE_H + PLOT;
 
+/**
+ * Zo ver buiten de rand van het park telt een tik nog als een tik op de rand, als je iets in de hand hebt om te
+ * bouwen of weg te halen (in tegels). Een hek of een boom aan de rand steekt in het beeld boven de rand uit: wie
+ * daarop tikt, wijst op de grond net buiten het park.
+ */
+export const EDGE_REACH = 1.25;
+
+/**
+ * Een punt op de grond dat net buiten het park ligt (hooguit `reach` tegels), schuift naar de rand van het park:
+ * net binnen de laatste tegel. Een punt in het park, of verder weg, blijft zoals het is.
+ */
+export function pullInside(gx: number, gy: number, land: Land, reach = EDGE_REACH): { gx: number; gy: number } {
+  const out = (v: number, lo: number, hi: number): number => (v < lo ? lo - v : v >= hi ? v - hi + 1e-9 : 0);
+  const dx = out(gx, land.x0, land.x1), dy = out(gy, land.y0, land.y1);
+  if ((!dx && !dy) || dx > reach || dy > reach) return { gx, gy };
+  const just = 0.02;
+  return { gx: Math.min(land.x1 - just, Math.max(land.x0 + just, gx)), gy: Math.min(land.y1 - just, Math.max(land.y0 + just, gy)) };
+}
+
 /** Het stuk van het raster dat van het park is: van (x0, y0) tot (x1, y1), die laatste niet meer. */
 export interface Land {
   x0: number;

@@ -1645,6 +1645,25 @@ De kas ging nooit hoger dan 99 munten. Aan het eind van het spel was dat krap: d
 - **Niet nagekeken:** een heel spel doorspelen tot voorbij level 30, en het vakje op een smal telefoonscherm.
 
 
+## Het ritmespel goed te horen, en bouwen tot aan de rand (2 december 2026)
+
+### Het ritmespel ("Luister en tel mee")
+Het dier doet een paar tellen voor en jij tikt net zo vaak op de trommel. Dat was slecht te horen en onduidelijk:
+
+- **De uitleg praatte door de eerste tellen heen.** De zin werd voorgelezen terwijl de tellen al na 0,6 tel begonnen. Nu wacht het spel tot de stem klaar is (`afterVoice`, hooguit vier tellen), en `host.say` geeft daarvoor de stem terug.
+- **De tellen liepen door elkaar.** Bij elke tel klonk het hele geluid van het dier (vaak langer dan een tel) met een willekeurige variant, en een heel zacht tikje. Nu is elke tel één duidelijke slag op de trommel (`tom` in `audio.ts`), precies zoals jouw eigen tik klinkt, met alleen het begin van het dierengeluid erbij (`cut`). De trommel slaat ook in beeld en de trommelknop licht bij elke tel op.
+- **De trommel was uit een telefoon bijna niet te horen.** De oude slag was een lage bom (150 naar 52 trillingen per tel): dat geven kleine luidsprekers niet weer. `tom` heeft een toon die van 280 naar 140 zakt, een boventoon en een tikje van de stok. De optocht houdt zijn eigen `drum`.
+- **De rest van het park klonk erdoorheen.** Tijdens het voordoen en terwijl jij tikt staan muziek, achtergrond, geroezemoes en de andere parkgeluiden op een vijfde (`hush`); daarna komt alles vanzelf terug.
+- **Iets langzamer:** de tellen liggen nu 1,05 / 0,95 / 0,85 tel uit elkaar (was 0,9 / 0,78 / 0,68).
+- **Nieuwe zin:** "Luister en tel mee." (was "Luister goed."), in het Nederlands en Engels opnieuw ingesproken.
+
+### Bouwen en weghalen aan de rand
+Zolang je een strook grond nog niet gekocht hebt, kreeg je bij bouwen of weghalen vlak bij de rand steeds het menu Meer grond. Een hek of boom aan de rand steekt in het beeld boven de rand uit, en wie erop tikt, wijst op de grond net buiten het park. Nu telt met iets in de hand (alles behalve de lege hand) een punt tot `EDGE_REACH` (1,25 tegel) buiten de rand als de rand zelf (`pullInside` in `grid.ts`, `Game.aim`). Met de lege hand, of verder op de strook, opent een tik nog steeds het koopmenu, en het bordje Te koop werkt zoals altijd.
+
+- **Tests:** `grid.test.ts` (een tik vlak buiten de rand van het park).
+- **Nagekeken in de browser:** met een boom in de hand een tik 0,45 tegel boven de bovenrand: de boom staat op de randtegel en er komt geen menu; weghalen op dezelfde plek haalt hem weg; een tik vier tegels de strook in, en een tik met de lege hand vlak bij de rand, openen Meer grond. Het ritmespel met een kangoeroe: de stem is klaar na 1,7 tel, de eerste slag komt 0,65 tel later, de tellen liggen 1,05 tel uit elkaar en de knop licht bij elke tel op; geen fouten.
+- **Niet nagekeken:** het geluid zelf beluisterd (de testbrowser speelt geen hoorbaar geluid voor mij), op een echte telefoon; een hek slepen langs de rand.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

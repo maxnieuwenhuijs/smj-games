@@ -140,7 +140,7 @@ export function simonRow(round: number, rnd: Rnd = Math.random): number[] {
  * op de trommel. Hoe vaak, moet je zelf tellen: de trommel verklapt het niet. `gap`: zoveel tellen zit er per ronde
  * tussen twee tellen van het dier. `wait`: zo lang wacht het spel na je laatste tik of je nog een keer tikt.
  */
-export const BEAT = { gap: [0.9, 0.78, 0.68], wait: 1.3 };
+export const BEAT = { gap: [1.05, 0.95, 0.85], wait: 1.3 };
 export const beatGap = (round: number): number => BEAT.gap[Math.max(0, Math.min(BEAT.gap.length - 1, round))];
 
 /**

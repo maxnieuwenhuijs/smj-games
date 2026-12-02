@@ -191,7 +191,33 @@ export function listen(x: number, y: number, reach: number, far: number, rx: num
   Object.assign(ear, { x, y, reach, far, rx, ry, on: true });
   if (!park || !ctx) return;
   park.filter.frequency.setTargetAtTime(cutoff(far), ctx.currentTime, 0.25);
-  park.gain.gain.setTargetAtTime(distant(far), ctx.currentTime, 0.25);
+  park.gain.gain.setTargetAtTime(distant(far) * hushed(), ctx.currentTime, 0.25);
+}
+
+/** Tot wanneer (in de tijd van het geluid) de rest even zachter staat: zie hush. */
+let hushUntil = 0;
+/** Zo zacht staat de rest dan: muziek, achtergrond, geroezemoes en de andere geluiden uit het park. */
+const HUSH = 0.2;
+const hushed = (): number => (ctx && ctx.currentTime < hushUntil ? HUSH : 1);
+
+/**
+ * De rest van het geluid staat `seconds` tellen zachter, zodat je één ding goed hoort: de tellen van het ritmespel.
+ * Wat zonder plek klinkt (een `sfx` zonder `at`, een `tom`, een stem) blijft gewoon hard. Daarna komt alles vanzelf terug.
+ */
+export function hush(seconds: number): void {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  hushUntil = Math.max(hushUntil, now + seconds);
+  const back = hushUntil;
+  const duck = (param: AudioParam, normal: number): void => {
+    param.cancelScheduledValues(now);
+    param.setTargetAtTime(normal * HUSH, now, 0.08);
+    param.setTargetAtTime(normal, back, 0.4);
+  };
+  if (park) duck(park.gain.gain, distant(ear.far));
+  if (tune?.gain) duck(tune.gain.gain, GAIN.music);
+  if (ambient) duck(ambient.gain.gain, GAIN.ambience);
+  for (const [id, have] of layers) if (have !== 'loading') duck(have.gain.gain, (layerVolume.get(id) ?? 0) * GAIN.ambience);
 }
 
 /**
@@ -269,10 +295,46 @@ export function preload(id: string): void {
 }
 
 /** Het geluid van een dier; jonge dieren klinken hoger. Met `at` (de plek van het dier) hoor je het alleen als het in beeld is. */
-export function animalSound(species: string, young: boolean, volume = 1, at?: [number, number]): void {
+export function animalSound(species: string, young: boolean, volume = 1, at?: [number, number], cut?: number): void {
   // jonge dieren hebben hun eigen geluid; is dat er niet, dan het geluid van de ouders, maar hoger
-  if (young && effects[`young.${species}`]?.length) sfx(`young.${species}`, { volume: volume * 0.7, every: 0.4, at });
-  else sfx(`animal.${species}`, { volume: volume * 0.7, rate: young ? 1.4 : 1, every: 0.4, at });
+  if (young && effects[`young.${species}`]?.length) sfx(`young.${species}`, { volume: volume * 0.7, every: 0.4, at, cut });
+  else sfx(`animal.${species}`, { volume: volume * 0.7, rate: young ? 1.4 : 1, every: 0.4, at, cut });
+}
+
+/**
+ * Een duidelijke slag op de trommel van het ritmespel, zonder bestand. Een lage bom alleen hoor je uit het kleine
+ * luidsprekertje van een telefoon of tablet bijna niet: deze heeft een toon die zakt, een boventoon en een tikje van
+ * de stok, zodat je elke tel goed hoort en kunt tellen.
+ */
+export function tom(volume = 1): void {
+  if (!ctx || !master || muted || ctx.state !== 'running' || volume < 0.04) return;
+  const audio = ctx, now = audio.currentTime, out = audio.createGain();
+  out.gain.value = GAIN.sfx * volume;
+  out.connect(master);
+  const tone = (type: OscillatorType, from: number, to: number, level: number, len: number): void => {
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, now);
+    osc.frequency.exponentialRampToValueAtTime(to, now + len * 0.8);
+    gain.gain.setValueAtTime(level, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + len);
+    osc.connect(gain).connect(out);
+    osc.start(now);
+    osc.stop(now + len + 0.02);
+  };
+  tone('sine', 280, 140, 1.25, 0.3);
+  tone('triangle', 560, 280, 0.45, 0.14);
+  // het tikje van de stok: een heel kort stukje ruis
+  const len = Math.floor(audio.sampleRate * 0.035), buf = audio.createBuffer(1, len, audio.sampleRate), data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+  const noise = audio.createBufferSource(), band = audio.createBiquadFilter(), click = audio.createGain();
+  noise.buffer = buf;
+  band.type = 'bandpass';
+  band.frequency.value = 2400;
+  band.Q.value = 0.8;
+  click.gain.value = 0.8;
+  noise.connect(band).connect(click).connect(out);
+  noise.start(now);
 }
 
 /**
@@ -338,7 +400,7 @@ export function layer(id: string, volume: number): void {
   const audio = ctx, out: AudioNode = id.startsWith('crowd.') && park ? park.gain : master;
   const have = layers.get(id);
   if (have && have !== 'loading') {
-    have.gain.gain.setTargetAtTime(volume * GAIN.ambience, audio.currentTime, 1.2);
+    have.gain.gain.setTargetAtTime(volume * GAIN.ambience * hushed(), audio.currentTime, 1.2);
     return;
   }
   const files = effects[id];

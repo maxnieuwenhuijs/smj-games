@@ -14,7 +14,7 @@ import { PETTABLE, PREY_OF, WISH_ORDER, huntersOf, scares } from './data';
 import { MURK, murkAfter, murkLoad, murkRate, murkyWater } from './data';
 import { guestCard, guestFacts, guestNames } from './traits';
 import { ATTRACTIONS, SHOW_ROUTINE, SHOW_STARS, SHOW_TIME, newShow, showFinale, showMoves, showReady, showSoon, showTick } from './data';
-import { bucketSides, glassSides, hangAt } from './grid';
+import { bucketSides, glassSides, hangAt, pullInside, EDGE_REACH } from './grid';
 import { CARE_TOYS, TROUGH, TROUGHS } from './data';
 import { ICON_IDS } from './icons';
 import { LOOKS, RIDES } from './data';
@@ -998,6 +998,31 @@ describe('de knop Verzorging', () => {
     for (const k of CARE_TOYS) expect(TOYS).toContain(k);
     expect(nl['tool.care']).toBe('Verzorging');
     expect(en['tool.care']).toBeTruthy();
+  });
+});
+
+describe('een tik vlak buiten de rand van het park', () => {
+  const land = BASE_LAND;
+  it('schuift naar de laatste tegel van het park', () => {
+    const top = pullInside(land.x0 + 3.4, land.y0 - 0.6, land);
+    expect(Math.floor(top.gx)).toBe(land.x0 + 3);
+    expect(Math.floor(top.gy)).toBe(land.y0);
+    // dicht bij de rand, zodat een hek op de rand zelf komt
+    expect(nearestEdge(top.gx, top.gy)).toEqual({ o: 'h', x: land.x0 + 3, y: land.y0 });
+    const right = pullInside(land.x1 + 0.3, land.y0 + 5.5, land);
+    expect(Math.floor(right.gx)).toBe(land.x1 - 1);
+    expect(Math.floor(right.gy)).toBe(land.y0 + 5);
+    const corner = pullInside(land.x0 - 0.5, land.y0 - 0.5, land);
+    expect([Math.floor(corner.gx), Math.floor(corner.gy)]).toEqual([land.x0, land.y0]);
+    // precies op de grens (de eerste tegel buiten het park) telt ook
+    expect(Math.floor(pullInside(land.x1, land.y0 + 2.5, land).gx)).toBe(land.x1 - 1);
+  });
+  it('laat een punt in het park en een punt ver weg met rust', () => {
+    expect(pullInside(land.x0 + 2.5, land.y0 + 2.5, land)).toEqual({ gx: land.x0 + 2.5, gy: land.y0 + 2.5 });
+    const far = { gx: land.x0 + 4.5, gy: land.y0 - EDGE_REACH - 0.5 };
+    expect(pullInside(far.gx, far.gy, land)).toEqual(far);
+    const side = { gx: land.x0 - EDGE_REACH - 0.1, gy: land.y0 + 4.5 };
+    expect(pullInside(side.gx, side.gy, land)).toEqual(side);
   });
 });
 

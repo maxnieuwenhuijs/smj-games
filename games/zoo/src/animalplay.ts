@@ -7,7 +7,7 @@ import './animalplay.css';
 import * as THREE from 'three';
 import { t } from '@smj/shared';
 import { NUDGE_AT, PICK_AT, type Animal, type AnimalWorld } from './animal';
-import { drum, sfx } from './audio';
+import { hush, sfx, tom, type Voice } from './audio';
 import type { SpeciesId } from './data';
 import { H, W, tileXY } from './grid';
 import { icon } from './icons';
@@ -48,16 +48,25 @@ export interface PlayHost {
   float(text: string, gx: number, gy: number, h: number, cls?: string): void;
   /** Een snoepje naar het dier gooien (het vangt hem in de lucht); zonder wachttijd, het is een spelletje. */
   toss(a: Animal, from: [number, number, number]): void;
-  /** Het geluid van het dier. */
-  sound(a: Animal): void;
+  /** Het geluid van het dier. `cut`: alleen de eerste zoveel tellen ervan (het ritmespel), hard en zonder plek. */
+  sound(a: Animal, cut?: number): void;
   /** De tegels van het verblijf waar het dier woont. */
   pen(a: Animal): number[];
   /** Plekken in het verblijf om achter te verstoppen (een slaapplek, een voerbak, een boom of steen). */
   hideSpots(a: Animal): [number, number][];
   /** Het spelletje is goed afgelopen: het dier is blij (en de speler ook). */
   won(a: Animal, kind: PlayKind): void;
-  /** De uitleg wordt voorgelezen. */
-  say(text: string): void;
+  /** De uitleg wordt voorgelezen. Geeft de stem terug (of null zonder geluid), zodat je kunt wachten tot hij klaar is. */
+  say(text: string): Voice | null;
+}
+
+/** Wacht tot de stem is uitgesproken (hooguit vier tellen) en doe dan `then`, als `still` dan nog klopt. Zonder stem meteen. */
+function afterVoice(voice: Voice | null, still: () => boolean, then: () => void, waited = 0): void {
+  if (!voice || voice.done || waited >= 4000) {
+    if (still()) then();
+    return;
+  }
+  window.setTimeout(() => afterVoice(voice, still, then, waited + 100), 100);
 }
 
 const tileCenter = (i: number): [number, number] => [tileXY(i)[0] + 0.5, tileXY(i)[1] + 0.5];
@@ -920,9 +929,10 @@ export class AnimalPlay {
   }
 
   /**
-   * Het dier stampt, klapt of roept een paar keer; daarna is het jouw beurt op de trommel. Hoe vaak, moet je zelf
-   * tellen: de stippen onder de trommel komen er pas bij als je zelf tikt. `again`: het ging mis, dus het dier doet
-   * hetzelfde nog een keer voor.
+   * Het dier stampt, klapt of roept een paar keer, en bij elke tel slaat de trommel één keer; daarna is het jouw beurt
+   * op de trommel. Hoe vaak, moet je zelf tellen: de stippen onder de trommel komen er pas bij als je zelf tikt.
+   * `again`: het ging mis, dus het dier doet hetzelfde nog een keer voor. De eerste keer wordt de uitleg eerst helemaal
+   * uitgesproken, en tijdens het voordoen staat de rest van het geluid zachter (zie hush): zo hoor je elke tel goed.
    */
   private rhythmShow(again = false): void {
     const a = this.animal!, beat = PLAY_OF[a.species as SpeciesId].beat ?? 'hop';
@@ -933,25 +943,34 @@ export class AnimalPlay {
     this.showing = true;
     window.clearTimeout(this.judge);
     this.placeDrum();
-    this.draw(t('play.rhythm.watch'), `<button class="pp-btn pp-drum" type="button" data-i="0">${icon('drum')}<span class="pp-dots"></span></button>`, this.round === 0 && !again);
+    const first = this.round === 0 && !again;
+    this.draw(t('play.rhythm.watch'), `<button class="pp-btn pp-drum" type="button" data-i="0">${icon('drum')}<span class="pp-dots"></span></button>`);
     this.bindButtons(() => this.rhythmTap());
-    for (let k = 0; k < n; k++)
+    // eerst de uitleg helemaal uitspreken: anders praat de stem door de eerste tellen heen
+    afterVoice(first ? this.host.say(t('play.rhythm.watch')) : null, mine, () => {
+      hush((600 + n * gap + 300) / 1000 + 0.3);
+      for (let k = 0; k < n; k++)
+        window.setTimeout(() => {
+          if (!mine()) return;
+          // elke tel: het kunstje, één duidelijke slag op de trommel (precies zoals jouw eigen tik straks klinkt), kort
+          // het begin van het geluid van het dier (een hele roep loopt door de volgende tel heen), stof bij de poten
+          // (of een golfje in het water), de trommelknop die oplicht en een gekleurd nootje dat danst (zo kun je ook
+          // tellen met het geluid uit)
+          a.playMove(this.host.world, beat, Math.min(0.75, (gap / 1000) * 0.85));
+          tom(1);
+          this.host.sound(a, Math.min(0.4, (gap / 1000) * 0.45));
+          this.drumHit();
+          this.flash(0, 'show');
+          this.host.puff(a.px, a.py, 3, 0.45);
+          this.noteAt(a, k);
+        }, 600 + k * gap);
       window.setTimeout(() => {
         if (!mine()) return;
-        // elke tel: het kunstje, het geluid van het dier, een tikje, stof bij de poten (of een golfje in het water) en
-        // een gekleurd nootje dat danst (zo kun je ook tellen met het geluid uit)
-        a.playMove(this.host.world, beat, Math.min(0.75, (gap / 1000) * 0.85));
-        this.host.sound(a);
-        drum(false, 0.9);
-        this.host.puff(a.px, a.py, 3, 0.45);
-        this.noteAt(a, k);
-      }, 600 + k * gap);
-    window.setTimeout(() => {
-      if (!mine()) return;
-      this.showing = false;
-      this.retitle(t('play.rhythm.you'));
-      if (this.round === 0 && !again) this.host.say(t('play.rhythm.you'));
-    }, 600 + n * gap + 300);
+        this.showing = false;
+        this.retitle(t('play.rhythm.you'));
+        if (first) this.host.say(t('play.rhythm.you'));
+      }, 600 + n * gap + 300);
+    });
   }
 
   /**
@@ -969,7 +988,9 @@ export class AnimalPlay {
     if (this.showing || this.stage !== 'play') return;
     const a = this.animal!, n = this.beatN, run = this.showNo;
     this.beats++;
-    drum(true, 0.8);
+    tom(0.9);
+    // de rest van het geluid blijft zachter tot je klaar bent met tikken
+    hush(BEAT.wait + 0.6);
     this.drumHit();
     this.flash(0, 'show');
     this.bar.querySelector('.pp-dots')?.append(document.createElement('i'));
