@@ -12,7 +12,7 @@ import { playFix } from './fixgame';
 import { MEND, MEND_ICON, MEND_SOUND, WEAR, needsGame, pushable, wearGap, wearStep, wears, type Mend } from './wear';
 import { ambience, animalSound, hasVoice, heard, isMuted, layer, listen, music, playTune, playVoice, preload, reshuffle, sfx } from './audio';
 import {
-  BEDS, COIN_CAP, FEATURE, FOODS, LEVELS, PLUSH, PRODUCTS, SHOP_SIZE, SHOP_DEEP, RESIZED_V5, onEdge, shopSpan, herdOf, productsFor, slotsOf, LEVELS_PER_WORLD, LEVEL_BONUS, MAX_POOPS_CLEAN, PRICE, refund, SHOPS, SHOP_PRICE, SPECIES, START_COINS, TERRAINS,
+  BEDS, coinCap, FEATURE, FOODS, LEVELS, PLUSH, PRODUCTS, SHOP_SIZE, SHOP_DEEP, RESIZED_V5, onEdge, shopSpan, herdOf, productsFor, slotsOf, LEVELS_PER_WORLD, LEVEL_BONUS, MAX_POOPS_CLEAN, PRICE, refund, SHOPS, SHOP_PRICE, SPECIES, START_COINS, TERRAINS,
   TERRAIN_INFO, WORLDS, migrateLevel, unlockedSpecies, worldOf,
   type BedKind, type FenceNeed, type FoodId, type Goal, type Level, type ShopKind, type SpeciesId, type Terrain, type Variant,
   type WishId, type WorldId, TOYS, CARE_TOYS, type ToyKind, HOUR_SECONDS, hourAt, WAGE, wageFor, menuStart, TOY_LIKES, DECOR, DECORS, type DecorKind, PLAY, FENCE_COLORS, FLAG_COLORS, BUNTING_COLORS, colorIndex, TROUGH, TROUGHS, type TroughKind, ALSO, AQUATIC, BONUS, bonusSpecies, TANK_WATER, LAND_PRICE, DAY_SECONDS, NIGHT_SECONDS, DUSK_SECONDS, GUESTS_HOME, STAFF_HOME, STAFF_BACK, VENDORS_BACK, LIGHT, SPACE, spaceNeed, guestsAt, SERVES,
@@ -1040,7 +1040,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         // een bankje, bloembak of afvalbak staat op een rand; uit een ouder spel stond het nog op een tegel
         const spot = sh.edge ? { o: sh.edge, x, y } : this.edgeNear(x, y);
         if (spot && this.edgeFits(spot)) this.addShop(spot.x, spot.y, sh.kind, sh.sells, spot.o, sh.turned, undefined, undefined, sh.face).dirt = sh.dirt;
-        else this.coins = Math.min(COIN_CAP, this.coins + SHOP_PRICE[sh.kind]);
+        else this.coins = Math.min(this.coinCap, this.coins + SHOP_PRICE[sh.kind]);
         continue;
       }
       let rot = sh.manual ? sh.rot : undefined;
@@ -1052,7 +1052,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         if (!spot) {
           // de volle prijs terug. Wat niet meer in de kas past, verdient het park snel terug: de gasten kopen dan
           // een poos wat vaker (zie demand)
-          const price = SHOP_PRICE[sh.kind], room = Math.max(0, COIN_CAP - this.coins);
+          const price = SHOP_PRICE[sh.kind], room = Math.max(0, this.coinCap - this.coins);
           this.coins += Math.min(room, price);
           this.debt += Math.max(0, price - room);
           refunded = true;
@@ -1277,17 +1277,22 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   // ------------------------------------------------------------ munten
+  /** Zoveel munten passen er nu in de kas: na level 30 meer (zie coinCap). */
+  private get coinCap(): number {
+    return coinCap(this.level);
+  }
+
   /** Munten erbij, tot de kas vol is. */
   private earn(n: number, gx?: number, gy?: number): void {
     const before = this.coins;
     this.earnedSince += n;
-    this.coins = Math.min(COIN_CAP, this.coins + n);
+    this.coins = Math.min(this.coinCap, this.coins + n);
     this.debt = Math.max(0, this.debt - n);
     if (gx !== undefined && gy !== undefined && this.coins > before) {
       this.floatAt(icon('coin'), gx, gy, 0.7, 'coin');
       sfx('coin', { volume: 0.7, every: 0.12 });
     }
-    if (before < COIN_CAP && this.coins >= COIN_CAP) this.alert(say.cash('full'), 600);
+    if (before < this.coinCap && this.coins >= this.coinCap) this.alert(say.cash('full'), 600);
   }
 
   /** Betalen. Lukt het niet, dan zegt de kassier waarom. */
@@ -3385,7 +3390,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     });
     if (!gone.length) return;
     this.props = this.props.filter(p => !gone.includes(p));
-    for (const p of gone) this.coins = Math.min(COIN_CAP, this.coins + PROP[p.kind].price);
+    for (const p of gone) this.coins = Math.min(this.coinCap, this.coins + PROP[p.kind].price);
     this.syncProps();
   }
 
@@ -9863,7 +9868,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     // naast het uur: een plaatje van het seizoen, of een wolkje als het regent
     // (op een feestavond staat er ook een feestmutsje naast)
     const skyIcon = (this.rainLeft > 0 ? icon(this.season === 'winter' ? 'winter' : 'rain') : this.has('season') ? icon(this.season) : '') + (this.partyIcon() ? icon('hat_party') : '');
-    this.hud.setWallet(this.coins, COIN_CAP, this.has('paths') ? crowd.total : null, this.has('night') || this.has('keeper') ? this.clockText() : null, this.has('night') ? (this.night > 0.5 ? 'moon' : 'sun') : null, skyIcon, this.walk.on ? this.hand.worn() : '');
+    this.hud.setWallet(this.coins, this.coinCap, this.has('paths') ? crowd.total : null, this.has('night') || this.has('keeper') ? this.clockText() : null, this.has('night') ? (this.night > 0.5 ? 'moon' : 'sun') : null, skyIcon, this.walk.on ? this.hand.worn() : '');
 
     // een dier wacht al een poos op iets: de verzorger of de bouwer zegt wat er aan de hand is
     const light = worst && (worst.wish === 'bed' || worst.wish === 'terrain' || worst.wish === 'friend' || worst.wish === 'fun' || worst.wish === 'climate' || worst.wish === 'wild' || worst.wish === 'space' || (worst.wish === 'enclosure' && !!worst.a.needsFence));

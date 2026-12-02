@@ -277,7 +277,7 @@ Als vuistregel heb je per 10 gasten een eetkraam en een drinkkraam nodig, per 8 
 
 ## Munten
 
-- De kas gaat nooit hoger dan 99 (twee cijfers). Je begint met 10. Kun je iets niet betalen, dan is het prijskaartje grijs; een kind hoeft dus niet te rekenen.
+- De kas gaat eerst nooit hoger dan 99 (twee cijfers); wie level 30 gehaald heeft, kan tot 150 sparen (zie "Een grotere kas na level 30"). Je begint met 10. Kun je iets niet betalen, dan is het prijskaartje grijs; een kind hoeft dus niet te rekenen.
 - Bijna alles levert 1 munt op: een poepje of afval opruimen, een jong dat geboren wordt, een gast die iets koopt. Een gehaald level geeft 5.
 - Een voerbak of slaapplek kost 1; een bankje, bloembak of afvalbak 2. Een eetkraam of drinkkraam kost 4, een wc 5, een speeltuin 6, een ijskraam 8, een ballonnenkraam 12, een hoedjeskraam 14, een knuffelkraam 16, een fontein 30, een draaimolen 60. Speelgoed of een plant in een verblijf kost 2. Een voerder of schoonmaker kost 1 munt loon per uur (twee minuten). Hekken en ondergrond zijn gratis.
 - Dieren worden per wereld duurder, zodat je moet sparen: boerderij 2 tot 6, savanne 8 tot 28, jungle 14 tot 40, ijs en bergen 15 tot 45, verre landen 16 tot 50. Laat in het spel komen er tientallen munten per minuut binnen; voor twee dure dieren spaar je dan een minuut of twee.
@@ -1020,7 +1020,7 @@ Na het reuzenrad (level 36) kwam er niets groots meer bij. Nu komt er van level 
 | 49 | Achtbaan | 8 bij 4 | 99 |
 | 50 | Vuurwerk als slot | | |
 
-De kas kan niet voller dan 99 munten (`COIN_CAP`): voor de achtbaan moet hij dus helemaal vol zijn.
+Tegen die tijd passen er 150 munten in de kas (`coinCap`, zie "Een grotere kas na level 30"): voor de achtbaan hoeft hij dus niet meer helemaal vol te zijn.
 
 ### Ritjes met een eigen ronde (`rides.ts`, `LapKind`)
 
@@ -1631,6 +1631,18 @@ Max: "en de gigantische speeltuin en trampoline". Aan het klimkasteel bewogen al
 
 - **Nagekeken in de browser, in de loopstand:** alle twintig dingen voor in een verblijf met een dier erbij en alle vijftien toestellen met kinderen erop zijn gemeten (elk beweegt nu). Van dichtbij bekeken: het klimrek met een aap en met een kip (ook een kwartslag gedraaid), de vijver met een koe, de waterval met een eend, het ijsblok met een pinguïn, de lamp met een aap, de tunnel met een varken, de heuvel met een geit, en de glijbaan, het springkussen, de kruipheuvel en de zandbak met kinderen.
 - **Niet nagekeken (eerste ronde; zie hierboven wat er in de tweede ronde bij kwam):** het gewone bovenaanzicht (alleen de loopstand is bekeken), de rotsen en de ballenbak van dichtbij (wel gemeten), een zeedier bij een waterval of vijver, een volgeboekt park met veel van deze dingen tegelijk (hoe zwaar het is voor een trage tablet), het geluid, en een echt kind op een echte tablet. Het schepje zand is zandkleurig en valt van een afstand weinig op.
+
+
+## Een grotere kas na level 30 (2 december 2026)
+
+De kas ging nooit hoger dan 99 munten. Aan het eind van het spel was dat krap: de achtbaan kost 99, dus de kas moest helemaal vol zijn en al het geld dat daarna binnenkwam ging verloren.
+
+- **De regel** (`coinCap(done)` in `data.ts`): tot en met level 30 passen er 99 munten in de kas (`COIN_CAP`), wie level 30 gehaald heeft kan tot 150 sparen (`COIN_CAP_LATE`, vanaf `COIN_CAP_FROM` gehaalde levels). In het spel vraagt `Game.coinCap` het op; alle plekken waar munten bijkomen (verdienen, geld terug bij verkopen of bij een gebouw dat niet meer past) gebruiken dat.
+- **De melding "De kas is vol!"** komt nu bij de grens die op dat moment geldt, en het gele vakje van de volle kas ook.
+- **Bestaande spellen:** wie al voorbij level 30 is, heeft na het laden meteen de grotere kas. Er verandert niets aan wat er in de kas zit.
+- **Tests:** `grid.test.ts` (de grootte van de kas).
+- **Nagekeken in de browser:** met 90 munten en 30 erbij blijft de kas in level 30 op 99 staan; met level 30 gehaald wordt het 129 en daarna 150, en het vakje met drie cijfers past naast de sterren en kleurt geel als hij vol is.
+- **Niet nagekeken:** een heel spel doorspelen tot voorbij level 30, en het vakje op een smal telefoonscherm.
 
 
 ## Bekende zwakke punten van de modellen

@@ -445,7 +445,7 @@ export class Hud {
   /** `extra`: kant-en-klaar plaatje (het seizoen, het weer) dat als laatste vakje onder het uur komt. */
   /** `worn`: in de loopstand de hoed en de schmink van de loper (zie walkhand.ts), naast de munten. */
   setWallet(coins: number, cap: number, guests: number | null, hour: number | string | null = null, sky: 'sun' | 'moon' | null = null, extra = '', worn = ''): void {
-    const key = `${coins}/${guests}/${hour}/${sky}/${extra}/${worn}`;
+    const key = `${coins}/${cap}/${guests}/${hour}/${sky}/${extra}/${worn}`;
     if (key === this.walletKey) return;
     this.walletKey = key;
     // twee rijen: bovenaan de sterren naast de munten, daaronder de tijd naast het aantal gasten

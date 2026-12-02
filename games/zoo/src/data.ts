@@ -653,8 +653,16 @@ export function menuServe(menu: readonly string[], asked: { food?: string; drink
 export const WORLDS: WorldId[] = ['farm', 'savanna', 'jungle', 'ice', 'far'];
 
 // ------------------------------------------------------------ munten
-/** Er passen nooit meer munten in de kas dan dit: twee cijfers, net genoeg voor twee van de duurste dieren. */
+/** Er passen eerst nooit meer munten in de kas dan dit: twee cijfers, net genoeg voor twee van de duurste dieren. */
 export const COIN_CAP = 99;
+/**
+ * Wie zoveel levels gehaald heeft, krijgt een grotere kas: dan passen er COIN_CAP_LATE munten in. Vanaf daar komen de
+ * grote attracties, en met een kas van 99 moest hij voor de duurste helemaal vol zijn en kon je niets vooruit sparen.
+ */
+export const COIN_CAP_FROM = 30;
+export const COIN_CAP_LATE = 150;
+/** Zoveel munten passen er in de kas als je `done` levels gehaald hebt. */
+export const coinCap = (done: number): number => (done >= COIN_CAP_FROM ? COIN_CAP_LATE : COIN_CAP);
 /** Dag en nacht (vanaf FEATURE.night): zo lang duren ze, in tellen. De schemering duurt DUSK_SECONDS. Een dag duurt zeven en een halve minuut: zo komt de nacht (en het werk met de lantaarns) vaak genoeg langs. */
 export const DAY_SECONDS = 450;
 /**
@@ -755,7 +763,7 @@ export const SHOP_PRICE: Record<ShopKind, number> = {
   // de schminktent
   facepaint: 12,
   // de grote attracties van het eind: elke keer iets groters om voor te sparen
-  // (de kas kan niet voller dan COIN_CAP: voor de achtbaan moet hij helemaal vol zijn)
+  // (tegen die tijd is de kas groter, zie coinCap: je kunt alvast voor de volgende sparen)
   swinger: 70, ship: 80, airballoon: 75, flume: 95, coaster: 99,
   candy: 14, safari: 90,
 };

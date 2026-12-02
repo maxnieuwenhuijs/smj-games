@@ -20,7 +20,7 @@ import { ICON_IDS } from './icons';
 import { LOOKS, RIDES } from './data';
 import { STALLS } from './data';
 import { TOYS, herdOf, homeWorld } from './data';
-import { HOUR_SECONDS, WAGE, wageFor } from './data';
+import { HOUR_SECONDS, WAGE, wageFor, COIN_CAP, COIN_CAP_FROM, COIN_CAP_LATE, coinCap } from './data';
 import { menuHas, menuServe, menuStart, productShop, slotsOf } from './data';
 import { BUNTING_COLORS, FLAG_COLORS, colorIndex } from './data';
 
@@ -998,6 +998,23 @@ describe('de knop Verzorging', () => {
     for (const k of CARE_TOYS) expect(TOYS).toContain(k);
     expect(nl['tool.care']).toBe('Verzorging');
     expect(en['tool.care']).toBeTruthy();
+  });
+});
+
+describe('de grootte van de kas', () => {
+  it('tot en met level 30 passen er 99 munten in, daarna 150', () => {
+    expect(COIN_CAP).toBe(99);
+    expect(COIN_CAP_FROM).toBe(30);
+    expect(COIN_CAP_LATE).toBe(150);
+    // `done` is het aantal gehaalde levels: wie in level 30 speelt, heeft er 29 gehaald
+    expect(coinCap(0)).toBe(99);
+    expect(coinCap(29)).toBe(99);
+    expect(coinCap(30)).toBe(150);
+    expect(coinCap(50)).toBe(150);
+  });
+  it('de kas wordt nooit kleiner als je verder komt, en alles wat te koop is past erin', () => {
+    for (let done = 1; done <= LEVELS.length; done++) expect(coinCap(done)).toBeGreaterThanOrEqual(coinCap(done - 1));
+    for (const price of Object.values(SHOP_PRICE)) expect(price).toBeLessThanOrEqual(COIN_CAP_LATE);
   });
 });
 
