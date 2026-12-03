@@ -1748,6 +1748,12 @@ De kaart die je krijgt als je op een dier tikt, werd op een breed scherm een lan
 - **Op een laag scherm (een telefoon dwars):** het plaatje links en de wensen ernaast, zodat de kaart niet hoger wordt dan het scherm. Een open menu ligt nu boven de knoppenbalk, die er op zo'n scherm anders overheen viel.
 - **Nagekeken in de browser:** op een gewoon scherm, op een telefoon rechtop (375 breed) en dwars (740 bij 390), met een kangoeroe met twaalf wensen.
 
+## De gorilla trommelt niet meer (3 december 2026)
+
+De gorilla maakte in het spel letterlijk drumgeluiden. De omschrijving voor ElevenLabs vroeg om "a short chest beat", en daar maakte het model in alle drie de varianten een trommelroffel van in de tweede helft. De omschrijving vraagt nu alleen om de stem: diep gegrom, laag gerommel en een zachte roep (zie `tools/voice/sounds.json`, `animal.gorilla`). De drie varianten zijn opnieuw gemaakt; de oude bestanden zijn weg.
+
+Nagekeken zonder te luisteren: in een spectrogram waren de roffels van de oude geluiden te zien als felle blokken van onder tot boven, en de nieuwe tonen alleen gegrom met de lijntjes van een stem. Ook zijn ze veel minder ruizig. De andere dierengeluiden zijn op dezelfde manier bekeken; de kangoeroe geeft losse tikken (de sprongen, zo gevraagd), geen roffel. Les: vraag bij dierengeluiden niet om iets met "beat" of "drum", ook niet als het dier dat echt doet.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
