@@ -8690,7 +8690,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (!real) return;
     sfx('tap');
     this.hud.hush();
-    this.hud.showCustom(realCard(t(`species.${species}`), real, text), t('guide.ok'));
+    // de precieze soort, als die in de teksten staat (zie real.kind.*)
+    const key = `real.kind.${species}`, kind = t(key) === key ? '' : t('real.kind', { kind: t(key) });
+    this.hud.showCustom(realCard(t(`species.${species}`), real, text, kind), t('guide.ok'));
   }
 
   /** Welke diersoorten je al in je park gehad hebt: die staan in het dierenboek met een foto. */

@@ -224,7 +224,14 @@
     "url": "https://commons.wikimedia.org/wiki/File:Braekel.jpg"
    }
   ],
-  "thumb": "chicken/thumb.webp"
+  "thumb": "chicken/thumb.webp",
+  "film": {
+   "src": "chicken/film.mp4",
+   "poster": "chicken/film.webp",
+   "by": "NaIzletuSi ™",
+   "license": "CC BY 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:2022-06-15_%C5%A0MARJE_GALLIFORMES_Gallus_gallus_domesticus_DOMA%C4%8CA_KOKO%C5%A0.webm"
+  }
  },
  "duck": {
   "photos": [
@@ -247,7 +254,14 @@
     "url": "https://commons.wikimedia.org/wiki/File:20250709_mallard_duckling_wethersfield_cove_PD208385_1.jpg"
    }
   ],
-  "thumb": "duck/thumb.webp"
+  "thumb": "duck/thumb.webp",
+  "film": {
+   "src": "duck/film.mp4",
+   "poster": "duck/film.webp",
+   "by": "Amada44",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Anas_platyrhynchos_female_with_some_males.ogv"
+  }
  },
  "rabbit": {
   "photos": [
@@ -834,7 +848,14 @@
     "url": "https://commons.wikimedia.org/wiki/File:MC_Drei-Finger-Faultier.jpg"
    }
   ],
-  "thumb": "sloth/thumb.webp"
+  "thumb": "sloth/thumb.webp",
+  "film": {
+   "src": "sloth/film.mp4",
+   "poster": "sloth/film.webp",
+   "by": "Peter Chen 2.0",
+   "license": "CC BY 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Two-toed_sloth_rail_walking_%E4%BA%8C%E8%B6%BE%E6%A8%B9%E7%8D%BA%E7%88%AC%E8%A1%8C_(HD).webm"
+  }
  },
  "panther": {
   "photos": [
@@ -846,18 +867,31 @@
    },
    {
     "src": "panther/2.webp",
-    "by": "Cburnett",
-    "license": "CC BY-SA 3.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Jaguar.jpg"
+    "by": "Sumeet Moghe",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:African_leopard_male_(cropped).jpg"
    },
    {
     "src": "panther/3.webp",
-    "by": "Ron Singer",
-    "license": "Public domain",
-    "url": "https://commons.wikimedia.org/wiki/File:Black_jaguar.jpg"
+    "by": "Derek Keats",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:African_leopard,_Panthera_pardus_pardus,_near_Lake_Panic,_Kruger_National_Park,_South_Africa_(19448654130).jpg"
+   },
+   {
+    "src": "panther/4.webp",
+    "by": "Genie.prinks",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Indian_male_leopard_(cropped).jpg"
    }
   ],
-  "thumb": "panther/thumb.webp"
+  "thumb": "panther/thumb.webp",
+  "film": {
+   "src": "panther/film.mp4",
+   "poster": "panther/film.webp",
+   "by": "Thierry Dugnolle",
+   "license": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Le_regard_du_f%C3%A9lin.webm"
+  }
  },
  "penguin": {
   "photos": [
@@ -994,7 +1028,14 @@
     "url": "https://commons.wikimedia.org/wiki/File:Black_and_White_Wolves.jpg"
    }
   ],
-  "thumb": "wolf/thumb.webp"
+  "thumb": "wolf/thumb.webp",
+  "film": {
+   "src": "wolf/film.mp4",
+   "poster": "wolf/film.webp",
+   "by": "Fiver, der Hellseher",
+   "license": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Europ%C3%A4ischer_Wolf_(Tierpark_Eberswalde).webm"
+  }
  },
  "arcticfox": {
   "photos": [

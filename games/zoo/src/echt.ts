@@ -47,18 +47,22 @@ const credit = (shot: RealShot, film: boolean): string =>
 /**
  * De kaart met het echte dier: een grote foto (met pijlen en vegen naar de volgende), bolletjes eronder, en als er
  * een filmpje is een knop om dat te bekijken (heeft het geluid, dan staat de rest van het park zachter). Onder het beeld in
- * kleine letters wie het gemaakt heeft. `text`: een weetje erbij, als dat er is.
+ * kleine letters wie het gemaakt heeft. `text`: een weetje erbij, als dat er is. `kind`: de precieze soort op de beelden.
  */
-export function realCard(title: string, real: RealAnimal, text = ''): HTMLElement {
+export function realCard(title: string, real: RealAnimal, text = '', kind = ''): HTMLElement {
   const card = document.createElement('div');
   card.className = 'card real';
   card.innerHTML =
-    '<div class="big"></div>' +
+    '<div class="big"></div><div class="kind"></div>' +
     '<div class="frame"><div class="blur"></div><img alt=""><video playsinline preload="none" hidden></video>' +
     `<button class="nav prev" type="button">${icon('next')}</button><button class="nav next" type="button">${icon('next')}</button>` +
     `<button class="bigplay" type="button" hidden>${icon('play')}</button></div>` +
     '<div class="dots"></div><div class="say"></div><div class="modes"></div><div class="credit"><a target="_blank" rel="noopener noreferrer"></a></div>';
   card.querySelector('.big')!.textContent = title;
+  // de precieze soort op de foto's (een haai is hier de witte haai)
+  const kindLine = card.querySelector<HTMLElement>('.kind')!;
+  kindLine.textContent = kind;
+  kindLine.hidden = !kind;
   const say = card.querySelector<HTMLElement>('.say')!;
   say.textContent = text;
   say.hidden = !text;

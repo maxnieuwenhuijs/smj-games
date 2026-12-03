@@ -87,14 +87,24 @@
    "Rooster and Hen 08.jpg",
    "Male and female chicken sitting together.jpg",
    "Braekel.jpg"
-  ]
+  ],
+  "film": {
+   "file": "2022-06-15 ŠMARJE GALLIFORMES Gallus gallus domesticus DOMAČA KOKOŠ.webm",
+   "from": 0,
+   "len": 12
+  }
  },
  "duck": {
   "photos": [
    "2015 Kaczka krzyżowka w wodzie (samiec) (tight crop).jpg",
    "Duisburg 10401IMG 0401.JPG",
    "20250709 mallard duckling wethersfield cove PD208385 1.jpg"
-  ]
+  ],
+  "film": {
+   "file": "Anas platyrhynchos female with some males.ogv",
+   "from": 2,
+   "len": 12
+  }
  },
  "rabbit": {
   "photos": [
@@ -328,14 +338,25 @@
    "Bradypus.jpg",
    "Bradypus variegatus - amantedarmanin - 41347109.jpeg",
    "MC Drei-Finger-Faultier.jpg"
-  ]
+  ],
+  "film": {
+   "file": "Two-toed sloth rail walking 二趾樹獺爬行 (HD).webm",
+   "from": 4,
+   "len": 12
+  }
  },
  "panther": {
   "photos": [
    "Black Panther - India.jpg",
-   "Jaguar.jpg",
-   "Black jaguar.jpg"
-  ]
+   "African leopard male (cropped).jpg",
+   "African leopard, Panthera pardus pardus, near Lake Panic, Kruger National Park, South Africa (19448654130).jpg",
+   "Indian male leopard (cropped).jpg"
+  ],
+  "film": {
+   "file": "Le regard du félin.webm",
+   "from": 8,
+   "len": 12
+  }
  },
  "penguin": {
   "photos": [
@@ -389,7 +410,12 @@
    "Eurasian wolf 2.jpg",
    "Loup gris (Canis lupus ).jpg",
    "Black and White Wolves.jpg"
-  ]
+  ],
+  "film": {
+   "file": "Europäischer Wolf (Tierpark Eberswalde).webm",
+   "from": 0,
+   "len": 11
+  }
  },
  "arcticfox": {
   "photos": [
