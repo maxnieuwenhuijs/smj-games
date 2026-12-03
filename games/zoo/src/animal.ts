@@ -103,6 +103,8 @@ export interface AnimalWorld {
   raining(): boolean;
   /** Willen dieren al warmte of kou (vanaf FEATURE.climate)? */
   wantsClimate(): boolean;
+  /** Willen zeedieren al een waterfilter in hun bak (vanaf FEATURE.murk, tegelijk met het aquarium)? */
+  wantsWater(): boolean;
   /** Willen dieren al groen en steen in hun verblijf (vanaf FEATURE.wild)? */
   wantsWild(): boolean;
   /** Zijn dieren al bang voor een roofdier in hun verblijf (vanaf FEATURE.safe)? */
@@ -2115,7 +2117,7 @@ export class Animal {
     this.needsFence = region && info.need && w.grid.penKind(region) !== NEED_KIND[info.need] ? info.need : null;
     this.fenceBroken = !!region && w.brokenPen(region.id);
     const result: Record<WishId, boolean> = {
-      health: !this.sick, enclosure: !!region && !this.needsFence && !this.fenceBroken, food: this.hunger < HUNGRY, bed: false, terrain: false, friend: false, clean: false, space: true, fun: true, climate: true, wild: true, safe: true,
+      health: !this.sick, enclosure: !!region && !this.needsFence && !this.fenceBroken, food: this.hunger < HUNGRY, bed: false, terrain: false, friend: false, clean: false, space: true, fun: true, climate: true, water: true, wild: true, safe: true,
     };
     // een roofdier in hetzelfde verblijf: daar is dit dier bang voor
     const hunter = region && w.wantsSafe() ? this.hunterNear(w) : null;
@@ -2164,6 +2166,8 @@ export class Animal {
       // warmte of kou: een lamp of een blok ijs in het verblijf
       const need = CLIMATE[this.species];
       result.climate = !need || !w.wantsClimate() || w.toys.some(t => t.kind === need && w.grid.regionOf[tileIndex(t.x, t.y)] === region.id);
+      // een zeedier wil een waterfilter in zijn bak: dan blijft het water langer schoon
+      result.water = !this.aquatic || !w.wantsWater() || w.toys.some(t => t.kind === 'filter' && w.grid.regionOf[tileIndex(t.x, t.y)] === region.id);
     }
     // bomen, planten en stenen: van elk niet te weinig en niet te veel (in de kinderboerderij hoeft het niet)
     this.wildAsk = null;

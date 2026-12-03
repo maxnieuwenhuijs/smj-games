@@ -44,6 +44,8 @@ export type SpeciesId =
   | 'dolphin' | 'orca' | 'ray' | 'shark';
 export type Variant = 'male' | 'female' | 'young_m' | 'young_f';
 export type WishId = 'health' | 'enclosure' | 'food' | 'bed' | 'terrain' | 'friend' | 'clean' | 'space' | 'fun' | 'climate' | 'wild'
+  // een zeedier wil een waterfilter in zijn bak (vanaf FEATURE.murk, tegelijk met het aquarium)
+  | 'water'
   // niet bang hoeven zijn: geen roofdier in het eigen verblijf
   | 'safe';
 /** Iets leuks in een verblijf: speelgoed of groen. Elk dier is er blij mee. */
@@ -1315,7 +1317,7 @@ export const GOAL_OWNER: Record<GoalType, 'builder' | 'keeper' | 'host' | 'cashi
 };
 
 /** De wens 'safe' (niet bang zijn) staat vooraan: zolang een dier bang is, zie je dat het eerst. */
-export const WISH_ORDER: WishId[] = ['health', 'enclosure', 'safe', 'food', 'bed', 'terrain', 'friend', 'clean', 'space', 'fun', 'climate', 'wild'];
+export const WISH_ORDER: WishId[] = ['health', 'enclosure', 'safe', 'food', 'bed', 'terrain', 'friend', 'clean', 'space', 'fun', 'climate', 'water', 'wild'];
 /** Deze wensen gaan altijd voor: ziek, een open hek en bang zijn zie je meteen. De rest kiest elk dier zelf (zie wishOrder). */
 export const WISH_FIRST: WishId[] = ['health', 'enclosure', 'safe'];
 /** Een rij gokken tussen 0 en 1 die bij hetzelfde getal steeds hetzelfde is (mulberry32). */

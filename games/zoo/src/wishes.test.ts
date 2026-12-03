@@ -207,3 +207,13 @@ describe('alles wat je vrijspeelt, wordt gebruikt', () => {
     }
   });
 });
+
+describe('de wens om een waterfilter', () => {
+  it('hoort bij de wensen en kan er pas zijn als het waterfilter te koop is', () => {
+    expect(WISH_ORDER).toContain('water');
+    // de wens komt tegelijk met het vieze water (FEATURE.murk), en dan staat het waterfilter al bij Verzorging
+    expect(TOY_FROM.filter).toBeLessThanOrEqual(FEATURE.murk);
+    // en dat is tegelijk met het eerste zeedier: niemand wil een filter voor een bak die er nog niet kan zijn
+    expect(FEATURE.murk).toBeGreaterThanOrEqual(Math.min(...AQUATIC.map(sp => BONUS[sp] ?? Infinity)));
+  });
+});

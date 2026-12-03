@@ -195,6 +195,14 @@ export const say = {
   night: (): Line => ({ who: 'director', mood: 'happy', key: 'say.night' }),
   nightNew: (): Line => ({ who: 'director', mood: 'happy', key: 'say.night.new' }),
   aquaNew: (): Line => ({ who: 'director', mood: 'happy', key: 'say.aqua.new' }),
+  /** Het eerste aquarium staat er: zet er ook een waterfilter in (zeedieren willen dat graag, zie de wens 'water'). */
+  filterNew: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.filter.new' }),
+  /** Uitleg bij iets wat anders ongemerkt vrijkomt: de wensen per dag, het kijkraam, het karretje, slijtende hekken en nieuw personeel. */
+  moodsNew: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.moods.new' }),
+  windowNew: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.window.new' }),
+  cartNew: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.cart.new' }),
+  wearNew: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.wear.new' }),
+  staffNew: (role: 'photo' | 'guide' | 'vet'): Line => ({ who: role === 'vet' ? 'keeper' : 'host', mood: 'happy', key: `say.staff.new.${role}` }),
   reopen: (name: string): Line => ({ who: 'builder', mood: 'happy', key: 'say.reopen', vars: { name } }),
   wrongFood: (tr: Tr, sp: SpeciesId): Line => ({ who: 'keeper', mood: 'worried', key: 'alert.wrongfood', vars: speciesVars(tr, sp) }),
   taken: (tr: Tr, sp: SpeciesId): Line => ({ who: 'keeper', mood: 'urgent', key: 'say.taken', vars: speciesVars(tr, sp) }),
@@ -430,11 +438,11 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
     add(say.grown(name));
     add(say.moved(name));
   }
-  const wishes: WishId[] = ['health', 'enclosure', 'food', 'bed', 'terrain', 'friend', 'clean', 'space', 'fun', 'climate'];
+  const wishes: WishId[] = ['health', 'enclosure', 'food', 'bed', 'terrain', 'friend', 'clean', 'space', 'fun', 'climate', 'water'];
   for (const sp of Object.keys(SPECIES) as SpeciesId[]) {
     for (const wish of wishes) {
       // alleen wat dit dier ook echt kan willen
-      if ((wish === 'fun' && !TOY_OF[sp]) || (wish === 'space' && !SPACE[sp]) || (wish === 'climate' && !CLIMATE[sp])) continue;
+      if ((wish === 'fun' && !TOY_OF[sp]) || (wish === 'space' && !SPACE[sp]) || (wish === 'climate' && !CLIMATE[sp]) || (wish === 'water' && !AQUATIC.includes(sp))) continue;
       add(wishLine(tr, wish, sp, null, false, undefined, wish === 'fun' ? TOY_OF[sp] : undefined));
     }
     const need = SPECIES[sp].need;
@@ -500,6 +508,8 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
   add(say.night());
   add(say.nightNew());
   add(say.aquaNew());
+  add(say.filterNew());
+  for (const line of [say.moodsNew(), say.windowNew(), say.cartNew(), say.wearNew(), say.staffNew('photo'), say.staffNew('guide'), say.staffNew('vet')]) add(line);
   for (const kind of [...BUSY_KINDS, 'any']) add(say.busy(kind));
   add(say.cash('short'));
   add(say.cash('full'));
