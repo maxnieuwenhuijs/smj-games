@@ -1017,6 +1017,12 @@ const ICONS = {
   photo:
     `<rect x="16" y="7" width="14" height="9" rx="2.5" fill="#3d4f5a"/><rect x="7" y="9.5" width="7" height="5" rx="1.5" fill="${RED}"/><rect x="4" y="13" width="40" height="28" rx="6" fill="#3d4f5a"/>` +
     `<circle cx="24" cy="27" r="10" fill="#fff"/><circle cx="24" cy="27" r="7" fill="#4a90e2"/><circle cx="21.5" cy="24.5" r="2.2" fill="#fff" opacity=".8"/><rect x="35" y="17" width="5.5" height="4" rx="1.2" fill="${SUN}"/>`,
+  /** Het dierenboek: een boek met een echte foto op de kaft en een pootafdruk. */
+  album:
+    '<rect x="7" y="4" width="35" height="40" rx="4" fill="#4a90e2"/><rect x="7" y="4" width="7" height="40" rx="3" fill="#3572b8"/><path d="M38 9 V40" stroke="#fff" stroke-width="2" opacity=".5"/>' +
+    '<rect x="17" y="9" width="20" height="17" rx="2" fill="#fff"/><rect x="19" y="11" width="16" height="13" fill="#bfe3ff"/><path d="M19 24 L24 17 L28 21 L31 18 L35 23 V24Z" fill="#6cc04a"/>' +
+    `<circle cx="31" cy="14.5" r="2" fill="${SUN}"/>` +
+    '<ellipse cx="27" cy="36" rx="4" ry="3.2" fill="#fff"/><circle cx="22" cy="31" r="1.6" fill="#fff"/><circle cx="25.5" cy="29" r="1.6" fill="#fff"/><circle cx="29" cy="29" r="1.6" fill="#fff"/><circle cx="32.3" cy="31" r="1.6" fill="#fff"/>',
   cart:
     `<path d="M34 21 L46 15" stroke="${WOOD_D}" stroke-width="4" stroke-linecap="round"/><path d="M30 30 L34 43 M17 30 L13 37" stroke="#3d4f5a" stroke-width="3.2" stroke-linecap="round"/>` +
     '<path d="M11 16 Q22 3 35 16Z" fill="#e9d05a"/><path d="M6 15 H38 L32 31 H15Z" fill="#3c8747"/><path d="M6 15 H38" stroke="#2f6e39" stroke-width="3.5" stroke-linecap="round"/>' +

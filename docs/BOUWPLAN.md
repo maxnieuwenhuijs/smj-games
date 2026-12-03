@@ -1714,6 +1714,32 @@ In de winter krijgen gras, bos, wei en steppe een plaatje dat voor het grootste 
 - **Nagekeken in de browser:** in de winter negen tegels gras omgezet naar bos: meteen groen tussen de sneeuw; na 49 tellen half wit; na een minuut weer helemaal sneeuw.
 - **Niet nagekeken:** hoe het eruitziet als je een groot stuk tegelijk omzet, en op een zwakke telefoon.
 
+## Het echte dier: echte foto's en filmpjes (3 december 2026)
+
+Kinderen kunnen nu zien hoe de dieren er in het echt uitzien. Er zijn drie plekken:
+
+- **Bij een dier:** in het menu van een dier staat links van het plaatje meteen een kleine echte foto (met een fototoestel erop), en bij de knoppen staat **Echt dier**. Allebei openen een kaart met een grote echte foto. Met de pijlen of door te vegen ga je naar de volgende foto, de bolletjes eronder laten zien hoeveel er zijn. Heeft de soort een filmpje, dan staan er twee knoppen onder: **Foto's** en **Filmpje**.
+- **Bij het weetje:** de weetjeskaart (vanzelf bij het eerste dier van een soort, of via Weetje) heeft nu ook een echte foto. Tik je erop, dan opent dezelfde kaart, met het weetje erbij.
+- **Het dierenboek:** in het overzicht van je park (tik op de poort) staat de knop **Dierenboek**. Daarin staan alle 54 diersoorten per wereld. Soorten die je al in je park hebt gehad, staan erin met een echte foto en gaan met een tik open. De rest staat er als grijs silhouet in (raad maar wie het is), tot je die soort hebt. Bovenaan staat hoeveel je er al gezien hebt.
+
+- **Waar de beelden vandaan komen:** van Wikimedia Commons, alleen met een vrije licentie (CC0, publiek domein, CC BY of CC BY-SA). Onder elk beeld staat in kleine letters wie het gemaakt heeft en de licentie, met een link naar de pagina van het beeld (dat vragen die licenties). De foto's zijn met de hand uitgekozen uit een paar kandidaten per soort (de hoofdfoto's van de Wikipedia-artikelen en de foto's in die artikelen); alles wat niet bij een kinderspel past (zoals een hanengevecht of een dier dat gegeten wordt) is weggelaten.
+- **Hoe gemaakt:** `tools/echt/keuzes.json` zegt per soort welke bestanden erin komen; `tools/echt/maak.py` haalt ze op, maakt van foto's webp van hooguit 1000 beeldpunten breed (met een klein vierkant plaatje voor het dierenboek) en van een filmpje een stukje van ongeveer tien tellen, 480 hoog, H.264, zonder geluid (dat heeft niemand beluisterd: er kan van alles op staan, zoals pratende mensen; met `"sound": true` in keuzes.json blijft het erbij). Alles komt in `games/zoo/public/echt/`, met de lijst `echt.json`. Voor de filmpjes is ffmpeg nodig (`--ffmpeg pad`).
+- **In het spel:** `echt.ts` (de kaart en het dierenboek) en `echt.css`. De lijst wordt bij het begin opgehaald (klein); de foto's en filmpjes pas als je ze bekijkt. Zolang een filmpje speelt, staat de rest van het park zachter (`hush`); staat het geluid van het spel uit, dan is het filmpje ook stil. Gaat de kaart dicht, dan stopt het filmpje. De service worker slaat filmpjes niet op (die komen in stukjes binnen).
+- **Wat erin zit:** 157 foto's (twee of drie per soort) en 47 filmpjes van ongeveer tien tellen. Geen filmpje voor kip, eend, walrus, wolf, jak, luiaard en zwarte panter: daar stond op Commons niets geschikts (bij de kip bijna alleen nare stalbeelden). Samen zo'n 82 MB, waarvan 59 MB filmpjes; ze komen pas binnen als je ze bekijkt. De makersnamen worden ingekort tot iets leesbaars (`tidy` in maak.py, met uitzonderingen in `tools/echt/namen.json`).
+- **Nagekeken in de browser:** de kaart met pijlen en bolletjes (varken), het weetje met foto, de kleine foto in de dierkaart, het dierenboek met foto's en silhouetten, en het filmpje van de pinguïn (speelt af, 854 bij 480, 12 tellen). Van alle 47 filmpjes een beeld uit het midden bekeken.
+- **Niet nagekeken:** op een echte telefoon, en hoe lang het laden duurt op een trage verbinding.
+- **Tests:** `echt.test.ts`: elke diersoort heeft minstens twee foto's, elk beeld heeft een maker, een vrije licentie en een link, en alle bestanden staan er echt.
+
+## De kaart van een dier smaller en netter (3 december 2026)
+
+De kaart die je krijgt als je op een dier tikt, werd op een breed scherm een lange balk: alle wensen op één regel. Nu blijft hij smal (hooguit 460 beeldpunten) en netjes:
+
+- **Bovenaan:** het bewegende plaatje van het dier, met links een kleine echte foto (zie hierboven) en rechts klein onder elkaar jongen of meisje, zeldzaam en het karakter.
+- **De wensen:** in een licht vak, als raster van even grote vakjes (vier naast elkaar op de meeste schermen, drie op een smalle telefoon).
+- **De knoppen:** allemaal op één regel, ook met de dokter erbij.
+- **Op een laag scherm (een telefoon dwars):** het plaatje links en de wensen ernaast, zodat de kaart niet hoger wordt dan het scherm. Een open menu ligt nu boven de knoppenbalk, die er op zo'n scherm anders overheen viel.
+- **Nagekeken in de browser:** op een gewoon scherm, op een telefoon rechtop (375 breed) en dwars (740 bij 390), met een kangoeroe met twaalf wensen.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

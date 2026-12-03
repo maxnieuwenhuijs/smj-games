@@ -30,6 +30,7 @@ import { ESCAPE_WAY, escapeChance, escapeWay, pickEscaper, type EscapeWay } from
 import { Grid, H, SIDES, W, edgeAlong, edgeKey, nearestEdge, nearestSpot, spotEdges, spotPos, spotTiles, tileIndex, tileXY, type Edge, type EdgeKind, type Region, type Side, type Spot } from './grid';
 import { bucketSides, glassSides, hangAt, pullInside } from './grid';
 import { Hud, type GoalView, type ParkPanel, type StaffView, type ToolDef, type ToolOption } from './hud';
+import { realAnimals, realBook, realCard, realSrc, type RealAnimal } from './echt';
 import { ICON_IDS, cursor, icon, stacked, type IconId } from './icons';
 import { emptyStats, goalProgress, levelDone, pairKey, type Stats } from './levels';
 import { CHEERS, EVENT_SAYS, NAMED, PRAISE, callText, goalLine, say, textOf, voiceId, wishLine, type EventPart, type Line } from './lines';
@@ -476,6 +477,8 @@ const WILD_ICON: Record<WildKind, IconId> = { tree: 'oak', plant: 'tuft', stone:
 const fromKnop = (knop: IconId): string => `<i class="from">${icon(knop)}</i>`;
 /** De warmtelamp, het ijsblok en het waterfilter staan bij Verzorging (met de lamp op de knop), de rest bij Speelgoed (de bal). */
 const toyKnop = (kind: string): IconId => (CARE_TOYS.includes(kind as ToyKind) ? 'lamp' : 'ball');
+/** De werelden van het dierenboek, in de volgorde van SPECIES: steeds tien soorten, en dan het aquarium. */
+const BOOK_WORLDS = [...WORLDS, 'aqua'] as const;
 const toyIcon = (kind: string): string => icon(kind as IconId) + (kind === toyKnop(kind) ? '' : fromKnop(toyKnop(kind)));
 const wildIcon = (kind: WildKind): string => icon(WILD_ICON[kind]) + (kind === 'plant' ? '' : `<i class="from">${icon('tuft')}</i>`);
 const PROP_ICON: Record<PropKind, IconId> = { tuft: 'tuft', daisies: 'daisies', fern: 'fern', shrub: 'shrub', pebbles: 'pebbles', stone: 'stone', oak: 'oak', fir: 'pine', coco: 'palm', crag: 'boulder',
@@ -750,6 +753,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** Het gastenboek, de weetjes die al verteld zijn en uitleg die al gegeven is. */
   private book: Record<string, number> = {};
   private facts = new Set<string>();
+  /** De echte foto's en filmpjes per diersoort (zie echt.ts); leeg tot de lijst binnen is, of zonder internet. */
+  private real: Record<string, RealAnimal> = {};
   private told = new Set<string>();
   /** Bijzondere gasten: over zoveel tellen komt er weer een klas, een feestje, een beroemde gast of een verdwaald kind. */
   private eventIn = 90;
@@ -844,6 +849,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   constructor(private view: View, private slot: number, data: SaveData | undefined, onHome: () => void, private player = data?.player ?? '') {
     this.park = new ParkPlay(this.parkHost());
+    // de lijst met echte foto's en filmpjes (klein); de beelden zelf komen pas als je ze bekijkt
+    void realAnimals().then(real => (this.real = real));
     const missing = LEVELS.findIndex(l => !hasSpecies(l.reward));
     this.maxLevel = missing < 0 ? LEVELS.length : missing;
     this.hud = new Hud({
@@ -5645,9 +5652,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const wishes = a.checkWishes(this);
     // bovenaan het dier zelf, zoals het nu beweegt, met eronder wat het aan het doen is
     const header =
-      '<span class="live"><canvas class="portrait3d" width="144" height="144"></canvas><b class="doing"></b></span>' +
+      // naast het plaatje, klein onder elkaar: jongen of meisje, zeldzaam, en het karakter
+      // links ervan een kleine echte foto van deze soort (zie echt.ts): een tik en je ziet het echte dier groot
+      '<span class="live">' + (this.real[a.species] ? `<button class="realpeek" type="button" title="${t('animal.real')}"><img alt="" src="${realSrc(this.real[a.species].thumb)}">${icon('photo')}</button>` : '') +
+      '<canvas class="portrait3d" width="144" height="144"></canvas><b class="doing"></b><span class="tags">' +
       icon(sexOf(a) === 'male' ? 'boy' : 'girl') +
       (a.rare ? icon('rare') : '') + (a.nature !== 'plain' ? `<span class="wish ok" title="${t(`nature.${a.nature}`)}">${icon(`nature_${a.nature}` as IconId)}</span>` : '') +
+      '</span></span>' +
       // de wensen staan in de volgorde van dit dier: wat het vandaag het belangrijkst vindt, staat vooraan
       '<span class="needs">' + a.wishes.filter(k => (k !== 'health' || a.sick) && (k !== 'safe' || !wishes.safe) && (k !== 'fun' || (this.has('fun') && a.funNeed > 0)) && (k !== 'space' || !!SPACE[a.species]) && (k !== 'climate' || (this.has('climate') && !!CLIMATE[a.species])) && (k !== 'wild' || (this.has('wild') && !!wildWant(a.species)))).map(k =>
         // bij de grond staat elk stukje van de mix apart: zo zie je wat er nog bij moet
@@ -5661,7 +5672,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
           : `<span class="wish ${wishes[k] ? 'ok' : 'no'}">${this.wishIcon(a, k)}${meter(this.wishLevel(a, k, wishes[k]))}</span>`).join('') + '</span>' +
       this.likesRow(a);
     const opt = (id: string, ic: IconId, key: string): ToolOption => ({ id, icon: icon(ic), label: t(key) });
-    const items = [opt('pet', 'pet', 'animal.pet'), opt('fact', 'fact', 'animal.fact'), opt('rename', 'nametag', 'animal.rename'), opt('sedate', 'sleep', 'animal.sedate'), opt('move', 'move', 'animal.move'), opt('away', 'empty', 'animal.away')];
+    const items = [opt('pet', 'pet', 'animal.pet'), opt('fact', 'fact', 'animal.fact'), ...(this.real[a.species] ? [opt('real', 'photo', 'animal.real')] : []), opt('rename', 'nametag', 'animal.rename'), opt('sedate', 'sleep', 'animal.sedate'), opt('move', 'move', 'animal.move'), opt('away', 'empty', 'animal.away')];
     if (a.sick) items.unshift(opt('vet', 'vet', 'animal.vet'));
     animalSound(a.species, a.young, 0.8, [a.gx, a.gy]);
     // het karakter staat achter de naam: 'Bobo (speels)'
@@ -5671,6 +5682,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         this.vetGame(a);
       } else if (id === 'fact') {
         this.tellFact(a.species, true);
+      } else if (id === 'real') {
+        this.showReal(a.species);
       } else if (id === 'pet') {
         a.emote('Happy', 1.4);
         animalSound(a.species, a.young, 1, [a.gx, a.gy]);
@@ -5687,6 +5700,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         this.moving = a;
       }
     }, header, 'animal');
+    document.querySelector('#menu .realpeek')?.addEventListener('click', () => {
+      this.hud.hideMenu();
+      this.showReal(a.species);
+    });
     const canvas = document.querySelector<HTMLCanvasElement>('#menu canvas.portrait3d');
     this.live = canvas ? { a, canvas, label: document.querySelector<HTMLElement>('#menu .doing'), was: '', skip: false } : null;
     this.updateLive();
@@ -6724,6 +6741,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       acts.push({ icon: icon('drum'), label: t('parade.drum'), rest, on: !!this.parade && !this.parade.over, tap: () => void this.startParade() });
     }
     if (this.decors.some(d => d.kind === 'guestbook')) acts.push({ icon: icon('guestbook'), label: t('book.title'), rest: 0, on: false, tap: () => this.openBook() });
+    if (Object.keys(this.real).length) acts.push({ icon: icon('album'), label: t('real.book'), rest: 0, on: false, tap: () => this.openRealBook() });
     this.hud.showPark(t('park.title'), stats, acts, this.parkPanels(), t('guide.ok'), this.has('keeper') ? this.staffView() : undefined);
   }
 
@@ -8663,6 +8681,36 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.book[guest.fav] = Math.min(999, (this.book[guest.fav] ?? 0) + 1);
   }
 
+  /**
+   * Het echte dier: echte foto's en soms een filmpje van deze soort (zie echt.ts). `text`: het weetje erbij, als je
+   * via het weetje kwam.
+   */
+  private showReal(species: SpeciesId, text = ''): void {
+    const real = this.real[species];
+    if (!real) return;
+    sfx('tap');
+    this.hud.hush();
+    this.hud.showCustom(realCard(t(`species.${species}`), real, text), t('guide.ok'));
+  }
+
+  /** Welke diersoorten je al in je park gehad hebt: die staan in het dierenboek met een foto. */
+  private seenSpecies(): Set<SpeciesId> {
+    const all = Object.keys(SPECIES) as SpeciesId[];
+    return new Set(all.filter(sp => this.facts.has(sp) || this.animals.some(a => a.species === sp)));
+  }
+
+  /** Het dierenboek: alle diersoorten per wereld; wie je al gehad hebt, staat er met een echte foto in. */
+  private openRealBook(): void {
+    sfx('tap');
+    const all = Object.keys(SPECIES) as SpeciesId[], seen = this.seenSpecies();
+    const groups = BOOK_WORLDS.map((w, i) => ({
+      title: t(`world.${w}`),
+      entries: all.slice(i * 10, i * 10 + 10).map(sp => ({ id: sp, name: t(`species.${sp}`), seen: seen.has(sp), pic: speciesIcon(sp) })),
+    }));
+    const card = realBook(t('real.book'), t('real.count', { n: seen.size, all: all.length }), groups, this.real, id => this.showReal(id as SpeciesId));
+    this.hud.showCustom(card, t('guide.ok'));
+  }
+
   /** Het gastenboek: de dieren waar de meeste tekeningen van zijn, bovenaan. */
   private openBook(): void {
     const entries = Object.entries(this.book).sort((p, q) => q[1] - p[1]).slice(0, 12).map(([sp, n]) => ({ icon: sp === BOOK_HEART ? icon('heart') : speciesIcon(sp), n }));
@@ -9625,7 +9673,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const line = say.fact(species);
     const text = textOf(t, line);
     this.hud.hush();
-    this.hud.showFact(speciesIcon(species), t(`species.${species}`), text, t('guide.ok'));
+    // met een echte foto erbij: een tik en je ziet het echte dier groot
+    const real = this.real[species];
+    this.hud.showFact(speciesIcon(species), t(`species.${species}`), text, t('guide.ok'), undefined, real ? { src: realSrc(real.photos[0].src), tap: () => this.showReal(species, text) } : undefined);
     playVoice(voiceId(line.who, text));
   }
 

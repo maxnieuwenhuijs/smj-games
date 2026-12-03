@@ -301,7 +301,9 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 #bubbles { position: absolute; inset: 0; overflow: hidden; z-index: 0; }
 /* de knoppen en balken liggen altijd boven de wolkjes en hartjes uit het park, nooit eronder */
 #goals, #home, #sound, #inbox, #turnL, #turnR, #wallet, #needs { z-index: 2; }
-#menu, #speechbar, #bottom { z-index: 3; }
+#speechbar, #bottom { z-index: 3; }
+/* een open menu ligt boven de knoppenbalk: op een laag scherm valt die er anders overheen */
+#menu { z-index: 4; }
 /* het wijzende handje ligt daar weer boven, en een kaart (uitleg, dierenarts) boven alles */
 #pointer { z-index: 4; }
 #overlay { z-index: 5; }
@@ -471,6 +473,49 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 #menu[data-kind='animal'] .row .tool.small .ic { font-size: min(25px, 5vw); }
 #menu[data-kind='animal'] .row .tool.small b { font-size: clamp(7px, 1.6vw, 11px); }
 #menu[data-kind='animal'] .portrait3d { width: 96px; height: 96px; }
+/* de kaart van een dier blijft smal: het plaatje met ernaast jongen of meisje en het karakter, daaronder de wensen in
+   een vak dat over twee (of meer) regels loopt, en de knoppen. Zo wordt hij nooit een lange balk over het hele scherm. */
+#menu[data-kind='animal'] { width: min(460px, calc(100vw - 16px)); gap: 7px; padding: 10px 12px 12px; }
+#menu[data-kind='animal'] .header { width: 100%; gap: 7px; }
+#menu[data-kind='animal'] .live { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 10px; }
+#menu[data-kind='animal'] .live .portrait3d { grid-column: 2; grid-row: 1; }
+#menu[data-kind='animal'] .live .doing { grid-column: 2; grid-row: 2; text-align: center; }
+#menu[data-kind='animal'] .live .tags { grid-column: 3; grid-row: 1; justify-self: start; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 24px; }
+#menu[data-kind='animal'] .live .tags .wish { padding: 3px; }
+/* links van het plaatje: een kleine echte foto van de soort, met een fototoestel erop */
+#menu[data-kind='animal'] .live .realpeek {
+  grid-column: 1; grid-row: 1; justify-self: end; position: relative; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 16px;
+  overflow: visible; cursor: pointer; background: #2c3a2a; box-shadow: inset 0 0 0 3px #fff, 0 3px 0 var(--shade);
+}
+#menu[data-kind='animal'] .live .realpeek img { width: 100%; height: 100%; object-fit: cover; border-radius: 16px; display: block; }
+#menu[data-kind='animal'] .live .realpeek .ic { position: absolute; right: -8px; bottom: -8px; font-size: 28px; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.25)); }
+#menu[data-kind='animal'] .live .realpeek:active { transform: translateY(2px); }
+/* de wensen in een net raster van even grote vakjes (vier naast elkaar op de meeste schermen) */
+#menu[data-kind='animal'] .needs {
+  width: 100%; box-sizing: border-box; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(86px, 21vw), 1fr)); gap: 6px;
+  font-size: min(31px, 7vw); padding: 8px; border-radius: 18px; background: #f6f3ec;
+}
+#menu[data-kind='animal'] .needs .wish { padding: 4px 12px 4px 5px; justify-content: center; }
+#menu[data-kind='animal'] .likes { width: 100%; font-size: min(24px, 5.5vw); }
+/* alle knoppen op één regel (ook met de dokter erbij acht stuks); op een smal scherm lopen ze door op de volgende */
+#menu[data-kind='animal'] .row, #menu[data-kind='animal'] .row:has(.tool:nth-child(7)):not(:has(.swatch)) { justify-content: center; max-width: 100%; gap: 4px; }
+#menu[data-kind='animal'] .row .tool.small { width: min(50px, 11vw); height: min(54px, 12vw); }
+/* op een laag scherm (een telefoon dwars): het plaatje links en de wensen ernaast, zodat de kaart niet te hoog wordt */
+@media (max-height: 560px) {
+  #menu[data-kind='animal'] { width: min(640px, calc(100vw - 16px)); gap: 5px; padding: 8px 10px 10px; }
+  #menu[data-kind='animal'] .title { font-size: 15px; }
+  #menu[data-kind='animal'] .header { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 5px 10px; }
+  #menu[data-kind='animal'] .live { grid-column: 1; grid-row: 1 / span 2; grid-template-columns: auto auto auto; column-gap: 6px; }
+  #menu[data-kind='animal'] .live .realpeek { width: 50px; height: 50px; border-radius: 12px; }
+  #menu[data-kind='animal'] .live .realpeek img { border-radius: 12px; }
+  #menu[data-kind='animal'] .live .realpeek .ic { font-size: 22px; }
+  #menu[data-kind='animal'] .live .portrait3d { grid-column: 2; width: 76px; height: 76px; border-radius: 16px; }
+  #menu[data-kind='animal'] .live .doing { grid-column: 2; font-size: 12px; max-width: 90px; }
+  #menu[data-kind='animal'] .live .tags { grid-column: 3; font-size: 20px; gap: 4px; }
+  #menu[data-kind='animal'] .needs { grid-column: 2; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); font-size: 25px; gap: 4px; padding: 6px; border-radius: 14px; }
+  #menu[data-kind='animal'] .likes { grid-column: 2; font-size: 20px; }
+  #menu[data-kind='animal'] .row .tool.small { width: 50px; height: 50px; }
+}
 /* het menu van een gast is klein: links de gast zelf met wat hij doet, rechts zijn wensen in een raster van vier breed,
    en eronder de weetjes naast elkaar in twee kolommen */
 #menu[data-kind='guest'] { max-width: min(330px, calc(100vw - 16px)); padding: 8px 10px 10px; gap: 6px; border-radius: 20px; }

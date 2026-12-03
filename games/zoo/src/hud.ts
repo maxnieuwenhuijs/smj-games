@@ -742,13 +742,29 @@ export class Hud {
   }
 
   /** Wist je dat? Een groot plaatje van het dier, zijn naam, één weetje en een knop om verder te gaan. */
-  showFact(pic: string, name: string, text: string, ok: string, onOk?: () => void): void {
+  showFact(pic: string, name: string, text: string, ok: string, onOk?: () => void, peek?: { src: string; tap: () => void }): void {
     const card = el('div', 'card fact');
     card.append(el('div', 'reward', `<span class="pic">${pic}</span><b></b><i class="deco">${icon('sparkle')}</i>`), el('div', 'say'));
     card.querySelector('.reward b')!.textContent = name;
     card.querySelector('.say')!.textContent = text;
+    // een echte foto van het dier (zie echt.ts): een tik en je ziet hem groot, met meer foto's en soms een filmpje
+    if (peek) {
+      const look = el('button', 'peek', `<img alt=""><span class="cam">${icon('photo')}</span>`) as HTMLButtonElement;
+      look.type = 'button';
+      const img = look.querySelector('img')!;
+      img.src = peek.src;
+      img.alt = name;
+      look.addEventListener('click', () => peek.tap());
+      card.append(look);
+    }
     card.append(this.okButton(card, ok, onOk));
     this.openCard(card);
+  }
+
+  /** Een kaart die ergens anders gemaakt is (zie echt.ts), met de groene knop eronder. Een tik ernaast sluit hem. */
+  showCustom(card: HTMLElement, ok: string): void {
+    card.append(this.okButton(card, ok));
+    this.openCard(card, () => (this.overlay.hidden = true));
   }
 
   // ------------------------------------------------------------ menu

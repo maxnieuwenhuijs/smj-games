@@ -1,0 +1,1543 @@
+{
+ "pig": {
+  "photos": [
+   {
+    "src": "pig/1.webp",
+    "by": "Steven Lek",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Pig_8907.JPG"
+   },
+   {
+    "src": "pig/2.webp",
+    "by": "Alexandr frolov",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Pigs_in_the_Altai_Mountains._Village_Ortolyk.jpg"
+   },
+   {
+    "src": "pig/3.webp",
+    "by": "kallerna",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Pig_farm_Vampula_1.jpg"
+   }
+  ],
+  "thumb": "pig/thumb.webp",
+  "film": {
+   "src": "pig/film.mp4",
+   "poster": "pig/film.webp",
+   "by": "NatalieMaynor",
+   "license": "CC BY 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Domestic_pig_grunting.webm"
+  }
+ },
+ "cow": {
+  "photos": [
+   {
+    "src": "cow/1.webp",
+    "by": "Keith Weller/USDA",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Cow_female_black_white.jpg"
+   },
+   {
+    "src": "cow/2.webp",
+    "by": "Kim Hansen",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Cow_(Fleckvieh_breed)_Oeschinensee_Slaunger_2009-07-07.jpg"
+   },
+   {
+    "src": "cow/3.webp",
+    "by": "Friedrich Böhringer",
+    "license": "CC BY-SA 3.0 at",
+    "url": "https://commons.wikimedia.org/wiki/File:Aberdeen_Angus_im_Gadental_2.JPG"
+   }
+  ],
+  "thumb": "cow/thumb.webp",
+  "film": {
+   "src": "cow/film.mp4",
+   "poster": "cow/film.webp",
+   "by": "Dmitry Djouce",
+   "license": "CC BY 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Tegelberg_cows.webm"
+  }
+ },
+ "sheep": {
+  "photos": [
+   {
+    "src": "sheep/1.webp",
+    "by": "Seraaron",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:A_curious_Welsh_Mountain_sheep_(Ovis_aries).jpg"
+   },
+   {
+    "src": "sheep/2.webp",
+    "by": "Uberprutser",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Sheep_on_old_sea_dike.jpg"
+   },
+   {
+    "src": "sheep/3.webp",
+    "by": "Georg Mittenecker",
+    "license": "CC BY-SA 2.5",
+    "url": "https://commons.wikimedia.org/wiki/File:Schafe_Bergweide.jpg"
+   }
+  ],
+  "thumb": "sheep/thumb.webp",
+  "film": {
+   "src": "sheep/film.mp4",
+   "poster": "sheep/film.webp",
+   "by": "Elekes Andor",
+   "license": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Kov%C3%A1sznai_s%C3%A1rgafej%C5%B1_berke.ogg"
+  }
+ },
+ "horse": {
+  "photos": [
+   {
+    "src": "horse/1.webp",
+    "by": "Mikel Ortega",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Biandintz_eta_zaldiak_-_modified2.jpg"
+   },
+   {
+    "src": "horse/2.webp",
+    "by": "Seth Zeigler",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Nokota_Horse_Stud_Band.jpg"
+   },
+   {
+    "src": "horse/3.webp",
+    "by": "Pbicalho",
+    "license": "CC BY-SA 2.5",
+    "url": "https://commons.wikimedia.org/wiki/File:Mangalarga_Marchador_Conforma%C3%A7%C3%A3o.jpg"
+   }
+  ],
+  "thumb": "horse/thumb.webp",
+  "film": {
+   "src": "horse/film.mp4",
+   "poster": "horse/film.webp",
+   "by": "Thamizhpparithi Maari",
+   "license": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:A_Brown_Horse_of_Salem_City.webm"
+  }
+ },
+ "donkey": {
+  "photos": [
+   {
+    "src": "donkey/1.webp",
+    "by": "Amada44",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Poitou_Donkey_2851.jpg"
+   },
+   {
+    "src": "donkey/2.webp",
+    "by": "Lilly M",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Equus_asinus_Kadzid%C5%82owo_001.jpg"
+   },
+   {
+    "src": "donkey/3.webp",
+    "by": "Citron Vert",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Baudet.jpg"
+   }
+  ],
+  "thumb": "donkey/thumb.webp",
+  "film": {
+   "src": "donkey/film.mp4",
+   "poster": "donkey/film.webp",
+   "by": "Abujoy",
+   "license": "CC BY 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Chenonceau-Deux-Anes-se-toilettant.webm"
+  }
+ },
+ "goat": {
+  "photos": [
+   {
+    "src": "goat/1.webp",
+    "by": "Kuebi = Armin Kübelbeck",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Hausziege_04.jpg"
+   },
+   {
+    "src": "goat/2.webp",
+    "by": "Ltshears - Trisha M Shears",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Angora_001.jpg"
+   }
+  ],
+  "thumb": "goat/thumb.webp",
+  "film": {
+   "src": "goat/film.mp4",
+   "poster": "goat/film.webp",
+   "by": "Loz Pycock",
+   "license": "CC BY-SA 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Baby_goats_in_Ireland.webm"
+  }
+ },
+ "alpaca": {
+  "photos": [
+   {
+    "src": "alpaca/1.webp",
+    "by": "Kyle Flood",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Alpaca_headshot.jpg"
+   },
+   {
+    "src": "alpaca/2.webp",
+    "by": "KKPCW",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Alpaca_in_Higashiyama_Zoo_-_1.jpg"
+   },
+   {
+    "src": "alpaca/3.webp",
+    "by": "Philippe Lavoie",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Alpacas.JPG"
+   }
+  ],
+  "thumb": "alpaca/thumb.webp",
+  "film": {
+   "src": "alpaca/film.mp4",
+   "poster": "alpaca/film.webp",
+   "by": "A-TV",
+   "license": "CC BY 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Geboortenieuws_uit_Almkerk_-_Altena_TV.webm"
+  }
+ },
+ "chicken": {
+  "photos": [
+   {
+    "src": "chicken/1.webp",
+    "by": "SimonWaldherr",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Rooster_and_Hen_08.jpg"
+   },
+   {
+    "src": "chicken/2.webp",
+    "by": "Andrei Niemimäki",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Male_and_female_chicken_sitting_together.jpg"
+   },
+   {
+    "src": "chicken/3.webp",
+    "by": "Stijn Ghesquiere",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Braekel.jpg"
+   }
+  ],
+  "thumb": "chicken/thumb.webp"
+ },
+ "duck": {
+  "photos": [
+   {
+    "src": "duck/1.webp",
+    "by": "Jacek Halicki",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2015_Kaczka_krzy%C5%BCowka_w_wodzie_(samiec)_(tight_crop).jpg"
+   },
+   {
+    "src": "duck/2.webp",
+    "by": "Mbdortmund",
+    "license": "CC BY 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Duisburg_10401IMG_0401.JPG"
+   },
+   {
+    "src": "duck/3.webp",
+    "by": "Paul Danese",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:20250709_mallard_duckling_wethersfield_cove_PD208385_1.jpg"
+   }
+  ],
+  "thumb": "duck/thumb.webp"
+ },
+ "rabbit": {
+  "photos": [
+   {
+    "src": "rabbit/1.webp",
+    "by": "Luis Miguel Bugallo Sánchez",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Coello_GDFL000.JPG"
+   },
+   {
+    "src": "rabbit/2.webp",
+    "by": "PD-user-en/Mr. Rex",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Broken_Castor_Rex_Rabbit.JPG"
+   },
+   {
+    "src": "rabbit/3.webp",
+    "by": "Friedrich Haag",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Heimtier_004_2023_08_26.jpg"
+   }
+  ],
+  "thumb": "rabbit/thumb.webp",
+  "film": {
+   "src": "rabbit/film.mp4",
+   "poster": "rabbit/film.webp",
+   "by": "Frank Vincentz",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Solingen_-_L%C3%BCtzowstra%C3%9Fe_-_Fauna_-_Oryctolagus_cuniculus_(0)_01_ies.ogv"
+  }
+ },
+ "zebra": {
+  "photos": [
+   {
+    "src": "zebra/1.webp",
+    "by": "Yathin S Krishnappa",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Equus_quagga_burchellii_-_Etosha,_2014.jpg"
+   },
+   {
+    "src": "zebra/2.webp",
+    "by": "Charles J. Sharp",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Burchell%27s_zebra_(Equus_quagga_burchellii)_suckling.jpg"
+   },
+   {
+    "src": "zebra/3.webp",
+    "by": "Duvignau Alain",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Equus_quagga_(185908025).jpg"
+   }
+  ],
+  "thumb": "zebra/thumb.webp",
+  "film": {
+   "src": "zebra/film.mp4",
+   "poster": "zebra/film.webp",
+   "by": "Bamyers99",
+   "license": "Public domain",
+   "url": "https://commons.wikimedia.org/wiki/File:Equus_quagga_(zebra)_suckling_video.ogv"
+  }
+ },
+ "giraffe": {
+  "photos": [
+   {
+    "src": "giraffe/1.webp",
+    "by": "Hans Hillewaert",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Giraffa_camelopardalis_angolensis.jpg"
+   },
+   {
+    "src": "giraffe/2.webp",
+    "by": "Steve Garvie",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Flickr_-_Rainbirder_-_Reticulated_Giraffe_drinking.jpg"
+   },
+   {
+    "src": "giraffe/3.webp",
+    "by": "Charles J. Sharp",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Angolan_giraffe_(Giraffa_camelopardalis_angolensis)_female_with_young_2_months.jpg"
+   }
+  ],
+  "thumb": "giraffe/thumb.webp",
+  "film": {
+   "src": "giraffe/film.mp4",
+   "poster": "giraffe/film.webp",
+   "by": "Thomas R Machnitzki",
+   "license": "CC BY 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Memphis_Zoo_giraffe_2013-03-29.theora.ogv"
+  }
+ },
+ "lion": {
+  "photos": [
+   {
+    "src": "lion/1.webp",
+    "by": "Giles Laurent",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:020_The_lion_king_Snyggve_in_the_Serengeti_National_Park_Photo_by_Giles_Laurent.jpg"
+   },
+   {
+    "src": "lion/2.webp",
+    "by": "Giles Laurent",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:011_The_lion_king_Tryggve_in_the_Serengeti_National_Park_Photo_by_Giles_Laurent.jpg"
+   },
+   {
+    "src": "lion/3.webp",
+    "by": "Charles J. Sharp",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Lion_(Panthera_leo)_male_6y.jpg"
+   }
+  ],
+  "thumb": "lion/thumb.webp",
+  "film": {
+   "src": "lion/film.mp4",
+   "poster": "lion/film.webp",
+   "by": "Bernard DUPONT",
+   "license": "CC BY-SA 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Lion_(Panthera_leo)_sniffing_at_the_ground.webm"
+  }
+ },
+ "camel": {
+  "photos": [
+   {
+    "src": "camel/1.webp",
+    "by": "Jjron",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:07._Camel_Profile,_near_Silverton,_NSW,_07.07.2007.jpg"
+   },
+   {
+    "src": "camel/2.webp",
+    "by": "Garrondo",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Camelcalf-feeding.jpg"
+   },
+   {
+    "src": "camel/3.webp",
+    "by": "AMISOM Public Information",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:2019_10_15_Socio_Economic_Development-18_(49126379212).jpg"
+   }
+  ],
+  "thumb": "camel/thumb.webp",
+  "film": {
+   "src": "camel/film.mp4",
+   "poster": "camel/film.webp",
+   "by": "Pristurus",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Camelus_dromedarius_-_2016-01-18.webm"
+  }
+ },
+ "rhino": {
+  "photos": [
+   {
+    "src": "rhino/1.webp",
+    "by": "Giles Laurent",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:109_Male_White_rhinoceros_walking_in_the_Kalahari_Desert_of_Namibia_Photo_by_Giles_Laurent.jpg"
+   },
+   {
+    "src": "rhino/2.webp",
+    "by": "Giles Laurent",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:075_White_rhinoceros_mother_and_her_newborn_baby_in_the_Kalahari_Desert_of_Namibia_Photo_by_Giles_Laurent.jpg"
+   },
+   {
+    "src": "rhino/3.webp",
+    "by": "Stephen Temple",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Ceratotherium_simum_(21922261908).jpg"
+   }
+  ],
+  "thumb": "rhino/thumb.webp",
+  "film": {
+   "src": "rhino/film.mp4",
+   "poster": "rhino/film.webp",
+   "by": "Bernard DUPONT",
+   "license": "CC BY-SA 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:White_Rhino_(Ceratotherium_simum)_crossing_the_road_....webm"
+  }
+ },
+ "hippo": {
+  "photos": [
+   {
+    "src": "hippo/1.webp",
+    "by": "Muhammad Mahdi Karim",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Portrait_Hippopotamus_in_the_water.jpg"
+   },
+   {
+    "src": "hippo/2.webp",
+    "by": "Diego Delso",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Hipop%C3%B3tamo_(Hippopotamus_amphibius),_parque_nacional_de_Chobe,_Botsuana,_2018-07-28,_DD_80.jpg"
+   },
+   {
+    "src": "hippo/3.webp",
+    "by": "Paul Maritz",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Hippo_pod_edit.jpg"
+   }
+  ],
+  "thumb": "hippo/thumb.webp",
+  "film": {
+   "src": "hippo/film.mp4",
+   "poster": "hippo/film.webp",
+   "by": "kartfamily",
+   "license": "CC BY 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Mouth_of_a_hippopotamus_(Hippopotamus_amphibius).webm"
+  }
+ },
+ "elephant": {
+  "photos": [
+   {
+    "src": "elephant/1.webp",
+    "by": "Giles Laurent",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:178_Male_African_bush_elephant_in_Etosha_National_Park_Photo_by_Giles_Laurent.jpg"
+   },
+   {
+    "src": "elephant/2.webp",
+    "by": "Charles J. Sharp",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:African_bush_elephants_(Loxodonta_africana)_female_with_six-week-old_baby.jpg"
+   },
+   {
+    "src": "elephant/3.webp",
+    "by": "Giles Laurent",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:079_Herd_of_African_bush_elephants_drinking_in_Etosha_National_Park_Photo_by_Giles_Laurent.jpg"
+   }
+  ],
+  "thumb": "elephant/thumb.webp",
+  "film": {
+   "src": "elephant/film.mp4",
+   "poster": "elephant/film.webp",
+   "by": "Frank Vincentz",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Wuppertal_-_Zoo_-_Loxodonta_africana_02_(1).ogv"
+  }
+ },
+ "ostrich": {
+  "photos": [
+   {
+    "src": "ostrich/1.webp",
+    "by": "Yathin S Krishnappa",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Struthio_camelus_-_Etosha_2014_(3).jpg"
+   },
+   {
+    "src": "ostrich/2.webp",
+    "by": "Markrosenrosen",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Common_ostrich_mating_in_ngorongoro.jpg"
+   }
+  ],
+  "thumb": "ostrich/thumb.webp",
+  "film": {
+   "src": "ostrich/film.mp4",
+   "poster": "ostrich/film.webp",
+   "by": "RG72",
+   "license": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Strutoj_en_Da_Lat.webm"
+  }
+ },
+ "cheetah": {
+  "photos": [
+   {
+    "src": "cheetah/1.webp",
+    "by": "AfricanConservation",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Male_cheetah_facing_left_in_South_Africa.jpg"
+   },
+   {
+    "src": "cheetah/2.webp",
+    "by": "flowcomm",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Mosetlha,_Madikwe_Game_Reserve,_South_Africa_(48012186231).jpg"
+   },
+   {
+    "src": "cheetah/3.webp",
+    "by": "Lukas Kaffer",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:A_little_cheetah_lying_on_his_mom_A.jpg"
+   }
+  ],
+  "thumb": "cheetah/thumb.webp",
+  "film": {
+   "src": "cheetah/film.mp4",
+   "poster": "cheetah/film.webp",
+   "by": "Bernard DUPONT",
+   "license": "CC BY-SA 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Cheetah_(Acinonyx_jubatus)_purring_and_calling_its_brother.webm"
+  }
+ },
+ "gazelle": {
+  "photos": [
+   {
+    "src": "gazelle/1.webp",
+    "by": "Diego Delso",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Gacela_de_Thomson_(Eudorcas_thomsonii),_parque_nacional_de_Amboseli,_Kenia,_2024-05-23,_DD_11.jpg"
+   },
+   {
+    "src": "gazelle/2.webp",
+    "by": "Paul Mannix",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Gazella_thomsoni_in_Masai_Mara.jpg"
+   },
+   {
+    "src": "gazelle/3.webp",
+    "by": "Nevit Dilmen",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Gazella_thomsonii_Thomsons_Gazelle_in_Tanzania_2573_Nevit.jpg"
+   }
+  ],
+  "thumb": "gazelle/thumb.webp",
+  "film": {
+   "src": "gazelle/film.mp4",
+   "poster": "gazelle/film.webp",
+   "by": "D. Gordon E. Robertson",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Thomson%27s_Gazelles.ogv"
+  }
+ },
+ "monkey": {
+  "photos": [
+   {
+    "src": "monkey/1.webp",
+    "by": "Giles Laurent",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:015_Chimpanzee_at_Kibale_forest_National_Park_Photo_by_Giles_Laurent.jpg"
+   },
+   {
+    "src": "monkey/2.webp",
+    "by": "Alain Houle",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Adult_female_and_infant_wild_chimpanzees_feeding_on_Ficus_sur.jpeg"
+   },
+   {
+    "src": "monkey/3.webp",
+    "by": "USAID Africa Bureau",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Chimpanzees_in_Uganda_(5984913059).jpg"
+   }
+  ],
+  "thumb": "monkey/thumb.webp",
+  "film": {
+   "src": "monkey/film.mp4",
+   "poster": "monkey/film.webp",
+   "by": "Diagnosis:Wanderlust",
+   "license": "CC BY 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Chimpanzees_demonstrating_how_they_use_tools.webm"
+  }
+ },
+ "parrot": {
+  "photos": [
+   {
+    "src": "parrot/1.webp",
+    "by": "Charles J. Sharp",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Scarlet_macaw_(Ara_macao_cyanopterus)_Copan.jpg"
+   },
+   {
+    "src": "parrot/2.webp",
+    "by": "Jar0d",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Ara_macao_-Diergaarde_Blijdorp_-flying-8a.jpg"
+   },
+   {
+    "src": "parrot/3.webp",
+    "by": "Julio-César Chávez",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Scarlet_Macaw_pair.jpg"
+   }
+  ],
+  "thumb": "parrot/thumb.webp",
+  "film": {
+   "src": "parrot/film.mp4",
+   "poster": "parrot/film.webp",
+   "by": "MatthiasKabel",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Ara_macao_01.ogv"
+  }
+ },
+ "tiger": {
+  "photos": [
+   {
+    "src": "tiger/1.webp",
+    "by": "Charles J. Sharp",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Bengal_tiger_(Panthera_tigris_tigris)_female_3_crop.jpg"
+   },
+   {
+    "src": "tiger/2.webp",
+    "by": "J. Patrick Fischer",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2012_Suedchinesischer_Tiger.JPG"
+   },
+   {
+    "src": "tiger/3.webp",
+    "by": "Meine Mutter",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2012-09-15_Tierpark_Berlin_26_(cropped).jpg"
+   }
+  ],
+  "thumb": "tiger/thumb.webp",
+  "film": {
+   "src": "tiger/film.mp4",
+   "poster": "tiger/film.webp",
+   "by": "Czeva",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Zoo_T%C3%A1bor-V%C4%9Btrovy,_tygr_01a.ogv"
+  }
+ },
+ "gorilla": {
+  "photos": [
+   {
+    "src": "gorilla/1.webp",
+    "by": "Brocken Inaglory",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Male_gorilla_in_SF_zoo.jpg"
+   },
+   {
+    "src": "gorilla/2.webp",
+    "by": "Jim Bowen",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Gorilla_Thinker.jpg"
+   },
+   {
+    "src": "gorilla/3.webp",
+    "by": "Rennett Stowe",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Lowland_Gorilla_(8973697544).jpg"
+   }
+  ],
+  "thumb": "gorilla/thumb.webp",
+  "film": {
+   "src": "gorilla/film.mp4",
+   "poster": "gorilla/film.webp",
+   "by": "Bettina May",
+   "license": "CC BY 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Mountain_gorilla_(Gorilla_beringei_beringei)_climbing_a_tree.webm"
+  }
+ },
+ "crocodile": {
+  "photos": [
+   {
+    "src": "crocodile/1.webp",
+    "by": "Dewet",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:NileCrocodile.jpg"
+   },
+   {
+    "src": "crocodile/2.webp",
+    "by": "Sarah McCans",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Nilecroc100.jpg"
+   },
+   {
+    "src": "crocodile/3.webp",
+    "by": "MathKnight and Zachi Evenor",
+    "license": "CC BY 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:HamatGader_0005a.jpg"
+   }
+  ],
+  "thumb": "crocodile/thumb.webp",
+  "film": {
+   "src": "crocodile/film.mp4",
+   "poster": "crocodile/film.webp",
+   "by": "Thierry Dugnolle",
+   "license": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Pr%C3%AAte_%C3%A0_bondir.webm"
+  }
+ },
+ "panda": {
+  "photos": [
+   {
+    "src": "panda/1.webp",
+    "by": "J. Patrick Fischer",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Grosser_Panda.JPG"
+   },
+   {
+    "src": "panda/2.webp",
+    "by": "Chen Wu",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Giant_Panda_Eating.jpg"
+   },
+   {
+    "src": "panda/3.webp",
+    "by": "Manfred Werner / Tsui",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Ailuropoda_melanoleuca_Schoenbrunn_07-2008.jpg"
+   }
+  ],
+  "thumb": "panda/thumb.webp",
+  "film": {
+   "src": "panda/film.mp4",
+   "poster": "panda/film.webp",
+   "by": "Abujoy",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Panda_San_Diego_Zoo.ogv"
+  }
+ },
+ "peacock": {
+  "photos": [
+   {
+    "src": "peacock/1.webp",
+    "by": "Abdul Momin",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Blue_Peacock_Safari_Park.jpg"
+   },
+   {
+    "src": "peacock/2.webp",
+    "by": "Julia",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Pavo_cristatus_(male)_-feathers-8a.jpg"
+   },
+   {
+    "src": "peacock/3.webp",
+    "by": "Akash Satpathy",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Indian_Peafowl_or_Peahen.jpg"
+   }
+  ],
+  "thumb": "peacock/thumb.webp",
+  "film": {
+   "src": "peacock/film.mp4",
+   "poster": "peacock/film.webp",
+   "by": "MatthiasKabel",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Peacock_mating_dance_01.ogv"
+  }
+ },
+ "toucan": {
+  "photos": [
+   {
+    "src": "toucan/1.webp",
+    "by": "Giles Laurent",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:006_Toco_toucan_in_Encontro_das_%C3%81guas_State_Park_Photo_by_Giles_Laurent_(cropped).jpg"
+   },
+   {
+    "src": "toucan/2.webp",
+    "by": "Pbrundel",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Reuzentoekan,_Toco_Toucan,_Ramphastos_toco,_Diergaarde_Blijdorp_Rotterdam,_december_2007.jpg"
+   },
+   {
+    "src": "toucan/3.webp",
+    "by": "Olaf Oliviero Riemer",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Ramphastos_toco_(Riesentukan_-_Toco_Toucan)_-_Weltvogelpark_Walsrode_2013-06.jpg"
+   }
+  ],
+  "thumb": "toucan/thumb.webp",
+  "film": {
+   "src": "toucan/film.mp4",
+   "poster": "toucan/film.webp",
+   "by": "Ppgold1963",
+   "license": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Pantanal_-_Tucano.webm"
+  }
+ },
+ "sloth": {
+  "photos": [
+   {
+    "src": "sloth/1.webp",
+    "by": "Stefan Laube",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Bradypus.jpg"
+   },
+   {
+    "src": "sloth/2.webp",
+    "by": "amantedarmanin",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Bradypus_variegatus_-_amantedarmanin_-_41347109.jpeg"
+   },
+   {
+    "src": "sloth/3.webp",
+    "by": "Christian Mehlführer, Chmehl",
+    "license": "CC BY 2.5",
+    "url": "https://commons.wikimedia.org/wiki/File:MC_Drei-Finger-Faultier.jpg"
+   }
+  ],
+  "thumb": "sloth/thumb.webp"
+ },
+ "panther": {
+  "photos": [
+   {
+    "src": "panther/1.webp",
+    "by": "Davidvraju",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Black_Panther_-_India.jpg"
+   },
+   {
+    "src": "panther/2.webp",
+    "by": "Cburnett",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Jaguar.jpg"
+   },
+   {
+    "src": "panther/3.webp",
+    "by": "Ron Singer",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Black_jaguar.jpg"
+   }
+  ],
+  "thumb": "panther/thumb.webp"
+ },
+ "penguin": {
+  "photos": [
+   {
+    "src": "penguin/1.webp",
+    "by": "Dbush",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:EmperorPenguin_2005_2592.JPG"
+   },
+   {
+    "src": "penguin/2.webp",
+    "by": "Denis Luyten",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:2007_Snow-Hill-Island_Luyten-De-Hauwere-Emperor-Penguin-03.jpg"
+   },
+   {
+    "src": "penguin/3.webp",
+    "by": "CommonismNow",
+    "license": "CC BY 2.5",
+    "url": "https://commons.wikimedia.org/wiki/File:EmperorPenguinFeedingChick.jpg"
+   }
+  ],
+  "thumb": "penguin/thumb.webp",
+  "film": {
+   "src": "penguin/film.mp4",
+   "poster": "penguin/film.webp",
+   "by": "Christopher Michel",
+   "license": "CC BY 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Life_in_the_Colony.ogv"
+  }
+ },
+ "seal": {
+  "photos": [
+   {
+    "src": "seal/1.webp",
+    "by": "Andreas Trepte",
+    "license": "CC BY-SA 2.5",
+    "url": "https://commons.wikimedia.org/wiki/File:Common_Seal_Phoca_vitulina_1.jpg"
+   },
+   {
+    "src": "seal/2.webp",
+    "by": "Andreas Trepte",
+    "license": "CC BY-SA 2.5",
+    "url": "https://commons.wikimedia.org/wiki/File:Common_Seal_Phoca_vitulina.jpg"
+   },
+   {
+    "src": "seal/3.webp",
+    "by": "Charles J. Sharp",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Common_seal_(Phoca_vitulina)_2.jpg"
+   }
+  ],
+  "thumb": "seal/thumb.webp",
+  "film": {
+   "src": "seal/film.mp4",
+   "poster": "seal/film.webp",
+   "by": "FASTILY",
+   "license": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:La_Jolla_Cove_2_2016-06-10.webm"
+  }
+ },
+ "polarbear": {
+  "photos": [
+   {
+    "src": "polarbear/1.webp",
+    "by": "Arturo de Frias Marques",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Polar_Bear_AdF.jpg"
+   },
+   {
+    "src": "polarbear/2.webp",
+    "by": "Mbz1",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Mother_cubs.JPG"
+   }
+  ],
+  "thumb": "polarbear/thumb.webp",
+  "film": {
+   "src": "polarbear/film.mp4",
+   "poster": "polarbear/film.webp",
+   "by": "Brocken Inaglory",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Bears_fight_22.wmv.ogv"
+  }
+ },
+ "reindeer": {
+  "photos": [
+   {
+    "src": "reindeer/1.webp",
+    "by": "Are G Nilsen",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Reinbukken_p%C3%A5_frisk_gr%C3%B8nt_beite._-_panoramio.jpg"
+   },
+   {
+    "src": "reindeer/2.webp",
+    "by": "Alexandre Buisse",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:20070818-0001-strolling_reindeer.jpg"
+   },
+   {
+    "src": "reindeer/3.webp",
+    "by": "Paul Asman and Jill Lenoble",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Caribou_Rangifer_tarandus_caribou_(47796957741).jpg"
+   }
+  ],
+  "thumb": "reindeer/thumb.webp",
+  "film": {
+   "src": "reindeer/film.mp4",
+   "poster": "reindeer/film.webp",
+   "by": "Hedwig Storch",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:MountRobsonPark-Rangifer_tarandus-KanadischesKaribu.ogv"
+  }
+ },
+ "wolf": {
+  "photos": [
+   {
+    "src": "wolf/1.webp",
+    "by": "Mas3cf",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Eurasian_wolf_2.jpg"
+   },
+   {
+    "src": "wolf/2.webp",
+    "by": "Clément Bardot",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Loup_gris_(Canis_lupus_).jpg"
+   },
+   {
+    "src": "wolf/3.webp",
+    "by": "Stéfan",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Black_and_White_Wolves.jpg"
+   }
+  ],
+  "thumb": "wolf/thumb.webp"
+ },
+ "arcticfox": {
+  "photos": [
+   {
+    "src": "arcticfox/1.webp",
+    "by": "Jonatan Pie",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Vulpes_lagopus_in_Iceland_(cropped_3).jpg"
+   },
+   {
+    "src": "arcticfox/2.webp",
+    "by": "Erik F. Brandsborg",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Fjellrev_-_Arctic_fox_(24490250823).jpg"
+   },
+   {
+    "src": "arcticfox/3.webp",
+    "by": "Emma",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Arctic_fox_(6375652473)_(cropped).jpg"
+   }
+  ],
+  "thumb": "arcticfox/thumb.webp",
+  "film": {
+   "src": "arcticfox/film.mp4",
+   "poster": "arcticfox/film.webp",
+   "by": "Emma",
+   "license": "CC BY-SA 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Arctic_fox_(Vulpes_lagopus).webm"
+  }
+ },
+ "bear": {
+  "photos": [
+   {
+    "src": "bear/1.webp",
+    "by": "Yathin S Krishnappa",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2010-kodiak-bear-1.jpg"
+   },
+   {
+    "src": "bear/2.webp",
+    "by": "Robert F. Tobler",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Kamchatka_Brown_Bear_near_Dvuhyurtochnoe_on_2015-07-23.jpg"
+   },
+   {
+    "src": "bear/3.webp",
+    "by": "Steve Langguth",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:180_bear_at_Canton_Zoo.jpg"
+   }
+  ],
+  "thumb": "bear/thumb.webp",
+  "film": {
+   "src": "bear/film.mp4",
+   "poster": "bear/film.webp",
+   "by": "Clément Bucco-Lechat",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Ours_marchant_%C3%A0_Juraparc_720p.ogv"
+  }
+ },
+ "yak": {
+  "photos": [
+   {
+    "src": "yak/1.webp",
+    "by": "Alexandr frolov",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Sarlyk_Yak2.jpg"
+   },
+   {
+    "src": "yak/2.webp",
+    "by": "4028mdk09",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Bos_mutus.JPG"
+   },
+   {
+    "src": "yak/3.webp",
+    "by": "Thomas Depenbusch",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Song_K%C3%B6l_lake,_Kyrgyzstan_(30035211076)_(cropped).jpg"
+   }
+  ],
+  "thumb": "yak/thumb.webp"
+ },
+ "owl": {
+  "photos": [
+   {
+    "src": "owl/1.webp",
+    "by": "Michael Gäbler",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Bubo_scandiacus_(Linnaeus,_1758)_Male.jpg"
+   },
+   {
+    "src": "owl/2.webp",
+    "by": "julubecka",
+    "license": "CC BY-SA 3.0 de",
+    "url": "https://commons.wikimedia.org/wiki/File:Schneeeule.JPG"
+   },
+   {
+    "src": "owl/3.webp",
+    "by": "David Syzdek",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Bubo_scandiacus_Delta_6.jpg"
+   }
+  ],
+  "thumb": "owl/thumb.webp",
+  "film": {
+   "src": "owl/film.mp4",
+   "poster": "owl/film.webp",
+   "by": "Fiver, der Hellseher",
+   "license": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Schneeeule_(Tierpark_Bischofswerda)_(5).webm"
+  }
+ },
+ "walrus": {
+  "photos": [
+   {
+    "src": "walrus/1.webp",
+    "by": "Nixette",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Walrus_in_the_Russian_Arctic_National_Park,_Novaya_Zemlya_2015-2.jpg"
+   },
+   {
+    "src": "walrus/2.webp",
+    "by": "Bill Hickey, U.S. Fish and Wildlife Service",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Walrus_animal_male_detailed_photo.jpg"
+   },
+   {
+    "src": "walrus/3.webp",
+    "by": "Joel Garlich-Miller, U.S. Fish and Wildlife Service",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Pacific_Walrus_-_Bull_(8247646168).jpg"
+   }
+  ],
+  "thumb": "walrus/thumb.webp"
+ },
+ "flamingo": {
+  "photos": [
+   {
+    "src": "flamingo/1.webp",
+    "by": "Giles Laurent",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:010_Greater_flamingos_male_and_female_in_the_Camargue_during_mating_season_Photo_by_Giles_Laurent.jpg"
+   },
+   {
+    "src": "flamingo/2.webp",
+    "by": "Giles Laurent",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:005b_Greater_flamingos_courtship_display_in_the_Camargue_during_mating_season_Photo_by_Giles_Laurent.jpg"
+   },
+   {
+    "src": "flamingo/3.webp",
+    "by": "Giles Laurent",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:019_Greater_flamingo_landing_in_the_Camargue_Photo_by_Giles_Laurent.jpg"
+   }
+  ],
+  "thumb": "flamingo/thumb.webp",
+  "film": {
+   "src": "flamingo/film.mp4",
+   "poster": "flamingo/film.webp",
+   "by": "El Grafo",
+   "license": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Phoenicopterus_roseus_feeding.ogv"
+  }
+ },
+ "turtle": {
+  "photos": [
+   {
+    "src": "turtle/1.webp",
+    "by": "Mfield, Matthew Field",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Galapagos_giant_tortoise_Geochelone_elephantopus.jpg"
+   },
+   {
+    "src": "turtle/2.webp",
+    "by": "Pandanus",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Galapagos_Geochelone_nigra_porteri.jpg"
+   },
+   {
+    "src": "turtle/3.webp",
+    "by": "Diego Delso",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Tortuga_gigante_de_San_Crist%C3%B3bal_(Chelonoidis_chathamensis),_isla_Santa_Cruz,_islas_Gal%C3%A1pagos,_Ecuador,_2015-07-26,_DD_16.JPG"
+   }
+  ],
+  "thumb": "turtle/thumb.webp",
+  "film": {
+   "src": "turtle/film.mp4",
+   "poster": "turtle/film.webp",
+   "by": "pantxorama",
+   "license": "CC BY-SA 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Galapagos_tortoise_(Chelonoidis_nigra).webm"
+  }
+ },
+ "otter": {
+  "photos": [
+   {
+    "src": "otter/1.webp",
+    "by": "Dmitry Azovtsev",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:LutraCanadensis_fullres.jpg"
+   },
+   {
+    "src": "otter/2.webp",
+    "by": "Factumquintus",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Fischotter_Lutra_lutra1.jpg"
+   },
+   {
+    "src": "otter/3.webp",
+    "by": "kallerna",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Saukko_Korkeasaari_2.jpg"
+   }
+  ],
+  "thumb": "otter/thumb.webp",
+  "film": {
+   "src": "otter/film.mp4",
+   "poster": "otter/film.webp",
+   "by": "Vassia Atanassova - Spiritia",
+   "license": "CC BY 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Lutra_lutra_eating_frozen_fish_-_Gijon_Aquarium_-_2015-07-02.webm"
+  }
+ },
+ "beaver": {
+  "photos": [
+   {
+    "src": "beaver/1.webp",
+    "by": "Charles J. Sharp",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Eurasian_beaver_(Castor_fiber)_Wizna.jpg"
+   },
+   {
+    "src": "beaver/2.webp",
+    "by": "Ivo Kruusamägi",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Magav_kobras.JPG"
+   },
+   {
+    "src": "beaver/3.webp",
+    "by": "Emptywords",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:B%C3%B3br_wi%C5%9Blany.JPG"
+   }
+  ],
+  "thumb": "beaver/thumb.webp",
+  "film": {
+   "src": "beaver/film.mp4",
+   "poster": "beaver/film.webp",
+   "by": "Анатолич1",
+   "license": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Beaver_in_Khimka_River.webmsd.webm"
+  }
+ },
+ "pelican": {
+  "photos": [
+   {
+    "src": "pelican/1.webp",
+    "by": "Charles J. Sharp",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Great_white_pelican_(Pelecanus_onocrotalus).jpg"
+   },
+   {
+    "src": "pelican/2.webp",
+    "by": "Ray in Manila",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Great_White_Pelicans,_Lake_Naivasha_(44933510752).jpg"
+   },
+   {
+    "src": "pelican/3.webp",
+    "by": "Diószegi Zoltán",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Danube_Delta_pelican_flying.jpg"
+   }
+  ],
+  "thumb": "pelican/thumb.webp",
+  "film": {
+   "src": "pelican/film.mp4",
+   "poster": "pelican/film.webp",
+   "by": "Abujoy",
+   "license": "CC BY 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Pelican_au_zoo_de_La_Broubansais.webm"
+  }
+ },
+ "koala": {
+  "photos": [
+   {
+    "src": "koala/1.webp",
+    "by": "Diliff",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Koala_climbing_tree.jpg"
+   },
+   {
+    "src": "koala/2.webp",
+    "by": "Benjamint444",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Koala_and_joey.jpg"
+   },
+   {
+    "src": "koala/3.webp",
+    "by": "Pumpmeup",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Koala_eating.jpg"
+   }
+  ],
+  "thumb": "koala/thumb.webp",
+  "film": {
+   "src": "koala/film.mp4",
+   "poster": "koala/film.webp",
+   "by": "Chameleon",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Koala_grooming.ogv"
+  }
+ },
+ "redpanda": {
+  "photos": [
+   {
+    "src": "redpanda/1.webp",
+    "by": "Mathias Appel",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Red_Panda_(24986761703).jpg"
+   },
+   {
+    "src": "redpanda/2.webp",
+    "by": "Mathias Appel",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Red_Panda_(24960663871).jpg"
+   },
+   {
+    "src": "redpanda/3.webp",
+    "by": "27707",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Endangered_Red_Panda.jpg"
+   }
+  ],
+  "thumb": "redpanda/thumb.webp",
+  "film": {
+   "src": "redpanda/film.mp4",
+   "poster": "redpanda/film.webp",
+   "by": "Grendelkhan",
+   "license": "CC BY 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Red_panda_eating_bamboo_at_Symbio_Wildlife_Park.webm"
+  }
+ },
+ "lemur": {
+  "photos": [
+   {
+    "src": "lemur/1.webp",
+    "by": "Mathias Appel",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Lemur_(36254437184).jpg"
+   },
+   {
+    "src": "lemur/2.webp",
+    "by": "Charles J. Sharp",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Ring-tailed_lemur_(Lemur_catta).jpg"
+   },
+   {
+    "src": "lemur/3.webp",
+    "by": "Alex Dunkel",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Lemur_catta_003.jpg"
+   }
+  ],
+  "thumb": "lemur/thumb.webp",
+  "film": {
+   "src": "lemur/film.mp4",
+   "poster": "lemur/film.webp",
+   "by": "The Nature Box",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Ring-tailed_lemurs_(Lemur_catta).webm"
+  }
+ },
+ "bison": {
+  "photos": [
+   {
+    "src": "bison/1.webp",
+    "by": "Jack Dykinga",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:American_bison_k5680-1.jpg"
+   },
+   {
+    "src": "bison/2.webp",
+    "by": "katsrcool",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Bison_bison_Wichita_Mountain_Oklahoma.jpg"
+   },
+   {
+    "src": "bison/3.webp",
+    "by": "Arturo de Frias Marques",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:American_Bison_AdF.jpg"
+   }
+  ],
+  "thumb": "bison/thumb.webp",
+  "film": {
+   "src": "bison/film.mp4",
+   "poster": "bison/film.webp",
+   "by": "Clément Bucco-Lechat",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Juraparc_06-07-2013_-_Buffalo_walking_with_its_calf.webm"
+  }
+ },
+ "kangaroo": {
+  "photos": [
+   {
+    "src": "kangaroo/1.webp",
+    "by": "Bidgee",
+    "license": "CC BY 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Female_Red_Kangaroo_(Macropus_rufus).jpg"
+   },
+   {
+    "src": "kangaroo/2.webp",
+    "by": "Dellex",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Fighting_red_kangaroos_1.jpg"
+   },
+   {
+    "src": "kangaroo/3.webp",
+    "by": "Ltshears",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:RedKangaroo1.jpg"
+   }
+  ],
+  "thumb": "kangaroo/thumb.webp",
+  "film": {
+   "src": "kangaroo/film.mp4",
+   "poster": "kangaroo/film.webp",
+   "by": "Fiver, der Hellseher",
+   "license": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Rotes_Riesenk%C3%A4nguru_(Zoo_Dresden)_(24).webm"
+  }
+ },
+ "dolphin": {
+  "photos": [
+   {
+    "src": "dolphin/1.webp",
+    "by": "NASA",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Tursiops_truncatus_01-cropped.jpg"
+   },
+   {
+    "src": "dolphin/2.webp",
+    "by": "Vince Smith",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Bottlenose_Dolphins_(1499008891).jpg"
+   },
+   {
+    "src": "dolphin/3.webp",
+    "by": "Giles Laurent",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:010_Atlantic_bottlenose_dolphin_jumping_at_Pelican_point_Photo_by_Giles_Laurent.jpg"
+   }
+  ],
+  "thumb": "dolphin/thumb.webp",
+  "film": {
+   "src": "dolphin/film.mp4",
+   "poster": "dolphin/film.webp",
+   "by": "Georges Seguin",
+   "license": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Planete_Sauvage_20180608_01.webm"
+  }
+ },
+ "orca": {
+  "photos": [
+   {
+    "src": "orca/1.webp",
+    "by": "Robert Pittman",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Killerwhales_jumping.jpg"
+   },
+   {
+    "src": "orca/2.webp",
+    "by": "Christopher Michel",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:091201_south_georgia_orca_5227_(4173390858).jpg"
+   }
+  ],
+  "thumb": "orca/thumb.webp",
+  "film": {
+   "src": "orca/film.mp4",
+   "poster": "orca/film.webp",
+   "by": "Martin Lewison",
+   "license": "CC BY-SA 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Killer_whale_(Orcinus_orca)_at_Marineland_Canada.webm"
+  }
+ },
+ "ray": {
+  "photos": [
+   {
+    "src": "ray/1.webp",
+    "by": "Shiyam ElkCloner",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Dharavandhoo_Thila_-_Manata_Black_Pearl.JPG"
+   },
+   {
+    "src": "ray/2.webp",
+    "by": "Arturo de Frias Marques",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Giant_Manta_AdF.jpg"
+   },
+   {
+    "src": "ray/3.webp",
+    "by": "TANAKA Juuyoh",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Manta_alfredi_maldives.jpg"
+   }
+  ],
+  "thumb": "ray/thumb.webp",
+  "film": {
+   "src": "ray/film.mp4",
+   "poster": "ray/film.webp",
+   "by": "NiTeChiLLeR",
+   "license": "CC BY 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Manta_ray_Bali.ogv"
+  }
+ },
+ "shark": {
+  "photos": [
+   {
+    "src": "shark/1.webp",
+    "by": "Pterantula at en.wikipedia",
+    "license": "CC BY 2.5",
+    "url": "https://commons.wikimedia.org/wiki/File:White_shark.jpg"
+   },
+   {
+    "src": "shark/2.webp",
+    "by": "Elias Levy",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Great_White_Shark_(14730744390).jpg"
+   }
+  ],
+  "thumb": "shark/thumb.webp",
+  "film": {
+   "src": "shark/film.mp4",
+   "poster": "shark/film.webp",
+   "by": "Huveneers C e.a.",
+   "license": "CC BY 2.5",
+   "url": "https://commons.wikimedia.org/wiki/File:Effects-of-an-Electric-Field-on-White-Sharks-In-Situ-Testing-of-an-Electric-Deterrent-pone.0062730.s004.ogv"
+  }
+ }
+}

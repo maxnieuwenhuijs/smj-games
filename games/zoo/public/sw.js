@@ -14,7 +14,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const req = event.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // filmpjes (de echte dieren) komen in stukjes binnen: die gewoon van het net, niet uit de opslag
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('.mp4')) return;
   const keep = res => {
     if (res.ok && res.status === 200) {
       const copy = res.clone();

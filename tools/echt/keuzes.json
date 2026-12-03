@@ -1,0 +1,610 @@
+{
+ "pig": {
+  "photos": [
+   "Pig 8907.JPG",
+   "Pigs in the Altai Mountains. Village Ortolyk.jpg",
+   "Pig farm Vampula 1.jpg"
+  ],
+  "film": {
+   "file": "Domestic pig grunting.webm",
+   "from": 0,
+   "len": 7
+  }
+ },
+ "cow": {
+  "photos": [
+   "Cow female black white.jpg",
+   "Cow (Fleckvieh breed) Oeschinensee Slaunger 2009-07-07.jpg",
+   "Aberdeen Angus im Gadental 2.JPG"
+  ],
+  "film": {
+   "file": "Tegelberg cows.webm",
+   "from": 0,
+   "len": 9
+  }
+ },
+ "sheep": {
+  "photos": [
+   "A curious Welsh Mountain sheep (Ovis aries).jpg",
+   "Sheep on old sea dike.jpg",
+   "Schafe Bergweide.jpg"
+  ],
+  "film": {
+   "file": "Kovásznai sárgafejű berke.ogg",
+   "from": 3,
+   "len": 12
+  }
+ },
+ "horse": {
+  "photos": [
+   "Biandintz eta zaldiak - modified2.jpg",
+   "Nokota Horse Stud Band.jpg",
+   "Mangalarga Marchador Conformação.jpg"
+  ],
+  "film": {
+   "file": "A Brown Horse of Salem City.webm",
+   "from": 9,
+   "len": 12
+  }
+ },
+ "donkey": {
+  "photos": [
+   "Poitou Donkey 2851.jpg",
+   "Equus asinus Kadzidłowo 001.jpg",
+   "Baudet.jpg"
+  ],
+  "film": {
+   "file": "Chenonceau-Deux-Anes-se-toilettant.webm",
+   "from": 0,
+   "len": 12
+  }
+ },
+ "goat": {
+  "photos": [
+   "Hausziege 04.jpg",
+   "Angora 001.jpg"
+  ],
+  "film": {
+   "file": "Baby goats in Ireland.webm",
+   "from": 0,
+   "len": 12
+  }
+ },
+ "alpaca": {
+  "photos": [
+   "Alpaca headshot.jpg",
+   "Alpaca in Higashiyama Zoo - 1.jpg",
+   "Alpacas.JPG"
+  ],
+  "film": {
+   "file": "Geboortenieuws uit Almkerk - Altena TV.webm",
+   "from": 30,
+   "len": 10
+  }
+ },
+ "chicken": {
+  "photos": [
+   "Rooster and Hen 08.jpg",
+   "Male and female chicken sitting together.jpg",
+   "Braekel.jpg"
+  ]
+ },
+ "duck": {
+  "photos": [
+   "2015 Kaczka krzyżowka w wodzie (samiec) (tight crop).jpg",
+   "Duisburg 10401IMG 0401.JPG",
+   "20250709 mallard duckling wethersfield cove PD208385 1.jpg"
+  ]
+ },
+ "rabbit": {
+  "photos": [
+   "Coello GDFL000.JPG",
+   "Broken Castor Rex Rabbit.JPG",
+   "Heimtier 004 2023 08 26.jpg"
+  ],
+  "film": {
+   "file": "Solingen - Lützowstraße - Fauna - Oryctolagus cuniculus (0) 01 ies.ogv",
+   "from": 0,
+   "len": 10
+  }
+ },
+ "zebra": {
+  "photos": [
+   "Equus quagga burchellii - Etosha, 2014.jpg",
+   "Burchell's zebra (Equus quagga burchellii) suckling.jpg",
+   "Equus quagga (185908025).jpg"
+  ],
+  "film": {
+   "file": "Equus quagga (zebra) suckling video.ogv",
+   "from": 0,
+   "len": 11
+  }
+ },
+ "giraffe": {
+  "photos": [
+   "Giraffa camelopardalis angolensis.jpg",
+   "Flickr - Rainbirder - Reticulated Giraffe drinking.jpg",
+   "Angolan giraffe (Giraffa camelopardalis angolensis) female with young 2 months.jpg"
+  ],
+  "film": {
+   "file": "Memphis Zoo giraffe 2013-03-29.theora.ogv",
+   "from": 0,
+   "len": 11
+  }
+ },
+ "lion": {
+  "photos": [
+   "020 The lion king Snyggve in the Serengeti National Park Photo by Giles Laurent.jpg",
+   "011 The lion king Tryggve in the Serengeti National Park Photo by Giles Laurent.jpg",
+   "Lion (Panthera leo) male 6y.jpg"
+  ],
+  "film": {
+   "file": "Lion (Panthera leo) sniffing at the ground.webm",
+   "from": 0,
+   "len": 10
+  }
+ },
+ "camel": {
+  "photos": [
+   "07. Camel Profile, near Silverton, NSW, 07.07.2007.jpg",
+   "Camelcalf-feeding.jpg",
+   "2019 10 15 Socio Economic Development-18 (49126379212).jpg"
+  ],
+  "film": {
+   "file": "Camelus dromedarius - 2016-01-18.webm",
+   "from": 40,
+   "len": 12
+  }
+ },
+ "rhino": {
+  "photos": [
+   "109 Male White rhinoceros walking in the Kalahari Desert of Namibia Photo by Giles Laurent.jpg",
+   "075 White rhinoceros mother and her newborn baby in the Kalahari Desert of Namibia Photo by Giles Laurent.jpg",
+   "Ceratotherium simum (21922261908).jpg"
+  ],
+  "film": {
+   "file": "White Rhino (Ceratotherium simum) crossing the road ....webm",
+   "from": 0,
+   "len": 12
+  }
+ },
+ "hippo": {
+  "photos": [
+   "Portrait Hippopotamus in the water.jpg",
+   "Hipopótamo (Hippopotamus amphibius), parque nacional de Chobe, Botsuana, 2018-07-28, DD 80.jpg",
+   "Hippo pod edit.jpg"
+  ],
+  "film": {
+   "file": "Mouth of a hippopotamus (Hippopotamus amphibius).webm",
+   "from": 1,
+   "len": 10
+  }
+ },
+ "elephant": {
+  "photos": [
+   "178 Male African bush elephant in Etosha National Park Photo by Giles Laurent.jpg",
+   "African bush elephants (Loxodonta africana) female with six-week-old baby.jpg",
+   "079 Herd of African bush elephants drinking in Etosha National Park Photo by Giles Laurent.jpg"
+  ],
+  "film": {
+   "file": "Wuppertal - Zoo - Loxodonta africana 02 (1).ogv",
+   "from": 2,
+   "len": 12
+  }
+ },
+ "ostrich": {
+  "photos": [
+   "Struthio camelus - Etosha 2014 (3).jpg",
+   "Common ostrich mating in ngorongoro.jpg"
+  ],
+  "film": {
+   "file": "Strutoj en Da Lat.webm",
+   "from": 1,
+   "len": 12
+  }
+ },
+ "cheetah": {
+  "photos": [
+   "Male cheetah facing left in South Africa.jpg",
+   "Mosetlha, Madikwe Game Reserve, South Africa (48012186231).jpg",
+   "A little cheetah lying on his mom A.jpg"
+  ],
+  "film": {
+   "file": "Cheetah (Acinonyx jubatus) purring and calling its brother.webm",
+   "from": 0,
+   "len": 12
+  }
+ },
+ "gazelle": {
+  "photos": [
+   "Gacela de Thomson (Eudorcas thomsonii), parque nacional de Amboseli, Kenia, 2024-05-23, DD 11.jpg",
+   "Gazella thomsoni in Masai Mara.jpg",
+   "Gazella thomsonii Thomsons Gazelle in Tanzania 2573 Nevit.jpg"
+  ],
+  "film": {
+   "file": "Thomson's Gazelles.ogv",
+   "from": 0,
+   "len": 11
+  }
+ },
+ "monkey": {
+  "photos": [
+   "015 Chimpanzee at Kibale forest National Park Photo by Giles Laurent.jpg",
+   "Adult female and infant wild chimpanzees feeding on Ficus sur.jpeg",
+   "Chimpanzees in Uganda (5984913059).jpg"
+  ],
+  "film": {
+   "file": "Chimpanzees demonstrating how they use tools.webm",
+   "from": 28,
+   "len": 12
+  }
+ },
+ "parrot": {
+  "photos": [
+   "Scarlet macaw (Ara macao cyanopterus) Copan.jpg",
+   "Ara macao -Diergaarde Blijdorp -flying-8a.jpg",
+   "Scarlet Macaw pair.jpg"
+  ],
+  "film": {
+   "file": "Ara macao 01.ogv",
+   "from": 0,
+   "len": 7
+  }
+ },
+ "tiger": {
+  "photos": [
+   "Bengal tiger (Panthera tigris tigris) female 3 crop.jpg",
+   "2012 Suedchinesischer Tiger.JPG",
+   "2012-09-15 Tierpark Berlin 26 (cropped).jpg"
+  ],
+  "film": {
+   "file": "Zoo Tábor-Větrovy, tygr 01a.ogv",
+   "from": 25,
+   "len": 10
+  }
+ },
+ "gorilla": {
+  "photos": [
+   "Male gorilla in SF zoo.jpg",
+   "Gorilla Thinker.jpg",
+   "Lowland Gorilla (8973697544).jpg"
+  ],
+  "film": {
+   "file": "Mountain gorilla (Gorilla beringei beringei) climbing a tree.webm",
+   "from": 10,
+   "len": 12
+  }
+ },
+ "crocodile": {
+  "photos": [
+   "NileCrocodile.jpg",
+   "Nilecroc100.jpg",
+   "HamatGader 0005a.jpg"
+  ],
+  "film": {
+   "file": "Prête à bondir.webm",
+   "from": 16,
+   "len": 10
+  }
+ },
+ "panda": {
+  "photos": [
+   "Grosser Panda.JPG",
+   "Giant Panda Eating.jpg",
+   "Ailuropoda melanoleuca Schoenbrunn 07-2008.jpg"
+  ],
+  "film": {
+   "file": "Panda San Diego Zoo.ogv",
+   "from": 18,
+   "len": 12
+  }
+ },
+ "peacock": {
+  "photos": [
+   "Blue Peacock Safari Park.jpg",
+   "Pavo cristatus (male) -feathers-8a.jpg",
+   "Indian Peafowl or Peahen.jpg"
+  ],
+  "film": {
+   "file": "Peacock mating dance 01.ogv",
+   "from": 22,
+   "len": 12
+  }
+ },
+ "toucan": {
+  "photos": [
+   "006 Toco toucan in Encontro das Águas State Park Photo by Giles Laurent (cropped).jpg",
+   "Reuzentoekan, Toco Toucan, Ramphastos toco, Diergaarde Blijdorp Rotterdam, december 2007.jpg",
+   "Ramphastos toco (Riesentukan - Toco Toucan) - Weltvogelpark Walsrode 2013-06.jpg"
+  ],
+  "film": {
+   "file": "Pantanal - Tucano.webm",
+   "from": 8,
+   "len": 12
+  }
+ },
+ "sloth": {
+  "photos": [
+   "Bradypus.jpg",
+   "Bradypus variegatus - amantedarmanin - 41347109.jpeg",
+   "MC Drei-Finger-Faultier.jpg"
+  ]
+ },
+ "panther": {
+  "photos": [
+   "Black Panther - India.jpg",
+   "Jaguar.jpg",
+   "Black jaguar.jpg"
+  ]
+ },
+ "penguin": {
+  "photos": [
+   "EmperorPenguin 2005 2592.JPG",
+   "2007 Snow-Hill-Island Luyten-De-Hauwere-Emperor-Penguin-03.jpg",
+   "EmperorPenguinFeedingChick.jpg"
+  ],
+  "film": {
+   "file": "Life in the Colony.ogv",
+   "from": 0,
+   "len": 12
+  }
+ },
+ "seal": {
+  "photos": [
+   "Common Seal Phoca vitulina 1.jpg",
+   "Common Seal Phoca vitulina.jpg",
+   "Common seal (Phoca vitulina) 2.jpg"
+  ],
+  "film": {
+   "file": "La Jolla Cove 2 2016-06-10.webm",
+   "from": 4,
+   "len": 10
+  }
+ },
+ "polarbear": {
+  "photos": [
+   "Polar Bear AdF.jpg",
+   "Mother cubs.JPG"
+  ],
+  "film": {
+   "file": "Bears fight 22.wmv.ogv",
+   "from": 25,
+   "len": 12
+  }
+ },
+ "reindeer": {
+  "photos": [
+   "Reinbukken på frisk grønt beite. - panoramio.jpg",
+   "20070818-0001-strolling reindeer.jpg",
+   "Caribou Rangifer tarandus caribou (47796957741).jpg"
+  ],
+  "film": {
+   "file": "MountRobsonPark-Rangifer tarandus-KanadischesKaribu.ogv",
+   "from": 10,
+   "len": 10
+  }
+ },
+ "wolf": {
+  "photos": [
+   "Eurasian wolf 2.jpg",
+   "Loup gris (Canis lupus ).jpg",
+   "Black and White Wolves.jpg"
+  ]
+ },
+ "arcticfox": {
+  "photos": [
+   "Vulpes lagopus in Iceland (cropped 3).jpg",
+   "Fjellrev - Arctic fox (24490250823).jpg",
+   "Arctic fox (6375652473) (cropped).jpg"
+  ],
+  "film": {
+   "file": "Arctic fox (Vulpes lagopus).webm",
+   "from": 0,
+   "len": 12
+  }
+ },
+ "bear": {
+  "photos": [
+   "2010-kodiak-bear-1.jpg",
+   "Kamchatka Brown Bear near Dvuhyurtochnoe on 2015-07-23.jpg",
+   "180 bear at Canton Zoo.jpg"
+  ],
+  "film": {
+   "file": "Ours marchant à Juraparc 720p.ogv",
+   "from": 0,
+   "len": 10
+  }
+ },
+ "yak": {
+  "photos": [
+   "Sarlyk Yak2.jpg",
+   "Bos mutus.JPG",
+   "Song Köl lake, Kyrgyzstan (30035211076) (cropped).jpg"
+  ]
+ },
+ "owl": {
+  "photos": [
+   "Bubo scandiacus (Linnaeus, 1758) Male.jpg",
+   "Schneeeule.JPG",
+   "Bubo scandiacus Delta 6.jpg"
+  ],
+  "film": {
+   "file": "Schneeeule (Tierpark Bischofswerda) (5).webm",
+   "from": 0,
+   "len": 7
+  }
+ },
+ "walrus": {
+  "photos": [
+   "Walrus in the Russian Arctic National Park, Novaya Zemlya 2015-2.jpg",
+   "Walrus animal male detailed photo.jpg",
+   "Pacific Walrus - Bull (8247646168).jpg"
+  ]
+ },
+ "flamingo": {
+  "photos": [
+   "010 Greater flamingos male and female in the Camargue during mating season Photo by Giles Laurent.jpg",
+   "005b Greater flamingos courtship display in the Camargue during mating season Photo by Giles Laurent.jpg",
+   "019 Greater flamingo landing in the Camargue Photo by Giles Laurent.jpg"
+  ],
+  "film": {
+   "file": "Phoenicopterus roseus feeding.ogv",
+   "from": 2,
+   "len": 10
+  }
+ },
+ "turtle": {
+  "photos": [
+   "Galapagos giant tortoise Geochelone elephantopus.jpg",
+   "Galapagos Geochelone nigra porteri.jpg",
+   "Tortuga gigante de San Cristóbal (Chelonoidis chathamensis), isla Santa Cruz, islas Galápagos, Ecuador, 2015-07-26, DD 16.JPG"
+  ],
+  "film": {
+   "file": "Galapagos tortoise (Chelonoidis nigra).webm",
+   "from": 9,
+   "len": 10
+  }
+ },
+ "otter": {
+  "photos": [
+   "LutraCanadensis fullres.jpg",
+   "Fischotter Lutra lutra1.jpg",
+   "Saukko Korkeasaari 2.jpg"
+  ],
+  "film": {
+   "file": "Lutra lutra eating frozen fish - Gijon Aquarium - 2015-07-02.webm",
+   "from": 20,
+   "len": 10
+  }
+ },
+ "beaver": {
+  "photos": [
+   "Eurasian beaver (Castor fiber) Wizna.jpg",
+   "Magav kobras.JPG",
+   "Bóbr wiślany.JPG"
+  ],
+  "film": {
+   "file": "Beaver in Khimka River.webmsd.webm",
+   "from": 8,
+   "len": 10
+  }
+ },
+ "pelican": {
+  "photos": [
+   "Great white pelican (Pelecanus onocrotalus).jpg",
+   "Great White Pelicans, Lake Naivasha (44933510752).jpg",
+   "Danube Delta pelican flying.jpg"
+  ],
+  "film": {
+   "file": "Pelican au zoo de La Broubansais.webm",
+   "from": 3,
+   "len": 10
+  }
+ },
+ "koala": {
+  "photos": [
+   "Koala climbing tree.jpg",
+   "Koala and joey.jpg",
+   "Koala eating.jpg"
+  ],
+  "film": {
+   "file": "Koala grooming.ogv",
+   "from": 1,
+   "len": 12
+  }
+ },
+ "redpanda": {
+  "photos": [
+   "Red Panda (24986761703).jpg",
+   "Red Panda (24960663871).jpg",
+   "Endangered Red Panda.jpg"
+  ],
+  "film": {
+   "file": "Red panda eating bamboo at Symbio Wildlife Park.webm",
+   "from": 2,
+   "len": 10
+  }
+ },
+ "lemur": {
+  "photos": [
+   "Lemur (36254437184).jpg",
+   "Ring-tailed lemur (Lemur catta).jpg",
+   "Lemur catta 003.jpg"
+  ],
+  "film": {
+   "file": "Ring-tailed lemurs (Lemur catta).webm",
+   "from": 8,
+   "len": 12
+  }
+ },
+ "bison": {
+  "photos": [
+   "American bison k5680-1.jpg",
+   "Bison bison Wichita Mountain Oklahoma.jpg",
+   "American Bison AdF.jpg"
+  ],
+  "film": {
+   "file": "Juraparc 06-07-2013 - Buffalo walking with its calf.webm",
+   "from": 0,
+   "len": 12
+  }
+ },
+ "kangaroo": {
+  "photos": [
+   "Female Red Kangaroo (Macropus rufus).jpg",
+   "Fighting red kangaroos 1.jpg",
+   "RedKangaroo1.jpg"
+  ],
+  "film": {
+   "file": "Rotes Riesenkänguru (Zoo Dresden) (24).webm",
+   "from": 0,
+   "len": 7
+  }
+ },
+ "dolphin": {
+  "photos": [
+   "Tursiops truncatus 01-cropped.jpg",
+   "Bottlenose Dolphins (1499008891).jpg",
+   "010 Atlantic bottlenose dolphin jumping at Pelican point Photo by Giles Laurent.jpg"
+  ],
+  "film": {
+   "file": "Planete Sauvage 20180608 01.webm",
+   "from": 6,
+   "len": 10
+  }
+ },
+ "orca": {
+  "photos": [
+   "Killerwhales jumping.jpg",
+   "091201 south georgia orca 5227 (4173390858).jpg"
+  ],
+  "film": {
+   "file": "Killer whale (Orcinus orca) at Marineland Canada.webm",
+   "from": 50,
+   "len": 10
+  }
+ },
+ "ray": {
+  "photos": [
+   "Dharavandhoo Thila - Manata Black Pearl.JPG",
+   "Giant Manta AdF.jpg",
+   "Manta alfredi maldives.jpg"
+  ],
+  "film": {
+   "file": "Manta ray Bali.ogv",
+   "from": 11,
+   "len": 10
+  }
+ },
+ "shark": {
+  "photos": [
+   "White shark.jpg",
+   "Great White Shark (14730744390).jpg"
+  ],
+  "film": {
+   "file": "Effects-of-an-Electric-Field-on-White-Sharks-In-Situ-Testing-of-an-Electric-Deterrent-pone.0062730.s004.ogv",
+   "from": 2,
+   "len": 7
+  }
+ }
+}

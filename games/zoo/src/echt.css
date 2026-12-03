@@ -1,0 +1,68 @@
+/* Het echte dier (zie echt.ts): een grote foto of een filmpje, met wie het gemaakt heeft eronder. */
+.card.real { gap: 10px; padding: 18px 22px; width: min(680px, 94vw); max-height: 96vh; overflow-y: auto; }
+.card.real .big { font-size: clamp(24px, 4.5vw, 34px); font-weight: 800; }
+.card.real .frame {
+  position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: min(56vh, 480px); border-radius: 22px; overflow: hidden;
+  background: #2c3a2a; touch-action: pan-y; box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.5);
+}
+/* achter de foto dezelfde foto, groot en wazig: zo past elke foto helemaal en is er nooit een lege rand */
+.card.real .blur { position: absolute; inset: -30px; background: center / cover no-repeat; filter: blur(22px) brightness(0.8); }
+.card.real .frame img, .card.real .frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.card.real .frame img { animation: real-in 0.35s ease-out; }
+@keyframes real-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: scale(1); } }
+.card.real .nav {
+  position: absolute; top: 50%; width: 60px; height: 60px; margin-top: -30px; border: 0; border-radius: 50%; padding: 12px;
+  background: rgba(0, 0, 0, 0.35); cursor: pointer; display: grid; place-items: center;
+}
+.card.real .nav svg { width: 100%; height: 100%; }
+.card.real .nav.prev { left: 10px; }
+.card.real .nav.prev svg { transform: scaleX(-1); }
+.card.real .nav.next { right: 10px; }
+.card.real .bigplay { position: absolute; left: 50%; top: 50%; width: 110px; height: 110px; transform: translate(-50%, -50%); border: 0; background: none; padding: 0; cursor: pointer; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.3)); }
+.card.real .bigplay svg { width: 100%; height: 100%; }
+.card.real .nav[hidden], .card.real .bigplay[hidden], .card.real .dots[hidden], .card.real .say[hidden] { display: none; }
+.card.real .dots { display: flex; gap: 8px; }
+.card.real .dots i { width: 14px; height: 14px; border-radius: 50%; background: #d9d2c3; }
+.card.real .dots i.on { background: #4a90e2; transform: scale(1.2); }
+.card.real .say { font-size: clamp(17px, 3.2vw, 22px); font-weight: 700; line-height: 1.3; }
+.card.real .modes { display: flex; gap: 10px; }
+.card.real .modes:empty { display: none; }
+.card.real .modes .tool.on { box-shadow: inset 0 0 0 4px #4a90e2; }
+.card.real .credit { font-size: 12px; color: #8a8478; max-width: 100%; line-height: 1.3; }
+.card.real .credit a { color: inherit; text-decoration: none; }
+
+/* het dierenboek: alle diersoorten per wereld; wie je al gehad hebt met een echte foto, de rest grijs */
+.card.realbook { gap: 6px; padding: 18px 18px 22px; width: min(760px, 95vw); max-height: 94vh; }
+.card.realbook .big { font-size: clamp(24px, 4.5vw, 34px); font-weight: 800; }
+.card.realbook .count { font-size: 18px; font-weight: 700; color: #6b8f3a; }
+.card.realbook .pages { overflow-y: auto; width: 100%; padding: 0 4px 6px; flex: 1 1 auto; min-height: 0; }
+.card.realbook .world { font-size: 18px; font-weight: 800; text-align: left; margin: 12px 4px 6px; color: #5a4a32; }
+.card.realbook .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.card.realbook .page {
+  position: relative; aspect-ratio: 1; border: 0; border-radius: 18px; padding: 0; overflow: hidden; background: #efe9dc;
+  display: grid; place-items: center; cursor: pointer; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+}
+.card.realbook .page > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.card.realbook .page b {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 4px 5px; font-size: 14px; color: #fff;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.65)); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.card.realbook .page b:empty { display: none; }
+.card.realbook .page .pic { font-size: 62px; display: block; line-height: 1; }
+.card.realbook .page:not(.seen) { cursor: default; box-shadow: none; }
+.card.realbook .page .pic .ic { width: 1em; height: 1em; display: block; }
+.card.realbook .page:not(.seen) .pic { filter: grayscale(1) brightness(0.35); opacity: 0.3; }
+.card.realbook .page.seen:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12); }
+
+/* de foto bij een weetje: een tik en je ziet het echte dier groot */
+.card.fact .peek {
+  position: relative; height: min(220px, 30vh); max-width: 70vw; aspect-ratio: 4 / 3; border: 0; padding: 0; border-radius: 18px; overflow: hidden;
+  cursor: pointer; box-shadow: 0 5px 0 rgba(0, 0, 0, 0.15); background: #2c3a2a;
+}
+.card.fact .peek img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card.fact .peek .cam { position: absolute; right: 8px; bottom: 8px; width: 48px; height: 48px; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.3)); }
+.card.fact .peek .cam svg { width: 100%; height: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card.real .frame img { animation: none; }
+}
