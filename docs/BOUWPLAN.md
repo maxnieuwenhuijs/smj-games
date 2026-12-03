@@ -1788,6 +1788,22 @@ Het kijkraam (rand soort 6) zag er altijd uit als een stuk stenen muur met een r
 - **Het icoontje:** geen grijze stenen muur meer, maar een houten lijst met een ruit tussen twee palen, op een strookje gras zoals het witte hekje ernaast.
 - **Nagekeken in het spel:** een kijkraam in een houten hek, een stenen muur, een net en het witte hekje, elk in de goede stijl; een kijkraam in een aquarium werd geweigerd. Het icoontje in het menu van Hek bekeken.
 
+## Waarom het personeel ergens niet bij kan, de knop Trein, en spelen na de dieren (3 december 2026)
+
+**Waarom het personeel ergens niet bij kan.** Kon een werker niet bij zijn klus, dan zei de bouwer altijd 'Bouw een poort in het hek!', ook als er al een poort was. Nu zoekt het spel uit wat er echt mis is (`reachProblem`, `penProblem` en `staffReach` in `game.ts`), vanaf de ingang, de paden en waar de werkers staan, door poorten heen:
+
+- **Geen poort** (of alleen een poort naar een ander verblijf, terwijl dit verblijf zelf aan het park ligt): 'Je personeel kan er niet in. Bouw een poort in het hek!'
+- **Iets voor of achter de poort** (een voerbak, slaapplek, speelgoed, kraam of versiering): 'Je personeel kan niet door de poort: er staat iets voor of achter. Zet het een stukje opzij!' Op dat ding komt een rood kruis.
+- **Een poort die uitkomt in een ander verblijf** zonder weg naar buiten (een verblijf middenin een ander): 'Deze poort komt uit in een ander verblijf. Zet daar ook een poort in, dan kan je personeel erbij.'
+- **Een poort waar het personeel niet kan komen** (iets in de weg tussen het park en de poort).
+- **Geen vrije plek naast de voerbak** of **niet bij de voeremmer** buiten tegen het glas: dat zegt de verzorger.
+
+De plek licht op, en een tik op de melding laat het zien. In het menu van elk verblijf staat bovenaan (zodra je personeel kunt aannemen) of het personeel erin kan: groen 'Personeel kan erin', of oranje met de reden; een tik op die regel gaat naar de plek. Een aquarium doet het personeel van buiten, dus daar telt alleen of het bij de voeremmers kan. Nagekeken in het spel met zes verblijven (geen poort, een voerbak voor de poort, een verblijf in een verblijf van binnen en van buiten, een voerbak klem in een hoek, en een goed verblijf): elk gaf de goede reden.
+
+**De knop Trein.** Onder Attracties staat nu één knop Trein; kies je die, dan verschijnen erboven Treinhalte en Rails. Nagekeken: kiezen werkt, en met Rails gekozen blijft de knop Trein aan.
+
+**Na een paar dieren gaan spelen.** Na elke drie bekeken verblijven krijgt een kind zin om te spelen in de speeltuin, en een groot mens zin in een ritje (kabelbaan, treintje, botsauto's, reuzenrad en meer) en daarna in een uitzicht (uitkijktoren); daarna kijken ze weer verder. Alleen als er zoiets in het park staat, anders zouden ze erom vragen en minder blij worden (`LOOK_THEN_PLAY` in `people.ts`). Eten, drinken en de wc gaan nog steeds voor. Nagekeken door een gast drie verblijven te laten bekijken; hoe het er in een vol park uitziet, nog niet.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

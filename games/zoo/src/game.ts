@@ -33,7 +33,7 @@ import { Hud, type GoalView, type ParkPanel, type StaffView, type ToolDef, type 
 import { realAnimals, realBook, realCard, realSrc, type RealAnimal } from './echt';
 import { ICON_IDS, cursor, icon, stacked, type IconId } from './icons';
 import { emptyStats, goalProgress, keptAnimals, levelDone, missingAnimals, pairKey, type Stats } from './levels';
-import { CHEERS, EVENT_SAYS, NAMED, PRAISE, callText, goalLine, say, textOf, voiceId, wishLine, type EventPart, type Line } from './lines';
+import { CHEERS, EVENT_SAYS, NAMED, PRAISE, callText, goalLine, say, textOf, voiceId, wishLine, type EventPart, type Line, type ReachWhy } from './lines';
 import { TEACHERS, type TeacherId } from './figures';
 import { MODEL_SCALE, hasSpecies, loadSpecies, modelReady, spawnModel, spawnStatic, speciesIcon } from './models';
 import { ENTRANCE, GuestManager, Vendor, Worker, edgePose, edgeSides, shopCenter, shopTiles, type Guest, type GuestSave, type GuestWorld, type KeeperPoop, type KeeperTrough, type PetSpot, type ShopSpot, type VetJob, type WorkerRole, type WorkerWorld, type FixJob, type GuardJob } from './people';
@@ -92,6 +92,15 @@ const TOOL_GROUPS: [string, ToolId[]][] = [
 ];
 /** De tussenpaal van de kabelbaan: een keuze in de rij van de attracties, naast het huisje (zie placePylon). */
 const PYLON = 'cablepole';
+/** Waarom het personeel ergens niet bij kan, met de plek waar het misgaat en de tegels die even oplichten. */
+interface ReachProblem {
+  why: ReachWhy;
+  gx: number;
+  gy: number;
+  tiles: number[];
+}
+/** Het plaatje dat opzweeft bij elk soort probleem: de poort, een kruis (er staat iets voor), de voerbak of de emmer. */
+const REACH_ICON: Record<ReachWhy, IconId> = { nogate: 'gate', blocked: 'cross', inner: 'gate', far: 'gate', trough: 'trough', bucket: 'trough_bucket' };
 /** De rails voor het treintje: die staan bij Attracties naast de treinhalte, en je legt ze zoals grond (met vegen). */
 const RAILS_PICK = 'rails';
 /**
@@ -1862,6 +1871,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const pylon = this.pylonOffered && rideRow.includes('cablecar');
     // en staat de treinhalte in de rij, dan de rails ernaast
     const rails = rideRow.includes('station');
+    // staat de knop Trein aan (de halte of de rails gekozen)?
+    const train = this.tool === 'rides' && rails && (this.option.ride === 'station' || this.option.ride === RAILS_PICK);
     if (!(pylon && this.option.ride === PYLON) && !(rails && this.option.ride === RAILS_PICK)) pickFrom('ride', rideRow);
     pickFrom('shop', stalls);
     pickFrom('fence', this.fenceOptions());
@@ -1985,12 +1996,22 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         ...opt('rides', 'carousel', t('tool.rides')),
         fresh: [...rides, ...plays].some(k => this.fresh.has(k)),
         rows: [
-          {
+          // de knop Trein gekozen: daarboven de treinhalte en de rails
+          ...(train ? [{
             key: 'ride', active: this.option.ride,
+            options: [
+              { ...opt('station', 'station', t('shop.station'), SHOP_PRICE.station), fresh: this.fresh.has('station') },
+              { ...opt(RAILS_PICK, 'rails', t('terrain.rails')), fresh: this.fresh.has(RAILS_PICK) },
+            ],
+          }] : []),
+          {
+            key: 'ride', active: train ? 'station' : this.option.ride,
             options: rideRow.flatMap(k => [
-              { ...opt(k, k, t(`shop.${k}`), SHOP_PRICE[k]), fresh: this.fresh.has(k) },
+              // het treintje is één knop: Trein (de halte en de rails staan erboven zodra je hem kiest)
+              k === 'station'
+                ? { ...opt(k, 'train', t('shop.group.train')), fresh: this.fresh.has(k) || this.fresh.has(RAILS_PICK) }
+                : { ...opt(k, k, t(`shop.${k}`), SHOP_PRICE[k]), fresh: this.fresh.has(k) },
               ...(pylon && k === 'cablecar' ? [{ ...opt(PYLON, PYLON, t('shop.cablepole'), CABLE.pylon), fresh: this.fresh.has(PYLON) }] : []),
-              ...(k === 'station' ? [{ ...opt(RAILS_PICK, 'rails', t('terrain.rails')), fresh: this.fresh.has(RAILS_PICK) }] : []),
             ]),
           },
           ...(rides.length && plays.length ? [{
@@ -2490,13 +2511,112 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     }
   }
 
-  /** Een werker kan niet bij zijn klus: er zit geen poort in het hek. De bouwer zegt het en je ziet waar. */
-  noGate(gx: number, gy: number): void {
+  /**
+   * Een werker kan niet bij zijn klus. Het spel zoekt uit waarom (zie reachProblem): de bouwer of de verzorger zegt
+   * het, en de plek waar het misgaat licht op. `what`: de klus is een voerbak, een voeremmer, of (de bewaker) een dier
+   * dat terug moet in een verblijf zonder poort.
+   */
+  noGate(gx: number, gy: number, what?: 'trough' | 'bucket' | 'guard'): void {
+    const problem = what === 'guard' ? { why: 'nogate' as const, gx, gy, tiles: [] } : this.reachProblem(gx, gy, what);
+    if (!problem) return;
     if (this.clock - this.gateHintAt > 12) {
       this.gateHintAt = this.clock;
-      this.floatAt(icon('gate'), gx, gy, 0.9);
+      this.floatAt(icon(REACH_ICON[problem.why]), problem.gx, problem.gy, 0.9);
+      if (problem.tiles.length) this.view.flash(problem.tiles);
     }
-    this.alert(this.lineAbout(say.noGate(), { gx, gy }));
+    this.alert(this.lineAbout(say.cantReach(problem.why), { gx: problem.gx, gy: problem.gy }));
+  }
+
+  /** De tegels waar het personeel kan komen: vanaf de ingang, de paden en waar de werkers staan, door poorten heen. */
+  private reachCache: { at: number; tiles: Set<number> } | null = null;
+  private staffReach(): Set<number> {
+    if (this.reachCache && this.clock - this.reachCache.at < 1) return this.reachCache.tiles;
+    const tiles = new Set<number>(), queue: number[] = [];
+    const start = (i: number): void => {
+      const [x, y] = tileXY(i);
+      if (tiles.has(i) || !this.grid.inBounds(x, y) || !this.walkable(i)) return;
+      tiles.add(i);
+      queue.push(i);
+    };
+    start(tileIndex(Math.floor(W / 2), H - 1));
+    for (const w of this.workers) start(tileIndex(Math.floor(w.gx), Math.floor(w.gy)));
+    for (let i = 0; i < this.grid.terrain.length; i++) {
+      const [x, y] = tileXY(i);
+      if (isPath(this.grid.terrain[i]) && this.grid.inBounds(x, y) && !this.grid.enclosureAt(x, y)) start(i);
+    }
+    for (let head = 0; head < queue.length; head++) for (const j of this.grid.neighbors(queue[head], true)) start(j);
+    this.reachCache = { at: this.clock, tiles };
+    return tiles;
+  }
+
+  /**
+   * Waarom kan het personeel niet in dit verblijf? Null als het er wel in kan. Geen poort; iets voor of achter de poort
+   * (een voerbak, slaapplek, speelgoed, kraam of versiering op de tegel ervoor of erachter); een poort die uitkomt in een
+   * ander verblijf waar ook geen weg uit is; of een poort waar het personeel niet bij kan komen. Met de plek erbij.
+   */
+  private penProblem(region: Region, reach = this.staffReach()): ReachProblem | null {
+    if (region.tiles.some(i => reach.has(i))) return null;
+    const inside = new Set(region.tiles);
+    const gates = this.grid.borderEdges(region).filter(e => [2, 8].includes(this.grid.getEdge(e)));
+    if (!gates.length) {
+      const pen = this.pens.find(p => p.region.id === region.id);
+      return { why: 'nogate', gx: pen?.cx ?? tileXY(region.tiles[0])[0] + 0.5, gy: pen?.cy ?? tileXY(region.tiles[0])[1] + 0.5, tiles: [] };
+    }
+    const sides = (e: Edge): number[] => (e.o === 'h' ? [[e.x, e.y - 1], [e.x, e.y]] : [[e.x - 1, e.y], [e.x, e.y]]).filter(([x, y]) => this.grid.inBounds(x, y)).map(([x, y]) => tileIndex(x, y));
+    const loose = (i: number): boolean => !this.grid.enclosureAt(...tileXY(i));
+    let far: ReachProblem | null = null, inner: ReachProblem | null = null;
+    for (const e of gates) {
+      const pair = sides(e);
+      const [gx, gy] = e.o === 'h' ? [e.x + 0.5, e.y] : [e.x, e.y + 0.5];
+      const stuck = pair.find(i => !this.walkable(i));
+      if (stuck !== undefined) return { why: 'blocked', gx: tileXY(stuck)[0] + 0.5, gy: tileXY(stuck)[1] + 0.5, tiles: [stuck] };
+      const out = pair.find(i => !inside.has(i));
+      if (out === undefined) continue;
+      if (loose(out)) far ??= { why: 'far', gx, gy, tiles: [out] };
+      else inner ??= { why: 'inner', gx, gy, tiles: [out] };
+    }
+    // een poort naar het park, maar daar kan het personeel niet komen
+    if (far) return far;
+    // alleen poorten naar een ander verblijf: ligt dit verblijf ook tegen het park, dan hoort daar een poort in;
+    // ligt het er middenin (helemaal omringd door een ander verblijf), dan moet het andere verblijf een poort hebben
+    const touchesPark = this.grid.borderEdges(region).some(e => sides(e).some(i => !inside.has(i) && loose(i)));
+    if (inner && !touchesPark) return inner;
+    return { why: 'nogate', ...this.regionMid(region), tiles: [] };
+  }
+
+  private regionMid(region: Region): { gx: number; gy: number } {
+    let sx = 0, sy = 0;
+    for (const i of region.tiles) {
+      const [x, y] = tileXY(i);
+      sx += x + 0.5;
+      sy += y + 0.5;
+    }
+    return { gx: sx / region.tiles.length, gy: sy / region.tiles.length };
+  }
+
+  /** Waarom kan het personeel niet bij deze plek? Eerst het verblijf (zie penProblem), dan de voerbak of voeremmer zelf. */
+  private reachProblem(gx: number, gy: number, what?: 'trough' | 'bucket'): ReachProblem | null {
+    const x = Math.floor(gx), y = Math.floor(gy);
+    const region = this.grid.inBounds(x, y) ? this.grid.enclosureAt(x, y) : null;
+    // (een voeremmer vult de voerder van buiten, tegen het glas: dan maakt een poort in de bak niet uit)
+    const pen = region && what !== 'bucket' ? this.penProblem(region) : null;
+    if (pen) return pen;
+    // het verblijf is goed te bereiken, maar naast de voerbak (of buiten bij de voeremmer) is geen vrije plek
+    if (what) return { why: what, gx, gy, tiles: [tileIndex(x, y)] };
+    return null;
+  }
+
+  /** Wat er in het menu van een verblijf staat over het personeel: kan het erin, en bij elke voerbak? Null zonder personeel. */
+  private penAccess(pen: Pen): ReachProblem | 'ok' {
+    const reach = this.staffReach();
+    // een aquarium doet het personeel van buiten, tegen het glas (de voeremmer, het water schoonmaken): daar telt de poort niet
+    const problem = this.tankPens.includes(pen) ? null : this.penProblem(pen.region, reach);
+    if (problem) return problem;
+    for (const tr of this.troughs) {
+      if (this.grid.regionOf[tileIndex(tr.x, tr.y)] !== pen.region.id) continue;
+      if (!this.fillSpots(tr).some(i => reach.has(i))) return { why: tr.kind === 'bucket' ? 'bucket' : 'trough', gx: tr.x + 0.5, gy: tr.y + 0.5, tiles: [tileIndex(tr.x, tr.y)] };
+    }
+    return 'ok';
   }
 
   /**
@@ -2815,7 +2935,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const opt = (id: string, ic: IconId, key: string, price = 0): ToolOption => ({ id, icon: icon(ic), label: t(key), price: price || undefined, cant: price > this.coins });
     const items = [opt('color', 'paint', 'pen.color'), opt('rename', 'dice', 'pen.rename')];
     items.push(opt('empty', 'empty', 'pen.empty'));
-    const header = '';
+    // of het personeel erin kan (en bij elke voerbak), en zo niet: waarom niet. Een tik laat de plek zien.
+    const access = this.has('keeper') ? this.penAccess(pen) : null;
+    const header = access ? `<button class="access ${access === 'ok' ? 'ok' : 'no'}" type="button">${icon(access === 'ok' ? 'check' : REACH_ICON[access.why])}<span>${t(`access.${access === 'ok' ? 'ok' : access.why}`)}</span></button>` : '';
     this.hud.showMenu(s.x, s.y, pen.name, items, id => {
       if (id === 'color') {
         // tien kleuren die bij dit soort hek horen: hout, steen of net
@@ -2838,6 +2960,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         });
       }
     }, header);
+    if (access && access !== 'ok')
+      document.querySelector('#menu .access')?.addEventListener('click', () => {
+        this.hud.hideMenu();
+        this.view.flyTo(access.gx, access.gy);
+        if (access.tiles.length) this.view.flash(access.tiles);
+        this.floatAt(icon(REACH_ICON[access.why]), access.gx, access.gy, 0.9);
+        this.sayNow(say.cantReach(access.why), true);
+      });
   }
 
   // ------------------------------------------------------------ park
@@ -5486,7 +5616,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   guardLet(job: GuardJob, noGate: boolean): void {
     const a = job.animal as Animal;
     this.guardRest.set(a, this.clock + 20);
-    if (noGate) this.noGate(a.gx, a.gy);
+    if (noGate) this.noGate(a.gx, a.gy, 'guard');
   }
 
   private events(dt: number): void {

@@ -886,6 +886,8 @@ let strayRoom = 0;
 /** Waar een gast op de wc nu staat, welke kant hij op gaat en de plek voor zijn deur; elke keer opnieuw ingevuld door `wcPose`. */
 const WC_AT = { x: 0, y: 0, dx: 0, dy: 0, fx: 0, fy: 0, hidden: false, moving: false };
 /** Waar een gast op of in gaat zitten of staan (in plaats van iets te kopen aan een toonbank). */
+/** Na zoveel bekeken verblijven gaat een gast iets anders doen: een kind spelen, een groot mens een ritje of uitzicht. */
+const LOOK_THEN_PLAY = 3;
 const SEATED: ShopKind[] = ['bench', ...PLAY, ...LOOKS, ...RIDES, 'restaurant', 'shelter', 'show'];
 /**
  * Wie wil spelen, vindt elk speeltoestel goed; wie een ritje wil, elke attractie; wie iets moois wil zien de
@@ -1415,6 +1417,8 @@ export class Guest implements Leader {
   gift = Math.random() * 0.6;
   /** Zin om te spelen in de speeltuin (alleen kinderen). */
   playful = Math.random() * 0.4;
+  /** Hoeveel verblijven de gast al bekeken heeft: na elke paar gaat hij iets anders doen (zie LOOK_THEN_PLAY). */
+  watchedPens = 0;
   /** Zin om bij de fontein te gaan kijken. */
   curious = Math.random() * 0.5;
   /** Zin in een rondje draaimolen (kinderen het meest). */
@@ -4488,6 +4492,17 @@ export class Guest implements Leader {
       const dark = w.dark(this.tile);
       this.fun = Math.min(1, this.fun + this.gain * (dark ? DARK_FUN : 1));
       if (!dark) w.watched(this);
+      // een paar dieren gezien: nu iets anders. Een kind wil spelen in de speeltuin, een groot mens een ritje
+      // (kabelbaan, treintje, botsauto's, reuzenrad) en daarna een uitzicht (de uitkijktoren); dan weer verder kijken
+      if (!dark && ++this.watchedPens % LOOK_THEN_PLAY === 0 && !this.wheels) {
+        // (alleen als het er ook echt staat: anders vraagt de gast erom en wordt hij er minder blij van)
+        const built = (kinds: ShopKind[]): boolean => w.shops.some(sh => kinds.includes(sh.kind));
+        if (this.child && built(PLAY)) this.playful = Math.max(this.playful, 0.8);
+        else if (!this.child) {
+          if (built(RIDES)) this.rideWish = Math.max(this.rideWish, 0.8);
+          if (built(LOOKS)) this.curious = Math.max(this.curious, 0.72);
+        }
+      }
       if (!dark && this.fav && !this.favSeen && this.sees.includes(this.fav)) {
         this.favSeen = true;
         this.fun = Math.min(1, this.fun + 0.25);
@@ -7324,8 +7339,11 @@ export interface WorkerWorld {
   /** De tegels waar de voerder kan staan om deze bak te vullen: naast de bak, of buiten tegen het glas bij een voeremmer. */
   fillSpots(trough: KeeperTrough): number[];
   workerClean(mess: KeeperPoop): void;
-  /** Deze klus is niet te bereiken: er zit geen poort in het hek. */
-  noGate(gx: number, gy: number): void;
+  /**
+   * Deze klus is niet te bereiken. Het spel zoekt uit waarom (geen poort, iets voor de poort, een poort naar een ander
+   * verblijf, geen plek naast de voerbak) en zegt dat. `what`: een voerbak of voeremmer, dan kan dat ook de reden zijn.
+   */
+  noGate(gx: number, gy: number, what?: 'trough' | 'bucket'): void;
   /** Zieke dieren, voor de dierenarts. */
   vetJobs(): VetJob[];
   workerHeal(job: VetJob): void;
@@ -7695,8 +7713,8 @@ export class Worker implements Leader {
         const beside = new Set(w.fillSpots(j.trough));
         const route = beside.size ? this.routeTo(w, beside) : null;
         if (!route) {
-          // bij een emmer helpt een poort niet: de voerder kan er alleen van buiten bij
-          if (!j.trough.hang) w.noGate(j.at[0], j.at[1]);
+          // (bij een emmer helpt een poort niet: de voerder kan er alleen van buiten bij, tegen het glas)
+          w.noGate(j.at[0], j.at[1], j.trough.hang ? 'bucket' : 'trough');
           continue;
         }
         this.job = { key: j.trough, trough: j.trough, food: j.food };

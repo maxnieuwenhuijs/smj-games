@@ -97,6 +97,11 @@ export function wishLine(tr: Tr, wish: WishId, sp: SpeciesId, need: FenceNeed | 
   };
 }
 
+/** Waarom het personeel ergens niet bij kan: geen poort, iets voor of achter de poort, een poort die uitkomt in een ander
+ * verblijf, een poort waar het niet bij kan komen, geen vrije plek naast de voerbak, of niet bij de voeremmer buiten het glas. */
+export type ReachWhy = 'nogate' | 'blocked' | 'inner' | 'far' | 'trough' | 'bucket';
+export const REACH_WHYS: ReachWhy[] = ['nogate', 'blocked', 'inner', 'far', 'trough', 'bucket'];
+
 /** Complimenten bij een gehaald level, elk van een ander figuur en in een andere stijl: praise.1, praise.2, ... */
 export const PRAISE: FigureId[] = ['director', 'director', 'keeper', 'builder', 'host', 'cashier', 'director', 'keeper'];
 /** Zinnen waarin de naam van de speler voorkomt. Die klinken alleen bij leuke dingen (level gehaald) en bij nood. */
@@ -227,6 +232,11 @@ export const say = {
   cheer: (i: number): Line => ({ who: CHEERS[i].who, mood: 'happy', key: `cheer.${i + 1}` }),
   decorNew: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.decor.new' }),
   noGate: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.nogate' }),
+  /** Waarom het personeel ergens niet bij kan (zie Game.reachProblem): geen poort, iets voor de poort, en meer. */
+  cantReach: (why: ReachWhy): Line =>
+    why === 'nogate' ? say.noGate()
+    : why === 'trough' || why === 'bucket' ? { who: 'keeper', mood: 'worried', key: `say.${why}.blocked` }
+    : { who: 'builder', mood: 'worried', key: `say.gate.${why}` },
   staffHow: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.staff.how' }),
   /** Een hek is kapot. `mend`: wat voor hek, zodat de bouwer zegt hoe je het maakt (timmeren, metselen, knopen of lijmen). */
   broken: (mend: Mend = 'wood'): Line => ({ who: 'builder', mood: 'worried', key: mend === 'wood' ? 'alert.broken' : `alert.broken.${mend}` }),
@@ -467,6 +477,7 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
   // de uitleg bij het maken van een hek, in de stem van de bouwer
   for (const key of FIX_SAYS) add({ who: 'builder', mood: 'happy', key });
   add(say.noGate());
+  for (const why of REACH_WHYS) add(say.cantReach(why));
   add(say.staffHow());
   add(say.decorNew());
   CHEERS.forEach((_, i) => add(say.cheer(i)));
