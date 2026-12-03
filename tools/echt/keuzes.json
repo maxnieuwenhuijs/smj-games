@@ -446,7 +446,12 @@
    "Sarlyk Yak2.jpg",
    "Bos mutus.JPG",
    "Song Köl lake, Kyrgyzstan (30035211076) (cropped).jpg"
-  ]
+  ],
+  "film": {
+   "file": "Wild yaks 1.webm",
+   "from": 6,
+   "len": 12
+  }
  },
  "owl": {
   "photos": [
@@ -465,7 +470,12 @@
    "Walrus in the Russian Arctic National Park, Novaya Zemlya 2015-2.jpg",
    "Walrus animal male detailed photo.jpg",
    "Pacific Walrus - Bull (8247646168).jpg"
-  ]
+  ],
+  "film": {
+   "file": "Dolfinarium uitgebreid met walrussenbassin-33704.ogv",
+   "from": 3,
+   "len": 13
+  }
  },
  "flamingo": {
   "photos": [

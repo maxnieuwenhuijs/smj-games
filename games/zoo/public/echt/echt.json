@@ -1118,7 +1118,14 @@
     "url": "https://commons.wikimedia.org/wiki/File:Song_K%C3%B6l_lake,_Kyrgyzstan_(30035211076)_(cropped).jpg"
    }
   ],
-  "thumb": "yak/thumb.webp"
+  "thumb": "yak/thumb.webp",
+  "film": {
+   "src": "yak/film.mp4",
+   "poster": "yak/film.webp",
+   "by": "Altes",
+   "license": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Wild_yaks_1.webm"
+  }
  },
  "owl": {
   "photos": [
@@ -1171,7 +1178,14 @@
     "url": "https://commons.wikimedia.org/wiki/File:Pacific_Walrus_-_Bull_(8247646168).jpg"
    }
   ],
-  "thumb": "walrus/thumb.webp"
+  "thumb": "walrus/thumb.webp",
+  "film": {
+   "src": "walrus/film.mp4",
+   "poster": "walrus/film.webp",
+   "by": "Polygoon-Profilti / Beeld en Geluid",
+   "license": "CC BY-SA 3.0 nl",
+   "url": "https://commons.wikimedia.org/wiki/File:Dolfinarium_uitgebreid_met_walrussenbassin-33704.ogv"
+  }
  },
  "flamingo": {
   "photos": [
