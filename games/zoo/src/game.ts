@@ -32,7 +32,7 @@ import { bucketSides, glassSides, hangAt, pullInside } from './grid';
 import { Hud, type GoalView, type ParkPanel, type StaffView, type ToolDef, type ToolOption } from './hud';
 import { realAnimals, realBook, realCard, realSrc, type RealAnimal } from './echt';
 import { ICON_IDS, cursor, icon, stacked, type IconId } from './icons';
-import { emptyStats, goalProgress, levelDone, pairKey, type Stats } from './levels';
+import { emptyStats, goalProgress, keptAnimals, levelDone, missingAnimals, pairKey, type Stats } from './levels';
 import { CHEERS, EVENT_SAYS, NAMED, PRAISE, callText, goalLine, say, textOf, voiceId, wishLine, type EventPart, type Line } from './lines';
 import { TEACHERS, type TeacherId } from './figures';
 import { MODEL_SCALE, hasSpecies, loadSpecies, modelReady, spawnModel, spawnStatic, speciesIcon } from './models';
@@ -175,6 +175,8 @@ const SICK_EVERY: [number, number] = [200, 320];
 const SICK_FOR_GOAL: [number, number] = [35, 55];
 const ESCAPE_EVERY: [number, number] = [280, 420];
 const ESCAPE_FOR_GOAL: [number, number] = [45, 70];
+/** Zoveel dieren van eerdere levels die terug moeten, staan er los bij de doelen; de rest samen in één regel. */
+const BACK_ROWS = 2;
 /** Staat er een dier achter het verkeerde hek, dan ontsnapt er veel vaker een. */
 const ESCAPE_WRONG: [number, number] = [80, 130];
 /** Is een hek kapot (een gat in het verblijf), dan loopt er nog sneller een dier door het gat naar buiten. */
@@ -804,6 +806,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** Vanaf dit moment mag er weer een complimentje tussendoor komen. */
   private cheerAt = 90;
   private goalIdx = -2;
+  /** Dieren van eerdere levels die nu ontbreken (zie keptAnimals): die staan bovenaan bij de doelen. */
+  private back: Goal[] = [];
+  /** Zijn er veel dieren weg, dan staan de eerste twee er los en is dit één regel voor de rest (n: hoeveel soorten nog). */
+  private backRest: Goal | null = null;
   private unmet = new Map<Animal, { wish: WishId | null; since: number }>();
   private reacted = new Map<Animal, number>();
 
@@ -1183,6 +1189,29 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   // ------------------------------------------------------------ wat is vrijgespeeld
   private levelDef(): Level | undefined {
     return this.level < this.maxLevel ? LEVELS[this.level] : undefined;
+  }
+
+  /**
+   * De doelen zoals ze in beeld staan: eerst de dieren die terug moeten, dan de doelen van het level. Zijn er meer dan
+   * drie soorten weg, dan de eerste twee en één regel '+zoveel' voor de rest, zodat de lijst niet het hele scherm vult.
+   */
+  private shownGoals(): Goal[] {
+    const level = this.levelDef();
+    if (!level) return [];
+    const back = this.backRest ? [...this.back.slice(0, BACK_ROWS), this.backRest] : this.back;
+    return [...back, ...level.goals];
+  }
+
+  /** De dieren die je in eerdere levels al uitgespeeld hebt (en die je nu ook kunt neerzetten): die moeten blijven. */
+  private kept(): Goal[] {
+    const can = this.species();
+    return keptAnimals(LEVELS, this.level).filter(g => !!g.species && can.includes(g.species));
+  }
+
+  /** Wat een figuur zegt bij een doel. Bij een dier dat terug moet: zet er weer bij, anders kun je niet verder. */
+  private goalSay(g: Goal): Line {
+    if (g === this.backRest) return say.back(t, this.back[BACK_ROWS].species!);
+    return this.back.includes(g) && g.species ? say.back(t, g.species) : goalLine(t, g);
   }
 
   /** De dieren die je kunt neerzetten: de beloningen van de levels en, als hun model er is, de zeedieren. */
@@ -2029,8 +2058,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   private firstOpenGoal(): number {
-    const level = this.levelDef();
-    return level ? level.goals.findIndex(g => goalProgress(g, this.stats) < g.n) : -1;
+    return this.shownGoals().findIndex(g => goalProgress(g, this.stats) < g.n);
   }
 
   private goalOpen(type: Goal['type']): boolean {
@@ -2039,7 +2067,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** De knop die hoort bij het eerste doel dat nog niet af is. */
   private hintTool(): string | null {
-    const goal = this.levelDef()?.goals[this.firstOpenGoal()];
+    const goal = this.shownGoals()[this.firstOpenGoal()];
     switch (goal?.type) {
       case 'enclosure': return 'fence';
       case 'trough': return 'trough';
@@ -2104,7 +2132,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private refreshGoals(): void {
     const level = this.levelDef();
     const sp = level?.goals.find(x => x.species)?.species;
-    this.hud.setGoals(level ? this.level + 1 : null, level ? level.goals.map(g => this.goalView(g, sp)) : [], t(`world.${this.world()}`));
+    // eerst de dieren die terug moeten (met een huisje erbij), dan de doelen van het level
+    const views = this.shownGoals().map((g): GoalView => {
+      const view = this.goalView(g, sp);
+      if (g === this.backRest) return { ...view, icon: icon('paw') + icon('home', 'badge'), label: textOf(t, this.goalSay(g)), back: true, more: g.n };
+      if (this.back.includes(g)) return { ...view, icon: speciesIcon(g.species!) + icon('home', 'badge'), label: textOf(t, this.goalSay(g)), back: true };
+      return view;
+    });
+    this.hud.setGoals(level ? this.level + 1 : null, views, t(`world.${this.world()}`));
   }
 
   // ------------------------------------------------------------ figuren
@@ -2238,8 +2273,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   private explainGoal(i: number): void {
-    const g = this.levelDef()?.goals[i];
-    if (g) this.sayNow(goalLine(t, g), true);
+    const g = this.shownGoals()[i];
+    if (g) this.sayNow(this.goalSay(g), true);
   }
 
   // ------------------------------------------------------------ verblijven
@@ -9776,7 +9811,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         return;
       }
     }
-    const goal = this.levelDef()?.goals[this.firstOpenGoal()];
+    const goal = this.shownGoals()[this.firstOpenGoal()];
     if (!goal) return;
     let at: { gx: number; gy: number; h: number } | null = null;
     if (goal.type === 'fed') {
@@ -10074,9 +10109,21 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.refreshTools();
     const level = this.levelDef();
     if (!level) return;
-    this.hud.updateGoals(level.goals.map(g => goalProgress(g, stats)));
+    // dieren van eerdere levels die weg zijn (weggedaan, naar de opvang, ontsnapt): die komen bovenaan bij de doelen,
+    // en zolang er een ontbreekt kun je niet verder
+    const back = missingAnimals(this.kept(), stats);
+    if (back.map(g => g.species).join() !== this.back.map(g => g.species).join()) {
+      const lost = back.find(g => !this.back.some(b => b.species === g.species));
+      this.back = back;
+      this.backRest = back.length > BACK_ROWS + 1 ? { type: 'animals', n: back.length - BACK_ROWS } : null;
+      this.refreshGoals();
+      if (lost?.species) this.lines.push(say.back(t, lost.species));
+      // de lijst is verschoven: het figuur hoeft het doel dat al aan de beurt was niet opnieuw te zeggen
+      this.goalIdx = this.firstOpenGoal();
+    }
+    this.hud.updateGoals(this.shownGoals().map(g => goalProgress(g, stats)));
     if (this.celebrating) return;
-    if (levelDone(level, stats)) {
+    if (levelDone(level, stats, this.kept())) {
       this.celebrating = true;
       this.lines.clear();
       // feest: de dieren van het verblijf waar het om ging dansen, en de gasten er vlak omheen juichen mee
@@ -10113,6 +10160,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
           this.rides = {};
           this.soldAll = 0;
           this.celebrating = false;
+          this.back = [];
+          this.backRest = null;
           this.option.animal = level.reward;
           this.option.world = HOME[level.reward];
           this.earn(LEVEL_BONUS);
@@ -10132,8 +10181,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const open = this.firstOpenGoal();
     if (open !== this.goalIdx) {
       this.goalIdx = open;
-      const g = level.goals[open];
-      if (g) this.lines.push(goalLine(t, g));
+      const g = this.shownGoals()[open];
+      if (g) this.lines.push(this.goalSay(g));
     }
   }
 

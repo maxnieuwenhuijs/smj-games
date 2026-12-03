@@ -293,6 +293,11 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 .goal .fill { height: 100%; width: 0; border-radius: 8px; background: #6cc04a; transition: width 0.3s; }
 .goal .count { font-weight: 800; font-size: 16px; min-width: 34px; text-align: right; }
 .goal.done .count { color: #3f9a25; }
+/* een dier van een eerder level is weg: oranje, want zonder dat dier kun je niet verder */
+.goal.back { background: #fff0d9; box-shadow: inset 0 0 0 2px #ffb45a; }
+.goal.back .fill { background: #ff9a3c; }
+.goal.back .count { color: #c0661a; }
+.goal.more .bar { visibility: hidden; }
 .ic.badge { position: absolute; right: -7px; bottom: -4px; font-size: 0.55em; }
 /* een plaatje over een ander plaatje heen: de moddervlekken en vliegjes op de kop van een vies dier */
 .stack { position: relative; display: flex; flex: none; z-index: 1; }

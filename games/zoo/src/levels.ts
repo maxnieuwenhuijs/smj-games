@@ -93,6 +93,34 @@ export function goalProgress(goal: Goal, s: Stats): number {
   return Math.max(0, Math.min(goal.n, value));
 }
 
-export function levelDone(level: Level, s: Stats): boolean {
-  return level.goals.every(g => goalProgress(g, s) >= g.n);
+/**
+ * De dieren die je in eerdere levels al hebt uitgespeeld: elke soort waar een level om vroeg, met het grootste aantal
+ * dat er ooit om gevraagd werd ('3 blije geiten' wordt 3 geiten; twee vriendjes samen en een jong: minstens één).
+ * Die moeten er blijven: is er een weg (weggedaan, naar de opvang of ontsnapt), dan kun je pas verder als hij terug is.
+ * `upto`: het level waar je nu bent (0 = het eerste), dus alleen de levels daarvoor tellen.
+ */
+export function keptAnimals(levels: Level[], upto: number): Goal[] {
+  const need = new Map<NonNullable<Goal['species']>, number>();
+  const want = (sp: Goal['species'], n: number): void => {
+    if (sp) need.set(sp, Math.max(need.get(sp) ?? 0, n));
+  };
+  for (const level of levels.slice(0, upto))
+    for (const g of level.goals) {
+      if (g.type === 'animals' || g.type === 'happy') want(g.species, g.n);
+      else if (g.type === 'together') {
+        want(g.species, 1);
+        want(g.mate, 1);
+      } else if (g.type === 'young') want(g.species, 1);
+    }
+  return [...need].map(([species, n]) => ({ type: 'animals', species, n }));
+}
+
+/** Welke van die uitgespeelde dieren er nu te weinig in een verblijf wonen. */
+export function missingAnimals(kept: Goal[], s: Stats): Goal[] {
+  return kept.filter(g => goalProgress(g, s) < g.n);
+}
+
+/** Het level is af als alle doelen gehaald zijn, en er geen dier van een eerder level ontbreekt (zie keptAnimals). */
+export function levelDone(level: Level, s: Stats, kept: Goal[] = []): boolean {
+  return level.goals.every(g => goalProgress(g, s) >= g.n) && !missingAnimals(kept, s).length;
 }

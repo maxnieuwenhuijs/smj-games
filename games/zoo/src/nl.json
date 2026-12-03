@@ -653,6 +653,7 @@
   "say.bigger": "Het park is groter geworden! Hier kun je weer bouwen.",
   "say.reopen": "{name} is weer open.",
   "say.taken": "{The} gaat naar de opvang. Zorg goed voor je dieren!",
+  "say.back": "Je hebt niet genoeg {many} meer. Zet er weer bij, dan kun je verder.",
   "say.born": "Er is een jong geboren! Het heet {name}.",
   "say.rare": "Kijk nou! Er is een jong met een heel bijzondere kleur geboren!",
   "say.pals": "Deze dieren zijn vriendjes! Ze wonen graag samen in één verblijf.",

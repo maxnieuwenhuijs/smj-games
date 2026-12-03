@@ -653,6 +653,7 @@
   "say.bigger": "The park is bigger! You can build here now.",
   "say.reopen": "{name} is open again.",
   "say.taken": "{The} is going to the shelter. Take good care of your animals!",
+  "say.back": "You don't have enough {many} anymore. Put some back, then you can carry on.",
   "say.born": "A baby was born! Its name is {name}.",
   "say.rare": "Look at that! A baby with a very special colour has been born!",
   "say.pals": "These animals are friends! They like to live together in one pen.",

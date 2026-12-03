@@ -1754,6 +1754,14 @@ De gorilla maakte in het spel letterlijk drumgeluiden. De omschrijving voor Elev
 
 Nagekeken zonder te luisteren: in een spectrogram waren de roffels van de oude geluiden te zien als felle blokken van onder tot boven, en de nieuwe tonen alleen gegrom met de lijntjes van een stem. Ook zijn ze veel minder ruizig. De andere dierengeluiden zijn op dezelfde manier bekeken; de kangoeroe geeft losse tikken (de sprongen, zo gevraagd), geen roffel. Les: vraag bij dierengeluiden niet om iets met "beat" of "drum", ook niet als het dier dat echt doet.
 
+## Dieren van eerdere levels moeten blijven (3 december 2026)
+
+Je kunt niet meer verder als dieren weg zijn die je in een eerder level al hebt uitgespeeld. Elke soort waar een eerder level om vroeg, moet er blijven in het grootste aantal dat er ooit om gevraagd werd: '3 blije geiten' wordt 3 geiten (blij hoeft niet meer), twee vriendjes samen en een jong worden minstens één. Een dier telt alleen als het in een verblijf woont, dus een ontsnapt dier is weg tot je het gevangen hebt. Een jong telt ook mee. Zie `keptAnimals` en `missingAnimals` in `levels.ts`; `levelDone` krijgt die lijst mee.
+
+In beeld: wat ontbreekt staat bovenaan bij de doelen, in oranje met een huisje erbij, en zolang er een regel staat haal je het level niet. Zijn er meer dan drie soorten weg, dan staan de eerste twee er los en één regel '+zoveel' voor de rest, zodat de lijst niet het hele scherm vult. Raakt er een dier kwijt, dan zegt de verzorger 'Je hebt niet genoeg varkens meer. Zet er weer bij, dan kun je verder.' (ingesproken voor alle 54 soorten, Nederlands en Engels). Een tik op de regel zegt het opnieuw, en de hintknop wijst naar de dieren.
+
+Bewust gekozen (Max): alles in het gevraagde aantal, ook al loopt dat op. In level 10 zijn het 24 dieren, in level 30 79 en aan het eind 133 dieren van 53 soorten. Of dat allemaal in het park past (28 bij 28 vakjes, elke soort een eigen verblijf), is nog niet uitgeprobeerd. Een opgeslagen spel waarin dieren ontbreken, zit vast tot ze terug zijn; dat is de bedoeling.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

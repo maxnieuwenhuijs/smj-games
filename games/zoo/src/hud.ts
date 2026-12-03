@@ -41,6 +41,10 @@ export interface GoalView {
   label: string;
   n: number;
   who: FigureId;
+  /** Een dier van een eerder level dat terug moet: die regel valt op, want zonder kun je niet verder. */
+  back?: boolean;
+  /** Een regel voor nog zoveel andere dingen: dan staat er '+zoveel' in plaats van een balkje. */
+  more?: number;
 }
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -94,7 +98,7 @@ export class Hud {
   private wallet = $('wallet');
   private walletKey = '';
   private canvasHost = $('app');
-  private goalRows: { fill: HTMLElement; count: HTMLElement; row: HTMLElement; n: number }[] = [];
+  private goalRows: { fill: HTMLElement; count: HTMLElement; row: HTMLElement; n: number; more?: boolean }[] = [];
   private mouthTimer = 0;
   private voice: Voice | null = null;
   /** De laatste meldingen, de nieuwste eerst: terug te lezen in het venster onder de knop met het praatwolkje. */
@@ -491,22 +495,24 @@ export class Hud {
     head.append(where);
     this.goals.append(head);
     goals.forEach((g, i) => {
-      const row = el('button', 'goal');
+      const row = el('button', g.back ? 'goal back' : 'goal');
       row.title = g.label;
       row.setAttribute('aria-label', g.label);
       row.addEventListener('click', () => this.on.goal(i));
       const fill = el('div', 'fill');
       const bar = el('div', 'bar');
       bar.append(fill);
-      const count = el('div', 'count', `0/${g.n}`);
+      const count = el('div', 'count', g.more ? `+${g.more}` : `0/${g.n}`);
+      if (g.more) row.classList.add('more');
       row.append(el('div', 'who', portrait(g.who)), el('div', 'what', g.icon), bar, count);
       this.goals.append(row);
-      this.goalRows.push({ fill, count, row, n: g.n });
+      this.goalRows.push({ fill, count, row, n: g.n, more: !!g.more });
     });
   }
 
   updateGoals(values: number[]): void {
     this.goalRows.forEach((r, i) => {
+      if (r.more) return;
       const v = values[i] ?? 0;
       r.fill.style.width = `${(v / r.n) * 100}%`;
       r.count.textContent = `${v}/${r.n}`;

@@ -198,6 +198,8 @@ export const say = {
   reopen: (name: string): Line => ({ who: 'builder', mood: 'happy', key: 'say.reopen', vars: { name } }),
   wrongFood: (tr: Tr, sp: SpeciesId): Line => ({ who: 'keeper', mood: 'worried', key: 'alert.wrongfood', vars: speciesVars(tr, sp) }),
   taken: (tr: Tr, sp: SpeciesId): Line => ({ who: 'keeper', mood: 'urgent', key: 'say.taken', vars: speciesVars(tr, sp) }),
+  /** Een dier van een eerder level is weg (zie keptAnimals): zet er weer bij, anders kun je niet verder. */
+  back: (tr: Tr, sp: SpeciesId): Line => ({ who: 'keeper', mood: 'worried', key: 'say.back', vars: speciesVars(tr, sp) }),
   born: (name: string): Line => ({ who: 'keeper', mood: 'happy', key: 'say.born', vars: { name } }),
   grown: (name: string): Line => ({ who: 'keeper', mood: 'happy', key: 'say.grown', vars: { name } }),
   moved: (name: string): Line => ({ who: 'keeper', mood: 'happy', key: 'say.moved', vars: { name } }),
@@ -439,6 +441,7 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
     if (need) add(wishLine(tr, 'enclosure', sp, need, false));
     add(say.wrongFood(tr, sp));
     add(say.taken(tr, sp));
+    add(say.back(tr, sp));
     add(say.escaped(tr, sp));
     if (need && need !== 'glass') add(say.escaped(tr, sp, need));
     add(say.fact(sp));
