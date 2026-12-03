@@ -5436,6 +5436,8 @@ const GRIME_FRONT_GEO = mergeGeometries([boxAt(0.26, 0.15, 0.012, -0.3, 0.2, 0.4
 
 // Het weer: één stel deeltjes voor regen, sneeuw, bladeren en bloesem.
 const WEATHER_MAX = 500;
+/** Zo breed is het land rond het park (in tegels): ruim genoeg dat je er ook helemaal uitgezoomd geen rand van ziet. */
+const AROUND = Math.max(120, 2 * W + 16);
 const WEATHER_COUNT: Record<Sky, number> = { clear: 0, rain: 500, snow: 360, leaves: 60, petals: 70 };
 const WEATHER_TOP = 8;
 const WEATHER_TINTS: Record<Sky, number[]> = {
@@ -6202,11 +6204,11 @@ export class View {
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     const reach = W / 2 + 6;
-    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 70 });
+    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 30 + reach * 1.6 });
     this.scene.add(sun);
 
     // omgeving rond het park
-    const outer = new THREE.Mesh(new THREE.PlaneGeometry(120, 120).rotateX(-Math.PI / 2), this.outerMat);
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(AROUND, AROUND).rotateX(-Math.PI / 2), this.outerMat);
     outer.position.y = -0.02;
     outer.receiveShadow = true;
     // (als allereerste getekend en zonder diepte: zo zie je wat onder de grond ligt, de verzonken tunnel, er gewoon doorheen)
@@ -6216,9 +6218,9 @@ export class View {
     this.addTrees();
     this.addEntrance();
 
-    // tegels: elk met het plaatje van zijn ondergrond; het land eromheen (120 breed) krijgt pollen in de kleur van de wereld
+    // tegels: elk met het plaatje van zijn ondergrond; het land eromheen (AROUND breed) krijgt pollen in de kleur van de wereld
     const sharp = this.renderer.capabilities.getMaxAnisotropy();
-    this.outerMat.map = aroundTexture(120, sharp);
+    this.outerMat.map = aroundTexture(AROUND, sharp);
     this.ground = new Ground(sharp);
     this.scene.add(this.ground.mesh);
     this.addPlots();

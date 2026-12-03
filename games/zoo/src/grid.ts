@@ -2,11 +2,12 @@
 // Geen Three.js hier, zodat dit los te testen is.
 // Het raster is zo groot als het park ooit kan worden. Je begint met het middelste stuk tegen de voorkant
 // (BASE_W bij BASE_H); links, rechts en achter ligt een strook van PLOT tegels die je erbij kunt kopen.
-// Met alle drie de stroken is het park 52 bij 40 = 2080 tegels: genoeg voor alle dieren en alle attracties, ook
-// als je ruim bouwt. (Tot 1 december 2026 waren de stroken 8 breed en was het hele park 44 bij 36.)
+// Met alle drie de stroken is het park 64 bij 46 = 2944 tegels: genoeg om van elk dier uit elk level te houden wat
+// erom gevraagd werd (zie keptAnimals in levels.ts), met alle attracties erbij, ook als je ruim bouwt. (Tot 1 december
+// 2026 waren de stroken 8 breed en was het hele park 44 bij 36; tot 3 december 12 breed, 52 bij 40.)
 export const BASE_W = 28;
 export const BASE_H = 28;
-export const PLOT = 12;
+export const PLOT = 18;
 export const W = BASE_W + 2 * PLOT;
 export const H = BASE_H + PLOT;
 

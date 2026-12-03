@@ -1762,6 +1762,15 @@ In beeld: wat ontbreekt staat bovenaan bij de doelen, in oranje met een huisje e
 
 Bewust gekozen (Max): alles in het gevraagde aantal, ook al loopt dat op. In level 10 zijn het 24 dieren, in level 30 79 en aan het eind 133 dieren van 53 soorten. Of dat allemaal in het park past (28 bij 28 vakjes, elke soort een eigen verblijf), is nog niet uitgeprobeerd. Een opgeslagen spel waarin dieren ontbreken, zit vast tot ze terug zijn; dat is de bedoeling.
 
+## Het park nog groter: stroken van 18 (3 december 2026)
+
+Omdat alle dieren van eerdere levels nu moeten blijven (zie hierboven), vroeg Max om grotere uitbreidingen. De rekensom: aan het eind 141 dieren van 54 soorten, met hun ruimte en een voerbak, slaapplek en speelgoed erbij zo'n 1060 tegels aan verblijven; met de gebouwen (zo'n 300) en de paden ertussen was 2080 tegels te krap voor wie ruim bouwt.
+
+- **De maten** (`grid.ts`): `PLOT` is 18 in plaats van 12. Het beginpark blijft 28 bij 28; met de drie stroken is het 64 bij 46 = 2944 tegels (was 52 bij 40 = 2080), ruim 40 procent meer. Een strook kost nog steeds 75 munten.
+- **Een ouder opgeslagen park** schuift weer vanzelf mee (zie 'Het park is groter'): zes tegels voor een park uit het raster van 52 bij 40, tien voor een van 44 bij 36. Wie een strook al had, heeft hem nu 18 breed.
+- **Beeld:** het land rond het park groeit mee met het park (`AROUND` in `view.ts`, nu 144 breed in plaats van vast 120), en de schaduw van de zon reikt verder (`far` rekent nu met de grootte van het park). Er staan weer evenveel bomen per stuk grond rondom (303).
+- **Nagekeken in het spel:** het testpark uit het raster van 44 bij 36 laadt goed; elk dier staat precies tien tegels verder in zijn verblijf, het beginpark ligt van 18 tot 46 tegen de voorkant. Alle drie de stroken gekocht: 2944 tegels, en helemaal uitgezoomd past het park in beeld, met land en bomen rondom. Een nieuw spel begint gewoon bij de ingang. Geen fouten in de console. Niet nagekeken: hoe vlot het loopt op een oudere telefoon met een vol park.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
