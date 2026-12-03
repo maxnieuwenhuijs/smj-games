@@ -876,10 +876,12 @@ const ICONS = {
     '<path d="M9.9 29 L30.9 14 M17.1 34 L38.1 19" stroke="#5a6470" stroke-width="2.2" stroke-linecap="round"/>' +
     `<path d="M7 20 L24 8" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M7 20 L24 8" stroke="${RED}" stroke-width="4" stroke-dasharray="4.2 4.2"/><rect x="4.5" y="17" width="4.4" height="12" rx="1.4" fill="#5a6470"/>`,
   // meer hekken: een muur met een ruit, een laag wit hekje en het poortje van de kinderboerderij
+  // het kijkraam: een lijst met een ruit erin, tussen twee palen (in het park krijgt het de kleur van het hek eromheen)
   window:
-    '<rect x="4" y="9" width="40" height="32" rx="2" fill="#a9adb3"/>' +
-    '<path d="M4 17 H44 M4 33 H44 M10 9 V17 M24 9 V17 M38 9 V17 M9 17 V33 M39 17 V33 M10 33 V41 M24 33 V41 M38 33 V41" fill="none" stroke="#7d8189" stroke-width="2"/>' +
-    '<rect x="13" y="14" width="22" height="21" rx="2" fill="#bfe6f7" stroke="#7fa6bb" stroke-width="3"/><path d="M18 30 L26 19 M26 31 L30 25" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
+    `<rect x="2" y="40" width="44" height="5" rx="2.5" fill="${GRASS}"/>` +
+    '<g fill="#c99257" stroke="#8a5a2e" stroke-width="2" stroke-linejoin="round"><rect x="4" y="9" width="7" height="34" rx="2"/><rect x="37" y="9" width="7" height="34" rx="2"/>' +
+    '<rect x="10" y="10" width="28" height="5" rx="1.5"/><rect x="10" y="32" width="28" height="7" rx="1.5"/></g>' +
+    '<rect x="11.5" y="15" width="25" height="17" fill="#bfe6f7" stroke="#7fa6bb" stroke-width="1.5"/><path d="M17 28 L24 19 M24 29 L29 23" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
   picket:
     `<rect x="2" y="40" width="44" height="5" rx="2.5" fill="${GRASS}"/>` +
     `<g fill="#fff" stroke="${GREY}" stroke-width="1.6" stroke-linejoin="round"><rect x="2" y="24" width="44" height="4.5" rx="1.5"/><rect x="2" y="33" width="44" height="4.5" rx="1.5"/>` +

@@ -7938,8 +7938,9 @@ export class View {
       const parts: [number, number][] = !sides ? [[edge.kind, 0]] : sides[0] === sides[1] ? [[sides[0], 0]] : [[sides[0], -1], [sides[1], 1]];
       for (const [kind, off] of parts) {
         const item = { e: edge.e, kind };
-        // een kijkvenster is van steen, het poortje van de kinderboerderij hoort bij het witte hekje
-        const style = item.kind === 2 ? this.gateStyle(grid, item.e) : item.kind === 6 ? 3 : item.kind === 8 ? 7 : item.kind;
+        // een poort en een kijkvenster nemen de stijl over van het hek eromheen (hout, steen, net of het witte hekje);
+        // het poortje van de kinderboerderij hoort bij het witte hekje
+        const style = item.kind === 2 || item.kind === 6 ? this.gateStyle(grid, item.e) : item.kind === 8 ? 7 : item.kind;
         // (slijtage hoort bij het hek dat er echt gezet is)
         const worn = wears(item.kind) && item.kind === edge.kind ? wear?.get(edgeKey(item.e)) ?? 0 : 0;
         const tint = tints?.get(edgeKey(item.e)) ?? 0;
@@ -8021,6 +8022,8 @@ export class View {
         if (pane && mesh !== frame) (mesh.children[1] as THREE.Mesh).geometry = pane;
         if (extra) mesh = (mesh === frame ? new THREE.Group().add(frame) : mesh).add(new THREE.Mesh(extra[0], extra[1]));
       }
+      // een kijkvenster in het lage witte hekje: even laag als het hekje
+      if (kind === 6 && style === 7) mesh.scale.y = 0.7;
       this.placeEdge(mesh, e);
       // de helft van een dubbel hek: een stukje naar zijn eigen verblijf toe
       if (off) {

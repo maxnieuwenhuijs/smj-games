@@ -5977,7 +5977,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         const e = L?.axis
           ? L.axis === 'h' ? { o: 'h' as const, x: Math.floor(g.gx), y: L.fixed } : { o: 'v' as const, x: L.fixed, y: Math.floor(g.gy) }
           : nearestEdge(g.gx, g.gy);
-        if (e && this.grid.validEdge(e)) this.view.ghostFence(e, kind, kind === 1 ? this.grid.getEdge(e) === 0 : this.grid.getEdge(e) !== kind);
+        if (e && this.grid.validEdge(e)) this.view.ghostFence(e, kind, kind === 1 ? this.grid.getEdge(e) === 0 : this.grid.getEdge(e) !== kind && !(kind === 6 && this.windowInTank(e)));
         return this.hud.setCursor(CUR[this.option.fence]);
       }
       case 'trough':
@@ -6205,6 +6205,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       if (!e || (along && !this.covered(e, g.gx, g.gy))) return;
       const kind = FENCE_KIND[this.option.fence];
       if (kind === 1 && this.grid.getEdge(e) !== 0) return;
+      // een aquarium is al helemaal van glas: daar hoeft geen kijkraam in
+      if (kind === 6 && this.windowInTank(e)) {
+        if (first) this.nope(e.o === 'h' ? e.x + 0.5 : e.x, e.o === 'h' ? e.y : e.y + 0.5);
+        return;
+      }
       if (this.grid.setEdge(e, kind)) {
         sfx(FENCE_SOUND[kind], { every: 0.08 });
         this.gridChanged();
@@ -6348,6 +6353,16 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (let y = box.y0; y <= box.y1; y++) for (let x = box.x0; x <= box.x1; x++) this.rectTiles.push(tileIndex(x, y));
     this.view.ghostRun(this.boxEdges(box), kind, true);
     sfx('tap', { volume: 0.3, every: 0.07 });
+  }
+
+  /** Hoort deze rand bij een aquarium (een bak van glas, of het staat er al glas)? Daar hoeft geen kijkraam in. */
+  private windowInTank(e: Edge): boolean {
+    if (this.grid.getEdge(e) === 5) return true;
+    for (const [x, y] of e.o === 'h' ? [[e.x, e.y - 1], [e.x, e.y]] : [[e.x - 1, e.y], [e.x, e.y]]) {
+      const region = this.grid.inBounds(x, y) ? this.grid.enclosureAt(x, y) : null;
+      if (region && this.grid.penKind(region) === 5) return true;
+    }
+    return false;
   }
 
   /** Staat de knop Hek op losse hekken, en is het een gewoon hek (geen poort of kijkruit, die zet je met een tik)? */

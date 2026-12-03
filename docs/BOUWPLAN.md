@@ -1779,6 +1779,15 @@ Omdat alle dieren van eerdere levels nu moeten blijven (zie hierboven), vroeg Ma
 
 **Wat ongemerkt vrijkwam, wordt nu uitgelegd.** Nagelopen welke onderdelen vrijkomen zonder dat iemand er iets over zegt. Uitgelegd bij gebeuren waren al: zieke dieren en ontsnappen (in de doelen van hun level), een kapot hek, een vieze kraam, regen en de seizoenen. Zonder uitleg waren: de wensen die per dag wisselen (level 11), het kijkraam (14), het karretje voor personeel (16), slijtende hekken (8), en de fotograaf, gids en dierenarts (19, 22, 24). Daar zegt nu een figuur één keer iets over in het level waarin het vrijkomt (`moodsNew`, `windowNew`, `cartNew`, `wearNew`, `staffNew` in `lines.ts`). Wie al voorbij dat level is, hoort ze niet meer.
 
+## Het kijkraam past zich aan het hek aan (3 december 2026)
+
+Het kijkraam (rand soort 6) zag er altijd uit als een stuk stenen muur met een ruit, ook in een houten hek, een net of tussen het glas van een aquarium. Max: maak het dynamischer, en in een aquarium is het niet nodig.
+
+- **Stijl van het hek eromheen:** net als een poort kijkt het kijkraam naar de hekken ernaast (`gateStyle` in `view.ts`): in een houten hek een houten lijst, in een stenen muur steen, in een net de groene kleur van het net, in het witte hekje wit en even laag als het hekje. Wat het kijkraam doet is niet veranderd: het past in elk hek, verandert niet wat voor verblijf het is, en gasten zien de dieren er beter door.
+- **Niet in een aquarium:** een bak van glas is al doorzichtig, dus daar kun je geen kijkraam meer neerzetten (`windowInTank` in `game.ts`; het voorbeeld kleurt rood en een tik doet niets). Een kijkraam dat er al stond, blijft staan.
+- **Het icoontje:** geen grijze stenen muur meer, maar een houten lijst met een ruit tussen twee palen, op een strookje gras zoals het witte hekje ernaast.
+- **Nagekeken in het spel:** een kijkraam in een houten hek, een stenen muur, een net en het witte hekje, elk in de goede stijl; een kijkraam in een aquarium werd geweigerd. Het icoontje in het menu van Hek bekeken.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
