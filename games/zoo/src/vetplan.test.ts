@@ -3,7 +3,8 @@ import en from './en.json';
 import { ICON_IDS } from './icons';
 import { VET_SAYS, allLines, fill, type Tr } from './lines';
 import nl from './nl.json';
-import { LEG_GAMES, VET, VET_GAMES, VISIT, breath, castStrips, heartBeat, measured, near, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, topOf, vitaminCount, warmUp, wipe, type VetGame } from './vetplan';
+import { SPECIES } from './data';
+import { CLAWED, FURRY, LEG_GAMES, NO_LEGS, NO_TEETH, VET, VET_GAMES, VISIT, breath, skipFor, castStrips, heartBeat, measured, near, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, topOf, vitaminCount, warmUp, wipe, type VetGame } from './vetplan';
 
 /** Een vast rijtje toevalsgetallen, zodat een test elke keer hetzelfde doet. */
 function seeded(seed: number): () => number {
@@ -260,5 +261,31 @@ describe('de nieuwe spelletjes van de dokter (december 2026)', () => {
   it('dichtbij genoeg is binnen het bereik', () => {
     expect(near(0.1, VET.ice.reach)).toBe(true);
     expect(near(0.5, VET.ice.reach)).toBe(false);
+  });
+});
+
+describe('elk spelletje past bij het dier', () => {
+  it('de lijstjes noemen alleen echte diersoorten', () => {
+    for (const sp of [...NO_TEETH, ...FURRY, ...CLAWED, ...NO_LEGS]) expect(Object.keys(SPECIES), sp).toContain(sp);
+  });
+
+  it('een papegaai poetst geen tanden, een olifant wordt niet gekamd, een koe krijgt geen nagels geknipt', () => {
+    expect(skipFor('parrot')).toEqual(expect.arrayContaining(['teeth', 'brush', 'fleas', 'nails']));
+    expect(skipFor('parrot')).not.toContain('cast');
+    expect(skipFor('elephant')).toEqual(expect.arrayContaining(['brush', 'fleas', 'nails']));
+    expect(skipFor('elephant')).not.toContain('teeth');
+    expect(skipFor('cow')).toContain('nails');
+    expect(skipFor('cow')).not.toContain('brush');
+    expect(skipFor('dolphin')).toEqual(expect.arrayContaining(['cast', 'nails', 'brush', 'fleas']));
+    expect(skipFor('dolphin')).not.toContain('teeth');
+    expect(skipFor('lion')).toEqual([]);
+  });
+
+  it('een dier zonder poten krijgt nooit iets met een poot, en elk dier houdt genoeg spelletjes over', () => {
+    for (const sp of Object.keys(SPECIES)) {
+      const skip = skipFor(sp);
+      if (NO_LEGS.includes(sp)) for (const game of LEG_GAMES) expect(skip, sp).toContain(game);
+      expect(VET_GAMES.filter(g => !skip.includes(g)).length, sp).toBeGreaterThanOrEqual(12);
+    }
   });
 });

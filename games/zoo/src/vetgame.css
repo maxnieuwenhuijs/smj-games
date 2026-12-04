@@ -195,7 +195,10 @@
 /* een pilletje in een koekje */
 .vg-cookie, .vg-pillx { font-size: calc(var(--vg) * 0.26); width: calc(var(--vg) * 0.26); filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.18)); }
 .vg-cookie svg { width: 100%; height: auto; }
-.vg-pillpeek { opacity: 0; }
+.vg-cookie .ic { width: 100%; height: auto; }
+/* het puntje van het pilletje dat uit het eten steekt */
+.vg-pillpeek { position: absolute; right: -14%; bottom: -10%; width: 50%; display: flex; opacity: 0; transform: rotate(20deg); transition: opacity 0.2s; }
+.vg-pillpeek .ic { width: 100%; height: auto; }
 .vg-cookie.full .vg-pillpeek { opacity: 1; }
 .vg-cookie.full { animation: vg-throb 0.9s ease-in-out infinite; }
 .vg-cookie.eat { animation: vg-eat 0.5s ease-in forwards; }

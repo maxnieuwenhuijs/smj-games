@@ -18,8 +18,10 @@ export interface VetOptions {
   picture: string;
   /** Welke spelletjes, in deze volgorde. Zonder kiest de dokter er zelf twee of drie, andere dan de vorige keer. */
   games?: VetGame[];
-  /** Spelletjes die dit dier niet krijgt (gips om de poot bij een dier zonder poten); mag ontbreken. */
+  /** Spelletjes die dit dier niet krijgt (zie skipFor: geen tanden, geen vacht, geen klauwen, geen poten); mag ontbreken. */
   skip?: readonly VetGame[];
+  /** Het eten van het dier (HTML), waar het pilletje in gaat; zonder: een koekje. */
+  food?: string;
   /** De uitleg van elk spelletje wordt hiermee voorgelezen (de tekst zelf staat er ook); mag ontbreken. */
   say?: (text: string) => void;
   /** Het dier laat zich horen, als het weer beter is; mag ontbreken. */
@@ -754,19 +756,22 @@ function xrayGame(v: Visit, done: () => void): void {
 }
 
 // ------------------------------------------------------------ een pilletje in een koekje
-/** Een koekje met chocoladestukjes; `full`: met het pilletje erin (dan steekt er een randje uit). */
+/** Een koekje met chocoladestukjes (als het dier geen eigen eten heeft); met het pilletje erin steekt er een puntje uit. */
 const COOKIE_SVG =
   '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#d9a35b" stroke="#a8743f" stroke-width="2.5"/>' +
   '<g fill="#6b4226"><circle cx="16" cy="17" r="3"/><circle cx="30" cy="14" r="2.5"/><circle cx="31" cy="29" r="3"/><circle cx="18" cy="31" r="2.5"/><circle cx="24" cy="22" r="2"/></g>' +
-  '<path class="vg-pillpeek" d="M33 36 q4 -1 6 2" stroke="#e0584f" stroke-width="4" stroke-linecap="round" fill="none"/></svg>';
+  '</svg>';
 
 /**
- * Een pilletje vindt geen dier lekker, een koekje wel. Sleep het pilletje in het koekje (of tik erop, dan springt het er
- * vanzelf in), en tik dan op het koekje: het dier eet het op.
+ * Een pilletje vindt geen dier lekker, zijn eigen eten wel. Sleep het pilletje in het eten (of tik erop, dan springt het
+ * er vanzelf in), en tik dan op het eten: het dier eet het op.
  */
 function pillGame(v: Visit, done: () => void): void {
   const cookieAt: Point = { x: 0.2, y: 0.82 }, home: Point = { x: 0.8, y: 0.82 };
-  v.layer.innerHTML = `<span class="vg-tool vg-cookie" style="${spot(cookieAt)}">${COOKIE_SVG}</span><span class="vg-tool vg-pillx" style="${spot(home)}">${icon('pill')}</span><div class="vg-pad"></div>`;
+  // het pilletje gaat in het eten van het dier zelf (vis voor een pinguïn, vlees voor een leeuw); zonder: een koekje
+  v.layer.innerHTML =
+    `<span class="vg-tool vg-cookie" style="${spot(cookieAt)}">${v.opts.food ?? COOKIE_SVG}<i class="vg-pillpeek">${icon('pill')}</i></span>` +
+    `<span class="vg-tool vg-pillx" style="${spot(home)}">${icon('pill')}</span><div class="vg-pad"></div>`;
   const cookie = v.layer.querySelector<HTMLElement>('.vg-cookie')!, pill = v.layer.querySelector<HTMLElement>('.vg-pillx')!;
   let p = home, grab: Point | null = null, moved = false, inside = false, over = false;
   const put = (q: Point): void => {

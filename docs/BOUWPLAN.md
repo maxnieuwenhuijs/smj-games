@@ -1793,7 +1793,7 @@ Het kijkraam (rand soort 6) zag er altijd uit als een stuk stenen muur met een r
 **Waarom het personeel ergens niet bij kan.** Kon een werker niet bij zijn klus, dan zei de bouwer altijd 'Bouw een poort in het hek!', ook als er al een poort was. Nu zoekt het spel uit wat er echt mis is (`reachProblem`, `penProblem` en `staffReach` in `game.ts`), vanaf de ingang, de paden en waar de werkers staan, door poorten heen:
 
 - **Geen poort** (of alleen een poort naar een ander verblijf, terwijl dit verblijf zelf aan het park ligt): 'Je personeel kan er niet in. Bouw een poort in het hek!'
-- **Iets voor of achter de poort** (een voerbak, slaapplek, speelgoed, kraam of versiering): 'Je personeel kan niet door de poort: er staat iets voor of achter. Zet het een stukje opzij!' Op dat ding komt een rood kruis.
+- **Iets voor of achter de poort** (een voerbak, slaapplek, kraam of versiering; speelgoed niet, daar stapt het personeel overheen): 'Je personeel kan niet door de poort: er staat iets voor of achter. Zet het een stukje opzij!' Op dat ding komt een rood kruis.
 - **Een poort die uitkomt in een ander verblijf** zonder weg naar buiten (een verblijf middenin een ander): 'Deze poort komt uit in een ander verblijf. Zet daar ook een poort in, dan kan je personeel erbij.'
 - **Een poort waar het personeel niet kan komen** (iets in de weg tussen het park en de poort).
 - **Geen vrije plek naast de voerbak** of **niet bij de voeremmer** buiten tegen het glas: dat zegt de verzorger.
@@ -1811,7 +1811,7 @@ Max: "maak nog 10 doktersspelletjes of verzorgingsminigames". Er waren er negen;
 - **Oogdruppels:** het oog van dichtbij (het dier schuift naar de hoek); tik boven het oog, dan valt er een druppel in. Drie druppels; het oog knippert en de rode adertjes verdwijnen.
 - **IJszakje:** sleep het ijszakje op de rode bult en houd vast tot het balkje vol is; de bult wordt kleiner.
 - **Röntgenfoto:** schuif het donkere fotoscherm over het dier; het gebroken botje wordt duidelijker naarmate je dichterbij komt. Blijf er even op: de camera klikt. Na zes tellen zoeken licht de plek op.
-- **Pilletje:** sleep het pilletje in het koekje (of tik erop, dan springt het er zelf in), tik dan op het koekje: het dier eet het op.
+- **Pilletje:** sleep het pilletje in het eten van het dier (of tik erop, dan springt het er zelf in), tik dan op het eten: het dier eet het op.
 - **Vacht borstelen:** kam de warrige plukken uit de vacht; alleen naar beneden kammen telt.
 - **Nagels knippen:** de poot van dichtbij met vier lange nagels; een tik knipt een nagel kort. Een dier zonder poten krijgt dit niet (`LEG_GAMES`).
 - **Diep ademhalen:** een bel om het dier wordt groot en klein; tik als hij groot is, drie keer. Te vroeg tikken doet niets.
@@ -1820,6 +1820,22 @@ Max: "maak nog 10 doktersspelletjes of verzorgingsminigames". Er waren er negen;
 - **Meten:** trek het meetlint naast het dier omhoog tot de ster boven het hoofd.
 
 Elk spelletje heeft een eigen plaatje voor de bolletjes bovenaan (`icons.ts`: dropper, icepack, xray, pill, comb, clippers, lungs, vitamin, flea, ruler) en een uitleg die de verzorger voorleest (`vet.*.how`, ingesproken in beide talen). Op de pagina `minispel.html` staat bij elk een knop. Nagekeken: alle tien uitgespeeld tot 'Weer helemaal beter!', geen fouten in de console, en vitamientjes (de breedste) past op een telefoon van 375 breed. De plukken in de vacht waren eerst te klein en te dun; ze zijn groter en duidelijker gemaakt.
+
+## Spelletjes die bij het dier passen, het goede dier aantikken, en speelgoed staat nooit in de weg (4 december 2026)
+
+**Elk spelletje past bij het dier.** Max: "een papegaai tandenpoetsen kan niet natuurlijk". Nu krijgt elk dier alleen spelletjes die bij zijn lijf passen (`skipFor` in `vetplan.ts`, met de lijstjes `NO_TEETH`, `FURRY`, `CLAWED` en `NO_LEGS`):
+
+- **Tanden poetsen** niet bij vogels, de schildpad en de rog.
+- **Vacht borstelen en vlooien vangen** alleen bij dieren met een echte vacht: niet bij vogels, reptielen, zeedieren, de neushoorn, het nijlpaard, de olifant, het varken, de zeehond en de walrus.
+- **Nagels knippen** alleen bij dieren met klauwen of nagels (leeuw, beer, aap, konijn, kangoeroe en meer), niet bij hoefdieren en vogels.
+- **Gips** niet bij dieren zonder poten of met flippers (dolfijn, orka, rog, haai, zeehond, walrus).
+- **Het pilletje** gaat in het eigen eten van het dier (vis voor een pinguïn, vlees voor een leeuw, bamboe voor een panda) in plaats van in een koekje.
+
+Elk dier houdt minstens twaalf spelletjes over. Nagekeken met een test per soort en op `minispel.html` (de pinguïn krijgt het pilletje in een visje).
+
+**Het goede dier aantikken.** Liggen dieren op of vlak naast elkaar (samen op één bedje), dan kreeg je altijd hetzelfde dier. Nu kies je met een tik eerst het dier dat iets heeft (ziek, ontsnapt of een wens die niet vervuld is); tik je nog eens op dezelfde plek, dan het volgende dier van het stapeltje (`tapAnimal` in `game.ts`). Af en toe staat er boven de dieren 'Nog eens tikken: het andere dier'. Nagekeken met twee varkens op dezelfde plek, waarvan één ziek: eerst het zieke, dan het gezonde, dan weer het zieke.
+
+**Speelgoed staat nooit in de weg.** In de loopstand liep je al over speelgoed heen; nu stapt ook het personeel eroverheen (`walkable`). Speelgoed voor een poort telt dus ook niet meer als 'er staat iets voor de poort'.
 
 ## Bekende zwakke punten van de modellen
 

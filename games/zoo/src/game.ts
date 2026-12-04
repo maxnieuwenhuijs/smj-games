@@ -7,7 +7,7 @@ import { miniOpen, playMini, type MiniKind, type MiniOptions } from './minigame'
 import { pickSetup } from './miniask';
 import { cardOpen } from './playcard';
 import { playVet } from './vetgame';
-import { LEG_GAMES } from './vetplan';
+import { skipFor } from './vetplan';
 import { playFix } from './fixgame';
 import { MEND, MEND_ICON, MEND_SOUND, WEAR, needsGame, pushable, wearGap, wearStep, wears, type Mend } from './wear';
 import { ambience, animalSound, hasVoice, heard, isMuted, layer, listen, music, playTune, playVoice, preload, reshuffle, sfx } from './audio';
@@ -2469,9 +2469,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (this.wear.has(edgeKey(job.e))) this.repair(job.e);
   }
 
+  /**
+   * Kan een werker over deze tegel lopen? Om een voerbak, slaapplek, gebouw of versiering loopt hij heen; over speelgoed
+   * stapt hij gewoon heen (speelgoed mag nooit de weg versperren, ook niet in de loopstand: zie walkGround).
+   */
   walkable(tile: number): boolean {
     const [x, y] = tileXY(tile);
-    return !this.taken(x, y);
+    return !(this.troughAt(x, y) || this.bedAt(x, y) || this.decorAt(x, y) || this.shopAt(x, y) || this.pylonAt(x, y));
   }
 
   /** Waar de voerder staat om deze bak te vullen: naast de bak, of bij een voeremmer buiten tegen het glas. */
@@ -6045,6 +6049,41 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return this.pick(this.animals, cx, cy, a => a.top * 0.45, radius);
   }
 
+  /** De vorige tik op een dier (echte tijd), om met nog een tik op dezelfde plek het volgende dier van een stapeltje te kiezen. */
+  private lastTap: { x: number; y: number; at: number; a: Animal } | null = null;
+  private pileHintAt = -1e9;
+
+  /**
+   * Het dier dat je aantikt. Liggen er dieren op of vlak naast elkaar (samen op één bedje), dan eerst het dier dat iets
+   * heeft: ziek, ontsnapt of met een wens die niet vervuld is. Tik je nog eens op dezelfde plek, dan het volgende dier
+   * van het stapeltje; af en toe zegt een woordje boven de dieren dat dat kan.
+   */
+  private tapAnimal(cx: number, cy: number): Animal | undefined {
+    const px = this.pxPerTile(), reach = Math.max(34, 0.6 * px);
+    const near = this.animals
+      .map(a => {
+        const s = this.view.toScreen(a.gx, a.gy, a.top * 0.45);
+        return { a, d: Math.hypot(s.x - cx, s.y - cy) };
+      })
+      .filter(n => n.d < reach)
+      .sort((p, q) => p.d - q.d);
+    if (!near.length) return undefined;
+    // het stapeltje: de dieren die bijna even dichtbij zijn als het dichtstbijzijnde
+    const pile = near.filter(n => n.d - near[0].d < Math.max(18, 0.45 * px)).map(n => n.a);
+    const needs = (a: Animal): number => (a.sick ? 2 : a.escaped || !a.happy ? 1 : 0);
+    pile.sort((p, q) => needs(q) - needs(p));
+    const now = performance.now() / 1000, last = this.lastTap;
+    let chosen = pile[0];
+    if (pile.length > 1 && last && now - last.at < 8 && Math.hypot(last.x - cx, last.y - cy) < 48 && pile.includes(last.a))
+      chosen = pile[(pile.indexOf(last.a) + 1) % pile.length];
+    this.lastTap = { x: cx, y: cy, at: now, a: chosen };
+    if (pile.length > 1 && now - this.pileHintAt > 90) {
+      this.pileHintAt = now;
+      this.floatAt(t('animal.pile'), chosen.gx, chosen.gy, chosen.top + 0.7, 'word');
+    }
+    return chosen;
+  }
+
   private pickLoose(cx: number, cy: number): Animal | undefined {
     return this.pick(this.animals.filter(a => a.escaped), cx, cy, a => a.top * 0.45, 0.8);
   }
@@ -6640,7 +6679,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         sfx('chime');
         return this.floatAt(icon('heart'), kid.gx, kid.gy, kid.height + 0.3);
       }
-      const animal = this.pickAnimal(cx, cy);
+      const animal = this.tapAnimal(cx, cy);
       // een ziek dier: meteen naar de dokter
       if (animal?.sick) return this.vetGame(animal);
       if (animal) return this.animalMenu(animal);
@@ -9874,8 +9913,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     animalSound(a.species, a.young, 0.6, [a.gx, a.gy]);
     playVet({
       picture: speciesIcon(a.species),
-      // een dier zonder poten (dolfijn, rog, haai, orka) krijgt geen gips om zijn poot
-      skip: AQUATIC.includes(a.species) ? LEG_GAMES : [],
+      // alleen spelletjes die bij dit dier passen (geen tandenpoetsen bij een papegaai, geen gips bij een dolfijn),
+      // en het pilletje gaat in zijn eigen eten
+      skip: skipFor(a.species),
+      food: icon(SPECIES[a.species].food),
       say: text => void playVoice(voiceId('keeper', text)),
       voice: () => animalSound(a.species, a.young, 0.8),
       onDone: cured => {

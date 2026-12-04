@@ -13,6 +13,36 @@ export const VET_GAMES: VetGame[] = ['thermo', 'plaster', 'stetho', 'thorn', 'sy
   'drops', 'ice', 'xray', 'pill', 'brush', 'nails', 'breathe', 'vitamins', 'fleas', 'measure'];
 /** Spelletjes met een poot: die krijgt een dier zonder poten (een dolfijn, een haai) niet. */
 export const LEG_GAMES: VetGame[] = ['cast', 'nails'];
+/**
+ * Welk spelletje past bij welk dier: een papegaai heeft geen tanden om te poetsen, een olifant geen vacht om te kammen
+ * en een koe geen klauwen om te knippen. (Soorten als tekst, zodat dit bestand los van data.ts te testen is.)
+ *   NO_TEETH: geen tanden (vogels hebben een snavel, de schildpad ook; de rog heeft platen): geen tandenpoetsen.
+ *   FURRY: een echte vacht: alleen die worden gekamd en krijgen vlooien.
+ *   CLAWED: poten met klauwen of nagels (geen hoeven, geen vogelpoten): alleen die krijgen hun nagels geknipt.
+ *   NO_LEGS: geen poten of alleen vinnen en flippers: geen gips en geen nagels.
+ */
+export const NO_TEETH = ['chicken', 'duck', 'ostrich', 'parrot', 'peacock', 'toucan', 'penguin', 'owl', 'flamingo', 'pelican', 'turtle', 'ray'];
+export const FURRY = [
+  'cow', 'sheep', 'horse', 'donkey', 'goat', 'alpaca', 'rabbit', 'zebra', 'giraffe', 'lion', 'camel', 'cheetah', 'gazelle',
+  'monkey', 'tiger', 'gorilla', 'panda', 'sloth', 'panther', 'polarbear', 'reindeer', 'wolf', 'arcticfox', 'bear', 'yak',
+  'otter', 'beaver', 'koala', 'redpanda', 'lemur', 'bison', 'kangaroo',
+];
+export const CLAWED = [
+  'rabbit', 'lion', 'cheetah', 'monkey', 'tiger', 'gorilla', 'panda', 'sloth', 'panther', 'polarbear', 'wolf', 'arcticfox',
+  'bear', 'otter', 'beaver', 'koala', 'redpanda', 'lemur', 'kangaroo',
+];
+export const NO_LEGS = ['dolphin', 'orca', 'ray', 'shark', 'seal', 'walrus'];
+
+/** De spelletjes die dit dier niet krijgt, omdat ze niet bij zijn lijf passen (zie NO_TEETH, FURRY, CLAWED, NO_LEGS). */
+export function skipFor(species: string): VetGame[] {
+  const skip: VetGame[] = [];
+  if (NO_TEETH.includes(species)) skip.push('teeth');
+  if (!FURRY.includes(species)) skip.push('brush', 'fleas');
+  if (!CLAWED.includes(species)) skip.push('nails');
+  if (NO_LEGS.includes(species)) skip.push('cast');
+  return [...new Set(skip)];
+}
+
 /** Een bezoek aan de dokter heeft minstens en hooguit zoveel spelletjes. */
 export const VISIT: [number, number] = [2, 3];
 

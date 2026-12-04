@@ -5,7 +5,7 @@
 // In de adresbalk: ?taal=en voor de Engelse teksten en woorden.
 import { setStrings } from '@smj/shared';
 import { animalSound, loadAudio, unlockAudio } from './audio';
-import { SPECIES } from './data';
+import { SPECIES, type SpeciesId } from './data';
 import en from './en.json';
 import { playFix } from './fixgame';
 import { CLUES, guessChoices } from './guestfun';
@@ -16,7 +16,7 @@ import nl from './nl.json';
 import { cardOpen } from './playcard';
 import './style.css';
 import { playVet } from './vetgame';
-import { VET_GAMES, type VetGame } from './vetplan';
+import { VET_GAMES, skipFor, type VetGame } from './vetplan';
 import { MENDS, type Mend } from './wear';
 
 const lang = new URLSearchParams(location.search).get('taal') === 'en' ? 'en' : 'nl';
@@ -98,7 +98,7 @@ const VET_LABELS: Record<VetGame, string> = { thermo: 'Koorts', plaster: 'Pleist
   drops: 'Oogdruppels', ice: 'IJszakje', xray: 'Röntgen', pill: 'Pilletje', brush: 'Borstelen', nails: 'Nagels', breathe: 'Ademhalen', vitamins: 'Vitamientjes', fleas: 'Vlooien', measure: 'Meten' };
 function vet(games?: VetGame[]): void {
   const sp = ($('patient') as HTMLSelectElement).value || PARK[Math.floor(Math.random() * PARK.length)];
-  playVet({ picture: speciesIcon(sp), games, voice: () => animalSound(sp, false), onDone: cured => note(`dokter ${games?.join('+') ?? 'bezoek'} (${sp}): ${cured ? 'beter' : 'weggeklikt'}  (open: ${cardOpen()})`) });
+  playVet({ picture: speciesIcon(sp), games, skip: skipFor(sp), food: icon(SPECIES[sp as SpeciesId].food), voice: () => animalSound(sp, false), onDone: cured => note(`dokter ${games?.join('+') ?? 'bezoek'} (${sp}): ${cured ? 'beter' : 'weggeklikt'}  (open: ${cardOpen()})`) });
 }
 for (const [label, games] of [['Bezoek', undefined], ...VET_GAMES.map(g => [VET_LABELS[g], [g]])] as [string, VetGame[] | undefined][]) {
   const b = document.createElement('button');
