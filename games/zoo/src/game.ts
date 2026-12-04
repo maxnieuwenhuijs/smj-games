@@ -8204,14 +8204,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       },
       tufts: (gx, gy, h, color, n) => this.view.feathers(gx, gy, h, color, n),
       float: (text, gx, gy, h, cls, ms) => this.floatAt(text, gx, gy, h, cls, ms),
-      toss: (a, from) => {
+      toss: (a, from, low) => {
         const seconds = flightTime(Math.hypot(a.px - from[0], a.py - from[1]));
         const height = a.awaitTreat(from[0], from[1], seconds - CATCH.up / 2);
         sfx('tap', { rate: 1.3 });
         this.fx.throwTreat(treatFor(a.species), from, () => [a.px, a.py, height], seconds, () => {
           sfx('guest.bite', { volume: 0.5, every: 0.3, at: [a.gx, a.gy] });
           this.floatAt(icon('heart'), a.px, a.py, a.top + 0.15);
-        });
+        }, false, low ? 0.12 + Math.hypot(a.px - from[0], a.py - from[1]) * 0.05 : undefined);
       },
       // met `cut` (het ritmespel): alleen het begin van het geluid, en hard, ook als het dier niet midden in beeld staat
       sound: (a, cut) => (cut ? animalSound(a.species, a.young, 1, undefined, cut) : animalSound(a.species, a.young, 0.9, [a.gx, a.gy])),

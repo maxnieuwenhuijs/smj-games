@@ -1837,6 +1837,10 @@ Elk dier houdt minstens twaalf spelletjes over. Nagekeken met een test per soort
 
 **Speelgoed staat nooit in de weg.** In de loopstand liep je al over speelgoed heen; nu stapt ook het personeel eroverheen (`walkable`). Speelgoed voor een poort telt dus ook niet meer als 'er staat iets voor de poort'.
 
+## Het snoepje in de loopstand vliegt in beeld (4 december 2026)
+
+Max: bij snoepjes geven in de loopstand zag je het snoepje alleen als je helemaal omhoogkeek. Het snoepje begon precies op je eigen plek (waar de camera staat) en ging in dezelfde hoge boog als wanneer je van boven gooit; gemeten op het scherm ging het tot ruim twee keer zo hoog als de bovenrand. Nu komt het uit je hand: een stukje voor je, iets rechts en onder je ogen, en het vliegt in een lage boog naar het dier (`tap` in `animalplay.ts`, de `rise` van `throwTreat` in `carefx.ts`). Gemeten blijft het nu onder de helft van de beeldhoogte. Van bovenaf gooien is niet veranderd.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

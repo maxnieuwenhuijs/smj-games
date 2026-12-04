@@ -97,13 +97,14 @@ export class CareFx {
   }
 
   /** Een snoepje gooien: in `seconds` tellen in een boog van `from` naar `to`. Daarna `done`. */
-  throwTreat(food: FoodId, from: Spot, to: () => Spot, seconds: number, done: () => void, land = false): void {
+  /** `rise`: zo hoog boven de rechte lijn gaat de boog (zonder: hoog, zoals je van boven gooit; in de loopstand lager). */
+  throwTreat(food: FoodId, from: Spot, to: () => Spot, seconds: number, done: () => void, land = false, rise?: number): void {
     const mesh = foodPiece(food);
     mesh.scale.setScalar(1.35);
     this.scene.add(mesh);
     const dist = Math.hypot(to()[0] - from[0], to()[1] - from[1]);
     const spin = new THREE.Vector3(5 + Math.random() * 4, 3 + Math.random() * 3, Math.random() * 2);
-    this.flights.push({ mesh, from, to, seconds, rise: 0.7 + dist * 0.12, t: 0, done, land, spin });
+    this.flights.push({ mesh, from, to, seconds, rise: rise ?? 0.7 + dist * 0.12, t: 0, done, land, spin });
     this.placeAt(mesh, from);
   }
 

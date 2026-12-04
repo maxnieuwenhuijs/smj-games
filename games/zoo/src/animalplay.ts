@@ -19,6 +19,7 @@ import { BEAT, BRUSH, PLAY_OF, PLAY_ROUNDS, SIMON, beatCount, beatGap, beatJudge
 import { DRUM, Rope, TOY_REST, makeDrum, makeKnot, makeRibbon, makeToss, type Drum, type TossKind } from './playtoys';
 import { starColor } from './poof';
 import { toWorldX, toWorldZ } from './view';
+import { WALK, ahead, rightOf } from './walk';
 
 /** Wat een spelletje van het spel nodig heeft. */
 export interface PlayHost {
@@ -47,8 +48,11 @@ export interface PlayHost {
   tufts(gx: number, gy: number, h: number, color: number, n: number): void;
   /** Een plaatje of woordje dat even boven deze plek zweeft; `ms`: zolang blijft het staan (anders 1,2 tel). */
   float(text: string, gx: number, gy: number, h: number, cls?: string, ms?: number): void;
-  /** Een snoepje naar het dier gooien (het vangt hem in de lucht); zonder wachttijd, het is een spelletje. */
-  toss(a: Animal, from: [number, number, number]): void;
+  /**
+   * Een snoepje naar het dier gooien (het vangt hem in de lucht); zonder wachttijd, het is een spelletje. `low`: in een
+   * lage boog, zodat je hem vanaf je ogen ziet gaan (en niet alleen als je omhoogkijkt).
+   */
+  toss(a: Animal, from: [number, number, number], low?: boolean): void;
   /** Het geluid van het dier. `cut`: alleen de eerste zoveel tellen ervan (het ritmespel), hard en zonder plek. */
   sound(a: Animal, cut?: number): void;
   /** De tegels van het verblijf waar het dier woont. */
@@ -502,17 +506,21 @@ export class AnimalPlay {
   private tap(x: number, y: number): void {
     const a = this.animal;
     if (!a) return;
-    const [gx, gy] = this.host.walker();
+    const [gx, gy, yaw] = this.host.walker();
     switch (this.kind) {
-      case 'treats':
+      case 'treats': {
         if (this.clock < this.wait) return;
         this.wait = this.clock + 1.9;
-        this.host.toss(a, [gx, gy, 0.5]);
+        // het snoepje komt uit je hand: een stukje voor je, iets rechts en onder je ogen, en vliegt in een lage boog
+        // naar het dier (vanaf je eigen plek en hoog zag je hem alleen als je helemaal omhoogkeek)
+        const [fx, fy] = ahead(yaw), [rx, ry] = rightOf(yaw);
+        this.host.toss(a, [gx + fx * 0.35 + rx * 0.1, gy + fy * 0.35 + ry * 0.1, WALK.eye - 0.17], true);
         // na het vangen een ster
         setTimeout(() => {
           if (this.animal === a && this.kind === 'treats' && this.stage === 'play') this.star();
         }, 1300);
         return;
+      }
       case 'fetch':
         return this.throwToy(x, y);
       case 'tug':
