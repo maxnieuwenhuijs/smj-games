@@ -1,6 +1,8 @@
-// De dokter: een ziek dier maak je beter met een paar kleine spelletjes. Er zijn er negen (koorts meten, pleisters
+// De dokter: een ziek dier maak je beter met een paar kleine spelletjes. Er zijn er negentien (koorts meten, pleisters
 // plakken, het hart zoeken, een doorn eruit trekken, een drankje geven, een wondje schoonvegen, tanden poetsen, een
-// prik geven en gips om een zere poot doen); een bezoek krijgt er twee of drie, elke keer andere. De patiënt is het plaatje van het dier zelf: eerst grijs en sip, na
+// prik geven, gips om een zere poot, oogdruppels, een ijszakje, een röntgenfoto, een pilletje in een koekje, de vacht
+// borstelen, nagels knippen, diep ademhalen, vitamientjes tellen, vlooien vangen en meten); een bezoek krijgt er twee
+// of drie, elke keer andere. De patiënt is het plaatje van het dier zelf: eerst grijs en sip, na
 // elk spelletje met wat meer kleur, en aan het eind springt het blij op tussen de hartjes.
 // Fout gaan kan niet: een verkeerde tik doet niets of schudt even. Wegklikken mag altijd; dan blijft het dier ziek.
 // Het spel roept playVet aan en hoort via onDone of het dier beter is. De getallen en regels staan in vetplan.ts.
@@ -9,7 +11,7 @@ import { t } from '@smj/shared';
 import { drum, sfx } from './audio';
 import { icon, type IconId } from './icons';
 import { burst, openCard, track, type PlayCard, type Point } from './playcard';
-import { VET, VET_GAMES, castStrips, heartBeat, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, warmUp, wipe, type VetGame } from './vetplan';
+import { VET, VET_GAMES, breath, castStrips, heartBeat, measured, near, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, topOf, vitaminCount, warmUp, wipe, type VetGame } from './vetplan';
 
 export interface VetOptions {
   /** Het plaatje van het zieke dier (HTML, van speciesIcon). */
@@ -27,7 +29,10 @@ export interface VetOptions {
 }
 
 /** Het plaatje bij elk spelletje, voor de bolletjes bovenaan de kaart. */
-const TOOL: Record<VetGame, IconId> = { thermo: 'thermo', plaster: 'plaster', stetho: 'stetho', thorn: 'tweezers', syrup: 'syrup', cotton: 'cotton', teeth: 'toothbrush', shot: 'syringe', cast: 'bandage' };
+const TOOL: Record<VetGame, IconId> = {
+  thermo: 'thermo', plaster: 'plaster', stetho: 'stetho', thorn: 'tweezers', syrup: 'syrup', cotton: 'cotton', teeth: 'toothbrush', shot: 'syringe', cast: 'bandage',
+  drops: 'dropper', ice: 'icepack', xray: 'xray', pill: 'pill', brush: 'comb', nails: 'clippers', breathe: 'lungs', vitamins: 'vitamin', fleas: 'flea', measure: 'ruler',
+};
 /** De kleuren van de drankjes. */
 const SYRUPS = ['#f06aa6', '#6cc04a', '#f5a623', '#4a90e2', '#9b6bd6'];
 /** De spelletjes van het vorige bezoek, zodat het volgende anders is. */
@@ -369,7 +374,7 @@ function syrupGame(v: Visit, done: () => void): void {
  * overheen veegt wordt schoner (`--dirt` van 1 naar 0). Een los tikje veegt ook een stukje. Alles schoon: klaar.
  * `wide`: zoveel keer zo breed als hoog is een plekje (een winding gips loopt over de hele breedte van de poot).
  */
-function rubGame(v: Visit, tool: IconId, marks: { el: Element; at: Point }[], reach: number, rub: number, sound: string, done: () => void, wide = 1): void {
+function rubGame(v: Visit, tool: IconId, marks: { el: Element; at: Point }[], reach: number, rub: number, sound: string, done: () => void, wide = 1, down = false): void {
   v.layer.insertAdjacentHTML('beforeend', `<span class="vg-tool vg-rubber">${icon(tool)}</span><div class="vg-pad"></div>`);
   const hand = v.layer.querySelector<HTMLElement>('.vg-rubber')!;
   const dirt = marks.map(() => 1);
@@ -402,7 +407,8 @@ function rubGame(v: Visit, tool: IconId, marks: { el: Element; at: Point }[], re
     move: (p, pressed) => {
       if (!pressed || !last) return;
       move(p);
-      clean(p, Math.hypot(p.x - last.x, p.y - last.y));
+      // (kammen: alleen naar beneden telt, zoals je een vacht kamt)
+      clean(p, down ? Math.max(0, p.y - last.y) : Math.hypot(p.x - last.x, p.y - last.y));
       last = p;
       sfx(sound, { volume: 0.35, every: 0.3 });
     },
@@ -410,7 +416,8 @@ function rubGame(v: Visit, tool: IconId, marks: { el: Element; at: Point }[], re
       last = null;
     },
   });
-  v.card.hint(v.layer, 'rub', { x: marks[0].at.x - 0.1, y: marks[0].at.y }, { x: marks[0].at.x + 0.1, y: marks[0].at.y });
+  if (down) v.card.hint(v.layer, 'drag', { x: marks[0].at.x, y: marks[0].at.y - 0.13 }, { x: marks[0].at.x, y: marks[0].at.y + 0.13 });
+  else v.card.hint(v.layer, 'rub', { x: marks[0].at.x - 0.1, y: marks[0].at.y }, { x: marks[0].at.x + 0.1, y: marks[0].at.y });
 }
 
 /** Op het dier zitten een paar vieze plekjes: veeg ze weg met het watje. */
@@ -581,8 +588,456 @@ function castGame(v: Visit, done: () => void): void {
   }, 2.4);
 }
 
+// ------------------------------------------------------------ hulpjes voor de nieuwe spelletjes
+/** Hoe ver twee plekken uit elkaar liggen (in breedtes van het plaatje). */
+const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+/** Een plek zo ver mogelijk van `at`: daar begint iets wat je naar `at` toe moet slepen. */
+const farFrom = (at: Point): Point => ({ x: at.x < 0.5 ? 0.82 : 0.18, y: at.y < 0.5 ? 0.85 : 0.18 });
+/** Een balkje onderaan dat volloopt tot de ster, met een plaatje ervoor. */
+const doseBar = (ic: IconId, cls = ''): string =>
+  `<div class="vg-gauge vg-dose ${cls}"><span class="vg-doseicon">${icon(ic)}</span><span class="vg-tube"><i class="vg-fill"></i></span><span class="vg-goal">${icon('star')}</span></div>`;
+
+// ------------------------------------------------------------ oogdruppels
+/** Het oog van dichtbij: wit met rode adertjes (die verdwijnen per druppel, `--red`), een bruine iris en een ooglid dat knippert. */
+const eye = (coat: [string, string]): string =>
+  '<div class="vg-eyebox"><svg class="vg-eye" viewBox="0 0 100 100" aria-hidden="true">' +
+  `<path d="M4 50 Q50 2 96 50 Q50 98 4 50Z" fill="${coat[0]}" stroke="${coat[1]}" stroke-width="3"/>` +
+  '<path d="M14 50 Q50 18 86 50 Q50 82 14 50Z" fill="#fff" stroke="#c9b9a8" stroke-width="2"/>' +
+  '<g class="vg-veins" fill="none" stroke="#e0584f" stroke-width="1.6" stroke-linecap="round"><path d="M18 50 q8 -3 12 2 q4 4 9 1"/><path d="M82 48 q-7 4 -12 -1 q-5 -3 -9 2"/><path d="M24 58 q6 1 9 -3"/><path d="M76 58 q-6 2 -10 -2"/></g>' +
+  '<circle cx="50" cy="50" r="17" fill="#8a5a32"/><circle cx="50" cy="50" r="8.5" fill="#2a1d12"/><circle cx="44" cy="44" r="4" fill="#fff"/></svg>' +
+  `<i class="vg-lid" style="background:${coat[0]}"></i></div>`;
+
+/**
+ * Het dier laat zijn oog van dichtbij zien (het plaatje schuift naar de hoek). Het druppelflesje volgt je vinger; een
+ * tik boven het oog laat er een druppel in vallen. Bij elke druppel knippert het dier en wordt het oog witter.
+ */
+function dropsGame(v: Visit, done: () => void): void {
+  v.patient.classList.add('mouth');
+  v.layer.innerHTML = eye(v.coat) + `<span class="vg-tool vg-dropper">${icon('dropper')}</span><div class="vg-pad"></div>`;
+  v.tray.innerHTML = `<span class="vg-stock vg-dropstock">${Array.from({ length: VET.drops.drops }, () => '<i class="vg-dropdot"></i>').join('')}</span>`;
+  const box = v.layer.querySelector<HTMLElement>('.vg-eyebox')!, dropper = v.layer.querySelector<HTMLElement>('.vg-dropper')!;
+  const middle: Point = { x: 0.5, y: 0.5 };
+  let count = 0;
+  const place = (p: Point): void => {
+    dropper.style.left = pct(p.x);
+    dropper.style.top = pct(p.y);
+    dropper.classList.add('on');
+  };
+  track(v.layer.querySelector<HTMLElement>('.vg-pad')!, {
+    down: p => {
+      place(p);
+      if (count >= VET.drops.drops || !near(dist(p, middle), VET.drops.reach)) return;
+      count++;
+      // de druppel valt vanaf het flesje naar beneden, het oog in
+      const drop = document.createElement('i');
+      drop.className = 'vg-drop';
+      drop.style.cssText = spot(p);
+      v.layer.append(drop);
+      v.card.later(500, () => drop.remove());
+      box.style.setProperty('--red', (1 - count / VET.drops.drops).toFixed(2));
+      box.classList.remove('blink');
+      void box.offsetWidth;
+      box.classList.add('blink');
+      v.tray.querySelectorAll('.vg-dropdot')[count - 1]?.classList.add('used');
+      sfx('tap', { volume: 0.6, rate: 1.5 });
+      if (count >= VET.drops.drops) v.card.later(450, done);
+    },
+    move: place,
+  });
+  v.card.hint(v.layer, 'tap', { x: 0.5, y: 0.46 });
+}
+
+// ------------------------------------------------------------ een ijszakje op een bult
+/**
+ * Op het dier zit een rode bult. Sleep het ijszakje erheen en houd het vast: het balkje onderaan loopt vol en de bult
+ * wordt kleiner. Loslaten mag (het balkje loopt niet terug); losse tikjes op de bult helpen ook.
+ */
+function iceGame(v: Visit, done: () => void): void {
+  const [at] = pickSpots(v.solid, 1, 0);
+  v.layer.innerHTML = `<i class="vg-bump" style="${spot(at)}"></i><span class="vg-tool vg-ice">${icon('icepack')}</span><div class="vg-pad"></div>`;
+  v.tray.innerHTML = doseBar('icepack', 'vg-cold');
+  const bump = v.layer.querySelector<HTMLElement>('.vg-bump')!, pack = v.layer.querySelector<HTMLElement>('.vg-ice')!;
+  const fill = v.tray.querySelector<HTMLElement>('.vg-fill')!, gauge = v.tray.querySelector<HTMLElement>('.vg-gauge')!;
+  let p = farFrom(at), level = 0, pressed = false, over = false, aimed = false;
+  const good = (): boolean => near(dist(p, at), VET.ice.reach);
+  const show = (): void => {
+    const q = over || (pressed && good()) ? at : p;
+    pack.style.left = pct(q.x);
+    pack.style.top = pct(q.y);
+    pack.classList.toggle('cool', pressed && good());
+    bump.style.setProperty('--bump', (1 - level * 0.75).toFixed(2));
+    fill.style.width = pct(level);
+    if (good() && !aimed && !over) {
+      aimed = true;
+      v.card.hint(v.layer, 'hold', at);
+    }
+  };
+  const give = (next: number): void => {
+    if (over || !good()) return;
+    level = Math.min(1, next);
+    if (level >= 1) {
+      over = true;
+      gauge.classList.add('full');
+      pack.classList.add('gone');
+      bump.classList.add('gone');
+    }
+    show();
+    if (over) done();
+  };
+  show();
+  track(v.layer.querySelector<HTMLElement>('.vg-pad')!, {
+    down: q => {
+      pressed = true;
+      if (!over) p = within(q);
+      show();
+      give(level + VET.ice.tap);
+      if (good()) sfx('stone', { volume: 0.3, rate: 1.4 });
+    },
+    move: q => {
+      if (over) return;
+      p = within(q);
+      show();
+    },
+    up: () => {
+      pressed = false;
+      show();
+    },
+  });
+  v.stop.push(v.card.frame(dt => {
+    if (pressed && !over) give(level + dt / VET.ice.seconds);
+  }));
+  v.card.hint(v.layer, 'drag', p, at);
+}
+
+// ------------------------------------------------------------ een röntgenfoto
+/**
+ * Schuif het fotoscherm over het dier: daarin zie je de botjes. Ergens zit een gebroken botje; hoe dichter je erbij
+ * komt, hoe duidelijker het te zien is. Blijf er even op, dan klikt de camera en is de foto gemaakt. Wie lang zoekt,
+ * ziet de plek zachtjes oplichten.
+ */
+function xrayGame(v: Visit, done: () => void): void {
+  const [bone] = pickSpots(v.solid, 1, 0);
+  v.layer.innerHTML =
+    `<i class="vg-glow vg-glowblue" style="${spot(bone)}"></i><span class="vg-found" style="${spot(bone)}">${icon('plaster')}</span>` +
+    `<span class="vg-screen"><span class="vg-bones">${icon('xray')}</span></span><div class="vg-pad"></div>`;
+  v.tray.innerHTML = `<span class="vg-photo">${icon('xray')}</span>`;
+  const screen = v.layer.querySelector<HTMLElement>('.vg-screen')!, bones = v.layer.querySelector<HTMLElement>('.vg-bones')!;
+  let at: Point = farFrom(bone), held = 0, searched = 0, found = false;
+  const place = (p: Point): void => {
+    if (found) return;
+    at = within(p);
+    screen.style.left = pct(at.x);
+    screen.style.top = pct(at.y);
+  };
+  place(at);
+  track(v.layer.querySelector<HTMLElement>('.vg-pad')!, { down: place, move: place });
+  v.stop.push(v.card.frame(dt => {
+    if (found) return;
+    const d = dist(at, bone);
+    // van ver zie je alleen een vaag botje; dichtbij het gebroken botje met de rode barst
+    bones.style.opacity = Math.max(0.12, Math.min(1, 1 - (d - VET.xray.reach) / 0.35)).toFixed(2);
+    held = near(d, VET.xray.reach) ? held + dt : Math.max(0, held - dt * 0.5);
+    searched += dt;
+    if (searched > VET.xray.help) v.layer.querySelector('.vg-glow')?.classList.add('on');
+    if (held < VET.xray.seconds) return;
+    found = true;
+    screen.classList.add('snap');
+    v.tray.querySelector('.vg-photo')?.classList.add('done');
+    sfx('camera', { volume: 0.8 });
+    v.card.later(350, () => {
+      screen.classList.add('gone');
+      v.layer.querySelector('.vg-found')?.classList.add('on');
+      done();
+    });
+  }));
+  v.card.hint(v.layer, 'rub', { x: 0.28, y: 0.32 }, { x: 0.72, y: 0.62 });
+}
+
+// ------------------------------------------------------------ een pilletje in een koekje
+/** Een koekje met chocoladestukjes; `full`: met het pilletje erin (dan steekt er een randje uit). */
+const COOKIE_SVG =
+  '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#d9a35b" stroke="#a8743f" stroke-width="2.5"/>' +
+  '<g fill="#6b4226"><circle cx="16" cy="17" r="3"/><circle cx="30" cy="14" r="2.5"/><circle cx="31" cy="29" r="3"/><circle cx="18" cy="31" r="2.5"/><circle cx="24" cy="22" r="2"/></g>' +
+  '<path class="vg-pillpeek" d="M33 36 q4 -1 6 2" stroke="#e0584f" stroke-width="4" stroke-linecap="round" fill="none"/></svg>';
+
+/**
+ * Een pilletje vindt geen dier lekker, een koekje wel. Sleep het pilletje in het koekje (of tik erop, dan springt het er
+ * vanzelf in), en tik dan op het koekje: het dier eet het op.
+ */
+function pillGame(v: Visit, done: () => void): void {
+  const cookieAt: Point = { x: 0.2, y: 0.82 }, home: Point = { x: 0.8, y: 0.82 };
+  v.layer.innerHTML = `<span class="vg-tool vg-cookie" style="${spot(cookieAt)}">${COOKIE_SVG}</span><span class="vg-tool vg-pillx" style="${spot(home)}">${icon('pill')}</span><div class="vg-pad"></div>`;
+  const cookie = v.layer.querySelector<HTMLElement>('.vg-cookie')!, pill = v.layer.querySelector<HTMLElement>('.vg-pillx')!;
+  let p = home, grab: Point | null = null, moved = false, inside = false, over = false;
+  const put = (q: Point): void => {
+    p = within(q);
+    pill.style.left = pct(p.x);
+    pill.style.top = pct(p.y);
+  };
+  const tuck = (): void => {
+    inside = true;
+    put(cookieAt);
+    pill.classList.add('gone');
+    cookie.classList.add('full');
+    sfx('place', { volume: 0.7 });
+    v.card.hint(v.layer, 'tap', cookieAt);
+  };
+  track(v.layer.querySelector<HTMLElement>('.vg-pad')!, {
+    down: q => {
+      if (over) return;
+      if (inside) {
+        // het koekje met het pilletje erin: naar het dier, hap
+        over = true;
+        cookie.classList.add('eat');
+        sfx('guest.slurp', { volume: 0.9 });
+        v.card.later(550, done);
+        return;
+      }
+      if (near(dist(q, p), 0.18)) {
+        grab = q;
+        moved = false;
+      }
+    },
+    move: (q, pressed) => {
+      if (!pressed || !grab || inside) return;
+      if (dist(q, grab) > 0.03) moved = true;
+      put(q);
+    },
+    up: () => {
+      if (!grab || inside) return;
+      grab = null;
+      // in het koekje gelegd, of alleen even op het pilletje getikt: dan springt het er zelf in
+      if (!moved || near(dist(p, cookieAt), VET.pill.reach)) tuck();
+    },
+  });
+  v.card.hint(v.layer, 'drag', home, cookieAt);
+}
+
+// ------------------------------------------------------------ de vacht borstelen
+/** In de vacht zitten een paar klitten: kam ze eruit, van boven naar beneden. */
+function brushGame(v: Visit, done: () => void): void {
+  const at = pickSpots(v.solid, VET.brush.knots, 0.28);
+  const knot =
+    // een warrige pluk in de donkere kleur van het dier, met lichte krullen erin
+    '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 Q25 8 31 5 Q31 12 37 14 Q32 19 36 25 Q29 25 27 32 Q22 28 16 33 Q14 26 6 25 Q10 19 5 13 Q12 12 12 5 Q17 8 20 3Z" fill="currentColor" stroke="#fff" stroke-width="1.8" stroke-opacity=".75" stroke-linejoin="round"/>' +
+    '<path d="M12 20 q4 -9 11 -4 q7 5 -1 9 q-8 3 -5 -5 q3 -7 11 -2" fill="none" stroke="#fff" stroke-width="2.2" stroke-opacity=".85" stroke-linecap="round"/></svg>';
+  v.layer.innerHTML = at.map((p, i) => `<i class="vg-knot" style="${spot(p)};--r:${i * 55}deg;color:${v.coat[1]}">${knot}</i>`).join('');
+  const marks = [...v.layer.querySelectorAll('.vg-knot')].map((el, i) => ({ el, at: at[i] }));
+  rubGame(v, 'comb', marks, VET.brush.reach, VET.brush.rub, 'sweep', done, 1, true);
+}
+
+// ------------------------------------------------------------ nagels knippen
+/** Een poot van dichtbij, met vier lange nagels; de punt van elke nagel kan eraf (`vg-tip`). */
+function paw(coat: [string, string]): { html: string; tips: Point[] } {
+  const xs = [26, 42, 58, 74], tips = xs.map(x => ({ x: x / 100, y: 0.86 }));
+  const claws = xs.map((x, i) =>
+    `<g class="vg-claw" data-i="${i}"><path d="M${x - 5} 66 L${x + 5} 66 L${x + 2} 75 L${x - 2} 75Z" fill="#e8e2d6" stroke="#a89f90" stroke-width="1.6" stroke-linejoin="round"/>` +
+    `<path class="vg-tip" d="M${x - 2} 74 L${x + 2} 74 L${x} 92Z" fill="#e8e2d6" stroke="#a89f90" stroke-width="1.6" stroke-linejoin="round"/></g>`).join('');
+  return {
+    tips,
+    html:
+      '<svg class="vg-paw" viewBox="0 0 100 100" aria-hidden="true">' + claws +
+      `<path d="M34 2 H66 V30 Q86 34 86 52 Q86 68 70 68 H30 Q14 68 14 52 Q14 34 34 30Z" fill="${coat[0]}" stroke="${coat[1]}" stroke-width="3" stroke-linejoin="round"/>` +
+      `<g fill="${PAD}">${xs.map(x => `<ellipse cx="${x}" cy="60" rx="6.5" ry="5.5"/>`).join('')}<ellipse cx="50" cy="45" rx="13" ry="9"/></g></svg>`,
+  };
+}
+const PAD = '#e8a2a8';
+
+/** Het dier steekt zijn poot uit (het plaatje schuift naar de hoek): tik op elke lange nagel, dan knip je hem kort. */
+function nailsGame(v: Visit, done: () => void): void {
+  const pw = paw(v.coat);
+  v.patient.classList.add('mouth');
+  v.layer.innerHTML = pw.html + pw.tips.map((p, i) => `<button class="vg-nail" type="button" style="${spot(p)}" data-i="${i}"></button>`).join('');
+  v.tray.innerHTML = `<span class="vg-tool vg-clipicon">${icon('clippers')}</span>`;
+  let left = pw.tips.length;
+  for (const b of v.layer.querySelectorAll<HTMLButtonElement>('.vg-nail'))
+    b.addEventListener('click', () => {
+      if (b.disabled) return;
+      b.disabled = true;
+      const i = Number(b.dataset.i);
+      v.layer.querySelector(`.vg-claw[data-i="${i}"]`)?.classList.add('cut');
+      burst(v.layer, pw.tips[i], ['sparkle'], 3);
+      sfx('tap', { volume: 0.7, rate: 1.7 });
+      left--;
+      if (left === 0) v.card.later(300, done);
+      else v.card.hint(v.layer, 'tap', pw.tips[[...v.layer.querySelectorAll<HTMLButtonElement>('.vg-nail')].findIndex(n => !n.disabled)]);
+    });
+  v.card.hint(v.layer, 'tap', pw.tips[0]);
+}
+
+// ------------------------------------------------------------ diep ademhalen
+/**
+ * Om het dier zit een bel die groot en klein wordt: zo ademt het. Tik als de bel groot is, dan telt die adem; drie
+ * keer. Te vroeg tikken doet niets (de bel wiebelt even): gewoon wachten tot hij weer groot is.
+ */
+function breatheGame(v: Visit, done: () => void): void {
+  v.layer.innerHTML = '<i class="vg-breath"></i><div class="vg-pad"></div>';
+  v.tray.innerHTML = `<span class="vg-puffs">${Array.from({ length: VET.breathe.breaths }, () => `<i>${icon('lungs')}</i>`).join('')}</span>`;
+  const ring = v.layer.querySelector<HTMLElement>('.vg-breath')!;
+  let time = 0, count = 0, ready = true, over = false;
+  track(v.layer.querySelector<HTMLElement>('.vg-pad')!, {
+    down: () => {
+      if (over) return;
+      if (breath(time) >= VET.breathe.big && ready) {
+        ready = false;
+        count++;
+        v.tray.querySelectorAll('.vg-puffs i')[count - 1]?.classList.add('done');
+        ring.classList.remove('good');
+        void ring.offsetWidth;
+        ring.classList.add('good');
+        sfx('ride.swoosh', { volume: 0.4 });
+        if (count >= VET.breathe.breaths) {
+          over = true;
+          v.card.later(500, done);
+        }
+      } else {
+        ring.classList.remove('wait');
+        void ring.offsetWidth;
+        ring.classList.add('wait');
+      }
+    },
+  });
+  v.stop.push(v.card.frame(dt => {
+    time += dt;
+    const b = breath(time);
+    // de bel is weer klein geweest: de volgende grote adem telt weer
+    if (b < 0.3) ready = true;
+    ring.style.setProperty('--b', b.toFixed(3));
+    v.patient.style.setProperty('--b', b.toFixed(3));
+  }));
+  v.card.hint(v.layer, 'tap', { x: 0.5, y: 0.5 });
+}
+
+// ------------------------------------------------------------ vitamientjes tellen
+/** Een vitamientje: een gummibeertje-achtig snoepje in een vrolijke kleur. */
+const gummy = (color: string): string =>
+  `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 Q33 6 36 13 Q42 15 41 23 Q40 30 35 32 Q37 41 28 42 Q24 45 20 42 Q11 41 13 32 Q8 30 7 23 Q6 15 12 13 Q15 6 24 6Z" fill="${color}" stroke="rgba(0,0,0,.25)" stroke-width="2.4" stroke-linejoin="round"/>` +
+  '<circle cx="18" cy="20" r="2.6" fill="#3a2a1a"/><circle cx="30" cy="20" r="2.6" fill="#3a2a1a"/><path d="M18 27 Q24 32 30 27" fill="none" stroke="#3a2a1a" stroke-width="2.6" stroke-linecap="round"/>' +
+  '<ellipse cx="17" cy="13" rx="4" ry="2.4" fill="#fff" opacity=".5"/></svg>';
+const GUMMIES = ['#f06aa6', '#6cc04a', '#f5a623', '#4a90e2', '#9b6bd6', '#ffd23f'];
+
+/**
+ * Op een bordje staan stippen (en het getal erbij): zoveel vitamientjes moet het dier hebben. Tik ze één voor één in
+ * het bakje; bij elk vitamientje kleurt er een stip. Te veel kan niet: als het er genoeg zijn, eet het dier ze op.
+ */
+function vitaminsGame(v: Visit, done: () => void): void {
+  const want = vitaminCount();
+  v.layer.innerHTML =
+    `<span class="vg-count"><b>${want}</b><span>${Array.from({ length: want }, () => '<i></i>').join('')}</span></span>` +
+    '<span class="vg-tool vg-bowl"><span class="vg-inbowl"></span><svg viewBox="0 0 60 30" aria-hidden="true"><path d="M2 6 H58 Q56 28 30 28 Q4 28 2 6Z" fill="#fff" stroke="#8a8f98" stroke-width="2.5"/><path d="M8 13 H52" stroke="#4a90e2" stroke-width="3"/></svg></span>';
+  const colors = shuffle(GUMMIES).slice(0, VET.vitamins.gummies);
+  v.tray.innerHTML = colors.map(c => `<button class="vg-gummy" type="button" data-c="${c}">${gummy(c)}</button>`).join('');
+  const bowl = v.layer.querySelector<HTMLElement>('.vg-inbowl')!, dots = [...v.layer.querySelectorAll<HTMLElement>('.vg-count span i')];
+  let count = 0;
+  for (const b of v.tray.querySelectorAll<HTMLButtonElement>('.vg-gummy'))
+    b.addEventListener('click', () => {
+      if (b.disabled || count >= want) return;
+      b.disabled = true;
+      b.classList.add('used');
+      count++;
+      dots[count - 1]?.classList.add('on');
+      bowl.insertAdjacentHTML('beforeend', `<i>${gummy(b.dataset.c ?? GUMMIES[0])}</i>`);
+      sfx('place', { volume: 0.6, rate: 0.9 + count * 0.15 });
+      if (count < want) return;
+      for (const other of v.tray.querySelectorAll<HTMLButtonElement>('.vg-gummy')) other.disabled = true;
+      v.card.later(400, () => {
+        bowl.classList.add('eaten');
+        sfx('guest.slurp', { volume: 0.9 });
+        v.card.later(450, done);
+      });
+    });
+}
+
+// ------------------------------------------------------------ vlooien vangen
+/** Op het dier springen een paar vlooien rond. Tik er een, dan zit hij in het potje onderaan. Allemaal gevangen: klaar. */
+function fleasGame(v: Visit, done: () => void): void {
+  const spots = pickSpots(v.solid, 10, 0.14);
+  const n = VET.fleas.fleas;
+  v.layer.innerHTML = Array.from({ length: n }, (_, i) => `<button class="vg-flea" type="button" data-i="${i}" style="${spot(spots[i])}">${icon('flea')}</button>`).join('');
+  v.tray.innerHTML = `<span class="vg-jar">${Array.from({ length: n }, () => `<i>${icon('flea')}</i>`).join('')}</span>`;
+  const fleas = [...v.layer.querySelectorAll<HTMLButtonElement>('.vg-flea')];
+  const where = fleas.map((_, i) => i);
+  const timers = fleas.map((_, i) => VET.fleas.hop * (0.5 + i / n));
+  let caught = 0;
+  fleas.forEach((b, i) =>
+    b.addEventListener('click', () => {
+      if (b.disabled) return;
+      b.disabled = true;
+      b.classList.add('caught');
+      burst(v.layer, spots[where[i]], ['sparkle'], 3);
+      v.tray.querySelectorAll('.vg-jar i')[caught]?.classList.add('in');
+      caught++;
+      sfx('tap', { volume: 0.7, rate: 1.4 });
+      if (caught >= n) v.card.later(400, done);
+    }));
+  v.stop.push(v.card.frame(dt => {
+    fleas.forEach((b, i) => {
+      if (b.disabled) return;
+      timers[i] -= dt;
+      if (timers[i] > 0) return;
+      timers[i] = VET.fleas.hop * (0.8 + Math.random() * 0.5);
+      // springen naar een plek waar nu geen andere vlo zit
+      const free = spots.map((_, k) => k).filter(k => !where.includes(k));
+      where[i] = free[rnd(free.length)] ?? where[i];
+      b.style.cssText = spot(spots[where[i]]);
+      b.classList.remove('hop');
+      void b.offsetWidth;
+      b.classList.add('hop');
+    });
+  }));
+  v.card.hint(v.layer, 'tap', spots[0]);
+}
+
+// ------------------------------------------------------------ meten
+/**
+ * Naast het dier staat een meetlint. Trek het omhoog, tot de ster boven het hoofd van het dier (waar je begint maakt
+ * niet uit; alleen omhoog telt). Losse tikjes trekken het ook steeds een stukje verder.
+ */
+function measureGame(v: Visit, done: () => void): void {
+  const top = Math.max(0.08, topOf(v.solid) - 0.03), from = 0.95;
+  v.layer.innerHTML =
+    `<i class="vg-line" style="top:${pct(top)}"></i><span class="vg-tool vg-topstar" style="left:12%;top:${pct(top)}">${icon('star')}</span>` +
+    `<span class="vg-tape" style="--from:${pct(from)}"><i class="vg-tapehandle"></i></span><div class="vg-pad"></div>`;
+  v.tray.innerHTML = `<span class="vg-tool vg-rulericon">${icon('ruler')}</span>`;
+  const tape = v.layer.querySelector<HTMLElement>('.vg-tape')!;
+  let level = 0, startY = 0, base = 0, over = false;
+  const show = (): void => {
+    tape.style.height = pct(level * (from - top));
+    if (level < 1 || over) return;
+    over = true;
+    v.layer.querySelector('.vg-topstar')?.classList.add('on');
+    tape.classList.add('done');
+    done();
+  };
+  show();
+  track(v.layer.querySelector<HTMLElement>('.vg-pad')!, {
+    down: p => {
+      if (over) return;
+      startY = p.y;
+      base = level;
+    },
+    move: (p, pressed) => {
+      if (!pressed || over) return;
+      const next = Math.max(level, Math.min(1, base + measured(startY, startY - (from - top), p.y)));
+      if (next > level + 0.02) sfx('tap', { volume: 0.25, rate: 0.8 + next, every: 0.08 });
+      level = next;
+      show();
+    },
+    up: p => {
+      // een los tikje: het meetlint komt een stuk omhoog
+      if (!over && Math.abs(p.y - startY) < 0.03) {
+        level = Math.min(1, level + 1 / VET.measure.taps);
+        sfx('tap', { volume: 0.5, rate: 0.8 + level });
+        show();
+      }
+    },
+  });
+  v.card.hint(v.layer, 'drag', { x: 0.12, y: 0.85 }, { x: 0.12, y: top + 0.05 });
+}
+
 const GAMES: Record<VetGame, (v: Visit, done: () => void) => void> = {
   thermo: thermoGame, plaster: plasterGame, stetho: stethoGame, thorn: thornGame, syrup: syrupGame, cotton: cottonGame, teeth: teethGame, shot: shotGame, cast: castGame,
+  drops: dropsGame, ice: iceGame, xray: xrayGame, pill: pillGame, brush: brushGame, nails: nailsGame, breathe: breatheGame, vitamins: vitaminsGame, fleas: fleasGame, measure: measureGame,
 };
 
 // ------------------------------------------------------------ voor het spel

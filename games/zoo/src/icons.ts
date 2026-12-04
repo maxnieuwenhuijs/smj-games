@@ -1067,6 +1067,39 @@ const ICONS = {
     `<g transform="rotate(45 24 24)"><path d="M24 36 V47" stroke="${GREY}" stroke-width="2.2" stroke-linecap="round"/><rect x="17.5" y="12" width="13" height="24" rx="3" fill="#fff" stroke="${INK}" stroke-width="2"/>` +
     `<rect x="19.5" y="21" width="9" height="13" rx="1.5" fill="#6fc3ee"/><path d="M30.5 17 h-4 M30.5 22 h-4 M30.5 27 h-4" stroke="${INK}" stroke-width="1.4"/>` +
     `<path d="M24 12 V5" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M17.5 4 H30.5" stroke="${INK}" stroke-width="3.6" stroke-linecap="round"/><path d="M15 12 H33" stroke="${INK}" stroke-width="3" stroke-linecap="round"/></g>`,
+  // de nieuwe spelletjes van de dokter (december 2026): oogdruppels, ijszakje, röntgenfoto, pil, kam, nagelknipper, adem, vitamientje, vlo en meetlint
+  dropper:
+    `<path d="M30 5 L43 18 L38 21 L27 10Z" fill="${RED}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+    `<path d="M28 12 L36 20 L17 39 Q13 41 11 39 Q9 37 11 33Z" fill="#dff3fb" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M14 34 L24 24" stroke="#6fc3ee" stroke-width="4" stroke-linecap="round"/>` +
+    '<path d="M8 40 Q5 45 8 46.5 Q11 45 8 40Z" fill="#4a90e2"/>',
+  icepack:
+    `<rect x="6" y="12" width="36" height="28" rx="10" fill="#8fd0f2" stroke="${INK}" stroke-width="2"/><rect x="18" y="6" width="12" height="8" rx="2.5" fill="#fff" stroke="${INK}" stroke-width="2"/>` +
+    '<g fill="#fff" opacity=".9"><rect x="12" y="19" width="9" height="9" rx="2" transform="rotate(-12 16 23)"/><rect x="25" y="24" width="9" height="9" rx="2" transform="rotate(15 29 28)"/><rect x="20" y="29" width="7" height="7" rx="1.5"/></g>',
+  xray:
+    `<rect x="5" y="7" width="38" height="34" rx="5" fill="#24364a" stroke="${INK}" stroke-width="2"/>` +
+    '<g fill="#eef6fb"><rect x="21" y="14" width="6" height="20" rx="3"/><circle cx="20" cy="14" r="4"/><circle cx="28" cy="14" r="4"/><circle cx="20" cy="34" r="4"/><circle cx="28" cy="34" r="4"/></g>' +
+    `<path d="M19 24 l4 -2 l2 3 l4 -2" fill="none" stroke="${RED}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  pill:
+    `<g transform="rotate(-35 24 24)"><rect x="8" y="16" width="32" height="16" rx="8" fill="#fff" stroke="${INK}" stroke-width="2"/><path d="M24 16 H32 A8 8 0 0 1 32 32 H24Z" fill="${RED}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+    '<rect x="12" y="19" width="8" height="3" rx="1.5" fill="#e6ecf0"/></g>',
+  comb:
+    `<rect x="5" y="10" width="38" height="11" rx="4" fill="#f0a24a" stroke="${INK}" stroke-width="2"/>` +
+    `<g fill="#f0a24a" stroke="${INK}" stroke-width="1.6">${[8, 13, 18, 23, 28, 33, 38].map(x => `<rect x="${x}" y="20" width="3.4" height="18" rx="1.7"/>`).join('')}</g>`,
+  clippers:
+    `<path d="M10 30 L30 10 Q36 6 39 9 L18 32Z" fill="#c8cdd4" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M14 34 L38 14 Q42 16 40 20 L20 37Z" fill="#aab3bc" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+    `<circle cx="12" cy="38" r="7" fill="none" stroke="${RED}" stroke-width="4"/><circle cx="18" cy="34" r="2.2" fill="${INK}"/>`,
+  lungs:
+    `<path d="M24 6 V22 M24 20 L18 26 M24 20 L30 26" stroke="${INK}" stroke-width="3" stroke-linecap="round" fill="none"/>` +
+    `<path d="M19 15 Q8 14 6 30 Q5 42 14 42 Q20 42 20 34 V22 Q20 16 19 15Z M29 15 Q40 14 42 30 Q43 42 34 42 Q28 42 28 34 V22 Q28 16 29 15Z" fill="${PINK}" stroke="${PINK_D}" stroke-width="2.2" stroke-linejoin="round"/>`,
+  vitamin:
+    `<path d="M24 5 Q32 5 36 12 Q42 14 42 22 Q42 30 36 32 Q38 42 28 43 Q24 47 20 43 Q10 42 12 32 Q6 30 6 22 Q6 14 12 12 Q16 5 24 5Z" fill="${SUN}" stroke="${SUN_D}" stroke-width="2.4" stroke-linejoin="round"/>` +
+    `<circle cx="18" cy="20" r="3" fill="${INK}"/><circle cx="30" cy="20" r="3" fill="${INK}"/><path d="M17 28 Q24 34 31 28" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`,
+  flea:
+    `<g stroke="${INK}" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M17 28 L8 38 M22 31 L18 44 M27 31 L33 44 M31 28 L42 36"/><path d="M19 14 L13 5 M24 13 L26 4"/></g>` +
+    '<ellipse cx="25" cy="24" rx="12" ry="9" fill="#6b4226"/><circle cx="16" cy="18" r="6" fill="#6b4226"/><circle cx="14.5" cy="16.5" r="2" fill="#fff"/><ellipse cx="28" cy="20" rx="5" ry="2.5" fill="#9a6a44"/>',
+  ruler:
+    `<g transform="rotate(-40 24 24)"><rect x="2" y="16" width="44" height="16" rx="3" fill="${SUN}" stroke="${INK}" stroke-width="2"/>` +
+    `<path d="M8 16 v7 M14 16 v4 M20 16 v7 M26 16 v4 M32 16 v7 M38 16 v4" stroke="${INK}" stroke-width="1.8"/></g>`,
   bandage:
     '<path d="M22 31 H45 V43 H22Z" fill="#fff" stroke="#aab4bd" stroke-width="2" stroke-linejoin="round"/><path d="M33 31 V43 M39 31 V43" stroke="#dfe5ea" stroke-width="1.8"/>' +
     '<circle cx="20" cy="24" r="17" fill="#fff" stroke="#aab4bd" stroke-width="2.2"/><circle cx="20" cy="24" r="11" fill="none" stroke="#dfe5ea" stroke-width="2.2"/>' +

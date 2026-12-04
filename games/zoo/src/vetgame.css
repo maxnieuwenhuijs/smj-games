@@ -152,6 +152,118 @@
 .vg-castheart { opacity: 0; transition: opacity 0.3s; }
 .vg-leg.set .vg-castheart { opacity: 1; }
 
+/* ---------- de nieuwe spelletjes (december 2026) ---------- */
+/* een plaatje onderaan bij het gereedschap: gewoon in de rij, niet zwevend */
+.vg-tray .vg-tool { position: static; transform: none; font-size: 58px; }
+
+/* oogdruppels: het oog van dichtbij; de rode adertjes verdwijnen per druppel, en het ooglid knippert */
+.vg-eyebox { position: absolute; inset: 6% 2%; --red: 1; animation: pc-pop 0.3s ease-out; overflow: hidden; border-radius: 50%; }
+.vg-eye { width: 100%; height: 100%; display: block; }
+.vg-veins { opacity: var(--red); transition: opacity 0.3s; }
+.vg-lid { position: absolute; left: 0; right: 0; top: 0; height: 52%; transform: scaleY(0); transform-origin: top; border-radius: 0 0 50% 50%; }
+.vg-eyebox.blink .vg-lid { animation: vg-blink 0.35s ease-in-out; }
+@keyframes vg-blink { 50% { transform: scaleY(1); } }
+.vg-dropper { opacity: 0; font-size: calc(var(--vg) * 0.3); transform: translate(-20%, -105%); filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.2)); }
+.vg-dropper.on { opacity: 1; }
+.vg-drop { position: absolute; width: 5%; aspect-ratio: 0.75; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #4a90e2; transform: translate(-50%, -60%); z-index: 3; pointer-events: none; animation: vg-fall 0.45s ease-in forwards; }
+@keyframes vg-fall { to { transform: translate(-50%, 160%); opacity: 0; } }
+.vg-dropdot { width: 30px; height: 38px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #4a90e2; }
+
+/* een ijszakje op een bult: de bult wordt kleiner (--bump), het zakje dampt een beetje als het goed ligt */
+.vg-bump { position: absolute; width: 20%; aspect-ratio: 1; transform: translate(-50%, -50%) scale(var(--bump, 1)); border-radius: 50%; background: radial-gradient(circle at 40% 38%, #f6a19b 0 20%, #e0584f 40%, rgba(224, 88, 79, 0.35) 68%, rgba(224, 88, 79, 0) 72%); transition: transform 0.15s, opacity 0.4s; animation: vg-throb 1.1s ease-in-out infinite; }
+.vg-bump.gone { opacity: 0; }
+.vg-ice { font-size: calc(var(--vg) * 0.3); filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.2)); transition: left 0.08s ease-out, top 0.08s ease-out, opacity 0.4s; }
+.vg-ice.cool { animation: vg-wiggle 0.5s ease-in-out infinite; }
+.vg-ice.gone { opacity: 0; }
+.vg-cold .vg-fill { background: #6fc3ee; }
+
+/* de röntgenfoto: een donker scherm dat je vinger volgt; daarin de botjes, duidelijker naarmate je dichterbij komt */
+.vg-screen {
+  position: absolute; width: 38%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 14px; z-index: 3; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 9px), #1d2c3d; box-shadow: 0 0 0 5px #3a2a1a, 0 6px 0 5px rgba(0, 0, 0, 0.2);
+  display: grid; place-items: center; transition: opacity 0.4s;
+}
+.vg-bones { display: flex; font-size: calc(var(--vg) * 0.3); opacity: 0.12; }
+.vg-bones .ic rect:first-child { fill: transparent; stroke: none; }
+.vg-screen.snap { animation: vg-snap 0.35s ease-out; }
+.vg-screen.gone { opacity: 0; }
+@keyframes vg-snap { 0% { box-shadow: 0 0 0 5px #3a2a1a, 0 0 0 40px rgba(255, 255, 255, 0.9); } 100% { box-shadow: 0 0 0 5px #3a2a1a, 0 0 0 5px rgba(255, 255, 255, 0); } }
+.vg-glowblue { background: radial-gradient(circle, rgba(111, 195, 238, 0.6), rgba(111, 195, 238, 0) 70%); }
+.vg-photo { display: flex; font-size: 62px; filter: grayscale(1); opacity: 0.45; transition: filter 0.2s, opacity 0.2s; }
+.vg-photo.done { filter: none; opacity: 1; animation: pc-pop 0.3s ease-out; }
+
+/* een pilletje in een koekje */
+.vg-cookie, .vg-pillx { font-size: calc(var(--vg) * 0.26); width: calc(var(--vg) * 0.26); filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.18)); }
+.vg-cookie svg { width: 100%; height: auto; }
+.vg-pillpeek { opacity: 0; }
+.vg-cookie.full .vg-pillpeek { opacity: 1; }
+.vg-cookie.full { animation: vg-throb 0.9s ease-in-out infinite; }
+.vg-cookie.eat { animation: vg-eat 0.5s ease-in forwards; }
+@keyframes vg-eat { to { left: 50%; top: 45%; transform: translate(-50%, -50%) scale(0.2); opacity: 0; } }
+.vg-pillx { transition: opacity 0.2s; }
+.vg-pillx.gone { opacity: 0; }
+
+/* klitten in de vacht: een kluwen in de donkere kleur van het dier, die per kambeweging lichter wordt */
+.vg-knot { position: absolute; width: 25%; aspect-ratio: 1; transform: translate(-50%, -50%) rotate(var(--r, 0deg)); opacity: calc(0.15 + var(--dirt, 1) * 0.85); transition: opacity 0.1s; pointer-events: none; }
+.vg-knot svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.7)); }
+.vg-knot.clean { opacity: 0; transition: opacity 0.3s; }
+
+/* nagels knippen: de poot van dichtbij; een tik op een nagel knipt de punt eraf */
+.vg-paw { position: absolute; inset: 0; width: 100%; height: 100%; animation: pc-pop 0.3s ease-out; }
+.vg-tip { transition: transform 0.25s ease-in, opacity 0.25s; transform-box: fill-box; transform-origin: center; }
+.vg-claw.cut .vg-tip { transform: translateY(30%) rotate(25deg); opacity: 0; }
+.vg-nail { position: absolute; width: max(46px, 15%); aspect-ratio: 0.8; transform: translate(-50%, -50%); border: 0; padding: 0; background: none; cursor: pointer; z-index: 2; }
+.vg-nail:disabled { cursor: default; }
+
+/* diep ademhalen: een bel om het dier die groot en klein wordt (--b van 0 naar 1) */
+.vg-breath {
+  position: absolute; inset: 2%; border-radius: 50%; pointer-events: none; z-index: 1; --b: 0;
+  border: 6px solid rgba(111, 195, 238, calc(0.35 + var(--b) * 0.5)); background: rgba(111, 195, 238, calc(var(--b) * 0.18)); transform: scale(calc(0.72 + var(--b) * 0.32));
+}
+.vg-breath.good { animation: vg-goodbreath 0.4s ease-out; }
+.vg-breath.wait { animation: vg-no 0.35s ease-in-out; }
+@keyframes vg-goodbreath { 50% { border-color: #6cc04a; background: rgba(108, 192, 74, 0.25); } }
+.vg-puffs { display: flex; gap: 10px; font-size: 50px; }
+.vg-puffs i { display: flex; filter: grayscale(1); opacity: 0.4; transition: filter 0.2s, opacity 0.2s; }
+.vg-puffs i.done { filter: none; opacity: 1; animation: pc-pop 0.3s ease-out; }
+
+/* vitamientjes tellen: een bordje met het getal en de stippen, een bakje, en onderaan de snoepjes */
+.vg-count { position: absolute; left: 3%; top: 3%; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 16px; background: #fff; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15); }
+.vg-count b { font-size: calc(var(--vg) * 0.16); line-height: 1; color: #3a2a1a; }
+.vg-count span { display: flex; gap: 4px; }
+.vg-count span i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid #f5a623; }
+.vg-count span i.on { background: #f5a623; }
+.vg-bowl { left: 78%; top: 84%; width: calc(var(--vg) * 0.36); display: block; }
+.vg-bowl svg { width: 100%; height: auto; display: block; }
+.vg-inbowl { position: absolute; left: 10%; right: 10%; bottom: 60%; display: flex; justify-content: center; flex-wrap: wrap; transition: opacity 0.4s, transform 0.4s; }
+.vg-inbowl i { width: 30%; margin: 0 -4% -14%; animation: pc-pop 0.25s ease-out; }
+.vg-inbowl i svg { width: 100%; height: auto; display: block; }
+.vg-inbowl.eaten { opacity: 0; transform: translateY(-40%) scale(0.5); }
+.vg-gummy { width: clamp(44px, 13vw, 58px); height: clamp(44px, 13vw, 58px); border: 0; padding: 4px; border-radius: 16px; background: var(--pc-soft); box-shadow: 0 4px 0 var(--shade, #c9d6c0); cursor: pointer; transition: opacity 0.2s, transform 0.2s; }
+.vg-gummy svg { width: 100%; height: 100%; display: block; }
+.vg-gummy.used { opacity: 0.15; transform: scale(0.8); box-shadow: none; }
+
+/* vlooien vangen: kleine vlooien die rondspringen; het vlak om te tikken is groter dan de vlo */
+.vg-flea { position: absolute; width: max(48px, 20%); aspect-ratio: 1; transform: translate(-50%, -50%); border: 0; padding: 0; background: none; cursor: pointer; z-index: 2; font-size: calc(var(--vg) * 0.11); display: grid; place-items: center; transition: left 0.25s ease-out, top 0.25s ease-out; }
+.vg-flea .ic { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); }
+.vg-flea.hop .ic { animation: vg-fleahop 0.25s ease-out; }
+.vg-flea.caught { opacity: 0; transform: translate(-50%, 40%) scale(0.4); transition: opacity 0.3s, transform 0.3s; pointer-events: none; }
+@keyframes vg-fleahop { 50% { transform: translateY(-60%) scale(1.1); } }
+.vg-jar { display: flex; gap: 6px; padding: 6px 12px; border-radius: 14px 14px 22px 22px; background: rgba(159, 208, 238, 0.35); box-shadow: inset 0 0 0 3px #9fd0ee; font-size: 34px; }
+.vg-jar i { display: flex; opacity: 0.15; filter: grayscale(1); transition: opacity 0.2s; }
+.vg-jar i.in { opacity: 1; filter: none; animation: pc-pop 0.25s ease-out; }
+
+/* meten: een meetlint links naast het dier, dat je omhoog trekt tot de ster boven het hoofd */
+.vg-line { position: absolute; left: 6%; right: 6%; height: 0; border-top: 3px dashed rgba(58, 42, 26, 0.35); pointer-events: none; }
+.vg-topstar { font-size: calc(var(--vg) * 0.16); filter: grayscale(1); opacity: 0.5; transition: filter 0.2s, opacity 0.2s; }
+.vg-topstar.on { filter: none; opacity: 1; animation: pc-pop 0.3s ease-out; }
+.vg-tape {
+  position: absolute; left: 7%; width: 10%; bottom: calc(100% - var(--from)); height: 0; z-index: 3; pointer-events: none; border-radius: 4px 4px 0 0;
+  background: repeating-linear-gradient(0deg, #ffd23f 0 9px, #3a2a1a 9px 11px), #ffd23f; box-shadow: inset 0 0 0 2px #3a2a1a; transition: height 0.08s linear;
+}
+.vg-tapehandle { position: absolute; left: 50%; top: 0; width: 170%; height: 16px; transform: translate(-50%, -60%); border-radius: 8px; background: #e0584f; box-shadow: inset 0 0 0 2px #3a2a1a; }
+.vg-tape.done { box-shadow: inset 0 0 0 2px #3a2a1a, 0 0 0 4px rgba(108, 192, 74, 0.6); }
+
 /* ---------- laag scherm (telefoon op zijn kant) ---------- */
 @media (max-height: 480px) {
   .vg-patient { margin: 12px 0 2px; }
@@ -166,7 +278,7 @@
 
 /* ---------- liever weinig beweging ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .vg-patient.sick, .vg-patient.hop, .vg-patient.held .vg-inmouth, .vg-glow.on, .vg-bottle, .vg-mark i { animation: none; }
+  .vg-patient.sick, .vg-patient.hop, .vg-patient.held .vg-inmouth, .vg-glow.on, .vg-bottle, .vg-mark i, .vg-bump, .vg-ice.cool, .vg-cookie.full { animation: none; }
   .vg-glow.on { opacity: 0.6; }
   .vg-patient.well { animation-duration: 0.9s; }
   .vg-sore i { animation-duration: 2.4s; }

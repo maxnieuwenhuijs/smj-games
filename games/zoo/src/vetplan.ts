@@ -3,12 +3,16 @@
 
 /**
  * De spelletjes van de dokter: koorts meten, pleisters plakken, het hart zoeken, een doorn eruit, een drankje, een
- * wondje schoonmaken, tanden poetsen, een prik geven en gips om een zere poot doen.
+ * wondje schoonmaken, tanden poetsen, een prik geven en gips om een zere poot doen. En sinds december 2026 ook:
+ * oogdruppels, een ijszakje op een bult, een röntgenfoto, een pilletje in een koekje, de vacht borstelen, nagels
+ * knippen, diep ademhalen, vitamientjes tellen, vlooien vangen en meten hoe groot het dier is.
  */
-export type VetGame = 'thermo' | 'plaster' | 'stetho' | 'thorn' | 'syrup' | 'cotton' | 'teeth' | 'shot' | 'cast';
-export const VET_GAMES: VetGame[] = ['thermo', 'plaster', 'stetho', 'thorn', 'syrup', 'cotton', 'teeth', 'shot', 'cast'];
+export type VetGame = 'thermo' | 'plaster' | 'stetho' | 'thorn' | 'syrup' | 'cotton' | 'teeth' | 'shot' | 'cast'
+  | 'drops' | 'ice' | 'xray' | 'pill' | 'brush' | 'nails' | 'breathe' | 'vitamins' | 'fleas' | 'measure';
+export const VET_GAMES: VetGame[] = ['thermo', 'plaster', 'stetho', 'thorn', 'syrup', 'cotton', 'teeth', 'shot', 'cast',
+  'drops', 'ice', 'xray', 'pill', 'brush', 'nails', 'breathe', 'vitamins', 'fleas', 'measure'];
 /** Spelletjes met een poot: die krijgt een dier zonder poten (een dolfijn, een haai) niet. */
-export const LEG_GAMES: VetGame[] = ['cast'];
+export const LEG_GAMES: VetGame[] = ['cast', 'nails'];
 /** Een bezoek aan de dokter heeft minstens en hooguit zoveel spelletjes. */
 export const VISIT: [number, number] = [2, 3];
 
@@ -36,6 +40,26 @@ export const VET = {
   teeth: { teeth: 6, reach: 0.11, rub: 0.22 },
   shot: { reach: 0.17, seconds: 1.4, tap: 0.2 },
   cast: { strips: 5, reach: 0.13, rub: 0.24 },
+  // oogdruppels: zoveel druppels; binnen `reach` van het midden van het oog valt een druppel erin
+  drops: { drops: 3, reach: 0.3 },
+  // het ijszakje: net als de prik (op de plek houden tot het balkje vol is)
+  ice: { reach: 0.18, seconds: 1.5, tap: 0.2 },
+  // de röntgenfoto: het botje is te zien als het scherm binnen `reach` is; daar zo lang blijven; na `help` tellen licht het op
+  xray: { reach: 0.15, seconds: 0.6, help: 6 },
+  // het pilletje: zo dichtbij het koekje valt het erin
+  pill: { reach: 0.2 },
+  // de vacht: zoveel klitten; alleen naar beneden kammen telt
+  brush: { knots: 3, reach: 0.16, rub: 0.32 },
+  // nagels knippen: zoveel nagels; zo dichtbij de punt knipt de knipper
+  nails: { claws: 4, reach: 0.12 },
+  // diep ademhalen: zoveel keer; zo lang duurt één keer in en uit (in tellen); vanaf `big` is de adem groot genoeg
+  breathe: { breaths: 3, period: 2.6, big: 0.6 },
+  // vitamientjes: zoveel moeten er in het bakje (tussen min en max); zoveel snoepjes om uit te kiezen
+  vitamins: { min: 2, max: 4, gummies: 6 },
+  // vlooien: zoveel; om de zoveel tellen springt een vlo ergens anders heen; zo dichtbij vang je hem
+  fleas: { fleas: 4, hop: 1.5, reach: 0.15 },
+  // meten: zoveel losse tikjes trekken het meetlint ook helemaal omhoog
+  measure: { taps: 4 },
 };
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
@@ -121,4 +145,22 @@ export function pickSpots(solid: (x: number, y: number) => boolean, n: number, g
     picked.push({ x: 0.5 + Math.cos(a) * 0.16, y: 0.52 + Math.sin(a) * 0.16 });
   }
   return picked.slice(0, n);
+}
+
+/** Is de vinger dichtbij genoeg (afstand `d`, alles in breedtes van het plaatje)? */
+export const near = (d: number, reach: number): boolean => d <= reach;
+
+/** Diep ademhalen: hoe groot de adem nu is (0 leeg, 1 vol), op `t` tellen sinds het begin; begint leeg. */
+export const breath = (t: number): number => (1 - Math.cos((2 * Math.PI * t) / VET.breathe.period)) / 2;
+
+/** Vitamientjes: hoeveel er in het bakje moeten, tussen min en max. */
+export const vitaminCount = (rnd: () => number = Math.random): number => VET.vitamins.min + Math.floor(rnd() * (VET.vitamins.max - VET.vitamins.min + 1));
+
+/** Meten: hoe ver het meetlint is (0 tot 1) als de vinger op hoogte `y` is; het begint op `from` en is klaar op `top`. */
+export const measured = (from: number, top: number, y: number): number => Math.max(0, Math.min(1, (from - y) / Math.max(0.05, from - top)));
+
+/** De bovenkant van het dier (0 boven, 1 onder): de hoogste plek waar dier zit, in het midden van het plaatje. */
+export function topOf(solid: (x: number, y: number) => boolean): number {
+  for (let y = 0.04; y < 0.9; y += 0.02) for (let x = 0.3; x <= 0.7; x += 0.05) if (solid(x, y)) return y;
+  return 0.2;
 }

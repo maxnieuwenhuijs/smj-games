@@ -3,7 +3,7 @@ import en from './en.json';
 import { ICON_IDS } from './icons';
 import { VET_SAYS, allLines, fill, type Tr } from './lines';
 import nl from './nl.json';
-import { LEG_GAMES, VET, VET_GAMES, VISIT, castStrips, heartBeat, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, warmUp, wipe, type VetGame } from './vetplan';
+import { LEG_GAMES, VET, VET_GAMES, VISIT, breath, castStrips, heartBeat, measured, near, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, topOf, vitaminCount, warmUp, wipe, type VetGame } from './vetplan';
 
 /** Een vast rijtje toevalsgetallen, zodat een test elke keer hetzelfde doet. */
 function seeded(seed: number): () => number {
@@ -207,6 +207,58 @@ describe('teksten en plaatjes van de dokter', () => {
   });
 
   it('de plaatjes van het gereedschap bestaan', () => {
-    for (const id of ['thermo', 'plaster', 'stetho', 'tweezers', 'syrup', 'cotton', 'toothbrush', 'syringe', 'bandage', 'vet']) expect(ICON_IDS, id).toContain(id);
+    for (const id of ['thermo', 'plaster', 'stetho', 'tweezers', 'syrup', 'cotton', 'toothbrush', 'syringe', 'bandage', 'vet',
+      'dropper', 'icepack', 'xray', 'pill', 'comb', 'clippers', 'lungs', 'vitamin', 'flea', 'ruler']) expect(ICON_IDS, id).toContain(id);
+  });
+});
+
+describe('de nieuwe spelletjes van de dokter (december 2026)', () => {
+  it('er zijn er negentien, en nagels knippen krijgt een dier zonder poten niet', () => {
+    expect(VET_GAMES).toHaveLength(19);
+    for (const game of ['drops', 'ice', 'xray', 'pill', 'brush', 'nails', 'breathe', 'vitamins', 'fleas', 'measure'] as VetGame[]) expect(VET_GAMES).toContain(game);
+    expect(LEG_GAMES).toEqual(['cast', 'nails']);
+  });
+
+  it('diep ademhalen: de bel begint klein, is halverwege groot, en is dan groot genoeg om te tikken', () => {
+    expect(breath(0)).toBeCloseTo(0, 6);
+    expect(breath(VET.breathe.period / 2)).toBeCloseTo(1, 6);
+    expect(breath(VET.breathe.period)).toBeCloseTo(0, 6);
+    expect(breath(VET.breathe.period / 2)).toBeGreaterThanOrEqual(VET.breathe.big);
+    // een groot deel van elke adem is groot genoeg: ook een klein kind tikt er makkelijk op
+    let big = 0;
+    for (let i = 0; i < 100; i++) if (breath((i / 100) * VET.breathe.period) >= VET.breathe.big) big++;
+    expect(big).toBeGreaterThanOrEqual(30);
+  });
+
+  it('vitamientjes: het zijn er tussen twee en vier, en er liggen altijd genoeg snoepjes klaar', () => {
+    const rnd = seeded(5), seen = new Set<number>();
+    for (let i = 0; i < 200; i++) {
+      const n = vitaminCount(rnd);
+      expect(n).toBeGreaterThanOrEqual(VET.vitamins.min);
+      expect(n).toBeLessThanOrEqual(VET.vitamins.max);
+      seen.add(n);
+    }
+    expect([...seen].sort()).toEqual([2, 3, 4]);
+    expect(VET.vitamins.gummies).toBeGreaterThan(VET.vitamins.max);
+  });
+
+  it('meten: het meetlint gaat alleen omhoog vanaf het begin, en is klaar bij de bovenkant', () => {
+    expect(measured(0.9, 0.2, 0.9)).toBe(0);
+    expect(measured(0.9, 0.2, 0.55)).toBeCloseTo(0.5, 6);
+    expect(measured(0.9, 0.2, 0.2)).toBe(1);
+    expect(measured(0.9, 0.2, 0.05)).toBe(1);
+    expect(measured(0.9, 0.2, 0.99)).toBe(0);
+  });
+
+  it('de bovenkant van het dier: de hoogste plek waar dier zit', () => {
+    const round = (x: number, y: number): boolean => Math.hypot(x - 0.5, y - 0.6) < 0.3;
+    expect(topOf(round)).toBeGreaterThan(0.28);
+    expect(topOf(round)).toBeLessThan(0.34);
+    expect(topOf(() => false)).toBe(0.2);
+  });
+
+  it('dichtbij genoeg is binnen het bereik', () => {
+    expect(near(0.1, VET.ice.reach)).toBe(true);
+    expect(near(0.5, VET.ice.reach)).toBe(false);
   });
 });

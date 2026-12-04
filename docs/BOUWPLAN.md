@@ -1804,6 +1804,23 @@ De plek licht op, en een tik op de melding laat het zien. In het menu van elk ve
 
 **Na een paar dieren gaan spelen.** Na elke drie bekeken verblijven krijgt een kind zin om te spelen in de speeltuin, en een groot mens zin in een ritje (kabelbaan, treintje, botsauto's, reuzenrad en meer) en daarna in een uitzicht (uitkijktoren); daarna kijken ze weer verder. Alleen als er zoiets in het park staat, anders zouden ze erom vragen en minder blij worden (`LOOK_THEN_PLAY` in `people.ts`). Eten, drinken en de wc gaan nog steeds voor. Nagekeken door een gast drie verblijven te laten bekijken; hoe het er in een vol park uitziet, nog niet.
 
+## Tien nieuwe spelletjes bij de dokter (4 december 2026)
+
+Max: "maak nog 10 doktersspelletjes of verzorgingsminigames". Er waren er negen; nu zijn het er negentien (`VET_GAMES` in `vetplan.ts`, de spelletjes zelf in `vetgame.ts`). Een bezoek krijgt er nog steeds twee of drie, elke keer andere. Net als de oude: fout gaan kan niet (een verkeerde tik doet niets of wiebelt even), en losse tikjes helpen ook bij alles wat je moet slepen of vasthouden.
+
+- **Oogdruppels:** het oog van dichtbij (het dier schuift naar de hoek); tik boven het oog, dan valt er een druppel in. Drie druppels; het oog knippert en de rode adertjes verdwijnen.
+- **IJszakje:** sleep het ijszakje op de rode bult en houd vast tot het balkje vol is; de bult wordt kleiner.
+- **Röntgenfoto:** schuif het donkere fotoscherm over het dier; het gebroken botje wordt duidelijker naarmate je dichterbij komt. Blijf er even op: de camera klikt. Na zes tellen zoeken licht de plek op.
+- **Pilletje:** sleep het pilletje in het koekje (of tik erop, dan springt het er zelf in), tik dan op het koekje: het dier eet het op.
+- **Vacht borstelen:** kam de warrige plukken uit de vacht; alleen naar beneden kammen telt.
+- **Nagels knippen:** de poot van dichtbij met vier lange nagels; een tik knipt een nagel kort. Een dier zonder poten krijgt dit niet (`LEG_GAMES`).
+- **Diep ademhalen:** een bel om het dier wordt groot en klein; tik als hij groot is, drie keer. Te vroeg tikken doet niets.
+- **Vitamientjes tellen:** een bordje met een getal en evenveel stippen (2 tot 4); tik zoveel snoepjes in het bakje. Te veel kan niet.
+- **Vlooien vangen:** vier vlooien springen rond op het dier; tik ze in het potje.
+- **Meten:** trek het meetlint naast het dier omhoog tot de ster boven het hoofd.
+
+Elk spelletje heeft een eigen plaatje voor de bolletjes bovenaan (`icons.ts`: dropper, icepack, xray, pill, comb, clippers, lungs, vitamin, flea, ruler) en een uitleg die de verzorger voorleest (`vet.*.how`, ingesproken in beide talen). Op de pagina `minispel.html` staat bij elk een knop. Nagekeken: alle tien uitgespeeld tot 'Weer helemaal beter!', geen fouten in de console, en vitamientjes (de breedste) past op een telefoon van 375 breed. De plukken in de vacht waren eerst te klein en te dun; ze zijn groter en duidelijker gemaakt.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
