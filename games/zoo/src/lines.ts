@@ -7,6 +7,7 @@ import { STAFF, TEACHERS, type FigureId, type Mood, type TeacherId } from './fig
 import { STAR_FACTORS, type StarFactor } from './stars';
 import { VET_GAMES } from './vetplan';
 import { MENDS, type Mend } from './wear';
+import { CLEAN_GAMES } from './shopcleanplan';
 
 export type Vars = Record<string, string | number>;
 export type Tr = (key: string, vars?: Vars) => string;
@@ -400,6 +401,9 @@ export const VET_SAYS = VET_GAMES.map(game => `vet.${game}.how`);
 /** De uitleg bij het maken van een hek (fixgame.ts): de bouwer leest hem voor. */
 export const FIX_SAYS = ['fix.wood.how', 'fix.stone.how', 'fix.stone.how2', 'fix.net.how', 'fix.net.how2', 'fix.glass.how', 'fix.glass.how2', 'fix.done'];
 
+/** De uitleg bij het poetsen van een kraam (shopclean.ts), en 'weer brandschoon' aan het eind: de gastvrouw leest hem voor. */
+export const CLEAN_SAYS = [...CLEAN_GAMES.map(game => `clean.${game}.how`), 'clean.done'];
+
 /** De uitleg bij het spelen met een dier in de loopstand (animalplay.ts): de verzorger leest hem voor. */
 export const PLAY_SAYS = [
   'play.treats', 'play.fetch', 'play.fetch.stick', 'play.tug', 'play.simon.watch', 'play.simon.you', 'play.brush', 'play.tickle', 'play.rhythm.watch', 'play.rhythm.you',
@@ -509,6 +513,8 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
   for (const mend of MENDS) add(say.broken(mend));
   // de uitleg bij het maken van een hek, in de stem van de bouwer
   for (const key of FIX_SAYS) add({ who: 'builder', mood: 'happy', key });
+  // de uitleg bij het poetsen van een kraam, in de stem van de gastvrouw
+  for (const key of CLEAN_SAYS) add({ who: 'host', mood: 'happy', key });
   add(say.noGate());
   for (const why of REACH_WHYS) add(say.cantReach(why));
   add(say.staffHow());

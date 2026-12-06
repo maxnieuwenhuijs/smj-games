@@ -71,6 +71,9 @@
   100% { transform: translate(var(--dx, 0), var(--dy, 0)); opacity: 0; }
 }
 @keyframes pc-rub { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(var(--dx, 0), var(--dy, 0)); } }
+/* rondjes draaien (het bord poetsen): het handje draait om het midden, zo ver als --dx, en blijft rechtop */
+.pc-hand.circle { animation: pc-orbit 1.7s linear infinite; }
+@keyframes pc-orbit { from { transform: rotate(0deg) translateX(var(--dx, 0)) rotate(0deg); } to { transform: rotate(360deg) translateX(var(--dx, 0)) rotate(-360deg); } }
 
 /* ---------- sterretjes en hartjes die wegspatten ---------- */
 .pc-spark { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 4; font-size: 30px; font-style: normal; opacity: 0; animation: pc-spark 0.9s ease-out var(--d, 0s) forwards; }
@@ -95,5 +98,5 @@
 /* ---------- liever weinig beweging ---------- */
 @media (prefers-reduced-motion: reduce) {
   .pc-card, .pc-step.now { animation: none; }
-  .pc-hand.tap .pc-arm .ic, .pc-hand.hold .pc-arm .ic, .pc-hand.rub, .pc-hand.drag { animation-duration: 4s; }
+  .pc-hand.tap .pc-arm .ic, .pc-hand.hold .pc-arm .ic, .pc-hand.rub, .pc-hand.drag, .pc-hand.circle { animation-duration: 4s; }
 }

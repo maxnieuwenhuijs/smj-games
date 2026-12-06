@@ -1,6 +1,6 @@
-// Ontwikkelpagina (minispel.html): de puzzeltjes uit minigame.ts, de spelletjes van de dokter (vetgame.ts) en het
-// maken van een hek (fixgame.ts) los van het spel uitproberen. Alleen te zien met `npm run dev`; de pagina zit niet in
-// het gepubliceerde spel.
+// Ontwikkelpagina (minispel.html): de puzzeltjes uit minigame.ts, de spelletjes van de dokter (vetgame.ts), het
+// maken van een hek (fixgame.ts) en het poetsen van een kraam (shopclean.ts) los van het spel uitproberen. Alleen te
+// zien met `npm run dev`; de pagina zit niet in het gepubliceerde spel.
 //
 // In de adresbalk: ?taal=en voor de Engelse teksten en woorden.
 import { setStrings } from '@smj/shared';
@@ -20,6 +20,10 @@ import './style.css';
 import { playVet } from './vetgame';
 import { VET_GAMES, skipFor, type VetGame } from './vetplan';
 import { MENDS, type Mend } from './wear';
+import { PRODUCTS, STALLS, type ShopKind } from './data';
+import { playClean } from './shopclean';
+import { CLEAN_GAMES, type CleanGame } from './shopcleanplan';
+import { stallPicture } from './stallpic';
 
 const lang = new URLSearchParams(location.search).get('taal') === 'en' ? 'en' : 'nl';
 setStrings(lang === 'en' ? { ...nl, ...en } : nl);
@@ -134,6 +138,37 @@ for (const mend of MENDS)
     });
     $('hek').append(b);
   }
+
+// een kraam poetsen: een beurt (één spelletje, of twee bij een heel vieze kraam), of één spelletje apart
+const CLEAN_LABELS: Record<CleanGame, string> = { counter: 'Toonbank', window: 'Ruit', toss: 'Propjes', flies: 'Vliegen', mop: 'Dweilen', bag: 'Vuilniszak', hose: 'Spuiten', gum: 'Kauwgom', sign: 'Bord', crumbs: 'Kruimels' };
+const KRAMEN: ShopKind[] = [...STALLS, 'restaurant'];
+/** Wat een kraam verkoopt, als plaatjes (net als in het spel: knuffels zijn dierenkopjes, schminken zijn gezichtjes). */
+function goodsFor(kind: ShopKind): string[] {
+  if (kind === 'souvenir') return ['pig', 'lion', 'panda'].map(sp => speciesIcon(sp));
+  if (kind === 'facepaint') return (['paint_tiger', 'paint_cat', 'paint_butterfly'] as IconId[]).map(id => icon(id));
+  const ids = kind === 'restaurant' ? ['fries', 'hotdog', 'lemonade'] : PRODUCTS.filter(p => p.shop === kind).map(p => p.id);
+  return ids.slice(0, 3).map(id => icon(id as IconId));
+}
+function clean(games?: CleanGame[], very = false): void {
+  const kind = (($('kraam') as HTMLSelectElement).value || KRAMEN[Math.floor(Math.random() * KRAMEN.length)]) as ShopKind;
+  playClean({
+    kind, picture: icon(kind as IconId), look: () => stallPicture(kind), goods: goodsFor(kind), games, very,
+    onDone: done => note(`kraam ${games?.join('+') ?? (very ? 'heel vies' : 'beurt')} (${kind}): ${done ? 'schoon' : 'weggeklikt'}  (open: ${cardOpen()})`),
+  });
+}
+for (const [label, games, very] of [['Beurt', undefined, false], ['Heel vies', undefined, true], ...CLEAN_GAMES.map(g => [CLEAN_LABELS[g], [g], false])] as [string, CleanGame[] | undefined, boolean][]) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.dataset.clean = games?.[0] ?? (very ? 'very' : 'turn');
+  b.addEventListener('click', () => clean(games, very));
+  $('kraampoets').append(b);
+}
+for (const kind of ['', ...KRAMEN]) {
+  const o = document.createElement('option');
+  o.value = kind;
+  o.textContent = kind || 'een kraam uit het park';
+  $('kraam').append(o);
+}
 
 // geluid mag pas na een tik
 addEventListener('pointerdown', unlockAudio, { capture: true });

@@ -1,0 +1,157 @@
+/* Een kraam poetsen (zie shopclean.ts), op de kaart uit playcard.ts. Alle namen beginnen met sc-. */
+/* --sc is hoe breed de tekening is (320 bij 220); het gereedschap op de tekening is daar een deel van */
+#playcard[data-kind='clean'] { --sc: min(440px, 100vw - 48px, 80vh); }
+/* de kraam bovenaan is wat groter dan het plaatje bij de dokter of het hek: het is de kraam waar het om gaat */
+#playcard[data-kind='clean'] .pc-pic { font-size: 68px; }
+
+/* ---------- de kraam bovenaan: eerst bruinig met vliegjes eromheen, na elk spelletje schoner (--dirt van 1 naar 0) ---------- */
+.sc-stall { position: relative; display: flex; width: 1em; height: 1em; --dirt: 1; }
+.sc-stallpic {
+  display: flex; width: 100%; height: 100%;
+  filter: sepia(calc(var(--dirt) * 0.85)) saturate(calc(1 - var(--dirt) * 0.25)) brightness(calc(1 - var(--dirt) * 0.2)); transition: filter 0.6s;
+}
+#playcard .sc-stallpic .ic { width: 100%; height: 100%; }
+.sc-stall.hop { animation: sc-hop 0.5s ease-out; }
+@keyframes sc-hop { 35% { transform: translateY(-10px) scale(1.06, 0.95); } 70% { transform: translateY(2px) scale(0.98, 1.02); } }
+/* de vliegjes cirkelen om de kraam; is hij schoon, dan zijn ze weg */
+.sc-fly { position: absolute; left: 50%; top: 42%; width: 0; height: 0; pointer-events: none; animation: sc-orbit 2.6s linear infinite; transition: opacity 0.4s; }
+#playcard .sc-fly .ic { position: absolute; left: -0.12em; top: -0.12em; width: 0.24em; height: 0.24em; }
+.sc-fly.f2 { top: 30%; animation-duration: 3.3s; animation-direction: reverse; }
+@keyframes sc-orbit { from { transform: rotate(0deg) translateX(0.52em) rotate(0deg); } to { transform: rotate(360deg) translateX(0.52em) rotate(-360deg); } }
+.sc-stall.clean .sc-fly { opacity: 0; }
+
+/* ---------- het vak met de tekening ---------- */
+.sc-scene { position: relative; width: var(--sc); height: calc(var(--sc) * 0.6875); margin: 4px 0 6px; }
+.sc-svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.12)); }
+/* een spelletje is gelukt: de tekening licht even op */
+.sc-scene.shine .sc-svg { animation: sc-shine 0.7s ease-out; }
+@keyframes sc-shine { 40% { filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.12)) brightness(1.18) saturate(1.15); } }
+
+/* het gereedschap dat de vinger volgt: pas te zien als je de tekening aanraakt, en je tikt er dwars doorheen */
+.sc-tool {
+  position: absolute; left: 50%; top: 50%; display: flex; pointer-events: none; font-size: calc(var(--sc) * 0.2); opacity: 0; transform: translate(-50%, -50%);
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.2)); z-index: 3; transition: opacity 0.15s;
+}
+.sc-tool.on { opacity: 1; }
+/* het doekje ligt onder de vinger; de kop van de dweil en de borstel van de veger ook (linksonder in hun plaatje) */
+.sc-cloth { transform: translate(-50%, -58%); }
+.sc-mop { font-size: calc(var(--sc) * 0.25); transform: translate(-44%, -82%); }
+.sc-broom { font-size: calc(var(--sc) * 0.27); transform: translate(-34%, -66%); }
+/* de krabber: zijn blad duwt van links tegen het kauwgompje */
+.sc-scraper { font-size: calc(var(--sc) * 0.2); transform: translate(-30%, -70%); }
+.sc-scraper.push { animation: sc-push 0.22s ease-out; }
+@keyframes sc-push { 0% { transform: translate(-75%, -70%); } 60% { transform: translate(-22%, -70%); } 100% { transform: translate(-30%, -70%); } }
+
+/* ---------- vlekken, pootjes en viezigheid: per veeg lichter (--dirt van 1 naar 0) ---------- */
+.sc-spot, .sc-paw, .sc-muck { opacity: calc(0.12 + var(--dirt, 1) * 0.88); transition: opacity 0.1s; }
+.sc-spot.clean, .sc-paw.clean, .sc-muck.clean { opacity: 0; transition: opacity 0.35s; }
+/* waar een pootje was, glimt het even nat */
+.sc-wet {
+  position: absolute; width: calc(var(--sc) * 0.09); height: calc(var(--sc) * 0.055); transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(rgba(255, 255, 255, 0.85), rgba(159, 208, 238, 0.4) 60%, rgba(159, 208, 238, 0) 72%); animation: sc-fade 0.9s ease-out forwards;
+}
+@keyframes sc-fade { from { opacity: 1; } to { opacity: 0; } }
+
+/* ---------- de ruit ---------- */
+.sc-drips circle { opacity: 0; }
+.sc-drips.on circle { animation: sc-drip 1s ease-in forwards; }
+@keyframes sc-drip { 0% { opacity: 0; transform: translateY(-6px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(16px); } }
+.sc-glint { opacity: 0; transition: opacity 0.4s; }
+.sc-glint.on { opacity: 0.8; }
+.sc-squeegee { transition: opacity 0.3s; }
+.sc-squeegee.away { opacity: 0; }
+
+/* ---------- propjes en de prullenbak ---------- */
+.sc-ball { cursor: grab; }
+.sc-ball.held { filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.22)); }
+.sc-ball.in { opacity: 0; transition: opacity 0.2s; }
+.sc-bin.wobble { transform-box: fill-box; transform-origin: 50% 100%; animation: sc-wobble 0.4s ease-in-out; }
+@keyframes sc-wobble { 25% { transform: rotate(-4deg); } 60% { transform: rotate(3deg); } }
+
+/* ---------- vliegen ---------- */
+.sc-wings { transform-box: fill-box; transform-origin: 50% 100%; animation: sc-flap 0.09s linear infinite alternate; }
+@keyframes sc-flap { from { transform: scaleY(1); } to { transform: scaleY(0.55); } }
+.sc-flyer.shoo .sc-wings { animation-duration: 0.05s; }
+
+/* ---------- de vuilniszak ---------- */
+.sc-bag.tug { animation: sc-tug 0.25s ease-out; }
+@keyframes sc-tug { 40% { filter: brightness(1.1); } }
+.sc-bag.in { opacity: 0; transition: opacity 0.2s; }
+.sc-lid { transform-box: fill-box; transform-origin: 0% 100%; transition: transform 0.3s ease-in; }
+.sc-lid.shut { transform: rotate(10deg); }
+.sc-newbag { opacity: 0; transition: opacity 0.3s; }
+.sc-newbag.on { opacity: 1; }
+.sc-stink path { animation: sc-stink 1.6s ease-in-out infinite; }
+.sc-stink path:nth-child(2) { animation-delay: 0.5s; }
+.sc-stink path:nth-child(3) { animation-delay: 1s; }
+@keyframes sc-stink { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+.sc-stink.gone { display: none; }
+
+/* ---------- de tuinslang ---------- */
+.sc-jet { opacity: 0; transition: opacity 0.1s; }
+.sc-scene.spraying .sc-jet { opacity: 0.9; }
+.sc-scene.spraying .sc-flow { opacity: 1; animation: sc-flow 0.35s linear infinite; }
+@keyframes sc-flow { to { stroke-dashoffset: -20; } }
+/* druppels die van het zeil spatten waar het water komt */
+.sc-splash {
+  position: absolute; width: calc(var(--sc) * 0.022); height: calc(var(--sc) * 0.03); transform: translate(-50%, -50%); pointer-events: none;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #6fc3ee; animation: sc-splash 0.6s ease-in forwards;
+}
+@keyframes sc-splash { 0% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 260%); } }
+.sc-rainbow { opacity: 0; transition: opacity 0.8s; }
+.sc-rainbow.on { opacity: 0.85; }
+
+/* ---------- kauwgom ---------- */
+/* een tik: het kauwgompje schudt even; na de laatste tik springt het met een boogje weg (--x: naar links of rechts) */
+.sc-gumfly { transform-box: fill-box; transform-origin: center; }
+.sc-gum.wiggle .sc-gumfly { animation: sc-squish 0.25s ease-out; }
+@keyframes sc-squish { 30% { transform: translateX(-4px) rotate(-6deg); } 70% { transform: translateX(3px) rotate(4deg); } }
+.sc-gum.off .sc-gumfly { animation: sc-off 0.6s ease-in forwards; }
+@keyframes sc-off { 30% { transform: translate(calc(var(--x, 0px) * 0.3), -24px) rotate(90deg); opacity: 1; } 100% { transform: translate(var(--x, 0px), 70px) rotate(300deg); opacity: 0; } }
+/* stukjes kauwgom die eraf springen */
+.sc-bit {
+  position: absolute; width: calc(var(--sc) * 0.022); height: calc(var(--sc) * 0.022); transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: #f48fb1; box-shadow: 0 0 0 1.5px #d9668f; animation: sc-bit 0.6s ease-out forwards;
+}
+.sc-bit:nth-of-type(odd) { --bx: 28px; }
+@keyframes sc-bit { to { opacity: 0; transform: translate(calc(-50% + var(--bx, -26px)), 140%) scale(0.6); } }
+
+/* ---------- het bord ---------- */
+.sc-ringfill { stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 0.12s; }
+.sc-sweep { opacity: 0; }
+.sc-scene.gleam .sc-sweep { animation: sc-sweep 0.9s ease-out; }
+@keyframes sc-sweep { 0% { transform: translateX(0); opacity: 0.8; } 100% { transform: translateX(300px); opacity: 0.25; } }
+/* een twinkeltje waar het doekje langs gaat */
+.sc-twinkle { position: absolute; width: 0; height: 0; pointer-events: none; font-size: calc(var(--sc) * 0.07); animation: sc-twinkle 0.7s ease-out forwards; }
+.sc-twinkle .ic { position: absolute; left: -0.5em; top: -0.5em; }
+@keyframes sc-twinkle { 0% { transform: scale(0.3) rotate(0deg); opacity: 1; } 100% { transform: scale(1.2) rotate(90deg); opacity: 0; } }
+
+/* ---------- kruimels ---------- */
+.sc-crumb { transition: none; }
+.sc-crumb.slide { transition: transform 0.28s ease-out; }
+
+/* ---------- alles schoon: de kraam groot in beeld ---------- */
+.sc-final { position: relative; width: var(--sc); height: calc(var(--sc) * 0.6875); margin: 4px 0 6px; display: grid; place-items: center; }
+.sc-rays {
+  position: absolute; inset: 4% 14%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 241, 184, 1) 0 40%, rgba(255, 241, 184, 0) 70%); animation: sc-rays 1.8s ease-in-out infinite alternate;
+}
+@keyframes sc-rays { from { transform: scale(0.94); } to { transform: scale(1.06); } }
+.sc-ground { position: absolute; left: 30%; right: 30%; bottom: 7%; height: 9%; border-radius: 50%; background: rgba(0, 0, 0, 0.13); }
+.sc-big { position: relative; display: flex; font-size: calc(var(--sc) * 0.6); animation: sc-bigpop 0.5s ease-out, sc-cheer 0.45s ease-in-out 0.5s 3 alternate; }
+#playcard .sc-big .ic { width: 1em; height: 1em; }
+@keyframes sc-bigpop { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes sc-cheer { from { transform: translateY(0) scale(1); } to { transform: translateY(-8px) scale(1.03); } }
+
+/* ---------- laag scherm (telefoon op zijn kant) ---------- */
+@media (max-height: 480px) {
+  #playcard[data-kind='clean'] { --sc: min(440px, 100vw - 48px, 74vh); }
+  #playcard[data-kind='clean'] .pc-pic { font-size: 46px; }
+  .sc-scene, .sc-final { margin: 0; }
+}
+
+/* ---------- liever weinig beweging ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .sc-fly, .sc-wings, .sc-stink path, .sc-rays, .sc-big, .sc-scene.spraying .sc-flow { animation: none; }
+  .sc-stink path { opacity: 0.8; }
+}

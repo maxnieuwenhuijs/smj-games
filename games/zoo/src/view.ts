@@ -5390,9 +5390,9 @@ function shapePond(group: THREE.Object3D, mask: number, x: number, y: number, ro
 /**
  * Een winkel met alles erop en eraan. In `userData`: `bob` (wat zachtjes wiegt), `door` (de wc-deuren), `lid` (de
  * deksel van de afvalbak) en `seat` (het bankje); en bij een attractie of speeltoestel de losse stukken die
- * `poseRide` beweegt (zie RIDE_BUILD).
+ * `poseRide` beweegt (zie RIDE_BUILD). Ook gebruikt voor het plaatje van een kraam bij het poetsen (stallpic.ts).
  */
-function buildShop(kind: ShopKind, mat?: THREE.Material): THREE.Group {
+export function buildShop(kind: ShopKind, mat?: THREE.Material): THREE.Group {
   const group = build(SHOP_PARTS[kind], mat);
   const kids = [...group.children];
   group.userData.kind = kind;

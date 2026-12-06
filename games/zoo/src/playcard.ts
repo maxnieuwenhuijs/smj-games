@@ -12,8 +12,8 @@ export interface Point {
   x: number;
   y: number;
 }
-/** Wat het handje voordoet: tikken, vasthouden, heen en weer vegen of slepen naar een andere plek. */
-export type Gesture = 'tap' | 'hold' | 'rub' | 'drag';
+/** Wat het handje voordoet: tikken, vasthouden, heen en weer vegen, slepen naar een andere plek, of rondjes draaien. */
+export type Gesture = 'tap' | 'hold' | 'rub' | 'drag' | 'circle';
 /** Zo lang (in tellen) doet de speler niets voordat het handje het opnieuw voordoet. */
 const HINT_AFTER = 5;
 
@@ -32,7 +32,8 @@ export interface PlayCard {
   frame(fn: (dt: number) => void): () => void;
   /**
    * Het handje doet voor wat je moet doen, op deze plek in `el` (van 0 tot 1). Bij slepen en vegen is `to` de plek waar
-   * het naartoe gaat. Na de eerste tik gaat het weg; doet de speler een poos niets, dan komt het terug. Zonder `how`: weg.
+   * het naartoe gaat; bij rondjes draaien is `at` het midden en `to` een plek op het rondje. Na de eerste tik gaat het
+   * weg; doet de speler een poos niets, dan komt het terug. Zonder `how`: weg.
    */
   hint(el?: HTMLElement, how?: Gesture, at?: Point, to?: Point): void;
   /** Klaar: de kaart gaat dicht en `onClose` hoort dat het spelletje af is. */
@@ -118,11 +119,11 @@ function showHand(card: Live): void {
 }
 
 /**
- * Opent een kaart. `kind`: 'vet' (de dokter) of 'fix' (een hek maken), voor de opmaak. `picture`: het plaatje
- * bovenaan (HTML). `say`: leest de uitleg voor. `onClose`: één keer aangeroepen als de kaart dichtgaat, met of het
- * spelletje af was. Staat er al een kaart open, dan gaat die eerst dicht (niet af).
+ * Opent een kaart. `kind`: 'vet' (de dokter), 'fix' (een hek maken) of 'clean' (een kraam poetsen), voor de
+ * opmaak. `picture`: het plaatje bovenaan (HTML). `say`: leest de uitleg voor. `onClose`: één keer aangeroepen als de
+ * kaart dichtgaat, met of het spelletje af was. Staat er al een kaart open, dan gaat die eerst dicht (niet af).
  */
-export function openCard(opts: { kind: 'vet' | 'fix'; label: string; picture?: string; say?: (text: string) => void; onClose: (finished: boolean) => void }): PlayCard {
+export function openCard(opts: { kind: 'vet' | 'fix' | 'clean'; label: string; picture?: string; say?: (text: string) => void; onClose: (finished: boolean) => void }): PlayCard {
   close(false);
   const el = ensureRoot();
   const stage = part('pc-stage');
