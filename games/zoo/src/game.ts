@@ -40,6 +40,7 @@ import { ENTRANCE, GuestManager, Vendor, Worker, edgePose, edgeSides, shopCenter
 import { Jeep, SIGHT, setSink, type GuestCue, type GuestPoke, type GuestWish, type JeepRoute, type Sight } from './people';
 import { PEN, POKE_TIME } from './people';
 import { WalkFx } from './walkfx';
+import { WHY_ICON, act, animalAct, liftOpen, liftWhy, seatAct, showWhy, toolAct, trainWhy, troughAct, type WalkAct, type WalkWhy } from './walkact';
 import { CableCar, type TrainSeat } from './people';
 import { Clown } from './people';
 import { CLUES, FACE_PAINTS, PARADE, WAY, guessChoices, nearestTile, paintId, paintToggle, paradeLoop, paradeWait } from './guestfun';
@@ -7936,6 +7937,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       targets: () => this.walkTargets(),
       changed: (on: boolean) => this.walkChanged(on),
       use: () => void this.hand.use(),
+      act: (target: WalkTarget) => this.walkAct(target),
       key: (code: string) => this.hand.key(code),
       outIcon: () => icon('stepout'),
       bodies: () => this.walkBodies(),
@@ -8137,6 +8139,53 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       });
     }
     return out;
+  }
+
+  /**
+   * Wat een tik in de loopstand nu zou doen op dit ding, voor het plaatje naast het mikpunt (zie walkaim.ts; de
+   * regels staan in walkact.ts). Het volgt wat de tik zelf doet (walkPoke, walkGuest, walkShop, walkFeed, walkTidy en
+   * walkWork); kan het niet, dan staat de reden erbij. Null: een tik doet hier niets, of de tikken zijn nu voor iets
+   * anders (een spelletje met een dier) of je ziet niets (op de wc).
+   */
+  private walkAct(target: WalkTarget): WalkAct | null {
+    const id = target.id;
+    if (this.animalPlay.on || document.getElementById('walkdoor')?.hidden === false) return null;
+    // aan het werk of vanzelf onderweg naar iets; of je zit in een attractie (van een bankje sta je vanzelf op)
+    const busy = this.walkTool.busy || this.walk.busy, firm = this.walk.seated && !this.onBench;
+    if (id instanceof Animal) {
+      // (net als in walkPoke: een halve tel na 'Speel met mij!' begint een tik een spelletje)
+      const offer = this.playOffer.get(id), age = offer === undefined ? -1 : this.clock - offer;
+      return animalAct({ dirty: this.walkDirty(id), play: age > 0.5 && age < PLAY_OFFER, asleep: id.sleeping, since: this.clock - (this.walkPoked.get(id) ?? -99), busy, firm });
+    }
+    if (this.shops.includes(id as ShopObj)) return this.walkShopAct(id as ShopObj);
+    if (this.troughs.includes(id as TroughObj)) {
+      const tr = id as TroughObj;
+      return troughAct(this.animalsIn(this.grid.regionOf[tileIndex(tr.x, tr.y)]).length, busy, firm);
+    }
+    if (this.poops.includes(id as PoopObj)) return toolAct('broom', busy, firm);
+    if (this.litter.includes(id as PoopObj)) return toolAct(litterTool(this.splats.has(id as PoopObj)), busy, firm);
+    // een gast doet iets voor je, of zwaait terug (zie walkGuest)
+    return this.guests.guests.includes(id as Guest) ? act('talk') : null;
+  }
+
+  /** Wat een tik op een kraam, bankje, attractie, halte of huisje van de kabelbaan nu doet (zie walkShop en walkRide). */
+  private walkShopAct(shop: ShopObj): WalkAct | null {
+    const seated = this.walk.seated, kind = shop.kind;
+    // (zit je al op een bankje, dan zegt een bankje niets: je zit er al, en de knop om op te staan staat onderin)
+    if (shop.edge) return kind === 'bench' ? (this.onBench ? null : seatAct('bench', seated)) : kind === 'flowers' || kind === 'bin' ? act(kind) : null;
+    if (kind === 'show') {
+      if (seated) return seatAct('show', true);
+      // zitten kan altijd; het plaatje zegt ook of er een show komt (zie showNow)
+      const live = this.showState(shop).clock.phase !== 'wait', open = this.showOpen(shop);
+      return act('show', showWhy({ live, night: this.closed() || this.goingHome(), open, ready: live || !open ? 'ok' : this.showCast(shop).ready }));
+    }
+    if (kind === 'station') return seated ? seatAct('train', true) : act('train', trainWhy(this.guests.trains.find(k => k.running && k.serves(shop))));
+    if (kind === 'cablecar') return seated ? seatAct('cablecar', true) : act('cablecar', liftWhy(this.guests.lifts.filter(l => l.a === shop || l.b === shop)));
+    if (this.walkRide(shop) || kind === 'toilet') return seatAct(kind as IconId, seated);
+    // een muntje in de fontein gooien en een wens doen
+    if (kind === 'fountain') return act('coin');
+    // een kraam: het plaatje van de kraam, je koopt er iets (een munt; heb je er geen, dan krijg je het toch)
+    return walkOffer(kind, shop.sells, this.level).length ? act(kind as IconId) : null;
   }
 
   /** De naam van een gast, net als in zijn menu. */
@@ -8690,22 +8739,38 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   /**
+   * Instappen in de kabelbaan of het treintje kan niet: het plaatje van de reden boven het huisje of de halte (net als
+   * naast het mikpunt, zie walkAct). Is hij dicht voor de nacht en staat hij stil, dan zegt de gastvrouw het erbij.
+   */
+  private walkShut(shop: ShopSpot, why: WalkWhy, what: 'cable' | 'train'): void {
+    this.walkNope(shop, WHY_ICON[why]);
+    const line = say.walkShut(what);
+    if (why === 'shut' && this.clock - (this.said.get(line.key) ?? -999) > 15) this.sayNow(line);
+  }
+
+  /**
    * Meerijden met het treintje: je wacht op het perron tot de trein bij deze halte stilstaat, stapt in en rijdt mee,
    * net zo lang als je wilt. Stap je uit, dan sta je bij de halte waar de trein het dichtst bij is.
    */
   private walkTrain(shop: ShopObj): void {
     if (this.walk.seated) return;
-    const train = this.guests.trains.find(k => k.running && k.serves(shop));
-    if (!train) return this.walkNope(shop);
-    // 's nachts slaapt de trein bij een halte: staat hij ergens anders, dan komt hij voorlopig niet
-    if (train.asleep && !train.stoppedAt(shop)) return this.walkNope(shop, 'sleep');
+    const train = this.guests.trains.find(k => k.running && k.serves(shop)), why = trainWhy(train);
+    // 's nachts slaapt de trein bij een halte: dan is hij dicht tot de ochtend, net als de kabelbaan (ook als hij hier
+    // staat). Zolang hij nog rijdt, mag je op het perron wachten
+    if (!train || why) return this.walkShut(shop, why ?? 'cross', 'train');
     const from = this.walk.at, [cx, cy] = blockCenter(shop), seat: TrainSeat = { gx: 0, gy: 0, h: 0, heading: 0 };
     // waar je op de trein wacht: op het pad bij de halte
     const [wx, wy] = this.walkDoor(shop, from[0], from[1]) ?? from;
     let aboard = false;
     const sat = this.walk.sit({
       pose: () => {
-        if (!train.running || (!aboard && (!this.shops.includes(shop) || (train.asleep && !train.stoppedAt(shop))))) return null;
+        if (train.running && train.asleep) {
+          // de trein gaat slapen: wie op het perron wacht, stapt af, en wie erin zit, stapt uit bij de halte waar hij
+          // staat. Het maantje en de gastvrouw zeggen waarom
+          this.walkShut((aboard && train.nearestStation()) || shop, 'shut', 'train');
+          return null;
+        }
+        if (!train.running || (!aboard && !this.shops.includes(shop))) return null;
         if (!aboard && train.stoppedAt(shop) && train.walkerOn()) {
           aboard = true;
           sfx('train.toot', { volume: 0.3, every: 2 });
@@ -8731,8 +8796,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    */
   private walkLift(shop: ShopObj): void {
     if (this.walk.seated) return;
-    const lift = this.guests.lifts.find(l => l.serves(shop) && l.walker.seat < 0 && !l.walker.wait);
-    if (!lift) return this.walkNope(shop);
+    // instappen kan zolang de stoeltjes draaien, ook 's avonds; pas als de kabelbaan dicht is en stilstaat niet meer
+    const mine = this.guests.lifts.filter(l => l.a === shop || l.b === shop);
+    const lift = mine.find(l => liftOpen(l) && l.walker.seat < 0 && !l.walker.wait);
+    if (!lift) return this.walkShut(shop, liftWhy(mine) ?? 'cross', 'cable');
     const from = this.walk.at, me = lift.walker, [cx, cy] = blockCenter(shop), other = lift.a === shop ? lift.b : lift.a, [ox, oy] = blockCenter(other);
     Object.assign(me, { wait: shop, seat: -1, to: null, off: null });
     let rode = false;
@@ -8740,8 +8807,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       pose: () => {
         if (!this.guests.lifts.includes(lift) || me.off) return null;
         if (me.seat < 0) {
-          // de kabelbaan gaat dicht terwijl je nog wacht: dan stap je gewoon weer af
-          if (!lift.boarding) return null;
+          // een huisje ligt niet meer aan het pad terwijl je nog wacht: dan stap je gewoon weer af. Gaat de kabelbaan
+          // dicht terwijl je wacht, dan draaien de stoeltjes voor jou nog door (zie CableCar.update)
+          if (!lift.linked) return null;
           // op het perron: kijken langs de kabel, naar het andere huisje
           return [cx, cy, CABLE.low - CABLE.hang + SIT_EYE, Math.atan2(ox - cx, oy - cy)];
         }

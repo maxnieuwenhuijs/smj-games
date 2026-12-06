@@ -338,6 +338,8 @@ export const say = {
   walkBuy: (): Line => ({ who: 'host', mood: 'happy', key: 'say.walk.buy' }),
   /** In de loopstand, als er iets staat waar je in kunt: je kunt zelf instappen. */
   walkRide: (): Line => ({ who: 'host', mood: 'happy', key: 'say.walk.ride' }),
+  /** In de loopstand: de kabelbaan is dicht en staat helemaal stil, of het treintje slaapt. Morgen weer! */
+  walkShut: (what: 'cable' | 'train'): Line => ({ who: 'host', mood: 'happy', key: `say.walk.shut.${what}` }),
   dirty: (): Line => ({ who: 'host', mood: 'worried', key: 'say.dirty' }),
   pettingNew: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.petting.new' }),
   pettingOpen: (): Line => ({ who: 'host', mood: 'happy', key: 'say.petting.open' }),
@@ -514,6 +516,7 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
   // de optocht, de schminktent, de weg wijzen, en de uitleg bij raden (in de stem van de gastvrouw)
   for (const line of [say.paradeNew(), say.paradeGo(), say.paradeRest(), say.paintNew(), say.wayTip(), say.busy('facepaint'), say.walkNew(), say.walkBuy(), say.walkRide()]) add(line);
   for (const key of ['mini.guess', 'mini.guess.no']) add({ who: 'host', mood: 'happy', key });
+  for (const what of ['cable', 'train'] as const) add(say.walkShut(what));
   // het park gaat om middernacht dicht en om zeven uur weer open
   add({ who: 'director', mood: 'happy', key: 'say.park.closed' });
   add({ who: 'director', mood: 'happy', key: 'say.park.open' });

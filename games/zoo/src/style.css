@@ -157,6 +157,28 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 #walktag .sub .ic { font-size: 22px; }
 #walktag .sub i { font-style: normal; }
 #walktag::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: #fff; }
+/* wat een tik nu doet (zie walkaim.ts): een rond plaatje rechts naast het stipje, en met een muis ook naast de muis.
+   Kan het niet, dan is het plaatje grijs en staat de reden er klein bij (een maantje, een klokje, zzz) */
+.walkact { position: absolute; left: 0; top: 0; width: 42px; height: 42px; border-radius: 50%; pointer-events: none; display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.94); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.16), 0 0 0 2px rgba(58, 42, 26, 0.12); }
+.walkact[hidden] { display: none; }
+.walkact > .ic { font-size: 30px; }
+.walkact.no { background: rgba(232, 235, 240, 0.94); }
+.walkact.no > .ic { filter: grayscale(1); opacity: 0.55; }
+.walkact .why { position: absolute; right: -9px; bottom: -7px; width: 25px; height: 25px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: #fff; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18); }
+.walkact .why .ic { font-size: 19px; }
+/* een maantje op een stukje nachtlucht; zzz en het kruisje zijn zelf al een gekleurd rondje */
+.walkact .why.shut { background: #34478a; }
+.walkact .why.sleep .ic, .walkact .why.cross .ic { font-size: 25px; }
+.walkact.pop { animation: walkact-pop 0.22s ease-out; }
+@keyframes walkact-pop { from { transform: scale(0.55); opacity: 0; } }
+#walkact { left: calc(50% + 15px); top: calc(50% - 2px); }
+/* naast de muis: de plek zet walkaim.ts (zonder sprongetje, anders springt hij weg van de muis) */
+#walkhover.pop { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .walkact.pop { animation: none; }
+}
 /* de wc in de loopstand: een houten deur met een hartje zwaait voor je dicht (je staat binnen) en gaat daarna weer open */
 #walkdoor { position: fixed; inset: 0; z-index: 5; pointer-events: none; perspective: 1100px; overflow: hidden; --shut: 0; }
 .wd-leaf {

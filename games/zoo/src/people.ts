@@ -6604,6 +6604,8 @@ export class CableCar {
   private clock = Math.random() * 10;
   /** Kunnen gasten nu instappen? Beide huisjes staan aan het pad en het park is open. */
   boarding = false;
+  /** Staan beide huisjes aan het pad? Anders doet de kabelbaan het niet (ook niet voor de speler in de loopstand). */
+  linked = false;
   /** Waar een stoeltje is (zie seatSpot en update): steeds hetzelfde ding, zodat er niets nieuws gemaakt wordt. */
   private at: CableSeat = { gx: 0, gy: 0, h: 0, mx: 0, my: 0, turn: 0 };
   /** Per stoeltje hoe scheef het hangt in een bocht: dat loopt rustig op en weer af. */
@@ -6624,6 +6626,14 @@ export class CableCar {
   /** Hoort dit huisje bij deze kabelbaan, en kun je er nu instappen? */
   serves(shop: ShopSpot): boolean {
     return this.boarding && (shop === this.a || shop === this.b);
+  }
+
+  /**
+   * Draaien de stoeltjes nog (ook als ze na de laatste gast nog uitrollen)? Zolang dat zo is, mag de speler in de
+   * loopstand nog instappen, ook 's avonds als de gasten al naar huis gaan (zie liftOpen in walkact.ts).
+   */
+  get moving(): boolean {
+    return this.go > 0;
   }
 
   /** Iedereen eruit (een huisje is weggehaald): bij het huisje waar ze instapten, of anders bij de ingang. */
@@ -6661,12 +6671,15 @@ export class CableCar {
     }
     for (let i = 0; i < this.riders.length; i++) if (this.riders[i] && (this.riders[i]!.g.gone || this.riders[i]!.g.riding !== this)) this.riders[i] = null;
     const linked = this.doors[0] !== null && this.doors[1] !== null;
+    this.linked = linked;
     this.boarding = linked && !w.goingHome() && !w.closed();
     const aboard = this.riders.some(r => r) || this.walker.seat >= 0;
     // de stoeltjes lopen alleen als er iemand in zit of in een huisje staat te wachten (ook 's nachts staan ze dus
     // stil); wie er nog in zit, wordt eerst naar een huisje gebracht
     const waiting = this.walker.wait === this.a || this.walker.wait === this.b || guests.some(q => q.liftWaiting === this.a || q.liftWaiting === this.b);
-    const target = (linked && this.boarding && waiting) || aboard ? 1 : 0;
+    // de speler mocht 's avonds nog instappen omdat de stoeltjes nog draaiden: dan draaien ze voor hem door
+    const walkerWaits = this.walker.wait === this.a || this.walker.wait === this.b;
+    const target = (linked && ((this.boarding && waiting) || walkerWaits)) || aboard ? 1 : 0;
     this.go += (target - this.go) * Math.min(1, dt * 0.8);
     if (this.go < 0.01 && !target) this.go = 0;
     const n = this.model.chairs.length, before = this.s;
@@ -6684,7 +6697,8 @@ export class CableCar {
             me.seat = -1;
             me.off = here;
           }
-          if (me.wait === here && me.seat < 0 && !this.riders[k] && this.boarding) {
+          // (of de speler mocht wachten, beslist het spel: ook 's avonds, zolang de stoeltjes nog draaiden)
+          if (me.wait === here && me.seat < 0 && !this.riders[k] && this.linked) {
             me.wait = null;
             me.seat = k;
             me.to = there;
