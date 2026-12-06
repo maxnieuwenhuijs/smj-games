@@ -90,7 +90,7 @@
     },
     {
       "id": "clean.scrape",
-      "seconds": 0.4,
+      "seconds": 0.5,
       "variants": 2,
       "prompt": "A small plastic scraper pushing a bit of sticky chewing gum off a wooden board: one short scratchy scrape with a tiny sticky pop. Cute, cartoon, clean recording with no background noise."
     },

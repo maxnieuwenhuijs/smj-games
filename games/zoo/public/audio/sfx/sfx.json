@@ -409,6 +409,34 @@
  "chime": [
   "chime-1-638856.mp3"
  ],
+ "clean.bag": [
+  "clean.bag-1-5961ca.mp3",
+  "clean.bag-2-5961ca.mp3"
+ ],
+ "clean.buzz": [
+  "clean.buzz-1-18f311.mp3",
+  "clean.buzz-2-18f311.mp3"
+ ],
+ "clean.mop": [
+  "clean.mop-1-891cb3.mp3",
+  "clean.mop-2-891cb3.mp3"
+ ],
+ "clean.scrape": [
+  "clean.scrape-1-5374e6.mp3",
+  "clean.scrape-2-5374e6.mp3"
+ ],
+ "clean.spray": [
+  "clean.spray-1-5c4768.mp3",
+  "clean.spray-2-5c4768.mp3"
+ ],
+ "clean.squeegee": [
+  "clean.squeegee-1-809b7b.mp3",
+  "clean.squeegee-2-809b7b.mp3"
+ ],
+ "clean.wipe": [
+  "clean.wipe-1-d9bd53.mp3",
+  "clean.wipe-2-d9bd53.mp3"
+ ],
  "coin": [
   "coin-1-3a7e62.mp3"
  ],

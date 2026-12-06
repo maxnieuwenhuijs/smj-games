@@ -2341,6 +2341,50 @@ Geen nieuwe teksten, stemmen of geluiden.
 
 **Bij het samenvoegen** nog eens nagekeken in een bestaand park (level 32): een rij stenen, rotsen en lavastenen met de draaiknop op 0 tot 3 neergezet. De vormen komen door elkaar, het mos zit op de stenen en niets zweeft. Rotsen naast het spoor staan op de tegel ernaast, niet op de rails.
 
+## Een kraam poetsen is een spelletje, tien verschillende (6 december 2026)
+
+Max: "Een kraam schoonmaken moet ook een minigame zijn, 10 verschillende".
+
+Tot nu toe veegde je een vieze kraam met één tik van de veger schoon. Nu opent die tik een kaart met een spelletje (dezelfde kaart als bij de dokter en het hek maken, `openCard` in `playcard.ts`); bij een heel vieze kraam zijn het er twee. Is het af, dan is de kraam schoon en krijg je een munt, net als vroeger. Klik je de kaart weg, dan blijft hij vies. De schoonmaker (personeel) poetst gewoon zonder spelletje.
+
+**De tien spelletjes** (`CLEAN_GAMES` in `shopcleanplan.ts`, de spelletjes zelf in `shopclean.ts`), elk met iets anders voor je vinger:
+
+- **Toonbank** (`counter`): veeg met het doekje heen en weer over de plakkerige vlekken (ketchup en mosterd bij de eetkraam, roze en chocola bij de ijskraam).
+- **Ruit** (`window`): een vitrine vol zeepschuim. Trek de trekker van boven naar beneden, baan voor baan; achter het glas komt tevoorschijn wat de kraam verkoopt.
+- **Propjes** (`toss`): pak een propje en schiet het weg: het vliegt in een boog in de prullenbak, waar je het ook loslaat.
+- **Vliegen** (`flies`): vliegen zoemen om iets lekkers op de toonbank (bij een kraam zonder eten: een ijsje dat iemand heeft laten staan). Tik erop en ze vliegen weg. De vlieg waar het handje naar wijst, blijft zitten tot hij weg is: zo klopt het handje altijd.
+- **Dweilen** (`mop`): een golvend spoor van modderpootjes over de tegels, elke keer anders. Ga er met de dweil overheen, het spoor achterna.
+- **Vuilniszak** (`bag`): de prullenbak zit overvol (een bananenschil, een blikje en een propje steken eruit, en er hangt een luchtje). Trek de zak omhoog, helemaal eruit: hij hupt in de container en er komt meteen een schone zak in.
+- **Spuiten** (`hose`): houd je vinger op de vogelpoep, de modder en de natte blaadjes op het zeil: het water van de tuinslang spoelt ze weg, en de slang draait mee. Aan het eind een regenboogje.
+- **Kauwgom** (`gum`): tik, tik, tik met de krabber op elk kauwgompje; na drie tikken springt het eraf.
+- **Bord** (`sign`): poets het stoffige bord met het plaatje van de kraam in rondjes; een stippellijn eromheen loopt geel vol, en als het glimt gaat er een glans overheen. Hiervoor kan het handje een nieuw gebaar voordoen: rondjes draaien (`circle` in `playcard.ts` en `playcard.css`).
+- **Kruimels** (`crumbs`): veeg drie hoopjes met de veger op het blik: frietjes, hagelslag, popcorn, confetti of strootjes, net wat bij de kraam past.
+
+Net als bij de dokter kan fout gaan niet, en losse tikjes helpen ook bij alles wat je moet vegen, slepen of vasthouden. Elk spelletje heeft een handje dat het voordoet (en terugkomt als je een poos niets doet), een uitleg die de gastvrouw voorleest, en sterretjes aan het eind. Een beurt kiest spelletjes die je de laatste vijf keer niet had (`pickClean`, `remember`). Elke tekening heeft de kleuren van de kraam zelf, dezelfde als het model in het park (`STALL_LOOK`: het doek, de banen van het zeil en de toonbank), en is elke keer een beetje anders.
+
+**De kraam zelf in beeld.** Bovenaan de kaart staat de echte kraam: het model uit het park, getekend op een eigen klein doek (`stallPicture` in `stallpic.ts`, net als het hele dier bij de dokter in `vetbody.ts`; daarvoor is `buildShop` in `view.ts` nu ook van buiten te gebruiken). Eerst is hij bruinig en vliegen er twee vliegjes omheen; na elk spelletje wordt hij schoner, en aan het eind staat hij groot en glimmend in beeld met 'Weer brandschoon!'. Elke soort kraam wordt één keer getekend; tot het plaatje er is (meteen na het openen) staat er het plaatje uit `icons.ts`. Zonder WebGL blijft dat plaatje staan.
+
+**Heel vies.** Een vieze kraam wordt nu met elke verkoop nog wat viezer: `dirt` loopt door tot `DIRT_MOST` (2) in plaats van te stoppen bij 1. Vanaf `VERY_DIRTY` (1,5, zo'n 25 verkopen nadat hij vies werd) is hij heel vies: dan zijn het twee spelletjes. Alles wat kijkt of een kraam vies is, kijkt naar 1 of meer, en werkt dus gewoon zo.
+
+**Nieuwe bestanden:**
+
+- `shopcleanplan.ts`, zonder beeld, met `shopcleanplan.test.ts`: de spelletjes en hoe een beurt ze kiest, de kleuren per kraam, de getallen (`CLEAN`) en de rekenregels: vegen (`rubOff`), de ruit (`squeegee`), de boog van een propje of de zak (`arc`), de plekjes van de vliegen (`hoverSpot`), het spoor (`pawTrail`), trekken (`pulled`), spuiten (`sprayed`), kauwgom (`gumLeft`), poetsen (`polish`, `turned`), vegen naar het blik (`sweep`, `nudge`, `onPan`) en plekken kiezen (`spread`).
+- `shopclean.ts` en `shopclean.css`: de tien spelletjes en de beurt (`playClean`).
+- `cleanicons.ts`: de plaatjes voor de bolletjes bovenaan en het gereedschap (trekker, propje, vlieg, dweil, vuilniszak, krabber, bord en blik).
+- `stallpic.ts`: het plaatje van de kraam.
+
+**Kleine haakjes in bestaande bestanden:** `cleanGame` en de tik met de veger in `game.ts` (en `DIRT_MOST` bij het verkopen), `kind: 'clean'` en het gebaar `circle` in `playcard.ts`, `export` voor `buildShop` in `view.ts`, `CLEAN_SAYS` in `lines.ts` (in `allLines`, in de stem van de gastvrouw), de teksten in `nl.json` en `en.json`, zeven geluiden in `tools/voice/sounds.json`, en knoppen op `minispel.html` (`minispel.ts`): een beurt, heel vies, en elk spelletje apart, voor elke soort kraam.
+
+**De loopstand** heeft geen manier om een kraam te poetsen (een tik op een kraam koopt er iets): daar is niets veranderd.
+
+**Nagekeken in het spel:** op `minispel.html` elk van de tien spelletjes uitgespeeld tot het eind, met nep-vingers: vegen, slepen, wegschieten, tikken, vasthouden, trekken en rondjes; en waar dat kan ook alleen met losse tikjes (toonbank, ruit, propjes, dweilen, vuilniszak, spuiten, kauwgom). Een beurt van twee spelletjes (heel vies): tussendoor is de kraam bovenaan half schoon, aan het eind zijn beide bolletjes groen en staat de kraam groot in beeld. Voor elke soort kraam de kleuren en het plaatje: eetkraam, drinkkraam, ijskraam, suikerspin, ballonnen, hoedjes, schminken, knuffels en het restaurant. Op een telefoon van 375 bij 812 en op zijn kant (812 bij 375) past de kaart zonder schuiven. In het spel zelf: een eetkraam in het park gezet en vies gemaakt (1,6), met de veger aangetikt: een kaart met twee spelletjes, het park staat stil, en na het tweede spelletje is de kraam in het park schoon. Met vies 1: één spelletje. Wegklikken (met het kruisje of Escape): de kraam blijft vies. De schoonmaker (`workerClean`) poetst zonder kaart. Een vieze kraam wordt met verkopen viezer, tot 2. `tsc`, alle tests en de build zijn groen.
+
+Gevonden en opgelost tijdens het nakijken: een heel klein veegje (of een heel kort stukje spuiten) op een vlek die nog helemaal vies was, werd teruggerond naar helemaal vies, zodat langzaam vegen of vasthouden niets deed. Nu telt elk klein beetje; een test doet het met heel kleine stapjes.
+
+**Niet nagekeken:** Het browservenster stond op de achtergrond, dus de animaties (de kaart die openspringt, de klapperende vleugels, het handje) heb ik alleen stilstaand gezien; de spelletjes zelf liepen met een eigen klok. Een echte vinger op een echte tablet, de proefspeler die alle levels speelt, en een restaurant in het park zelf (alleen op `minispel.html`).
+
+**Bij het samenvoegen:** de zinnen van de gastvrouw (`clean.*.how` en `clean.done`, Nederlands en Engels) en de zeven geluiden zijn gemaakt. `clean.scrape` stond op 0,4 seconde, maar ElevenLabs maakt geluiden van minstens 0,5 seconde; hij staat nu op 0,5. Nagekeken in een bestaand park (level 32): een ijskraam neergezet, vies gemaakt (1,6) en met de veger aangetikt. De kaart kwam met twee spelletjes (dweilen en de vuilniszak), bovenaan de vieze ijskraam met vliegjes, en na het tweede spelletje was de kraam in het park schoon. Op `minispel.html` de toonbank uitgespeeld tot 'Weer brandschoon!', en de vliegen en het bord bekeken.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
