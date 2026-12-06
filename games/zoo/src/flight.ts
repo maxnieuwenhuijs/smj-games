@@ -43,6 +43,8 @@ export const FLYERS: Partial<Record<SpeciesId, Flyer>> = {
   duck: { flap: 7, glide: 0.1, top: 0.5, reach: 3.5, speed: 1.8, often: 0.15, legs: 1.0, stay: [3, 6], water: true },
   chicken: { flap: 8, glide: 0, top: 0.32, reach: 1.5, speed: 2, often: 0.1, legs: 0, stay: [3, 6], flutter: true },
   peacock: { flap: 5.5, glide: 0, top: 0.42, reach: 1.8, speed: 2, often: 0.06, legs: 0, stay: [3, 6], flutter: true },
+  // Dinoland: de pterodactylus zweeft met grote, trage slagen (zijn vleugels zitten op de voorpoten, zie packs/60_dino.py)
+  ptero: { flap: 2.5, glide: 0.7, top: 1.0, reach: 5, speed: 1.6, often: 0.22, legs: 1.0, stay: [6, 12], trees: true },
 };
 
 /** Waar een vogel neerstrijkt: op de grond, op het water, bovenop een boom of in zijn nest. */

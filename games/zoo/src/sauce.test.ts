@@ -17,7 +17,7 @@ describe('de gebaartjes per soort', () => {
     }
     expect(sauceOf('dolphin')).toEqual([]);
     // een soort die er (nog) niet in staat, krijgt wat iedereen kan
-    expect(sauceOf('ptero' as SpeciesId)).toBe(GENERAL);
+    expect(sauceOf('eenhoorn' as SpeciesId)).toBe(GENERAL);
   });
 
   it('geeft elke soort zijn eigen gebaartjes, niet voor iedereen hetzelfde', () => {

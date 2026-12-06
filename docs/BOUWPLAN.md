@@ -6,7 +6,7 @@ Bijgewerkt op 16 november 2026. Werknaam: Dierentuin. Spelen: https://maxnieuwen
 
 - **Doelgroep:** kinderen vanaf 4 jaar. Stem en plaatjes eerst, tekst hooguit een korte zin.
 - **Beeld:** isometrisch, echte 3D-modellen, tegels van 1 bij 1 in een park van 28 bij 28, hekken op de randen van tegels. Een ouder, kleiner park komt bij het laden midden tegen de voorkant te liggen, zodat het pad aan de ingang vast blijft zitten.
-- **Dieren:** vijftig soorten, eigen modellen uit code via Blender, stijl A (blokjes). Elk dier in vier varianten: man, vrouw, zoontje, dochtertje.
+- **Dieren:** negenenzestig soorten (vijftig uit de levels 1 tot 50, vier zeedieren en sinds 6 december 2026 vijftien dino's in Dinoland), eigen modellen uit code via Blender, stijl A (blokjes). Elk dier in vier varianten: man, vrouw, zoontje, dochtertje.
 - **Animaties:** twaalf per dier: staan, lopen, rennen, eten, zitten, liggen, slapen, poepen, plassen, spelen, blij, verdrietig. Viervoeters en tweevoeters (vogels, kangoeroe) hebben elk hun eigen bewegingen op hetzelfde skelet.
 - **Eigen plaatjes:** knoppen, wolkjes en cursors zijn eigen tekeningen, geen emoji. Overzicht: `figuren.html`.
 - **Figuren:** vijf 2D-portretten met drie gezichten (blij, bezorgd, dringend) en drie mondjes, elk met een eigen stem.
@@ -1764,6 +1764,8 @@ Bewust gekozen (Max): alles in het gevraagde aantal, ook al loopt dat op. In lev
 
 ## Het park nog groter: stroken van 18 (3 december 2026)
 
+(Sinds 6 december 2026 zijn de stroken 22 breed en is het hele park 72 bij 50: zie 'Dinoland' verderop.)
+
 Omdat alle dieren van eerdere levels nu moeten blijven (zie hierboven), vroeg Max om grotere uitbreidingen. De rekensom: aan het eind 141 dieren van 54 soorten, met hun ruimte en een voerbak, slaapplek en speelgoed erbij zo'n 1060 tegels aan verblijven; met de gebouwen (zo'n 300) en de paden ertussen was 2080 tegels te krap voor wie ruim bouwt.
 
 - **De maten** (`grid.ts`): `PLOT` is 18 in plaats van 12. Het beginpark blijft 28 bij 28; met de drie stroken is het 64 bij 46 = 2944 tegels (was 52 bij 40 = 2080), ruim 40 procent meer. Een strook kost nog steeds 75 munten.
@@ -2112,6 +2114,163 @@ Met een nieuw proefhulpje (`tools/playtest/levendig.js`, te laden zoals `studio.
 - De papegaai en de uil van dichtbij tijdens het neerstrijken bovenop een loofboom (wel bovenop een palm, en van boven), de pelikaan en de flamingo in de vlucht (wel gemeten), de maki die rechtop springt (alleen in de test: van boven verdwijnt hij half achter de kruinen).
 - Ontsnappen terwijl een dier in een boom zit (het hek-ontsnappen zelf is niet veranderd), het avondfeest en het spelen in de loopstand met een dier dat net in een boom zat.
 - Een dier dat middenin het klimmen wordt bewaard: het komt na het laden gewoon op de grond (op de plek waar het was, dus soms op de tegel van de boom, zoals dat ook al kon bij gewoon lopen).
+
+## De modellen van de vijftien dinosaurussen (6 december 2026)
+
+Vijftien dinosaurussen, uit code gebouwd in dezelfde blokstijl (stijl A) als de andere dieren: `trex`, `raptor`, `spino`, `dilo`, `parasaur`, `pachy`, `iguanodon`, `brachio`, `diplo`, `stego`, `tricera`, `ankylo`, `ptero`, `mosa` en `plesio`. Elke soort heeft de vier varianten (man, vrouw, zoontje, dochtertje), hetzelfde skelet van tien botten en dezelfde twaalf animaties als de rest. Alles staat in één nieuw pakket, `tools/animals/packs/60_dino.py`; `build_animals.py` is niet aangeraakt (de pakketlader pakt het nieuwe bestand vanzelf op) en geen enkel bestaand dier is opnieuw geëxporteerd.
+
+- **Vier bouwplannen.** Elke soort bouwt via `dino_build` en tekent zelf alles; de vaste onderdelen komen uit één van vier plannen, elk met eigen houdingen.
+  - **Tweevoeters** (`dino_bi_core`): T-rex, raptor, spino, dilo, parasaurolophus, pachycephalosaurus en iguanodon. De poten hangen aan `leg_HL`/`leg_HR` (draaipunt in de heup), de armen aan `leg_FL`/`leg_FR` (draaipunt in de schouder). De dikke dij zit vast aan het lijf en aan het poot-bot hangt alleen het onderbeen met de voet: zo schuift een poot bij zitten en liggen ver het lijf in, terwijl de voet plat blijft staan. Hoe ver dat kan, meet `dino_room` aan de bovenkant van het lijf, zodat er nooit een poot boven uit de rug steekt.
+  - **Viervoeters** (`dino_q_core`): brachiosaurus, diplodocus, stegosaurus, triceratops en ankylosaurus. Voor- en achterpoten mogen anders lang zijn (de brachiosaurus is voor hoger, de stegosaurus achter), de romp ligt dan schuin. `dino_q_stance` laat elke poot recht omlaag staan en precies zo ver in- of uitschuiven dat zijn voet op de grond blijft; bij liggen vouwen de voorpoten naar achteren onder de borst en de achterpoten naar voren.
+  - **Vleugels** (`ptero_decor`): de pterodactylus. De vleugels hangen aan `leg_FL`/`leg_FR`. In rust zijn ze opgevouwen: de voorrand loopt als voorpoot van de schouder naar de knokkel op de grond, de lange vingerpunt ligt naar achteren en het vlies hangt ertussen tot de heup. Zo loopt hij op zijn knokkels. Draait een vleugel om zijn lengte-as (`ry`, links -95, rechts +95 graden), dan ligt hij plat opzij en zie je een brede vleugel; zo klapwiekt hij bij Spelen, Blij en Rennen. Als hij ligt, liggen de vleugels half open op de grond.
+  - **Zee** (`dino_sea_core`): de mosasaurus en de plesiosaurus. Vier vinnen aan de vier poot-botten, de buik op de grond zoals bij de dolfijn (het spel laat ze in het water zakken). De vinnen raken in rust de grond niet, zodat het spel ze als vinnen ziet (`frontLegs` is onwaar, net als bij de andere zeedieren). De mosasaurus zwemt met een slingerend lijf en een grote staartvin, de plesiosaurus "vliegt" met om en om slaande voor- en achtervinnen en houdt zijn lange nek schuin omhoog, zodat de kop boven water komt.
+- **Herkenbaar aan het silhouet:** de T-rex met zijn grote kop, tandjes en piepkleine armpjes; de raptor met een kuif van veren, veertjes aan de armen, een waaier aan de staart en een witte sikkelklauw; de spinosaurus met een lange krokodillensnuit en een zeil van stekels met een vlies ertussen; de dilophosaurus met twee rode kammen en een ronde kraag opzij van de nek; de parasaurolophus met een eendensnavel en een lange gele kam naar achteren; de pachycephalosaurus met een dikke koepel en knobbels; de iguanodon met witte duimstekels; de brachiosaurus met zijn hoge nek en een bult op de kop; de diplodocus met een lange vlakke nek, een zweepstaart en stekeltjes over de rug; de stegosaurus met twee rijen platen en vier stekels aan de staart; de triceratops met een grote kraag en drie hoorns; de ankylosaurus met een schild vol knobbels, stekels opzij en een knots aan de staart; de ptero met een lange snavel en een kam; de mosasaurus met een krokodillenkop, peddels en een staartvin; de plesiosaurus met een lange nek en vier grote vinnen.
+- **Kleuren:** fel en voor elke soort anders (groene T-rex, oranje raptor met blauwe veren, blauwe spino met een oranje zeil, paarse diplodocus, goudgele ankylosaurus, zalmroze triceratops-vrouwtje), met een lichte buik, strepen over rug en staart of vlekjes. Man en vrouw verschillen in kleur en in de maat van kam, zeil, platen, hoorns of kraag (het vrouwtje heeft blosjes). De jongen hebben een grotere kop, grotere ogen, een kortere snuit en nek, kleine hoorns, platen en kammen, en vaak lichte vlekjes; het raptorjong heeft een pluisje op de kop.
+- **Maten** (hoogte en lengte van het mannetje in model-eenheden; de olifant is 1,85 hoog en 2,54 lang, de giraf 2,52 hoog): brachiosaurus 3,58 en 4,32 (hoger dan de giraf), T-rex 2,64 en 4,36, spinosaurus 2,14 en 4,44, diplodocus 1,79 en 4,85 (de langste, door nek en staart), parasaurolophus 2,31 en 3,59, iguanodon 1,66 en 3,53, triceratops 1,78 en 3,33, ankylosaurus 1,10 en 3,29, stegosaurus 1,82 en 3,23, dilophosaurus 1,42 en 2,64, pachycephalosaurus 1,24 en 1,99, raptor 1,09 en 1,92, ptero 1,51 en 1,54, mosasaurus 0,55 en 3,61, plesiosaurus 1,35 en 2,62. Niets is meer dan ongeveer twee keer de olifant.
+- **Animaties:** staan met ademen en een staart die zacht heen en weer gaat; lopen en rennen met gewicht (het lijf zakt bij elke stap, helt naar de poot die staat, de staart zwaait tegen de heupen in en de kop blijft rustig); eten verschilt per soort: vleeseters gaan door de knieën en scheuren met een ruk en schudden, planteneters grazen, de brachiosaurus eet hoog in de bomen met de kop omhoog, de iguanodon en de parasaurolophus zetten bij het grazen hun handen op de grond. Slapen opgekruld met de kop opzij op de grond en de staart om het lijf. Blij en Spelen met sprongetjes; verdrietig met hangende kop en staart.
+- **Brullen:** de T-rex, de raptor, de spinosaurus en de dilophosaurus brullen in de clip `Play` (36 beeldjes, 1,5 tel): beeld 1 tot 7 de aanloop (door de knieën, romp en kop naar achteren), beeld 8 tot 11 de ruk naar voren, beeld 11 tot 28 brullen met de kop schuin omhoog, een trillende kop en een zwiepende staart (het geluid past vanaf beeld 9 of 10, ongeveer 0,35 tel), beeld 29 tot 36 terug naar rust. Eén keer `Play` is dus één brul; er is geen nieuwe clipnaam bijgekomen. De andere soorten spelen in `Play` iets eigens: de parasaurolophus toetert met de kop omhoog, de pachycephalosaurus oefent kopstoten, de iguanodon stampt, de brachiosaurus gaat op zijn achterpoten staan, de diplodocus zwiept met zijn staart, de stegosaurus maakt een speelbuiging, de triceratops stormt met de kop omlaag, de ankylosaurus zwaait met zijn knots, de ptero klapwiekt en de zeereptielen springen of zwaaien met de nek.
+- **Kopplaatjes:** vijftien nieuwe kopplaatjes in `games/zoo/public/icons/`. Bij de stegosaurus, de ankylosaurus en de spinosaurus zit het herkenbaarste aan de romp; alleen voor hun plaatje gaat de romp mee aan het kop-bot (`dino_icon`, net als `sea_icon`), zodat platen, pantser en zeil erop staan.
+- **Bestanden:** 60 nieuwe modellen in `games/zoo/public/models/` (samen 7,3 MB na `optimize.mjs`, 1500 tot 3800 driehoeken per model, net als de andere dieren) en 60 nieuwe regels in `manifest.json`. De 216 bestaande regels zijn niet veranderd. De export maakt ook `poop.glb` opnieuw; dat bestand is teruggezet zodat het niet verandert.
+
+Nagekeken:
+
+- **Grond:** per soort, per variant en per clip het laagste punt van elk sleutelbeeld doorgerekend (een eigen controlescript): niets zakt meer dan een centimeter door de grond, en in de clips waarin het dier staat of loopt zweven de voeten niet. Elke houding gaat door `bip_fix`; bij rusten zakt de staart tot hij op de grond ligt.
+- **Op stilstaande beelden:** voor alle vijftien de familieplaatjes (schuin van voren en van opzij) en de houdingen van mannetje en jong van opzij (modi `check` en `render`), en filmstrips: per clip acht momenten naast elkaar, voor alle twaalf clips van de T-rex en de brachiosaurus, van de stegosaurus, de ptero, de mosasaurus en de plesiosaurus, en `Play` van elke soort. Daarbij verbeterd: eten met de kop loodrecht in de grond (nu door de knieën en een schuinere kop), liggen dat op zitten leek, poten die bij liggen voor de borst uitstaken, de ptero die bij liggen zijn vleugels als een zeil omhoog hield, en de iguanodon die bij het grazen op zijn handen stond met zwevende voeten.
+- **In three.js:** de geoptimaliseerde modellen geladen met dezelfde meshopt-lader als het spel, met de animaties afgespeeld en op vaste momenten vastgelegd: alle vijftien naast elkaar, de brul van de T-rex, het lopen, de open vleugels van de ptero, de brachiosaurus op zijn achterpoten, het zwemmen van de plesiosaurus en het rennen van een raptorjong. Elk model heeft één skin met tien botten en twaalf clips, net als de olifant.
+- **Wat het spel meet** (`measureRig`): bij de tweevoeters zijn de armen geen poten, bij de viervoeters en de ptero (op zijn knokkels) wel, en bij mosasaurus en plesiosaurus zijn de vinnen vinnen.
+
+Niet nagekeken: hoe de dinosaurussen in het spel zelf bewegen en eruitzien (de spelregels, de verblijven en de geluiden komen van de andere bouwers), en het geluid bij de brul.
+
+Bekende zwakke punten: een poot is één bot zonder knie, dus bij zitten en liggen schuiven de onderbenen het lijf in en bij de viervoeters klappen lange poten naar voren of naar achteren; de bek kan niet open (er is geen kaakbot), dus de brul zit in kop, lijf en staart; de nek is één stuk met de kop, dus de lange nekken buigen als één stok; de kraag van de dilophosaurus staat altijd open; de ptero klapwiekt met stijve vleugels (ze kunnen niet half vouwen) en een brede open vleugel is ongeveer twee keer zo breed als hij hoog staat; bij zitten lijken de viervoeters op een hond die zit.
+
+## Het echte dier voor de dino's: skeletten en nagemaakte dino's (6 december 2026)
+
+Van dino's bestaan geen echte foto's: ze zijn al miljoenen jaren uitgestorven. Wat wel echt is: hun skeletten in musea (echte fossielen of afgietsels daarvan), en wat mensen ervan nagemaakt hebben: levensgrote beelden in dinoparken en musea, en schilderijen en 3D-tekeningen van wetenschappers. Daarom krijgt elke dino in Het echte dier (de kaart, het weetje en het dierenboek) een mix daarvan: een skelet waaraan je ziet hoe groot hij was, en een beeld of tekening waarop je ziet hoe hij eruitzag.
+
+- **Wat erin zit:** alle 15 dino's, elk drie of vier beelden (58 samen). Steeds minstens één skelet (bij de Ankylosaurus een schedel, want een compleet skelet is nooit gevonden) en minstens één levensgroot beeld, model of reconstructie. Drie dino's hebben ook een filmpje: de bewegende T-rex in het Natural History Museum in Londen (9 tellen), een levensgrote Stegosaurus die door een lege arena loopt (12 tellen, uit een nieuwsfilmpje van Voice of America over een dinoshow; om hem heen lopen een paar mensen van de show) en het Spinosaurus-skelet in het museum van National Geographic, van kop tot staart (10 tellen, ook Voice of America, met hun kleine logo in de hoek). Zonder geluid, net als de andere filmpjes. Samen 11,8 MB erbij (foto's 7,8 MB, filmpjes 3,8 MB), die pas binnenkomen als je ze bekijkt; echt.json wordt 13 kB groter.
+- **De eerste foto** is steeds een levensgroot beeld in een dinopark of museum (bij de Mosasaurus en de plesiosaurus een skelet, want daar was geen goed beeld van): die werkt het best als vierkant plaatje in het dierenboek en bij het weetje. Waar de kop anders buiten het vierkant valt (bij negen dino's, zoals de Velociraptor, de Diplodocus en de Spinosaurus), zegt `focus` in keuzes.json waar het vierkant zit. Alle vierkantjes zijn nagekeken, met de naam eronder zoals in het spel.
+- **Een beetje Nederland en België:** Trix, de T-rex van Naturalis in Leiden; de Stegosaurus van Naturalis; de Mosasaurus van Bemelen in het Natuurhistorisch Museum Maastricht (de Mosasaurus is genoemd naar de Maas); de echte Iguanodons van Bernissart in Brussel.
+- **Hoe gekozen:** per dino contactbladen met 40 tot 50 kandidaten uit de Commons-categorieën (zoals "Tyrannosaurus skeletal mounts", "Stegosaurus models" en "Spinosaurus life restorations"), het Wikipedia-artikel en een paar zoekopdrachten, alleen met een vrije licentie en groot genoeg; daarna de beste groot bekeken, met het vierkant voor het dierenboek erop getekend. Voor de filmpjes zijn zo'n vijftien kandidaten bekeken (om de paar tellen een beeld), van de drie die erin kwamen het stukje om de halve tel. De hulpscripts daarvoor staan niet in de repo: keuzes.json en maak.py zijn genoeg om alles opnieuw te maken.
+- **Weggelaten:** dino's die een prooi eten, vangen of vechten (ook een plesiosauriër met een vis in zijn bek en een Spinosaurus-beeld met een gevangen vis aan zijn voeten), bloed, speelgoed en logo's, borden met veel tekst, kinderen die herkenbaar in beeld zijn, plaatjes met een doorzichtige achtergrond (die worden zwart in maak.py), filmpjes die te donker of te dichtbij zijn of vol pratende mensen, en beelden die op Commons de verkeerde naam hebben: een "Iguanodon" die een Parasaurolophus-schedel is, "Mosasaurus"-skeletten die een Tylosaurus en een Platecarpus zijn, en een "Ankylosaurus"-skelet uit een Chinees museum dat waarschijnlijk een andere ankylosauriër is.
+- **Eén geslacht per kaart:** de beelden van een dino horen bij hetzelfde geslacht, zodat het soort-regeltje klopt (het vliegende reptiel is steeds een Pteranodon). Twee uitzonderingen: de Brachiosaurus-kaart heeft ook het grote skelet in Berlijn, dat nu Giraffatitan heet (vroeger Brachiosaurus brancai), en de plesiosaurus-kaart heeft verschillende plesiosauriërs (een echt fossiel uit Holzmaden, skeletten in Houston en Japan, een schilderij van Styxosaurus). Een voorstel voor de soort-regeltjes (real.kind.*) staat in `tools/echt/dino-soorten.txt`, bijvoorbeeld "Soort: Tyrannosaurus rex (skelet en nagemaakt)" en "Soort: Plesiosauriër (skelet en nagemaakt)".
+- **Waar het moeilijk was:** Ankylosaurus (geen compleet skelet en weinig goede beelden: drie), Dilophosaurus (vooral wetenschappelijke platen van losse botten; het skelet is een kleine foto), Mosasaurus (geen goed beeld in een park: drie) en de plesiosauriërs (gemengde geslachten). Bij de andere dino's was er genoeg keus.
+- **Hoe gemaakt:** zoals bij de andere dieren: de keuzes staan achteraan in `tools/echt/keuzes.json` (in de volgorde van SpeciesId), en `python tools/echt/maak.py --ffmpeg pad tricera stego ...` maakt de webp's, de filmpjes en de regels in echt.json. Drie makersnamen kwamen er lelijk uit en staan nu in `tools/echt/namen.json`: een "Photographer:"-regel van Naturalis, een naam met sterretjes, en een naam met een link erachter waarvan tidy een los haakje liet staan.
+- **Nagekeken:** echt.json: de 15 dino's staan erbij in de volgorde van SpeciesId en de 54 andere dieren zijn niet veranderd; elke maker is een korte naam (geen links, mailadressen of hele zinnen), elke licentie is vrij en elke link wijst naar Commons. Alle bestanden staan er, de foto's zijn hooguit 1000 beeldpunten, de vierkantjes 240 bij 240. Een overzicht van alle gemaakte plaatjes bekeken, en de drie gemaakte filmpjes beeld voor beeld (elke tel): 9, 12 en 10 tellen, 480 hoog, H.264, zonder geluidsspoor. De service worker hoeft niet anders: die bewaart plaatjes pas als je ze bekijkt, en filmpjes nooit.
+- **Niet nagekeken:** de kaarten en het dierenboek in de browser; op een echte telefoon.
+- **Tests:** `npx vitest run src/echt.test.ts`: 3 van de 3 geslaagd (het spel kent de dino's al in SPECIES, dus de lijst klopt precies).
+
+## Dinoland: tien dino-levels, het stroomhek voor de T-rex en brullende dino's (6 december 2026)
+
+Max: "Doe na level 50 nog 10 levels met Dinos waarbij de laatste een Trex is natuurlijk! met nieuw extra groot beveiligd hek op stroom moet maken met stroom kast eraan. 15 impostante en bekende onder andere: brachiosaurus, stego, triceratops, ankylo, raptor, trex, mosasaurus, spino, parasauro, pterodactylus. En dan brullen de DINOs en zijn de gasten bang en rennen ze weg, alleen bij de enge dinos en niet te vaak. en als ze uitbreken moet er ook soort van paniek zijn maar wel op een grappige manier. Ook deze dinos hebben speelgoed en speciale planten rotsen grond etc. nodig. Animeer ze echt mooi."
+
+Na de verre landen komt een zesde wereld, **Dinoland**, met tien levels (51 tot en met 60) en vijftien dino's. De T-rex is de beloning van het allerlaatste level en de grote finale: daarna komt het grote vuurwerk en mag je vrij verder bouwen, net als eerst na level 50. De modellen (blokstijl, met hun eigen animaties) en de echte foto's zijn door andere agenten gemaakt (zie `BOUWPLAN-dino-modellen.md` en `BOUWPLAN-dino-fotos.md`); dit stuk gaat over het spel zelf.
+
+### De levels
+
+| Level | Doelen | Nieuw dier | Erbij (bonus) |
+|---|---|---|---|
+| 51 | de kangoeroe blij, 13 soorten, 18 dieren uit de verre landen blij, 23 blije gasten | triceratops | |
+| 52 | 3 triceratopsen blij, 9 soorten speelgoed, 32 blije dieren | stegosaurus | |
+| 53 | de stegosaurus blij, een jong bij de triceratopsen, 24 blije gasten, 10 keer afval opruimen | parasaurolophus | iguanodon |
+| 54 | 3 parasaurolophussen blij, 14 soorten, 6 jonge dieren | brachiosaurus | diplodocus |
+| 55 | de brachiosaurus blij, 7 dieren uit Dinoland blij, 24 blije gasten | ankylosaurus | mosasaurus |
+| 56 | de ankylosaurus blij, de mosasaurus blij, 12 keer afval opruimen, 15 soorten | pterodactylus | pachycephalosaurus |
+| 57 | 3 pterodactylussen blij, 4 zieke dieren beter, 25 blije gasten | spinosaurus | |
+| 58 | de spinosaurus blij, 36 blije dieren, 10 werkers, 10 soorten speelgoed | dilophosaurus | plesiosaurus |
+| 59 | de dilophosaurus blij, 2 ontsnapte dieren terugzetten, de plesiosaurus blij, 25 blije gasten | raptor | |
+| 60 | 4 raptors blij, een groot verblijf met een stroomhek waar stroom op staat, 16 soorten, 38 blije dieren | **T-rex** | |
+
+De bonusdino's komen tegelijk met het nieuwe dier van dat level in het menu (`BONUS` in `data.ts`, net als de zeedieren). Na level 60 is er geen level meer: het vuurwerk van de finale (`FIREWORK.finale`, 30 tellen), de directeur zegt meteen "Je hebt alle levels gehaald! ... Dit vuurwerk is voor jou!" (dat zinnetje gaat nu voor in de rij, `startFireworks` in `game.ts`), daarna "Nu is het park helemaal van jou. Bouw maar raak, zo groot als je wilt!" (`say.free`, aangepast zodat het niet twee keer met "Je hebt alle levels gehaald!" begint) en tot slot "Daar is hij dan: de T-rex! De koning van de dino's. Zet hem in het stroomhek." Het oude zinnetje bij level 50 ("Dit is het laatste level!") is eraf gehaald.
+
+### De vijftien dino's (`data.ts`)
+
+| Dino | Grond (en mix) | Eten | Slaapplek | Hek | Ruimte | Groep | Eng | Ontsnapt door |
+|---|---|---|---|---|---|---|---|---|
+| triceratops | steppe (gras) | varens | varenbed | muur | 10 | 3 | | duwen |
+| stegosaurus | bos (gras) | varens | varenbed | muur | 10 | | | duwen |
+| parasaurolophus | moeras (water, bos) | varens | varenbed | gewoon | 10 | 3 | | glippen |
+| brachiosaurus | gras (bos) | bladeren | boom | muur | 16 | | | duwen |
+| ankylosaurus | bos (stenen) | varens | rots | muur | 9 | | | duwen |
+| pterodactylus | stenen (zand, water) | vis | rots | net | | 3 | | vliegen |
+| spinosaurus | moeras (water) | vis | hol | muur | 14 | | ja | duwen |
+| dilophosaurus | bos (vulkaangrond) | vlees | hol | muur | 7 | | ja | springen |
+| raptor | zand (vulkaangrond) | vlees | nest | net | 3 | 4 | ja | springen |
+| T-rex | vulkaangrond (bos) | vlees | hol | **stroomhek** | 14 | | ja | duwen |
+| iguanodon | moeras (gras) | varens | varenbed | gewoon | 9 | 3 | | glippen |
+| diplodocus | gras (steppe) | bladeren | boom | muur | 14 | | | duwen |
+| mosasaurus | water (bak van glas) | vis | koraal | glas | 14 | | | |
+| pachycephalosaurus | stenen (gras) | varens | varenbed | muur | 6 | | | duwen |
+| plesiosaurus | water (bak van glas) | vis | koraal | glas | 10 | | | |
+
+Verder per dino: een warmtelamp voor de stegosaurus, de ankylosaurus en de dilophosaurus (`CLIMATE`), vriendjes (stegosaurus en ankylosaurus, brachiosaurus en diplodocus, parasaurolophus en iguanodon: `PALS`), wie bang is voor wie (`PREY_OF`: de T-rex jaagt op de planteneters en de boerderijdieren, de raptor en de dilophosaurus op kleine dieren, de spinosaurus op de parasaurolophus en de iguanodon, de mosasaurus op de dolfijn, de rog en de plesiosaurus), lievelingsspeelgoed (`TOY_LIKES`), lievelingsplanten en -stenen uit de natuur (`WILD_TASTE`, `WILD_FAV`), een weetje per dino (`fact.*`), het soort-regeltje bij de echte foto's (`real.kind.*`, precies de voorstellen uit `tools/echt/dino-soorten.txt`), de spelletjes bij de dokter (`vetplan.ts`: geen dino heeft een vacht; geen tanden poetsen bij de dino's met een snavel of hoornen bek, dat zijn de triceratops, de ankylosaurus, de parasaurolophus, de iguanodon en de pachycephalosaurus; nagels knippen alleen bij de dino's met klauwen, dat zijn de T-rex, de raptor, de spinosaurus, de dilophosaurus en de iguanodon, en niet bij de pterodactylus, die vleugels heeft zoals een vogel; geen gips bij de mosasaurus en de plesiosaurus, die vinnen hebben) en het spelen in de loopstand (`playplan.ts`). De mosasaurus en de plesiosaurus horen bij de zeedieren (`AQUATIC`). In het dierenboek staat Dinoland als eigen groep, met alle vijftien.
+
+Nieuw voor de dino's (alles in de huisstijl, met eigen plaatje in `dinoicons.ts`):
+
+- **Vulkaangrond** (`lava`): donkere grond met gloeiende oranje scheurtjes (`PAINT.lava` in `ground.ts`).
+- **Varens** als eten (in de voerbak een bosje varenbladeren) en een **varenbed** als slaapplek.
+- **Speelgoed**: een keienbal (vanaf 51), een nest met eieren dat wiebelt als een dino ermee speelt (vanaf 55) en een groot bot (vanaf 57). Het heet `stoneball` in de code, want `boulder` was al een parkversiering.
+- **Natuur**: de paardenstaart (een oerplant, vanaf 53), de palmvaren (een oerboom van twee tegels, vanaf 54) en de lavasteen (met gloeiende plekjes, vanaf 56).
+
+### Het stroomhek met de stroomkast (`electric.ts`, `dinoview.ts`)
+
+Het stroomhek is een eigen soort rand (`EdgeKind` 10 in `grid.ts`): extra hoge donkergroene palen, vier draden, lampjes bovenop en om het andere stuk een geel bord met een bliksem. Je bouwt het met de knop Hek, net als een muur (slepen). De **stroomkast** hang je er met een tik aan (rand 11: een stuk stroomhek met een kast eraan, aan de buitenkant van het verblijf, met een kabel naar de paal). Zonder kast staat het hek uit: grijze draden en rode lampjes. Met een kast gloeien de draden blauw, worden de lampjes groen, springen er af en toe vonkjes en klinkt er zacht gezoem (alleen als het in beeld is).
+
+- Wie een stroomhek nodig heeft (alleen de T-rex), is pas tevreden als er stroom op staat (`fenceFits`). Zonder stroom is het "het verkeerde hek": de T-rex is niet blij en kan ontsnappen, en de bouwer zegt één keer "Het stroomhek staat nog uit. Hang er een stroomkast aan!".
+- Uit een verblijf met een stroomhek waar stroom op staat, ontsnapt niemand (`letEscape`).
+- Een stroomkast op een ander hek kan niet: de bouwer legt uit dat die aan een stroomhek hoort. Met de gum haal je eerst de kast weg (het hek blijft staan).
+- Het doel van level 60 telt verblijven van minstens 14 tegels (genoeg voor een T-rex) met stroom (`electricPens`). In level 60 staat het hek-menu meteen op het stroomhek.
+- De andere dino's willen hun eigen hek (muur, net of glas), zoals alle dieren; het stroomhek is speciaal voor de T-rex.
+
+### Brullen en grappige paniek (`dinos.ts`, `panic.ts`, `people.ts`)
+
+Alleen de enge dino's brullen: de T-rex, de raptor, de spinosaurus en de dilophosaurus (`SCARY`). Niet te vaak (`ROAR`): elke enge dino om de 75 tot 130 tellen, een nieuwe na 6 tot 10 tellen (hij laat horen dat hij er is), in het hele park nooit twee brullen binnen 28 tellen, alleen als er gasten in de buurt zijn (een losgebroken dino brult vaker, om de 14 tot 22 tellen), en niet als hij slaapt, ziek is of eet. Diep in de nacht, tijdens een spelletje en tijdens het feest van een gehaald level brult er niemand.
+
+- De brul gebruikt de animatie `Play` van het model (anderhalve tel: uithalen, kop omhoog, brullen, terug). Het geluid `roar.<dino>` en het schrikken van de gasten komen 0,35 tel na het begin, als de kop omhoog gaat (`ROAR.voice`). Gemeten in het spel: 0,367 tel (0,35 plus één beeldje).
+- Gasten binnen 4,5 tegels schrikken: een sprongetje achteruit met de handen omhoog, dan rennen ze een paar tegels weg over het pad met de armen in de lucht, of ze springen en gillen, of duiken weg met de handen op het hoofd. Hoedjes vliegen van hun hoofd. Na 3 tot 4 tellen zijn ze weer rustig en een op de drie moet erom lachen (`guest.laugh`). De eerste keer zegt de gastvrouw: "Wat een brul! De gasten rennen weg, en nu moeten ze erom lachen."
+- Kinderen die achter de juf, de jarige, de gids of papa en mama aan lopen, blijven volgen maar zwaaien met hun armen in de lucht (`frightArms`); de juf en de gids zelf blijven rustig.
+- **Paniek bij een uitbraak**: zolang er een dino los loopt, raken de gasten in de buurt in paniek: armen zwaaien boven het hoofd, rondjes rennen, op en neer springen, wegduiken, hoedjes in de lucht, met af en toe een paniekgeluid (`dino.panic`, hooguit om de 8 tellen) en de gastvrouw: "Oei, een dino is los! Iedereen rent weg. Tik op de dino en zet hem terug!". Is hij gevangen, dan zijn ze na een paar tellen opgelucht en lachen ze erom. In een rolstoel of met een kinderwagen alleen de armen.
+
+### Past alles nog in het park? (`space.ts`)
+
+Dino's zijn groot (een brachiosaurus wil 16 tegels, twee T-rexen samen 28), dus is nagerekend of een vol park aan het eind nog past. De gebouwen voor een vol park nemen 378 tegels. De kleinste goede verblijven voor alle dieren die moeten blijven: bij level 50 665 tegels (137 dieren, 53 soorten), bij level 60 947 tegels (168 dieren, 66 soorten, met twee T-rexen). Een kind bouwt ruim (anderhalf keer de kleinste verblijven, factor 1,6 in de som): dan bleef er bij level 50 op het oude park van 64 bij 46 nog 51 procent over voor paden, maar bij level 60 nog maar 36 procent (even krap als toen het park "te krap" was). Daarom zijn de stroken die je kunt kopen breder: `PLOT` van 18 naar 22 in `grid.ts`, het hele park wordt 72 bij 50, en bij level 60 blijft er 47 procent over. Oude spellen schuiven gewoon mee (de bestaande verschuiving bij het laden, `gw`/`gh`): nagekeken met een spel van 64 bij 46 dat 4 tegels naar rechts en naar beneden schuift en verder hetzelfde blijft. `space.test.ts` rekent dit na.
+
+### Bestanden
+
+- Nieuw: `electric.ts` (de regels van het stroomhek), `dinoview.ts` (de 3D van varens, varenbed, keienbal, bot, eieren, paardenstaart, palmvaren, lavasteen, het stroomhek, de stroomkast en de spookbeelden bij het bouwen), `dinoicons.ts` (de plaatjes), `dinos.ts` (brullen, paniek, gezoem en vonkjes, en de uitleg op het goede moment: `dinoNews`), `panic.ts` (de schrik en de houdingen als getallen), `space.ts`, en de tests `electric.test.ts`, `panic.test.ts`, `dinos.test.ts` en `space.test.ts`.
+- Kleine haakjes in bestaande bestanden: `data.ts` (de dino's, levels, nieuwe dingen), `grid.ts` (rand 10 en 11, `PLOT`), `animal.ts` (`bigRoar`, de show-trucjes van de dino's, het hek via `fenceFits`), `people.ts` (`scare`, `flee`, `frightArms`), `game.ts` (menu, bouwen, gum, doelen, finale, `Dinos` in de lus), `view.ts` (het stroomhek tekenen, onderdelen), `ground.ts`, `icons.ts`, `levels.ts` (doel `electric`), `lines.ts` en de vertalingen, `vetplan.ts`, `playplan.ts`, `guestfun.ts`, `miniask.ts`, `tools/voice/sounds.json`.
+
+### Nagekeken in het spel
+
+In de browser (eigen poort 5195, met de echte modellen):
+
+- Een stroomhek gesleept, een stroomkast aangetikt: het hek gaat aan (gloeiende draden, groene lampjes, borden), het doel telt 1. Een kast op een houten hek: geweigerd, met het zinnetje van de bouwer. De gum haalt alleen de kast weg. "Hek staat uit" en "stroom op het hek" worden één keer gezegd.
+- De vulkaangrond, de nieuwe planten en de lavasteen, het speelgoed, het varenbed en de voerbak met varens, en de plaatjes in de menu's.
+- Elke dino in een goed verblijf (de juiste grond met mix, hek, slaapplek, voer, speelgoed, natuur, groep): alle vijftien helemaal blij. Bij de pterodactylus moesten de zand- en watertegels over twee rijen, anders paste de mix niet in een klein verblijf van 3 bij 3.
+- Twee T-rexen in een verblijf met stroom: het hek is goed. Een brul via de echte planning: de animatie `Play`, het geluid 0,367 tel later, de gasten schrikken en rennen weg (ook de kinderen van een klas: armen in de lucht, de juf loopt rustig door), en kalmeren weer.
+- Een T-rex laten ontsnappen: paniek bij de gasten (rennen, springen, wegduiken, rondjes, hoedjes), de verzorger meldt het, de dino terugzetten met een tik, en het doel "ontsnapte dieren terugzetten" telt.
+- De finale: het kaartje "Level 60, nieuw dier: T-rex", dan het grote vuurwerk met meteen het zinnetje van de directeur, daarna vrij bouwen en de T-rex. Het menu staat op de T-rex in Dinoland.
+- Het dierenboek: Dinoland met vijftien dieren; de tabs met de werelden.
+- Alle tests (38 bestanden, 559 tests), `tsc --noEmit` en `npm run build` slagen.
+
+### Niet nagekeken of nog te doen
+
+- **Stemmen en geluiden bestaan nog niet**: in het spel is het nu stil bij de nieuwe zinnen en geluiden. Er zijn 297 nieuwe of gewijzigde zinnen per taal (Nederlands 17.561 tekens, Engels 17.242 tekens; bij de vorige versie ontbrak er niets) en 39 geluiden: `young.<dino>` en `animal.<dino>` voor alle vijftien, `roar.trex`, `roar.raptor`, `roar.spino`, `roar.dilo`, `dino.panic`, `electric.build`, `power.on`, `electric.hum` en `electric.zap`. Maken met `node tools/voice/build.mjs voices` en `sfx` (kost tegoed); de brul-timing is daarom alleen gemeten, niet gehoord.
+- **Vliegen**: de pterodactylus vliegt nog niet, hij loopt op zijn knokkels. Het vliegen komt bij het samenvoegen uit het lijstje met vliegers van een andere agent: zet `ptero` daarin.
+- **Slaapplekken**: hoeveel dieren er op een varenbed passen (en of een grote dino een rots, hol, boom, nest of koraal deelt) staat op de standaard; bij het samenvoegen nakijken met wie de slaapplekken doet.
+- Het spel vanzelf laten spelen (autoplay) bouwt verblijven van 3 bij 3: dat is te klein voor de dino's, dus vanaf level 52 loopt het vast.
+- Spelen met speelgoed gebruikt bij de enge dino's ook de animatie `Play`, en die is bij hen het brullen (zonder geluid).
+- Levels 51 tot en met 60 zijn niet in één keer van begin tot eind gespeeld: nagekeken met de testhaakjes in de browser (`__zoo`), losse levels en kant-en-klare verblijven.
+- Niet apart nagekeken: dino's in de regen of 's nachts, op een telefoon of tablet, en in de loopstand.
+
+## Alles samengevoegd: wat er bij het samenvoegen nog is aangesloten (6 december 2026)
+
+Het werk van deze ronde is door acht helpers tegelijk gebouwd, elk in een eigen werkmap (git worktree) met een eigen tak, en daarna een voor een in `main` samengevoegd. Bij het samenvoegen is nog aangesloten:
+
+- **De pterodactylus vliegt** (`FLYERS` in `flight.ts`): met grote, trage vleugelslagen, zijn vleugels zitten op de voorpoten. Zonder dit liep hij alleen op zijn knokkels.
+- **Gebaartjes voor de dino's** (`SAUCE` in `sauce.ts`): de T-rex stampt en zwiept met zijn staart, de raptor en de dilophosaurus schudden hun veren op, de langnekken kauwen en wiegen.
+- **Een kleine raptor neemt één slaapplekje** (`BIG_SLEEPER` in `beds.ts`): groot op een slaapplek is pas een dier dat 6 of meer tegels ruimte wil. Anders telde de raptor (3) dubbel en had een groep van vier raptors vier nesten nodig.
+- **De wens om een poort bij een aquarium** gebruikt nu de regels van de duikers (`gateProblem` met `tankProblem`): kan het personeel er niet in duiken (geen poort en geen plek voor een laddertje, of een voerbak waar het niet bij kan), dan wil een zeedier dat.
+- **De zin bij de voeremmer** zegt nu dat de verzorger het aquarium in duikt (de oude zin zei "van buiten").
 
 ## Bekende zwakke punten van de modellen
 

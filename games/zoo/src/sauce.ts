@@ -117,6 +117,22 @@ export const SAUCE: Partial<Record<SpeciesId, Flourish[]>> = {
   orca: [],
   ray: [],
   shark: [],
+  // Dinoland: zwiepen met de staart, stampen, kauwen op varens, en de raptor schudt zijn veren op
+  trex: ['stamp', 'swish', 'swish', 'look', 'tilt'],
+  raptor: ['ruffle', 'tilt', 'tilt', 'look', 'stamp', 'swish'],
+  dilo: ['ruffle', 'tilt', 'look', 'swish'],
+  spino: ['swish', 'look', 'yawn', 'tilt'],
+  brachio: ['chew', 'chew', 'look', 'sway', 'swish'],
+  diplo: ['chew', 'swish', 'swish', 'look', 'sway'],
+  stego: ['swish', 'stamp', 'chew', 'look'],
+  ankylo: ['swish', 'swish', 'stamp', 'chew'],
+  tricera: ['stamp', 'chew', 'look', 'swish', 'tilt'],
+  parasaur: ['chew', 'look', 'tilt', 'swish'],
+  iguanodon: ['chew', 'look', 'tilt', 'swish'],
+  pachy: ['stamp', 'tilt', 'look', 'swish'],
+  ptero: ['wings', 'ruffle', 'look', 'tilt'],
+  mosa: ['look', 'tilt'],
+  plesio: ['look', 'tilt'],
 };
 
 /** De gebaartjes van een soort. */

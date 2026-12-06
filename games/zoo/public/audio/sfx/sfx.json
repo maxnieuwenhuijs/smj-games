@@ -31,6 +31,11 @@
   "animal.alpaca-2-6dac47.mp3",
   "animal.alpaca-3-6dac47.mp3"
  ],
+ "animal.ankylo": [
+  "animal.ankylo-1-152a8c.mp3",
+  "animal.ankylo-2-152a8c.mp3",
+  "animal.ankylo-3-152a8c.mp3"
+ ],
  "animal.arcticfox": [
   "animal.arcticfox-1-ac7d62.mp3",
   "animal.arcticfox-2-ac7d62.mp3",
@@ -50,6 +55,11 @@
   "animal.bison-1-37582b.mp3",
   "animal.bison-2-37582b.mp3",
   "animal.bison-3-37582b.mp3"
+ ],
+ "animal.brachio": [
+  "animal.brachio-1-75e4a1.mp3",
+  "animal.brachio-2-75e4a1.mp3",
+  "animal.brachio-3-75e4a1.mp3"
  ],
  "animal.camel": [
   "animal.camel-1-bd8d03.mp3",
@@ -79,6 +89,16 @@
   "animal.crocodile-1-5097c7.mp3",
   "animal.crocodile-2-5097c7.mp3",
   "animal.crocodile-3-5097c7.mp3"
+ ],
+ "animal.dilo": [
+  "animal.dilo-1-54a040.mp3",
+  "animal.dilo-2-54a040.mp3",
+  "animal.dilo-3-54a040.mp3"
+ ],
+ "animal.diplo": [
+  "animal.diplo-1-9824f9.mp3",
+  "animal.diplo-2-9824f9.mp3",
+  "animal.diplo-3-9824f9.mp3"
  ],
  "animal.dolphin": [
   "animal.dolphin-1-7bc9d4.mp3"
@@ -141,6 +161,11 @@
   "animal.horse-2-c21ad2.mp3",
   "animal.horse-3-c21ad2.mp3"
  ],
+ "animal.iguanodon": [
+  "animal.iguanodon-1-708e20.mp3",
+  "animal.iguanodon-2-708e20.mp3",
+  "animal.iguanodon-3-708e20.mp3"
+ ],
  "animal.kangaroo": [
   "animal.kangaroo-1-2f9869.mp3",
   "animal.kangaroo-2-2f9869.mp3",
@@ -170,6 +195,11 @@
   "animal.monkey-2-ac175d.mp3",
   "animal.monkey-3-ac175d.mp3"
  ],
+ "animal.mosa": [
+  "animal.mosa-1-4f7303.mp3",
+  "animal.mosa-2-4f7303.mp3",
+  "animal.mosa-3-4f7303.mp3"
+ ],
  "animal.orca": [
   "animal.orca-1-077396.mp3"
  ],
@@ -188,6 +218,11 @@
   "animal.owl-2-e0a4b0.mp3",
   "animal.owl-3-e0a4b0.mp3"
  ],
+ "animal.pachy": [
+  "animal.pachy-1-42ac25.mp3",
+  "animal.pachy-2-42ac25.mp3",
+  "animal.pachy-3-42ac25.mp3"
+ ],
  "animal.panda": [
   "animal.panda-1-753cc7.mp3",
   "animal.panda-2-753cc7.mp3",
@@ -197,6 +232,11 @@
   "animal.panther-1-fa1486.mp3",
   "animal.panther-2-fa1486.mp3",
   "animal.panther-3-fa1486.mp3"
+ ],
+ "animal.parasaur": [
+  "animal.parasaur-1-4141c1.mp3",
+  "animal.parasaur-2-4141c1.mp3",
+  "animal.parasaur-3-4141c1.mp3"
  ],
  "animal.parrot": [
   "animal.parrot-1-c906ea.mp3",
@@ -223,15 +263,30 @@
   "animal.pig-2-2a9765.mp3",
   "animal.pig-3-2a9765.mp3"
  ],
+ "animal.plesio": [
+  "animal.plesio-1-e67e62.mp3",
+  "animal.plesio-2-e67e62.mp3",
+  "animal.plesio-3-e67e62.mp3"
+ ],
  "animal.polarbear": [
   "animal.polarbear-1-39237a.mp3",
   "animal.polarbear-2-39237a.mp3",
   "animal.polarbear-3-39237a.mp3"
  ],
+ "animal.ptero": [
+  "animal.ptero-1-f93910.mp3",
+  "animal.ptero-2-f93910.mp3",
+  "animal.ptero-3-f93910.mp3"
+ ],
  "animal.rabbit": [
   "animal.rabbit-1-511d6a.mp3",
   "animal.rabbit-2-511d6a.mp3",
   "animal.rabbit-3-511d6a.mp3"
+ ],
+ "animal.raptor": [
+  "animal.raptor-1-3574bf.mp3",
+  "animal.raptor-2-3574bf.mp3",
+  "animal.raptor-3-3574bf.mp3"
  ],
  "animal.ray": [
   "animal.ray-1-4fb18f.mp3"
@@ -273,6 +328,11 @@
   "animal.sloth-2-36c62e.mp3",
   "animal.sloth-3-36c62e.mp3"
  ],
+ "animal.spino": [
+  "animal.spino-1-a94842.mp3",
+  "animal.spino-2-a94842.mp3",
+  "animal.spino-3-a94842.mp3"
+ ],
  "animal.splash": [
   "animal.splash-1-09003d.mp3",
   "animal.splash-2-09003d.mp3"
@@ -280,6 +340,11 @@
  "animal.spray": [
   "animal.spray-1-0be782.mp3",
   "animal.spray-2-0be782.mp3"
+ ],
+ "animal.stego": [
+  "animal.stego-1-d79d09.mp3",
+  "animal.stego-2-d79d09.mp3",
+  "animal.stego-3-d79d09.mp3"
  ],
  "animal.stomp": [
   "animal.stomp-1-1c790c.mp3",
@@ -294,6 +359,16 @@
   "animal.toucan-1-b26a8d.mp3",
   "animal.toucan-2-b26a8d.mp3",
   "animal.toucan-3-b26a8d.mp3"
+ ],
+ "animal.trex": [
+  "animal.trex-1-d9a022.mp3",
+  "animal.trex-2-d9a022.mp3",
+  "animal.trex-3-d9a022.mp3"
+ ],
+ "animal.tricera": [
+  "animal.tricera-1-d15f95.mp3",
+  "animal.tricera-2-d15f95.mp3",
+  "animal.tricera-3-d15f95.mp3"
  ],
  "animal.turtle": [
   "animal.turtle-1-04b08f.mp3",
@@ -347,6 +422,11 @@
   "crowd.small-2-0af23e.mp3",
   "crowd.small-3-0af23e.mp3"
  ],
+ "dino.panic": [
+  "dino.panic-1-93aa1a.mp3",
+  "dino.panic-2-93aa1a.mp3",
+  "dino.panic-3-93aa1a.mp3"
+ ],
  "diver.scrub": [
   "diver.scrub-1-6dcfdc.mp3",
   "diver.scrub-2-6dcfdc.mp3"
@@ -354,6 +434,18 @@
  "diver.zip": [
   "diver.zip-1-28d962.mp3",
   "diver.zip-2-28d962.mp3"
+ ],
+ "electric.build": [
+  "electric.build-1-249667.mp3"
+ ],
+ "electric.hum": [
+  "electric.hum-1-b50f26.mp3",
+  "electric.hum-2-b50f26.mp3"
+ ],
+ "electric.zap": [
+  "electric.zap-1-caedc3.mp3",
+  "electric.zap-2-caedc3.mp3",
+  "electric.zap-3-caedc3.mp3"
  ],
  "erase": [
   "erase-1-4ec770.mp3"
@@ -568,6 +660,9 @@
  "pour": [
   "pour-1-b9eb8e.mp3"
  ],
+ "power.on": [
+  "power.on-1-0868be.mp3"
+ ],
  "ride.bell": [
   "ride.bell-1-80e14f.mp3"
  ],
@@ -626,6 +721,26 @@
   "road.car-1-388c86.mp3",
   "road.car-2-388c86.mp3"
  ],
+ "roar.dilo": [
+  "roar.dilo-1-435548.mp3",
+  "roar.dilo-2-435548.mp3",
+  "roar.dilo-3-435548.mp3"
+ ],
+ "roar.raptor": [
+  "roar.raptor-1-bf63b3.mp3",
+  "roar.raptor-2-bf63b3.mp3",
+  "roar.raptor-3-bf63b3.mp3"
+ ],
+ "roar.spino": [
+  "roar.spino-1-34e627.mp3",
+  "roar.spino-2-34e627.mp3",
+  "roar.spino-3-34e627.mp3"
+ ],
+ "roar.trex": [
+  "roar.trex-1-45f19e.mp3",
+  "roar.trex-2-45f19e.mp3",
+  "roar.trex-3-45f19e.mp3"
+ ],
  "rooster": [
   "rooster-1-0444a8.mp3"
  ],
@@ -683,6 +798,10 @@
   "young.alpaca-1-8b4cdc.mp3",
   "young.alpaca-2-8b4cdc.mp3"
  ],
+ "young.ankylo": [
+  "young.ankylo-1-74f030.mp3",
+  "young.ankylo-2-74f030.mp3"
+ ],
  "young.arcticfox": [
   "young.arcticfox-1-2c988d.mp3",
   "young.arcticfox-2-2c988d.mp3"
@@ -698,6 +817,10 @@
  "young.bison": [
   "young.bison-1-c9db58.mp3",
   "young.bison-2-c9db58.mp3"
+ ],
+ "young.brachio": [
+  "young.brachio-1-ede8af.mp3",
+  "young.brachio-2-ede8af.mp3"
  ],
  "young.camel": [
   "young.camel-1-598718.mp3",
@@ -718,6 +841,14 @@
  "young.crocodile": [
   "young.crocodile-1-0a323f.mp3",
   "young.crocodile-2-0a323f.mp3"
+ ],
+ "young.dilo": [
+  "young.dilo-1-d3e6b1.mp3",
+  "young.dilo-2-d3e6b1.mp3"
+ ],
+ "young.diplo": [
+  "young.diplo-1-65d2a2.mp3",
+  "young.diplo-2-65d2a2.mp3"
  ],
  "young.dolphin": [
   "young.dolphin-1-0d3cb9.mp3"
@@ -762,6 +893,10 @@
   "young.horse-1-8b7eb3.mp3",
   "young.horse-2-8b7eb3.mp3"
  ],
+ "young.iguanodon": [
+  "young.iguanodon-1-d489ea.mp3",
+  "young.iguanodon-2-d489ea.mp3"
+ ],
  "young.kangaroo": [
   "young.kangaroo-1-282fde.mp3",
   "young.kangaroo-2-282fde.mp3"
@@ -782,6 +917,10 @@
   "young.monkey-1-6a21a0.mp3",
   "young.monkey-2-6a21a0.mp3"
  ],
+ "young.mosa": [
+  "young.mosa-1-211c08.mp3",
+  "young.mosa-2-211c08.mp3"
+ ],
  "young.orca": [
   "young.orca-1-d1e965.mp3"
  ],
@@ -797,6 +936,10 @@
   "young.owl-1-edb200.mp3",
   "young.owl-2-edb200.mp3"
  ],
+ "young.pachy": [
+  "young.pachy-1-4b6e8e.mp3",
+  "young.pachy-2-4b6e8e.mp3"
+ ],
  "young.panda": [
   "young.panda-1-65dec7.mp3",
   "young.panda-2-65dec7.mp3"
@@ -804,6 +947,10 @@
  "young.panther": [
   "young.panther-1-55e610.mp3",
   "young.panther-2-55e610.mp3"
+ ],
+ "young.parasaur": [
+  "young.parasaur-1-4a90a8.mp3",
+  "young.parasaur-2-4a90a8.mp3"
  ],
  "young.parrot": [
   "young.parrot-1-4974dc.mp3",
@@ -825,13 +972,25 @@
   "young.pig-1-ee3598.mp3",
   "young.pig-2-ee3598.mp3"
  ],
+ "young.plesio": [
+  "young.plesio-1-e6b2a5.mp3",
+  "young.plesio-2-e6b2a5.mp3"
+ ],
  "young.polarbear": [
   "young.polarbear-1-4ab99e.mp3",
   "young.polarbear-2-4ab99e.mp3"
  ],
+ "young.ptero": [
+  "young.ptero-1-c88841.mp3",
+  "young.ptero-2-c88841.mp3"
+ ],
  "young.rabbit": [
   "young.rabbit-1-906853.mp3",
   "young.rabbit-2-906853.mp3"
+ ],
+ "young.raptor": [
+  "young.raptor-1-14a1d7.mp3",
+  "young.raptor-2-14a1d7.mp3"
  ],
  "young.redpanda": [
   "young.redpanda-1-48789c.mp3",
@@ -857,6 +1016,14 @@
   "young.sloth-1-dfecf2.mp3",
   "young.sloth-2-dfecf2.mp3"
  ],
+ "young.spino": [
+  "young.spino-1-c4d9f4.mp3",
+  "young.spino-2-c4d9f4.mp3"
+ ],
+ "young.stego": [
+  "young.stego-1-70b83b.mp3",
+  "young.stego-2-70b83b.mp3"
+ ],
  "young.tiger": [
   "young.tiger-1-5d7fa3.mp3",
   "young.tiger-2-5d7fa3.mp3"
@@ -864,6 +1031,14 @@
  "young.toucan": [
   "young.toucan-1-6ed3fe.mp3",
   "young.toucan-2-6ed3fe.mp3"
+ ],
+ "young.trex": [
+  "young.trex-1-512f09.mp3",
+  "young.trex-2-512f09.mp3"
+ ],
+ "young.tricera": [
+  "young.tricera-1-7d5f81.mp3",
+  "young.tricera-2-7d5f81.mp3"
  ],
  "young.turtle": [
   "young.turtle-1-2c877e.mp3",
