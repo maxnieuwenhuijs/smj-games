@@ -382,6 +382,8 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 @keyframes gong { 50% { scale: 1.18; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.15), 0 0 0 9px rgba(255, 190, 40, 0.4); } }
 /* verdrietig: lichtblauw, met een traan die langzaam valt */
 .bubble.sad, .bubble.sad::after { background: #d7ebff; }
+/* het verdwaalde kind: het plaatje van het dier dat het zoekt, groot genoeg om meteen te zien welk dier het is */
+.bubble.badge.seek { font-size: 36px; padding: 6px; }
 .bubble.sad { box-shadow: 0 3px 0 rgba(60, 110, 170, 0.3); }
 .bubble.sad::before {
   content: ''; position: absolute; right: -3px; top: 55%; width: 9px; height: 9px; background: #6db3f2; border-radius: 0 50% 50% 50%;

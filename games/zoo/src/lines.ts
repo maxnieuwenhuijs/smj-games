@@ -189,6 +189,9 @@ export const MINI_SAYS = [
   'mini.pay.both', 'mini.pay.purse', 'mini.scoops.cup', 'mini.tickets.shape',
 ];
 
+/** Zoveel verschillende zinnen zijn er als je een verdwaald kind op de verkeerde plek loslaat (say.lost.bad.1, ...). */
+export const LOST_BAD = 2;
+
 /** Voor deze winkels heeft de gastvrouw een eigen zin als het er te druk is (host.busy.<soort>); voor al het andere een algemene. */
 export const BUSY_KINDS: string[] = ['foodstall', 'drinkstall', 'toilet', 'icecream', 'playground', 'bench', 'balloon', 'hats', 'souvenir', 'fountain', 'carousel', 'umbrellas', 'shelter', 'facepaint', 'candy'];
 
@@ -282,7 +285,15 @@ export const say = {
   rain: (): Line => ({ who: 'host', mood: 'worried', key: 'say.rain' }),
   rainbow: (): Line => ({ who: 'director', mood: 'happy', key: 'say.rainbow' }),
   celebHappy: (): Line => ({ who: 'host', mood: 'happy', key: 'say.celeb.happy' }),
+  /**
+   * Het verdwaalde kind (zie lostplan.ts): de gastvrouw vertelt dat het kind papa en mama kwijt is (`lost`), en welk
+   * dier het zoekt: sleep het kind daarheen (`lostTo`; ook de hint bij een tik op het kind). De spelers kunnen nog niet
+   * lezen, dus het dier moet je horen. Daarna: goed losgelaten (`lostGood`) of nog niet (`lostBad`, om en om een andere).
+   */
   lost: (): Line => ({ who: 'host', mood: 'urgent', key: 'say.lost' }),
+  lostTo: (tr: Tr, sp: SpeciesId): Line => ({ who: 'host', mood: 'happy', key: 'say.lost.to', vars: speciesVars(tr, sp) }),
+  lostGood: (): Line => ({ who: 'host', mood: 'happy', key: 'say.lost.good' }),
+  lostBad: (n: number): Line => ({ who: 'host', mood: 'worried', key: `say.lost.bad.${(n % LOST_BAD) + 1}` }),
   // evenementen: de uitleg bij het eerste kaartje, en per evenement de vraag om hulp en hoe het afliep (goed of niet)
   eventNew: (): Line => ({ who: 'host', mood: 'happy', key: 'say.event.new' }),
   /** Zin nummer `n` (vanaf 0) van een evenement uit EVENT_SAYS. `teacher`: wie er praat als het de klas is. */
@@ -500,6 +511,8 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
     // de waarschuwing vlak voordat een dier ontsnapt (een zeedier ontsnapt nooit)
     if (ESCAPE_WAY[sp]) add(say.escaping(tr, sp));
     add(say.fact(sp));
+    // het verdwaalde kind zoekt dit dier: sleep het kind daarheen
+    add(say.lostTo(tr, sp));
     // bang voor een roofdier: één zin per roofdier en dier dat bang voor hem is
     for (const prey of PREY_OF[sp] ?? []) add(say.scared(tr, prey, sp));
   }
@@ -533,6 +546,9 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
     say.dirty(), say.pettingNew(), say.pettingOpen(), say.pettingSmall(), say.pettingGate(), say.murky(), say.dusty(), say.filterTip(), say.bucketGlass(), say.bucketNew(), say.showWhere(), say.showFirst(),
     say.cableOne(), say.cableWhere(), say.cableNeedPole(), say.cablePath(), say.cablePole(), say.tunnelWhere(), say.tunnelNew(), say.safariWhere(), say.fireworkWorld(), say.fireworkFinale(), say.cableFirst(), say.partyToday(), say.partyGong(), say.partyStart(), say.partyEnd(), say.treatNew(), say.treatFull(), say.treatSick(), say.hoseNew(), say.hoseMud(), say.leavesNew(), say.leavesJump(), say.snowNew(), say.snowman(), say.lampsNew(), say.lampsWave()]) add(line);
   for (const key of ['balloon', 'icecream', 'coin', 'thanks'] as const) add(say.kid(key));
+  // het verdwaalde kind: goed losgelaten, of nog niet
+  add(say.lostGood());
+  for (let n = 0; n < LOST_BAD; n++) add(say.lostBad(n));
   add(say.eventNew());
   add(say.starsNew());
   for (let n = 2; n <= 5; n++) add(say.stars(n));
