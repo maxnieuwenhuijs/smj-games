@@ -128,7 +128,7 @@ Op een watertegel zakt een dier voor een derde weg en dobbert het; als het door 
 
 ### Slapen
 
-Een dier dat gaat slapen, loopt naar zijn slaapplek en gaat er midden bovenop liggen: op de rots, op het stro, in het nest. Het blijft erbovenop staan tot het wegloopt.
+Een dier dat gaat slapen, loopt naar een vrije plek in of op zijn slaapplek en gaat daar liggen; zijn er meer dieren dan plekken, dan slaapt het ernaast (zie "Slaapplekken: hoeveel dieren erop passen" verderop, sinds 6 december 2026). Vroeger ging elk dier midden bovenop de slaapplek liggen, ook als er al een lag.
 
 ## Zorgen heeft gevolgen
 
@@ -1909,6 +1909,92 @@ Niets te doen: geen plaatje. Ook geen plaatje tijdens een spelletje met een dier
 - de tests in `walkact.test.ts`, en `tsc`, alle tests en de build.
 
 **Niet nagekeken:** met een echte vinger op een echte tablet en met een echte muis (de muis is nagebootst met een `pointermove`); de tribune met een echte show (de regel alleen met de test); een tussenstation met twee kabels (alleen met de test); het restaurant, de schminktent en de andere kramen in het spel zelf (alleen hun plaatjes op een rij); hoe het loopt in een heel vol park op een trage tablet. De twee nieuwe zinnen zijn nog niet ingesproken: tot ze gemaakt zijn, blijven ze stil (de tekst staat wel in beeld).
+
+## Slaapplekken: hoeveel dieren erop passen, naast elkaar slapen en mooiere stallen (6 december 2026)
+
+Max: "Stallen slaap plekken hoeveel en mooier maken van de 3d objecten van de stallen". Eerder zei hij ook dat dieren die op hetzelfde bedje slapen op elkaar liggen, zodat je het goede dier niet kunt aantikken.
+
+**Hoeveel dieren er op een slaapplek passen** (`games/zoo/src/beds.ts`, tests in `beds.test.ts`):
+
+- **De regel voor kinderen:** elke slaapplek heeft 4 plekjes, een nest 3 (`BED_ROOM`; een soort die daar niet in staat, krijgt `BED_ROOM_DEFAULT`, ook 4). Een klein dier neemt 1 plekje, een groot dier 2 (de dieren die ruimte nodig hebben, zie `SPACE`) en een jong de helft (`sleepSize`). In een stal passen dus 2 koeien of paarden, op het stro 4 varkens of 2 ezels, in een nest 3 kippen of 1 struisvogel met een jong, onder een schaduwboom 2 zebra's of olifanten.
+- **Te weinig plek:** dan is de wens 'slaapplek' niet vervuld (`checkBed` in `animal.ts`, met `bedsShort`). In het wolkje en in het menu van het dier staat dan hoeveel slaapplekken er nog bij moeten (+1), net als bij vriendjes en speelgoed (`wishIcon` in `game.ts`). Staat er nog helemaal geen slaapplek en is er maar één nodig, dan staat er alleen het plaatje, zoals eerst. In de kinderboerderij telt elke slaapplek mee, met zijn eigen plekjes.
+- **Niet streng:** een te volle slaapplek maakt een dier niet blij, maar het wordt er nooit voor opgehaald (net als te weinig ruimte). Helemaal geen slaapplek telt nog net zo als eerst. Als het lang duurt, zegt de verzorger één zin voor alle dieren: 'Er is niet genoeg plek om te slapen. Zet er nog een slaapplek bij!' (`say.bedMore`, sleutel `alert.bed.more`, nieuw in te spreken).
+- **Zo zie je het:** bij de knop Slaapplek hangt boven de gekozen slaapplek een strookje met zzz en de dieren uit je park die erop slapen, elk met een getal in een blauw rondje: zoveel passen er op één (`bedFans`; staat er nog niemand in je park die erop slaapt, dan de soorten die je al hebt). Houd je een slaapplek boven een verblijf, dan laat elk dier met een smiley zien wat het ervan vindt: groen als het een plekje tekortkomt, geel als het al genoeg plek heeft, grijs als het er niet op slaapt (`bedVerdict` en `bedFaces`). Na het neerzetten komen dezelfde smileys.
+
+**Naast elkaar in plaats van op elkaar:**
+
+- Elke soort slaapplek heeft een rijtje vaste plekjes, het beste eerst (`BED_SLOTS` in `beds.ts`; een nieuwe soort krijgt `BED_SLOTS_DEFAULT`). Ze liggen allemaal binnen de tegel van de slaapplek en draaien mee als je de slaapplek draait (`slotAt`). Zoveel volwassen dieren als er passen, liggen minstens 0,22 tegel uit elkaar, zodat je elk dier apart kunt aantikken.
+  - **stal:** twee naast elkaar binnen op het stro, met de kop naar buiten; jongen achterin;
+  - **stro:** twee met de kop naar voren en twee rug aan rug ertegenaan;
+  - **rots:** boven op de platte bovenkant, de rest op de rand eromheen;
+  - **schaduwboom:** onder de kruin, uit de buurt van de stam;
+  - **nest:** in een kring met de kop over de rand, een jong in het midden;
+  - **hol:** voor de rotsboog, een paar met de kop bij het gat;
+  - **klimboom:** twee in de nieuwe hangmat, de rest onder de plankjes;
+  - **koraal:** eromheen in het water.
+- Een dier dat gaat slapen of schuilt, kiest een vrij plekje (`goToBed` in `animal.ts`), loopt er precies naartoe, gaat op de goede hoogte liggen en draait rustig de goede kant op (`lieOnSlot`). Een slaapplek is vol als de plekjes op zijn (`bedUsed`): dan gaat het dier 's nachts op een tegel naast de slaapplek liggen (`besideBed`). Zo zie je dat er een slaapplek bij moet: het kalfje slaapt naast de volle stal.
+- **'s Nachts naar bed:** 's avonds gaan de dieren nu op hun plekje slapen in plaats van te gaan liggen waar ze waren, en midden in de nacht lopen ze eerst naar hun slaapplek (`bedtime`). Een dutje overdag en schuilen voor de regen gaan ook via de plekjes. Een ziek of bang dier doet wat het eerst deed.
+
+**Mooiere slaapplekken** (`view.ts`, het stuk 'Slaapplekken'; elk model is een paar samengevoegde vormen met kleuren in de punten):
+
+- **De stal** is een echte kleine schuur: rode planken met witte hoeken en randen, een puntdak met zes rijen leien dakpannen die over elkaar liggen (`shingles`), een donkere nok, een wit torentje met een gouden windhaan, in de voorgevel een hooiluik met een kruis en wat strootjes eronder, binnen een ruif met hooi aan de achterwand, en stro dat naar buiten steekt. Achter en links is hij dicht, rechts staat een laag hekje en voor is een grote open deur. De dakrand zit hoog (0,86), zodat je de dieren binnen goed ziet liggen.
+- **Het stro** ligt in een laag houten bakje met paaltjes op de hoeken: een bobbelige laag met losse strootjes kriskras erop, strootjes over de rand en een paar op de grond (`strawBed`, ook gebruikt voor de vloer van de stal).
+- **Het nest** is van gevlochten takjes: drie ringen korte takjes die om en om op en neer gaan, in drie bruine tinten, losse takjes die eruit steken, een bedje van stro met plukjes dons, drie eieren en een wit veertje met een blauw puntje op de rand.
+- **Het hol** is een boog van ruwe rots (in facetten) voor een donker gat in een rotsheuvel, op twee pijlers, met keien, mos en graspolletjes, en ervoor aarde waar de dieren op liggen.
+- **De klimboom** heeft een rood met witte hangmat tussen twee paaltjes; **de rots** heeft graspolletjes aan de voet. De schaduwboom en het koraal zijn niet veranderd.
+- **Hoe zwaar:** stro 936 driehoeken, stal 2292 (3 onderdelen), nest 1284, hol 833, klimboom 752, rots 244. Eerst was de stal ongeveer 470 en het stro 200.
+
+**De proefspeler** (`tools/playtest/autoplay.js`): zet er nu zoveel slaapplekken bij als nodig (`moreBeds`), ook voor een vriendje dat bij een andere soort inwoont. Gespeeld tot en met level 22 zonder vastlopen; op level 23 bleef hij hangen op 'drie blije dolfijnen', omdat de dolfijnen een waterfilter willen en de proefspeler dat nog niet neerzet (dat staat los van deze ronde).
+
+**Nagekeken in het spel** (eigen testpark met acht verblijven: koeien met een stal, varkens met stro, kippen met een nest, konijnen met een hol, apen met een klimboom, geiten met een rots, zebra's met een boom en dolfijnen met koraal):
+
+- Elke slaapplek neergezet en voor en na vergeleken op `modellen.html?groep=bedden`, ook het doorzichtige voorbeeld (`&spook=1`).
+- Twee koeien met een kalf en één stal: het wolkje laat de stal met +1 zien, ook in het menu van het dier; met een tweede stal erbij is de wens vervuld en krijgen alle drie een groene smiley. Bij de varkens (4 met 2 jongen) en de kippen (5) stond ook +1; 's nachts sliepen er 2 van de 3 zebra's onder de boom en de derde ernaast.
+- 's Avonds en midden in de nacht: alle dieren slapen op een eigen plekje of naast een volle slaapplek, nooit twee op dezelfde plek (gemeten: geen twee slapende dieren dichter dan 0,2 tegel bij elkaar). In de stal liggen twee dieren naast elkaar met de kop naar buiten; ook in een gedraaide stal (voorkant naar het oosten en naar het westen) kijken ze naar de open kant.
+- Twee minuten overdag met regen: geen dieren op elkaar op een slaapplek; schuilen gebeurt op de plekjes.
+- Het strookje boven de knop (zzz, koe, 2) en de smileys bij het neerzetten.
+- `npx tsc --noEmit`, `npx vitest run` (537 tests) en `npm run build` zijn groen.
+
+**Niet nagekeken:** de nieuwe zin van de verzorger is nog niet ingesproken en dus nog niet gehoord. De kinderboerderij met verschillende slaapplekken is alleen met de tests nagekeken. Draai je de camera, dan kunnen de achterwand en het dak van de stal de dieren binnen deels verbergen (net als eerst). Dieren die overdag ergens anders zitten of liggen (niet op een slaapplek) kunnen nog steeds dicht bij elkaar liggen; dan helpt nog eens tikken. Twee grote dieren onder één boom overlappen een beetje, omdat een tegel klein is. Hoe het loopt op een oudere telefoon met een vol park.
+
+## Een poort als wens, eerst waarschuwen bij ontsnappen, het hart op de borst en een dier aan zijn nekvel (6 december 2026)
+
+Vier punten van Max, elk met zijn eigen woorden erbij.
+
+**Een poort als wens.** Max: "voeg een geen poort bij hok wenswolk toe". Nieuwe wens `gate` (`WishId`, achteraan in `WISH_ORDER`): vanaf het level met personeel (`FEATURE.keeper`, waar ook de poort bij Hek komt) wil een dier dat het personeel in zijn verblijf kan. Kan dat niet, dan zoekt het spel uit waarom, met wat er al was (`penProblem`): geen poort, iets voor of achter de poort, een poort die uitkomt in een ander verblijf, of een poort waar het personeel niet bij kan komen.
+
+- **Het wolkje:** de poort met klein het plaatje van de knop Hek; staat er iets voor of achter de poort, dan de poort met een rood kruisje (`wishIcon`, case `gate`).
+- **Een lichte wens,** net als warm of koud en het waterfilter: het dier is er niet blij zonder (het telt dan niet mee voor een level), maar het wordt er nooit voor opgehaald (`calm` en `light` in `evaluate`). Na een minuut zegt de bouwer het uit zichzelf, met precies de reden (`say.cantReach`) en dezelfde wachttijd als de melding van een werker die er niet in kan.
+- **Een aquarium** doet het personeel van buiten (de voeremmer, het glas poetsen): daar geldt de wens niet, net als bij het overzicht van het verblijf (`penAccess`).
+- **Aantikken:** in het menu van het dier staat de wens alleen als hij niet vervuld is, als knop met een rood randje (`.wish.tap` in style.css). Een tik zet het beeld op het verblijf, laat de plek oplichten (het hele verblijf als er geen poort is, anders het ding voor de poort), er zweeft een poort of kruisje op en de bouwer zegt wat er mis is (`explainGate`). Dat zijn de zinnen die er al waren en al zijn ingesproken: "Je personeel kan er niet in. Bouw een poort in het hek!" en de andere redenen.
+- **Code:** `AnimalWorld.staffLocked` en het veld `gate` in `checkWishes` (animal.ts); `Game.gateProblem` onthoudt de reden per verblijf zolang `staffReach` hetzelfde is (dat wordt hooguit eens per tel opnieuw uitgerekend), `staffLocked`, `explainGate`.
+- **De proefspeler** (`tools/playtest/autoplay.js`, `pen`) zet bij een nieuw verblijf nu meteen een poort zodra het personeel er is; anders bleef een nieuwe soort een heel level niet blij (de poorten kwamen pas bij het volgende level).
+
+**Eerst de waarschuwing, dan het ontsnappen.** Max: "doe de ontsnap alert even voordat de animatie start zodat je het vaker kan zien". Een dier dat gaat ontsnappen, staat nu eerst drieënhalve tel onrustig naar het hek te kijken (`ESCAPE_WARN` in game.ts, `wait` in `Animal.escape` en in `bolt`): trappelen, de kop naar het hek en weer om zich heen, met een voorpoot schrapen en met de staart zwiepen. Daarna komt het ontsnappen zoals het was: stiekem rondkijken, naar het hek rennen, en springen, klimmen, vliegen, duwen of glippen.
+
+- **Bij het begin van het onrustig kijken** klinkt het alarm, staat er een oranje uitroepteken boven het dier en zegt de verzorger "Kijk! De zebra wil ontsnappen!" (`say.escaping`, nieuw, voor elke soort die kan ontsnappen). Een tik op de melding brengt het beeld naar het dier, en dan zie je het nog helemaal gebeuren: van de waarschuwing tot de sprong zit ruim vijf tellen.
+- **Is het dier eruit,** dan pas zegt de verzorger "De zebra is ontsnapt! Tik erop en zet hem terug in het verblijf." met de roep om hulp bij naam, en zweeft het netje op (`escapeNews`, vanuit `events`). Daarna gaat alles zoals het was: het alarmrondje onderin, de melding die later terugkomt, de bewaker.
+- **In het wolkje** staat een uitroepteken zolang het dier nog bezig is met ontsnappen, en het netje als het eruit is.
+- **Pak je het op** voordat het eruit is, dan blijft de tweede zin weg; laat je het dan weer los, dan is het gewoon weer thuis (`settle`). Zet je het zelf terug, dan telt het als gevangen, net als eerst bij een dier dat al over het hek ging.
+
+**Het hart zit op de borst.** Max: "Hart zoeken klopt niet is op t hoofd ipv lijf". De patiënt bij de dokter was het kopplaatje (`public/icons/<soort>.png`), en dat is alleen de kop: het hart kwam dus altijd op de kop. Nu doet de dokter het hart zoeken op het hele dier (`BODY_GAMES` in vetplan.ts).
+
+- **Het plaatje** maakt `vetbody.ts` met het model van het dier zelf, in de stand waarin het in het park staat: van opzij, een tikje van voren en van boven, op een eigen klein doek met een doorzichtige achtergrond (512 bij 512, met het licht en de kleuren van het park). Elk model wordt één keer getekend en onthouden. In het spel is het het model van dit dier (een jong krijgt zijn eigen model), op `minispel.html` het mannetje.
+- **De plek van het hart** komt uit het model, niet uit het plaatje (`heartSpot` in vetplan.ts, met de romp: het bot `body`, en de schouder: het draaipunt van de voorpoot). Op vier poten zit het voor in de borst, bij de voorpoten en wat onder het midden. Een vogel, een zeedier of een dier dat rechtop staat (pinguïn, kangoeroe, uil) heeft het op de borst, een stukje voor het midden. Het zit op de kant die je ziet, en ligt de plek niet helemaal op het dier, dan schuift hij naar de dichtstbijzijnde plek die dat wel doet (`onBody`).
+- **De andere spelletjes** houden het kopplaatje (tanden poetsen, oogdruppels, koorts in de bek en de rest). Bij het wisselen komt het andere plaatje zacht tevoorschijn (`dress` en `repaint` in vetgame.ts). Het hele dier wordt pas gemaakt als het hart zoeken aan de beurt is (`VetOptions.body`). Lukt het niet (geen model, of geen WebGL), dan blijft het kopplaatje staan, zoals eerst.
+
+**Een ontsnapt dier aan zijn nekvel.** Max: "dier ontsnapt als je hem hebt geklikt laten zweven aan je cursor als bij z'n nekvel gepakt". Pak je een ontsnapt dier op (of verzet je een dier vanuit zijn menu), dan hangt het dier zelf aan zijn nekvel, in plaats van dat er een doorzichtig dier op de tegel staat.
+
+- **Hoe het hangt** (`scruff.ts`, `Animal.grab`, `hold` en `hang`): het nekvel zit boven op de romp, recht boven het draaipunt van de kop (`RigInfo.neck`, gemeten in `measureRig`). Een dier op vier poten hangt flink schuin met de kop omhoog (de kont zakt), een vogel of een dier dat rechtop staat een beetje. Het draait met zijn zij naar je toe (`sideOn`), de poten hangen recht naar beneden en trappelen om en om, een vogel fladdert, de staart hangt en de kop kijkt rond. Beweeg je, dan blijft het lijf achter de hand hangen en slingert het na (`swingStep`, een uitdempende slinger die nooit te ver uitslaat). Het hangt zo hoog dat de laagste poot net van de grond is (`hangDepth`); onder het dier ligt zijn schaduw.
+- **Met een muis** zit het nekvel precies op de plek van de muis (`underCursor`), met een nieuw cursorplaatje: een hand die vastpakt (`grip` in icons.ts). **Met een vinger** hangt het dier boven de plek onder je vinger, zodat je vinger het niet bedekt en het neerkomt waar je tikt (`holdAt`, `pointerMouse`).
+- **Neerzetten:** de tegel recht onder het dier kleurt groen als het daar mag en rood als het niet mag (`dropSpot`; wijs je vlak achter een hek, dan telt de tegel onder de muis zelf). Laat je het los in een verblijf, dan valt het het laatste stukje en veert het in (`dropAt`), met het hartje en "Gelukkig, weer veilig thuis!" zoals eerst. Klik je het weg of kies je een andere knop, dan valt het terug waar het stond (`letGo`).
+- **Code:** `carryStep` in game.ts houdt bij welk dier je vasthoudt (`moving`) en zet elk beeldje de plek van de hand; het wolkje boven het dier is weg zolang je het draagt. Het spartelende voorbeeld van een werker (`Worker.dangle` in people.ts) was het voorbeeld.
+
+**Nieuwe zin, nog in te spreken:** `say.escaping` ("Kijk! {The} wil ontsnappen!" / "Look! {The} wants to escape!") voor alle vijftig soorten die kunnen ontsnappen, in het Nederlands en het Engels. Zolang hij er niet is, blijft het stil en staat de zin alleen in het praatwolkje. Geen nieuwe geluiden.
+
+- **Tests:** `gate.test.ts` (de wens), `escape.test.ts` (de waarschuwing in beide talen, voor elke soort die kan ontsnappen en nooit voor een zeedier), `vetbody.test.ts` (waar het hart zit, met de maten van negen echte modellen), `scruff.test.ts` (de slinger, de hoogte, met de zij naar je toe en het neerploffen).
+- **Nagekeken in de browser:** twee verblijven met zebra's, één zonder poort en één met een voerbak voor de poort: het wolkje (poort met Hek, en poort met een rood kruisje), de knop in het menu, en een tik erop (beeld naar de plek, de voerbak licht op, kruisje, de goede zin van de bouwer); een verblijf met een goede poort heeft de wens niet. Een zebra laten ontsnappen: eerst de waarschuwing met het uitroepteken, 6,6 tellen later "is ontsnapt" toen hij over het hek was; een zebra tijdens de waarschuwing opgepakt en weer losgelaten: weer thuis, geen tweede zin. Een zebra, giraf, leeuw, olifant, pinguïn en papegaai aan hun nekvel gedragen, met de muis en met de vinger; de olifant hangt met zijn laagste poot 0,32 tegel boven de grond. Neerzetten in een verblijf (valt en veert in, telt als gevangen) en wegklikken (valt terug). Bij de dokter: het hele dier en de plek van het hart voor alle 54 soorten naast elkaar bekeken (overal op de borst of de romp), op `minispel.html` het hart zoeken bekeken bij de leeuw en de giraf en uitgespeeld bij de pinguïn (koorts, hart, pleisters: kop, hele dier, weer de kop), de papegaai en de dolfijn, en in het spel uitgespeeld bij een zebra, met daarna weer het kopplaatje voor de prik.
+- **Niet nagekeken:** op een echte telefoon of tablet (het dragen met een vinger is alleen met nagebootste tikken bekeken), hoe snel het tekenen van het hele dier gaat op een zwakke telefoon (het is een tweede klein WebGL-doek naast het park), de nieuwe zin beluisterd (hij is er nog niet), en een heel spel doorgespeeld met de proefspeler.
 
 ## Bekende zwakke punten van de modellen
 
