@@ -241,6 +241,9 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 #fans > .ic { font-size: 24px; }
 #fans .fan { position: relative; display: flex; }
 #fans .fan .ic.fav { position: absolute; right: -5px; top: -5px; font-size: 14px; }
+/* bij de slaapplek: hoeveel dieren van die soort er op één slaapplek passen */
+#fans .fan .count { position: absolute; right: -7px; bottom: -5px; min-width: 19px; padding: 0 3px; border-radius: 10px; background: #4a90e2; color: #fff; font: 800 13px/19px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px #fff; }
+#fans .fan:has(.count) { margin-right: 6px; }
 #ui.walking #fans { display: none !important; }
 #spin .ic { rotate: calc(var(--q, 0) * 90deg); transition: rotate 0.18s ease-out; }
 /* (de knop staat in de rij zelf, dus er hoeft geen pijltje naar beneden meer aan) */

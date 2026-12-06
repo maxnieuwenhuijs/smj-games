@@ -723,6 +723,7 @@
   "say.hose.mud": "Schoon! Maar dit dier houdt van modder. Straks rolt het er weer lekker in.",
   "alert.food": "{The} heeft honger. Geef {food}!",
   "alert.bed": "{The} wil {bed} om te slapen.",
+  "alert.bed.more": "Er is niet genoeg plek om te slapen. Zet er nog een slaapplek bij!",
   "alert.terrain": "{The} wil {terrain} in het verblijf.",
   "alert.climate": "{The} heeft het niet fijn en wil {climate}.",
   "alert.water": "{The} wil een waterfilter in de bak, dan blijft het water schoon.",

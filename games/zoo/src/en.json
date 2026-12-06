@@ -723,6 +723,7 @@
   "say.hose.mud": "All clean! But this animal loves mud. Soon it will roll in it again.",
   "alert.food": "{The} is hungry. Give {food}!",
   "alert.bed": "{The} wants {bed} to sleep.",
+  "alert.bed.more": "There is not enough room to sleep. Add another sleeping place!",
   "alert.terrain": "{The} wants {terrain} in the pen.",
   "alert.climate": "{The} is not comfortable and wants {climate}.",
   "alert.water": "{The} wants a water filter in the tank, so the water stays clean.",

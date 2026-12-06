@@ -379,39 +379,146 @@ const LEAF2 = std(0x468f3e, 1);
 /** Een onderdeel van een bouwsel: vorm, materiaal en of het een schaduw geeft. */
 type Part = [THREE.BufferGeometry, THREE.Material, boolean?];
 
-// Slaapplekken. Wanden staan alleen aan de achterkant, zodat je het slapende dier blijft zien.
-// stro: een dikke laag met een bult in het midden en losse sprieten langs de rand
-const strands = (n: number, k: number): THREE.BufferGeometry[] => Array.from({ length: n }, (_, i) => {
-  const a = (i / n) * Math.PI * 2 + k, r = 0.26 + hash(i, k) * 0.1;
-  return new THREE.BoxGeometry(0.18 + hash(i, k, 1) * 0.1, 0.022, 0.03).rotateY(hash(i, k, 2) * Math.PI).translate(Math.cos(a) * r, 0.071, Math.sin(a) * r);
-});
+// Slaapplekken. Wanden staan alleen aan de achterkant, zodat je het slapende dier blijft zien. Waar de dieren op een
+// slaapplek liggen (de plekjes), staat in beds.ts.
+/** Vormen in een paar kleuren, nog los, voor `painted`: per kleur een rijtje. */
+type Tinted = [number, ...THREE.BufferGeometry[]][];
+/** Een strootje of takje: een dun latje van `len` lang op (x, y, z), `turn` gedraaid om de as omhoog en `tip` schuin. */
+const twig = (len: number, x: number, y: number, z: number, turn: number, tip = 0, thick = 0.014): THREE.BufferGeometry =>
+  new THREE.BoxGeometry(len, thick, thick * 1.7).rotateZ(tip).rotateY(turn).translate(x, y, z);
+/** Een klein puntig graspolletje op de grond op (x, z), `turn` gedraaid. */
+const tuft = (x: number, z: number, turn: number): THREE.BufferGeometry => new THREE.ConeGeometry(0.035, 0.09, 5).rotateY(turn).translate(x, 0.045, z);
+/**
+ * Een bed van stro van `w` bij `d`, met de bovenkant op ongeveer `top`: een zachte laag met bobbels, losse strootjes
+ * erop, en strootjes die over de rand naar buiten steken (`sides`: aan welke kanten: 0 voor, 1 rechts, 2 achter,
+ * 3 links). `k` maakt elk bed een beetje anders.
+ */
+function strawBed(w: number, d: number, top: number, k: number, sides: number[]): Tinted {
+  const light: THREE.BufferGeometry[] = [], dark: THREE.BufferGeometry[] = [], mid: THREE.BufferGeometry[] = [], warm: THREE.BufferGeometry[] = [];
+  const base = roundBox(w, top - 0.02, d, 0.12, 0, (top - 0.02) / 2, 0, 0.03);
+  for (let i = 0; i < 7; i++) {
+    const x = (hash(i, k) - 0.5) * (w - 0.32), z = (hash(i, k, 1) - 0.5) * (d - 0.32);
+    (i % 2 ? warm : mid).push(blob(0.12 + hash(i, k, 2) * 0.06, 1.25, 0.28, 1, x, top - 0.025, z, 0));
+  }
+  // losse strootjes erop, kriskras
+  for (let i = 0; i < 18; i++) {
+    const x = (hash(i, k, 3) - 0.5) * (w - 0.12), z = (hash(i, k, 4) - 0.5) * (d - 0.12);
+    (i % 3 ? light : dark).push(twig(0.12 + hash(i, k, 5) * 0.1, x, top + 0.012, z, hash(i, k, 6) * Math.PI, (hash(i, k, 7) - 0.5) * 0.3, 0.011));
+  }
+  // over de rand: de buitenkant schuin omlaag, een paar ver naar buiten
+  sides.forEach((side, s) => {
+    for (let i = 0; i < 6; i++) {
+      const along = (hash(i, k + s, 8) - 0.5) * (side % 2 ? d : w) * 0.86, out = (side % 2 ? w : d) / 2 + 0.02 + hash(i, k + s, 9) * 0.05;
+      const dir = (side * Math.PI) / 2, len = 0.11 + hash(i, k + s, 10) * 0.09;
+      const x = side % 2 ? (side === 1 ? out : -out) : along, z = side % 2 ? along : side === 0 ? out : -out;
+      (i % 2 ? light : mid).push(twig(len, x, top * 0.45, z, Math.PI / 2 - dir + (hash(i, k + s, 11) - 0.5) * 0.9, -0.35 - hash(i, k + s, 12) * 0.3, 0.009));
+    }
+  });
+  return [[0xdcbf48, base], [0xe9d05a, ...mid], [0xf0dc72, ...warm], [0xf6e58a, ...light], [0xc9a93a, ...dark]];
+}
+// stro: een laag houten bakje vol bobbelig stro, met losse strootjes erop, over de rand en een paar op de grond
 const STRAW_GEO = painted(
-  [0xdcbf48, boxAt(0.86, 0.06, 0.86, 0, 0.03, 0)],
-  [0xe9d05a, prism(0.3, 0.38, 0.07, 0.02, 0.095, -0.01, 8, 0.3)],
-  [0xf6e58a, ...strands(7, 0.4)],
-  [0xc9a93a, ...strands(6, 2.1)],
+  ...strawBed(0.82, 0.82, 0.1, 1, [0, 1, 2, 3]),
+  // het bakje: vier lage planken met paaltjes op de hoeken
+  [0xc58a4b, boxAt(0.9, 0.06, 0.06, 0, 0.03, 0.43), boxAt(0.9, 0.06, 0.06, 0, 0.03, -0.43), boxAt(0.06, 0.06, 0.8, 0.43, 0.03, 0), boxAt(0.06, 0.06, 0.8, -0.43, 0.03, 0)],
+  [0xa8743f, ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => boxAt(0.09, 0.09, 0.09, x * 0.43, 0.045, z * 0.43))],
+  // een paar strootjes op de grond ernaast
+  [0xe9d05a, twig(0.14, 0.52, 0.008, 0.2, 0.6), twig(0.12, -0.2, 0.008, 0.53, 1.9), twig(0.11, 0.3, 0.008, -0.52, 2.6)],
 );
-// het stalletje: wanden van planken links en achter, palen op de hoeken en een afdakje boven de wanden
-const wallPlanks = (back: boolean, tone: number): THREE.BufferGeometry[] => [0, 1, 2, 3].filter(i => i % 2 === tone).map(i =>
-  back ? boxAt(0.94, 0.15, 0.06, 0, 0.08 + i * 0.155, -0.44) : boxAt(0.06, 0.15, 0.94, -0.44, 0.08 + i * 0.155, 0));
+// de stal: een echte kleine schuur van rode planken met witte randen. Achter en links een wand, rechts een laag hekje en
+// voor een grote open deur, zodat je de dieren binnen ziet liggen (met hun kop naar buiten). Een puntdak met
+// dakpannen, een hooiluik in de voorgevel, een torentje met een windhaan, en binnen stro en een ruif met hooi.
+// (de dakrand is hoog genoeg om onder het dak door de dieren binnen te zien liggen)
+const BARN = { half: 0.45, eave: 0.86, ridge: 1.2, over: 0.1 } as const;
+/** Hoe hoog het dak is op afstand x van het midden (op de lijn van de muren). */
+const barnRoof = (x: number): number => BARN.ridge - ((BARN.ridge - BARN.eave) * Math.abs(x)) / BARN.half;
+/** Een vlak met een puntgevel (een vijfhoek), `deep` dik langs z: een muur met de punt erin. */
+const gable = (half: number, low: number, eave: number, ridge: number, deep: number, z: number): THREE.BufferGeometry => {
+  const s = new THREE.Shape();
+  s.moveTo(-half, low);
+  s.lineTo(half, low);
+  s.lineTo(half, eave);
+  s.lineTo(0, ridge);
+  s.lineTo(-half, eave);
+  s.closePath();
+  return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false }).translate(0, 0, z);
+};
+/** Een plank op het dak, van punt p naar punt q (x, y), `thick` dik en `deep` lang langs z; de onderkant ligt op de lijn. */
+const board = (p: [number, number], q: [number, number], thick: number, deep: number, z: number): THREE.BufferGeometry => {
+  const [a, b] = p[0] <= q[0] ? [p, q] : [q, p], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+  return new THREE.BoxGeometry(len, thick, deep).rotateZ(Math.atan2(dy, dx)).translate((a[0] + b[0]) / 2 - (dy / len) * (thick / 2), (a[1] + b[1]) / 2 + (dx / len) * (thick / 2), z);
+};
+/**
+ * De dakpannen op één kant van het dak, van de nok (`top`) tot de rand (`edge`): rijen pannen die elk een beetje
+ * over de rij eronder liggen, met verspringende naden. Geeft per kleur een rijtje.
+ */
+function shingles(top: [number, number], edge: [number, number], lift: number, rows: number, z0: number, z1: number, tones: number[], k: number): Tinted {
+  const out: Tinted = tones.map(c => [c]);
+  const dx = edge[0] - top[0], dy = edge[1] - top[1], len = Math.hypot(dx, dy);
+  // de kant naar buiten (omhoog), loodrecht op het dak
+  const nx = (dx > 0 ? -dy : dy) / len, ny = (dx > 0 ? dx : -dx) / len;
+  const at = (s: number, up: number): [number, number] => [top[0] + dx * s + nx * up, top[1] + dy * s + ny * up];
+  const tiles = 5, step = (z1 - z0) / tiles;
+  for (let r = 0; r < rows; r++) {
+    // de onderkant van elke rij ligt iets hoger: zo ligt hij over de volgende rij heen
+    const p = at(r / rows, lift), q = at(Math.min(1, (r + 1.25) / rows), lift + 0.018);
+    for (let i = -1; i < tiles; i++) {
+      const a = Math.max(z0, z0 + (i + (r % 2) * 0.5) * step), b = Math.min(z1, z0 + (i + 1 + (r % 2) * 0.5) * step);
+      if (b - a < 0.04) continue;
+      out[Math.floor(hash(r, i, k) * tones.length)].push(board(p, q, 0.022, b - a - 0.012, (a + b) / 2));
+    }
+  }
+  return out;
+}
+const BARN_RED = 0xc0523f, BARN_DARK = 0x9c3f30, BARN_TRIM = 0xf7f4ec, BARN_ROOF = [0x5f6b7d, 0x6d7a8c, 0x56606f];
+const barnEdge: [number, number] = [BARN.half + BARN.over, barnRoof(BARN.half + BARN.over)];
+const barnTop: [number, number] = [0, BARN.ridge];
+const SHED_FLOOR_GEO = painted(...strawBed(0.86, 0.86, 0.075, 3, [0, 1]));
 const SHED_WALL_GEO = painted(
-  [0xa8743f, ...wallPlanks(true, 0), ...wallPlanks(false, 1)],
-  [0x97673a, ...wallPlanks(true, 1), ...wallPlanks(false, 0)],
-  [0x80552c, ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => boxAt(0.09, 0.64, 0.09, x * 0.44, 0.32, z * 0.44)), boxAt(0.9, 0.05, 0.05, 0, 0.615, 0.44), boxAt(0.05, 0.05, 0.9, 0.44, 0.615, 0)],
+  // de achterwand met de puntgevel en de linkerwand, van rode planken
+  [BARN_RED, gable(BARN.half, 0, BARN.eave, BARN.ridge, 0.05, -0.48), boxAt(0.05, BARN.eave, 0.9, -0.455, BARN.eave / 2, 0)],
+  // de naden tussen de planken, aan de binnenkant (die zie je door de open voorkant)
+  [BARN_DARK,
+    ...[-0.34, -0.23, -0.12, 0, 0.12, 0.23, 0.34].map(x => boxAt(0.014, barnRoof(x) - 0.06, 0.006, x, (barnRoof(x) - 0.06) / 2 + 0.02, -0.428)),
+    ...[-0.3, -0.18, -0.06, 0.06, 0.18, 0.3].map(z => boxAt(0.006, BARN.eave - 0.06, 0.014, -0.428, BARN.eave / 2, z))],
+  // het midden van de voorgevel met het hooiluik, en de ruif met hooi aan de achterwand
+  [BARN_RED, gable(0.1, BARN.eave, barnRoof(0.1), BARN.ridge, 0.04, 0.44)],
+  [0x80552c, boxAt(0.42, 0.03, 0.03, 0, 0.68, -0.33), boxAt(0.42, 0.03, 0.03, 0, 0.52, -0.41), ...[-0.18, -0.12, -0.06, 0, 0.06, 0.12, 0.18].map(x => beam(0.014, [x, 0.52, -0.41], [x, 0.68, -0.33]))],
+  [0xc8c45a, blob(0.1, 1.2, 0.6, 0.7, -0.1, 0.66, -0.37, 0), blob(0.09, 1.2, 0.7, 0.7, 0.05, 0.67, -0.36, 0), blob(0.08, 1.2, 0.6, 0.7, 0.15, 0.66, -0.37, 0)],
+  // de witte randen: hoeken, de balk boven de deur, de lijst onder het dak, het hekje rechts en het hooiluik
+  [BARN_TRIM,
+    boxAt(0.07, BARN.eave, 0.07, -0.46, BARN.eave / 2, -0.46), boxAt(0.07, BARN.eave, 0.07, 0.455, BARN.eave / 2, -0.455),
+    boxAt(0.07, BARN.eave, 0.07, -0.455, BARN.eave / 2, 0.455), boxAt(0.07, BARN.eave, 0.07, 0.445, BARN.eave / 2, 0.445),
+    boxAt(0.96, 0.06, 0.06, 0, BARN.eave, 0.455), boxAt(0.07, 0.05, 0.96, -0.46, BARN.eave - 0.02, 0), boxAt(0.06, 0.06, 0.96, 0.455, BARN.eave, 0),
+    boxAt(0.04, 0.045, 0.86, 0.45, 0.21, 0), boxAt(0.05, 0.22, 0.05, 0.45, 0.11, 0),
+    boxAt(0.15, 0.022, 0.02, 0, BARN.eave + 0.07, 0.488), boxAt(0.15, 0.022, 0.02, 0, BARN.eave + 0.2, 0.488),
+    boxAt(0.022, 0.15, 0.02, -0.065, BARN.eave + 0.135, 0.488), boxAt(0.022, 0.15, 0.02, 0.065, BARN.eave + 0.135, 0.488),
+    beam(0.016, [-0.055, BARN.eave + 0.08, 0.49], [0.055, BARN.eave + 0.19, 0.49]), beam(0.016, [0.055, BARN.eave + 0.08, 0.49], [-0.055, BARN.eave + 0.19, 0.49])],
+  // een paar strootjes die onder het luik uit hangen
+  [0xf0dc72, ...[-0.045, -0.015, 0.02, 0.05].map((x, i) => twig(0.07 + (i % 2) * 0.025, x, BARN.eave + 0.045, 0.5, Math.PI / 2, 1.25 + i * 0.12, 0.007))],
 );
 const SHED_ROOF_GEO = painted(
-  [0xc0523f, boxAt(1.08, 0.07, 0.5, 0, 0.675, -0.3), boxAt(0.5, 0.07, 1.08, -0.3, 0.675, 0)],
-  // een donkere nok langs de buitenrand en een lichte lijst langs de binnenrand
-  [0x9c3f30, boxAt(1.1, 0.05, 0.08, 0, 0.72, -0.51), boxAt(0.08, 0.05, 1.1, -0.51, 0.72, 0)],
-  [0xe8d2a8, boxAt(0.6, 0.06, 0.03, 0.245, 0.67, -0.04), boxAt(0.03, 0.06, 0.6, -0.04, 0.67, 0.245)],
+  // het dak: van binnen planken, van buiten pannen, met een nok en witte randen langs de gevels
+  [0xa8743f, board(barnTop, barnEdge, 0.03, 1.1, 0.01), board([-barnEdge[0], barnEdge[1]], barnTop, 0.03, 1.1, 0.01)],
+  ...shingles(barnTop, barnEdge, 0.03, 6, -0.55, 0.57, BARN_ROOF, 1),
+  ...shingles(barnTop, [-barnEdge[0], barnEdge[1]], 0.03, 6, -0.55, 0.57, BARN_ROOF, 2),
+  [0x4a5260, new THREE.BoxGeometry(0.075, 0.075, 1.14).rotateZ(Math.PI / 4).translate(0, BARN.ridge + 0.045, 0.01)],
+  [BARN_TRIM, ...[0.548, -0.528].flatMap(z => [beam(0.045, [-barnEdge[0], barnEdge[1] + 0.02, z], [0, BARN.ridge + 0.04, z]), beam(0.045, [0, BARN.ridge + 0.04, z], [barnEdge[0], barnEdge[1] + 0.02, z])])],
+  // het torentje op de nok, met een windhaan
+  [BARN_TRIM, boxAt(0.13, 0.12, 0.13, 0, BARN.ridge + 0.1, 0)],
+  [0x4a5260, boxAt(0.135, 0.05, 0.08, 0, BARN.ridge + 0.11, 0), boxAt(0.08, 0.05, 0.135, 0, BARN.ridge + 0.11, 0), cone(0.12, 0.1, 0, BARN.ridge + 0.21, 0, 4)],
+  [0xffd23f, rod(0.008, [0, BARN.ridge + 0.25, 0], [0, BARN.ridge + 0.4, 0], 4), boxAt(0.15, 0.012, 0.012, 0, BARN.ridge + 0.32, 0), new THREE.ConeGeometry(0.024, 0.045, 4).rotateZ(-Math.PI / 2).translate(0.095, BARN.ridge + 0.32, 0),
+    blob(0.035, 1.3, 1, 0.6, 0, BARN.ridge + 0.43, 0, 0), blob(0.02, 1, 1, 0.6, 0.035, BARN.ridge + 0.47, 0, 0), blob(0.025, 0.6, 1.5, 0.4, -0.04, BARN.ridge + 0.45, 0, 0)],
+  [0xe0584f, blob(0.012, 1, 1.2, 0.5, 0.035, BARN.ridge + 0.495, 0, 0)],
 );
 // een platte rots in twee lagen: de bovenkant is vlak, zodat een dier erop kan liggen
 const ROCK_GEO = painted(
   [0x8f949c, prism(0.44, 0.49, 0.12, 0, 0.06, 0, 7, 0.2).scale(1, 1, 0.92)],
   [0xa0a5ad, prism(0.36, 0.41, 0.1, 0.01, 0.17, -0.01, 7, 0.9).scale(1, 1, 0.9)],
   [0x7d828a, stone(0.2, 0.16, 0.18, 0.37, -0.03, 0.33, 0.4), stone(0.14, 0.11, 0.13, -0.39, -0.02, 0.35, 1.1), stone(0.13, 0.1, 0.12, 0.4, -0.02, -0.35, 2)],
-  // een plukje mos
+  // een plukje mos, en graspolletjes langs de voet
   [0x86b85c, blob(0.1, 1.3, 0.3, 1, -0.26, 0.215, -0.12, 0), blob(0.07, 1.2, 0.3, 1, -0.16, 0.218, 0.04, 0)],
+  [0x6fae4a, ...[[0.44, -0.12], [-0.12, 0.45], [-0.45, -0.2], [0.2, -0.44]].map(([x, z], i) => tuft(x, z, i * 1.3))],
 );
 // schaduwboom: de stam staat in de hoek, de kruin hangt hoog boven de tegel
 const TRUNK_GEO = merge([
@@ -422,26 +529,88 @@ const TRUNK_GEO = merge([
 ]);
 const CANOPY_GEO = merge([blob(0.5, 1, 0.4, 1, -0.16, 1.24, -0.16), blob(0.3, 1, 0.5, 1, -0.3, 1.4, -0.26), blob(0.26, 1, 0.5, 1, 0.04, 1.36, -0.04)]);
 const CANOPY_LOW_GEO = merge([blob(0.3, 1, 0.42, 1, -0.44, 1.16, 0.1), blob(0.28, 1, 0.42, 1, 0.1, 1.15, -0.44), blob(0.2, 1, 0.45, 1, 0.2, 1.2, 0.1)]);
-// nest: een ronde krans van takjes met een bedje van stro en drie eieren
+// nest: een dikke krans van gevlochten takjes (om en om op en neer, in drie bruine tinten), losse takjes die eruit
+// steken, een zacht bedje van stro en dons, drie eieren in het midden en een veertje op de rand
+const NEST_WOOD = [0x9c7238, 0x7d5527, 0xc49a5a];
+/** Eén ring van het vlechtwerk: korte takjes rond het nest, elk om en om iets hoger en lager. Alleen de takjes van kleur `tone`. */
+const weave = (r: number, y: number, shift: number, tone: number): THREE.BufferGeometry[] => Array.from({ length: 12 }, (_, i) => i)
+  .filter(i => (i + shift) % 3 === tone)
+  .map(i => {
+    const a = ((i + shift * 0.5) / 12) * Math.PI * 2, b = ((i + 1.2 + shift * 0.5) / 12) * Math.PI * 2, up = (i % 2 ? 1 : -1) * 0.02;
+    return rod(0.024, [Math.cos(a) * r, y + up, Math.sin(a) * r], [Math.cos(b) * r, y - up, Math.sin(b) * r], 4);
+  });
+const nestRing = (tone: number): THREE.BufferGeometry[] => [...weave(0.38, 0.05, 0, tone), ...weave(0.4, 0.1, 1, tone), ...weave(0.36, 0.15, 2, tone)];
+/**
+ * Een veertje van `len` lang, plat op (x, y, z) en `turn` gedraaid: een dunne vlag met een gekleurd puntje en een
+ * steeltje. Geeft [vlag, puntje, steeltje].
+ */
+const feather = (len: number, x: number, y: number, z: number, turn: number): THREE.BufferGeometry[] => {
+  const put = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.rotateZ(0.2).rotateY(turn).translate(x, y, z);
+  return [
+    put(new THREE.IcosahedronGeometry(len / 2, 0).scale(1, 0.09, 0.32)),
+    put(new THREE.IcosahedronGeometry(len / 5, 0).scale(1, 0.12, 0.6).translate(len * 0.36, 0.002, 0)),
+    put(new THREE.CylinderGeometry(0.005, 0.005, len * 1.3, 4).rotateZ(Math.PI / 2).translate(-len * 0.1, -0.006, 0)),
+  ];
+};
+const NEST_FEATHER = feather(0.24, 0.26, 0.19, 0.27, -0.6);
 const NEST_GEO = painted(
-  [0xb98a4a, new THREE.TorusGeometry(0.29, 0.1, 5, 11).rotateX(Math.PI / 2).scale(1, 0.85, 1).translate(0, 0.085, 0)],
-  [0x9c7238, new THREE.TorusGeometry(0.3, 0.055, 4, 9).rotateX(Math.PI / 2).rotateY(0.3).translate(0, 0.15, 0)],
-  [0xe2c766, tube(0.25, 0.25, 0.05, 0, 0.035, 0)],
-  [0x7d5527, ...Array.from({ length: 7 }, (_, i): THREE.BufferGeometry => {
-    const a = i * 0.9 + 0.2, b = a + 0.55;
-    return rod(0.014, [Math.cos(a) * 0.3, 0.1, Math.sin(a) * 0.3], [Math.cos(b) * 0.46, 0.13 + (i % 3) * 0.03, Math.sin(b) * 0.46], 4);
+  [0xb98a4a, new THREE.TorusGeometry(0.28, 0.09, 6, 14).rotateX(Math.PI / 2).scale(1, 0.75, 1).translate(0, 0.085, 0)],
+  ...NEST_WOOD.map((c, tone): [number, ...THREE.BufferGeometry[]] => [c, ...nestRing(tone)]),
+  // het bedje van stro en een paar plukjes dons
+  [0xe2c766, tube(0.23, 0.2, 0.06, 0, 0.045, 0)],
+  [0xfff4dc, blob(0.05, 1.3, 0.35, 1, -0.12, 0.078, 0.08, 0), blob(0.04, 1.3, 0.35, 1, 0.13, 0.078, 0.05, 0), blob(0.045, 1.3, 0.35, 1, 0.02, 0.078, -0.14, 0)],
+  // losse takjes die uit de krans steken
+  [0x6e4524, ...Array.from({ length: 9 }, (_, i): THREE.BufferGeometry => {
+    const a = i * 0.71 + 0.3, b = a + 0.35 + hash(i, 3) * 0.3;
+    return rod(0.012, [Math.cos(a) * 0.33, 0.1 + (i % 3) * 0.035, Math.sin(a) * 0.33], [Math.cos(b) * 0.5, 0.13 + (i % 2) * 0.05, Math.sin(b) * 0.5], 4);
   })],
+  [0xf4f8ff, NEST_FEATHER[0]],
+  [0x7fb7ea, NEST_FEATHER[1]],
+  [0xe8dcc0, NEST_FEATHER[2]],
 );
-const egg = (x: number, z: number, tilt: number): THREE.BufferGeometry => new THREE.IcosahedronGeometry(0.062, 1).scale(1, 1.32, 1).rotateZ(tilt).translate(x, 0.115, z);
-const EGG_GEO = painted([0xfaf4e4, egg(-0.1, 0.04, 0.45), egg(0.08, -0.07, -0.35)], [0xe9cfa6, egg(0.03, 0.11, 0.9)]);
-const CAVE_FLOOR_GEO = boxAt(0.84, 0.03, 0.84, 0, 0.015, 0);
-// grot: wanden links en achter met een dak van platen, en ronde keien erop en ertegen
+const egg = (x: number, z: number, tilt: number): THREE.BufferGeometry => new THREE.IcosahedronGeometry(0.05, 1).scale(1, 1.3, 1).rotateZ(tilt).translate(x, 0.105, z);
+const EGG_GEO = painted([0xfaf4e4, egg(-0.06, 0.0, 0.45), egg(0.06, -0.02, -0.35)], [0xe9cfa6, egg(0.0, 0.08, 0.9)]);
+// het hol: een boog van ruwe rots voor een donker gat in een rotsheuvel, met mos en gras erop. De dieren liggen ervoor
+// op de aarde, een paar met hun kop bij het gat. Wat ervoor ligt is laag, zodat je ze goed ziet.
+/** Hoekig maken: elk vlakje een eigen richting, zodat het licht er in facetten op valt (zoals op een rots). */
+const facets = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
+  const f = g.toNonIndexed();
+  f.computeVertexNormals();
+  return f;
+};
+const CAVE_HOLE = ((): THREE.BufferGeometry => {
+  const s = new THREE.Shape();
+  s.moveTo(-0.21, 0);
+  s.lineTo(0.21, 0);
+  s.lineTo(0.21, 0.27);
+  s.absarc(0, 0.27, 0.21, 0, Math.PI, false);
+  s.lineTo(-0.21, 0);
+  return new THREE.ShapeGeometry(s, 6).translate(0, 0.005, -0.3);
+})();
+const CAVE_FLOOR_GEO = painted(
+  [0x6b4a2c, roundBox(0.88, 0.03, 0.66, 0.2, 0, 0.015, 0.07)],
+  [0x4f3420, blob(0.24, 1.2, 0.08, 0.7, 0, 0.03, -0.2, 1)],
+);
 const CAVE_GEO = painted(
-  [0x8f949c, boxAt(0.98, 0.62, 0.16, 0, 0.31, -0.41), boxAt(0.16, 0.62, 0.9, -0.41, 0.31, 0.04), boxAt(0.18, 0.62, 0.18, 0.4, 0.31, -0.4)],
-  [0x9ca1a9, boxAt(1.06, 0.18, 0.62, -0.02, 0.7, -0.2), boxAt(0.6, 0.18, 0.5, -0.24, 0.7, 0.26)],
-  [0xa9adb3, stone(0.6, 0.26, 0.46, -0.12, 0.76, -0.22, 0.3), stone(0.34, 0.2, 0.3, 0.3, 0.76, -0.3, 1.2), stone(0.3, 0.18, 0.3, -0.3, 0.76, 0.3, 2)],
-  [0x7d828a, stone(0.2, 0.4, 0.2, -0.4, -0.05, 0.4, 0.5), stone(0.22, 0.36, 0.22, 0.39, -0.05, -0.36, 1.4), stone(0.16, 0.16, 0.14, 0.4, -0.03, -0.16, 0.2)],
-  [0x86b85c, blob(0.15, 1.3, 0.28, 1, 0.16, 0.795, -0.02, 0), blob(0.1, 1.2, 0.3, 1, -0.36, 0.795, 0.42, 0)],
+  // de heuvel achter de boog, en het donkere gat erin
+  [0x8f949c, facets(blob(0.47, 1, 1.32, 0.3, 0, 0, -0.44, 1))],
+  [0x2b1d14, CAVE_HOLE],
+  // de boog op twee pijlers
+  [0xa0a5ad, facets(new THREE.TorusGeometry(0.29, 0.095, 5, 9, Math.PI).translate(0, 0.27, -0.26)), prism(0.1, 0.125, 0.28, 0.29, 0.14, -0.26, 6, 0.3), prism(0.1, 0.125, 0.28, -0.29, 0.14, -0.26, 6, 1.1)],
+  // keien op en naast de heuvel, en een paar langs de rand
+  [0xa9adb3, stone(0.24, 0.16, 0.2, -0.04, 0.5, -0.27, 0.4), stone(0.22, 0.2, 0.2, 0.33, 0.16, -0.36, 1.3), stone(0.24, 0.24, 0.22, -0.34, 0.12, -0.38, 2.2)],
+  [0x7d828a, stone(0.2, 0.18, 0.2, -0.41, 0, 0.02, 0.6), stone(0.13, 0.1, 0.14, -0.4, 0, 0.26, 1.7), stone(0.15, 0.12, 0.15, 0.41, 0, -0.02, 2.4), stone(0.1, 0.07, 0.09, 0.36, 0, 0.36, 0.9)],
+  // mos en graspolletjes
+  [0x86b85c, blob(0.15, 1.3, 0.3, 0.8, 0.1, 0.62, -0.42, 0), blob(0.11, 1.2, 0.3, 1, -0.24, 0.54, -0.4, 0), blob(0.07, 1.2, 0.4, 1, 0.3, 0.37, -0.3, 0)],
+  [0x6fae4a, ...[[-0.44, 0.38], [0.44, 0.24], [-0.2, 0.44], [0.25, -0.2], [-0.27, -0.2]].map(([x, z], i) => tuft(x, z, i))],
+);
+// een hangmat tussen twee paaltjes bij de klimboom: daar slapen de klimmers (zie de plekjes in beds.ts)
+const sag = (x: number): number => 0.17 + 0.19 * (x / 0.32) ** 2;
+const HAMMOCK_GEO = painted(
+  [0x80552c, prism(0.028, 0.034, 0.46, -0.37, 0.23, 0.25, 6), prism(0.028, 0.034, 0.46, 0.37, 0.23, 0.25, 6)],
+  [0xe0584f, ...[0, 2, 4].map(i => board([-0.32 + i * 0.107, sag(-0.32 + i * 0.107)], [-0.32 + (i + 1) * 0.107, sag(-0.32 + (i + 1) * 0.107)], 0.02, 0.3, 0.25))],
+  [0xf7f4ec, ...[1, 3, 5].map(i => board([-0.32 + i * 0.107, sag(-0.32 + i * 0.107)], [-0.32 + (i + 1) * 0.107, sag(-0.32 + (i + 1) * 0.107)], 0.02, 0.3, 0.25))],
+  [0xd9b98a, ...[-1, 1].flatMap(s => [0.12, 0.38].map(z => rod(0.008, [s * 0.37, 0.44, 0.25], [s * 0.32, sag(0.32) + 0.01, z], 4)))],
 );
 // klimboom: een stam met twee plankjes op schoren, een tak, een touw met een stokje en een pluk blad bovenop
 const CLIMB_GEO = painted(
@@ -455,12 +624,12 @@ const starArm = (i: number): THREE.BufferGeometry =>
   new THREE.ConeGeometry(0.03, 0.1, 4).rotateZ(-Math.PI / 2).translate(0.05, 0, 0).scale(1, 0.4, 1).rotateY((i * Math.PI * 2) / 5).translate(-0.04, 0.09, 0.27);
 const BED_PARTS: Record<BedKind, Part[]> = {
   straw: [[STRAW_GEO, MATTE_MAT, false]],
-  shed: [[STRAW_GEO, MATTE_MAT, false], [SHED_WALL_GEO, MATTE_MAT], [SHED_ROOF_GEO, MATTE_MAT]],
+  shed: [[SHED_FLOOR_GEO, MATTE_MAT, false], [SHED_WALL_GEO, MATTE_MAT], [SHED_ROOF_GEO, MATTE_MAT]],
   rock: [[ROCK_GEO, MATTE_MAT]],
   shade: [[TRUNK_GEO, WOOD_MAT], [CANOPY_GEO, LEAF_MAT], [CANOPY_LOW_GEO, LEAF2]],
   nest: [[NEST_GEO, MATTE_MAT], [EGG_GEO, PAINT_MAT]],
-  cave: [[CAVE_FLOOR_GEO, DARK_MAT, false], [CAVE_GEO, MATTE_MAT]],
-  climb: [[CLIMB_GEO, MATTE_MAT], [CLIMB_LEAF_GEO, LEAF_MAT]],
+  cave: [[CAVE_FLOOR_GEO, MATTE_MAT, false], [CAVE_GEO, MATTE_MAT]],
+  climb: [[CLIMB_GEO, MATTE_MAT], [CLIMB_LEAF_GEO, LEAF_MAT], [HAMMOCK_GEO, MATTE_MAT]],
   // koraal: een platte steen met roze takken, oranje buizen, gele bollen en een zeester; laag genoeg om onder water te staan
   coral: [
     [merge([prism(0.4, 0.46, 0.08, 0, 0.04, 0, 8).scale(1, 1, 0.85), stone(0.2, 0.12, 0.16, 0.3, 0.02, 0.24, 0.6)]), ROCK_MAT],
