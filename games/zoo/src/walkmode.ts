@@ -5,6 +5,8 @@ import { t } from '@smj/shared';
 import { sfx } from './audio';
 import type { View } from './view';
 import { APPROACH, WALK, ahead, approachStep, bobHeight, clampPitch, lookPitch, pickLook, stepAside, rightOf, stepWalker, stickInput, type Body, type LookTarget, type WalkGround } from './walk';
+import { WalkAim } from './walkaim';
+import type { WalkAct } from './walkact';
 
 /** Iets waar je in de loopstand naar kunt kijken: een dier, een gast of een kraam. */
 export interface WalkTarget extends LookTarget {
@@ -50,6 +52,8 @@ export interface WalkHost {
   changed(on: boolean): void;
   /** Een tik (of Spatie) terwijl je nergens naar kijkt: gebruik wat je in je hand hebt (zie walkhand.ts). */
   use?(): void;
+  /** Wat een tik op dit ding nu zou doen, voor het plaatje naast het mikpunt (zie walkaim.ts). Null: niets. */
+  act?(target: WalkTarget): WalkAct | null;
   /** Een toets die het spel zelf wil hebben (een plaatje kiezen bij een kraam). Geeft terug of hij gebruikt is. */
   key?(code: string): boolean;
   /** Het plaatje op de knop om uit te stappen. */
@@ -117,6 +121,8 @@ export class WalkMode {
   private knob: HTMLElement;
   /** De knop om uit te stappen: alleen te zien als je ergens in zit. */
   private out = document.createElement('button');
+  /** Het plaatje naast het mikpunt: wat een tik nu doet (zie walkaim.ts). */
+  private aim: WalkAim;
 
   constructor(private host: WalkHost) {
     const ui = document.getElementById('ui') ?? document.body;
@@ -132,6 +138,7 @@ export class WalkMode {
       this.stand();
     });
     ui.append(this.dot, this.tag, this.pad, this.out);
+    this.aim = new WalkAim(ui, { act: target => this.host.act?.(target) ?? null, under: (x, y) => this.under(x, y) });
     this.knob = this.pad.querySelector('.knob')!;
     this.listen();
   }
@@ -158,6 +165,7 @@ export class WalkMode {
       this.drag = null;
       this.release();
       this.seen = null;
+      this.aim.hide();
       this.auto = null;
       this.pitchWas = null;
       this.pitchBack = false;
@@ -406,6 +414,7 @@ export class WalkMode {
       this.seen = null;
       this.tag.hidden = true;
       this.dot.classList.remove('on');
+      this.aim.hide();
       return;
     }
     this.targets = this.host.targets();
@@ -413,6 +422,7 @@ export class WalkMode {
     const seen = i < 0 ? null : this.targets[i];
     this.seen = seen;
     this.dot.classList.toggle('on', !!seen);
+    this.aim.update(seen);
     if (!seen) {
       this.tag.hidden = true;
       this.tagFor = null;
@@ -433,8 +443,13 @@ export class WalkMode {
 
   /** Tik op iets: wat onder je vinger staat, of anders wat je met het stipje aankijkt. */
   private tap(x: number, y: number): void {
+    if (!this.host.view.walkDown) return;
+    this.poke(this.under(x, y) ?? this.seen);
+  }
+
+  /** Wat er op het scherm onder (x, y) staat, onder een vinger of de muis: het ding dat het dichtst bij is (groter is makkelijker). */
+  private under(x: number, y: number): WalkTarget | null {
     const v = this.host.view;
-    if (!v.walkDown) return;
     const focal = innerHeight / (2 * Math.tan((WALK.fov * Math.PI) / 360));
     let best: WalkTarget | null = null, bestD = Infinity;
     for (const target of this.targets) {
@@ -449,7 +464,7 @@ export class WalkMode {
         best = target;
       }
     }
-    this.poke(best ?? this.seen);
+    return best;
   }
 
   /** Iets aantikken; kijk je nergens naar, dan gebruik je wat je in je hand hebt. */
@@ -516,6 +531,11 @@ export class WalkMode {
     };
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
+    // met een muis: waar hij staat, voor het plaatje van wat een klik daar doet (niet tijdens het rondkijken)
+    canvas.addEventListener('pointermove', e => {
+      if (this.on && e.pointerType === 'mouse') this.aim.mouse(this.drag ? null : e.clientX, e.clientY);
+    });
+    canvas.addEventListener('pointerleave', () => this.aim.mouse(null));
 
     // de grote ronde knop linksonder: duw hem de kant op waar je heen wilt
     const pad = this.pad;
