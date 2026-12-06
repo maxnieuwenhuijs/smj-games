@@ -764,6 +764,9 @@
   "say.gate.far": "Your staff can't reach the gate: something is in the way. Make a clear way to the gate.",
   "say.trough.blocked": "I can't reach the trough: there's no free spot next to it. Make some room around it.",
   "say.bucket.blocked": "I can't reach the feed bucket: something is in the way outside, against the glass.",
+  "say.gate.tank": "Your staff can't dive into the aquarium: something is in the way all along the glass. Clear a spot, or build a gate in the glass. That becomes a little staircase.",
+  "say.dive.first": "Splash! In the aquarium your staff put on a diving suit. That way they can swim, scrub the glass and fill the feed bucket.",
+  "access.tank": "Staff can't dive into the aquarium",
   "access.ok": "Staff can get in",
   "access.nogate": "No gate: staff can't get in",
   "access.blocked": "Something is blocking the gate",
@@ -893,7 +896,7 @@
   "alert.murky": "The water is dirty! Tap the tank with the broom to make it clean again.",
   "say.filter.tip": "Put a water filter in the tank. Then the water stays clean much longer.",
   "say.bucket.glass": "A trough sinks in the water. Put it against the glass, then it becomes a feed bucket.",
-  "say.bucket.new": "A feed bucket on the glass! I put the food in from outside, and the animals swim underneath to eat.",
+  "say.bucket.new": "A feed bucket on the glass! I dive into the aquarium and put the food in, and the animals swim underneath to eat.",
   "alert.wrongfood": "{The} does not like that.",
 
   "host.first": "Here come the first guests!",

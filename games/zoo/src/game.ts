@@ -30,6 +30,7 @@ import { planRails, railLinks } from './rails';
 import { ESCAPE_WAY, escapeChance, escapeWay, pickEscaper, type EscapeWay } from './data';
 import { Grid, H, SIDES, W, edgeAlong, edgeKey, nearestEdge, nearestSpot, spotEdges, spotPos, spotTiles, tileIndex, tileXY, type Edge, type EdgeKind, type Region, type Side, type Spot } from './grid';
 import { bucketSides, glassSides, hangAt, pullInside } from './grid';
+import { DIVE, bucketEdge, bucketStop, entriesFor, scrubStops, swimSteps, tankEntries, tankPass, type DiveEntry, type DiveFx, type DivePlan, type DiveStop, type DiveWork } from './diveplan';
 import { Hud, type GoalView, type ParkPanel, type StaffView, type ToolDef, type ToolOption } from './hud';
 import { realAnimals, realBook, realCard, realSrc, type RealAnimal } from './echt';
 import { ICON_IDS, cursor, icon, stacked, type IconId } from './icons';
@@ -103,7 +104,7 @@ interface ReachProblem {
   tiles: number[];
 }
 /** Het plaatje dat opzweeft bij elk soort probleem: de poort, een kruis (er staat iets voor), de voerbak of de emmer. */
-const REACH_ICON: Record<ReachWhy, IconId> = { nogate: 'gate', blocked: 'cross', inner: 'gate', far: 'gate', trough: 'trough', bucket: 'trough_bucket' };
+const REACH_ICON: Record<ReachWhy, IconId> = { nogate: 'gate', blocked: 'cross', inner: 'gate', far: 'gate', trough: 'trough', bucket: 'trough_bucket', tank: 'diver' };
 /** De rails voor het treintje: die staan bij Attracties naast de treinhalte, en je legt ze zoals grond (met vegen). */
 const RAILS_PICK = 'rails';
 /**
@@ -2426,17 +2427,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** Poep, afval en vieze kramen: bij elke vieze kraam hoort één vast briefje, zodat er maar één schoonmaker op afgaat. */
   private grime = new Map<ShopObj, { gx: number; gy: number; shop: ShopObj }>();
-  /** Bakken met troebel water: de schoonmaker gaat buiten tegen het glas staan en poetst. Eén vast briefje per bak. */
+  /** Bakken met troebel water: de schoonmaker duikt erin en poetst het glas (zie divePlan). Eén vast briefje per bak. */
   private murky = new Map<Pen, { gx: number; gy: number; tank: Pen }>();
   cleanJobs(): KeeperPoop[] {
     for (const shop of [...this.grime.keys()]) if (!this.shops.includes(shop) || (shop.dirt ?? 0) < 1) this.grime.delete(shop);
     for (const shop of this.shops) if ((shop.dirt ?? 0) >= 1 && !this.grime.has(shop)) this.grime.set(shop, { gx: blockCenter(shop)[0], gy: blockCenter(shop)[1], shop });
-    for (const [pen, job] of [...this.murky]) if (!this.tankPens.includes(pen) || pen.murk < MURK.job || !this.glassSpot(pen, job)) this.murky.delete(pen);
-    for (const pen of this.tankPens) {
-      if (pen.murk < MURK.job || this.murky.has(pen)) continue;
-      const spot = this.glassSpot(pen);
-      if (spot) this.murky.set(pen, { gx: spot[0], gy: spot[1], tank: pen });
-    }
+    for (const pen of [...this.murky.keys()]) if (!this.tankPens.includes(pen) || pen.murk < MURK.job) this.murky.delete(pen);
+    for (const pen of this.tankPens) if (pen.murk >= MURK.job && !this.murky.has(pen)) this.murky.set(pen, { ...this.tankMid(pen), tank: pen });
     // een dier dat al een poos vies is en dat de speler nog niet gewassen heeft: de schoonmaker neemt de slang mee
     const unwashed = this.animals.filter(a => !a.escaped && !a.sick && dusty(a.dust) && this.clock - (this.dirtySince.get(a) ?? this.clock) >= WASH_AFTER);
     return [...this.poops, ...this.litter, ...this.grime.values(), ...this.murky.values(), ...unwashed];
@@ -2550,7 +2547,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const tiles = new Set<number>(), queue: number[] = [];
     const start = (i: number): void => {
       const [x, y] = tileXY(i);
-      if (tiles.has(i) || !this.grid.inBounds(x, y) || !this.walkable(i)) return;
+      // (door het water van een aquarium loopt het personeel niet: daar duikt het, zie divePlan)
+      if (tiles.has(i) || !this.grid.inBounds(x, y) || !this.walkable(i) || (this.tankTiles.has(i) && this.grid.terrain[i] !== TUBE)) return;
       tiles.add(i);
       queue.push(i);
     };
@@ -2613,6 +2611,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** Waarom kan het personeel niet bij deze plek? Eerst het verblijf (zie penProblem), dan de voerbak of voeremmer zelf. */
   private reachProblem(gx: number, gy: number, what?: 'trough' | 'bucket'): ReachProblem | null {
     const x = Math.floor(gx), y = Math.floor(gy);
+    // in een aquarium duikt het personeel: dan gaat het om een trapje of een vrij stuk glas (zie tankProblem)
+    const tank = this.grid.inBounds(x, y) ? this.tankAt(x, y) : undefined;
+    if (tank) return this.tankProblem(tank);
     const region = this.grid.inBounds(x, y) ? this.grid.enclosureAt(x, y) : null;
     // (een voeremmer vult de voerder van buiten, tegen het glas: dan maakt een poort in de bak niet uit)
     const pen = region && what !== 'bucket' ? this.penProblem(region) : null;
@@ -2625,8 +2626,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** Wat er in het menu van een verblijf staat over het personeel: kan het erin, en bij elke voerbak? Null zonder personeel. */
   private penAccess(pen: Pen): ReachProblem | 'ok' {
     const reach = this.staffReach();
-    // een aquarium doet het personeel van buiten, tegen het glas (de voeremmer, het water schoonmaken): daar telt de poort niet
-    const problem = this.tankPens.includes(pen) ? null : this.penProblem(pen.region, reach);
+    // in een aquarium duikt het personeel (zie divePlan): via een trapje, of met een laddertje over het glas
+    if (this.tankPens.includes(pen)) return this.tankProblem(pen, reach) ?? 'ok';
+    const problem = this.penProblem(pen.region, reach);
     if (problem) return problem;
     for (const tr of this.troughs) {
       if (this.grid.regionOf[tileIndex(tr.x, tr.y)] !== pen.region.id) continue;
@@ -2650,7 +2652,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const pens = this.lockCache.pens;
     if (!pens.has(regionId)) {
       const pen = this.pens.find(p => p.region.id === regionId);
-      pens.set(regionId, pen && !this.tankPens.includes(pen) ? this.penProblem(pen.region, reach) : null);
+      // (een aquarium heeft zijn eigen regels: de duikers gaan via een poort of een laddertje het water in, zie tankProblem)
+      pens.set(regionId, !pen ? null : this.tankPens.includes(pen) ? this.tankProblem(pen, reach) : this.penProblem(pen.region, reach));
     }
     return pens.get(regionId) ?? null;
   }
@@ -3843,6 +3846,122 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.syncTanks();
     if (mine && was >= MURK.job) this.earn(1, pen.cx, pen.cy);
     for (const a of this.animalsIn(pen.region.id)) if (AQUATIC.includes(a.species)) this.react(a, 'good');
+  }
+
+  // ------------------------------------------------------------ duikers in het aquarium (zie diver.ts)
+  /**
+   * Ligt deze klus in een bak van glas met water? Dan duikt de werker erin (zie diver.ts en diveplan.ts): het plan zegt
+   * waar hij erin kan (de trapjes eerst), door welke tegels hij zwemt en waar hij aan het werk gaat. Null: de klus ligt
+   * niet in een aquarium. False: wel, maar het personeel kan er niet in.
+   */
+  divePlan(job: { trough?: KeeperTrough; food?: FoodId; mess?: KeeperPoop; heal?: VetJob }): DivePlan | false | null {
+    const tr = job.trough as TroughObj | undefined, murk = (job.mess as { tank?: Pen } | undefined)?.tank;
+    const animal = (job.heal?.animal ?? (job.mess instanceof Animal ? job.mess : undefined)) as Animal | undefined;
+    const spot = tr ? { gx: tr.x + 0.5, gy: tr.y + 0.5 } : animal ? { gx: animal.gx, gy: animal.gy } : job.mess;
+    const pen = murk ?? (spot ? this.tankAt(Math.floor(spot.gx), Math.floor(spot.gy)) : undefined);
+    if (!pen || !this.tankPens.includes(pen)) return null;
+    const { entries, pass, wet } = this.diveDoors(pen);
+    let work: DiveWork, stops: DiveStop[];
+    if (tr?.kind === 'bucket') [work, stops] = ['toss', [bucketStop(tr.x, tr.y, tr.rot ?? 0)]];
+    else if (tr) {
+      // een gewone voerbak op een droge tegel in de bak: ernaast gaan staan, het liefst op het droge
+      const near = this.grid.neighbors(tileIndex(tr.x, tr.y)).filter(i => pass.has(i)), beside = near.find(i => !wet.has(i)) ?? near[0];
+      if (beside === undefined) return false;
+      const [bx, by] = tileXY(beside);
+      [work, stops] = ['fill', [{ gx: bx + 0.5, gy: by + 0.5, lx: tr.x + 0.5, ly: tr.y + 0.5, lh: 0.15 }]];
+    } else if (murk) {
+      const door = entries.find(e => e.stair) ?? entries[0];
+      [work, stops] = ['scrub', scrubStops(this.grid, pen.region.tiles, i => wet.has(i), door ? [door.ex, door.ey] : [pen.cx, pen.cy])];
+    } else if (animal) {
+      const reach = job.heal ? DIVE.reach.heal : DIVE.reach.wash;
+      [work, stops] = [job.heal ? 'heal' : 'wash', [{ gx: animal.gx, gy: animal.gy, lx: animal.gx, ly: animal.gy, lh: animal.top * 0.5, reach }]];
+    } else [work, stops] = ['scoop', [{ gx: spot!.gx, gy: spot!.gy, lx: spot!.gx, ly: spot!.gy, lh: 0.03, reach: DIVE.reach.scoop }]];
+    if (!stops.length) return false;
+    const doors = entriesFor(this.grid, entries, pass, tileIndex(Math.floor(stops[0].gx), Math.floor(stops[0].gy)));
+    if (!doors[0].length && !doors[1].length) return false;
+    return {
+      entries: doors, pass, wet, work, stops, food: job.food ?? null,
+      target: animal ? () => (this.animals.includes(animal) && !animal.escaped ? [animal.gx, animal.gy] : null) : undefined,
+      crowd: () => this.animals.filter(a => pass.has(a.tile)),
+    };
+  }
+
+  /** Het midden van het water in deze bak: de watertegel het dichtst bij het midden van het verblijf (voor het briefje van de schoonmaker). */
+  private tankMid(pen: Pen): { gx: number; gy: number } {
+    let best = pen.region.tiles[0], far = Infinity;
+    for (const i of pen.region.tiles) {
+      const [x, y] = tileXY(i), d = Math.hypot(x + 0.5 - pen.cx, y + 0.5 - pen.cy);
+      if (this.tankTiles.has(i) && d < far) [best, far] = [i, d];
+    }
+    const [x, y] = tileXY(best);
+    return { gx: x + 0.5, gy: y + 0.5 };
+  }
+
+  /** Waar het personeel in deze bak kan (zie tankEntries), de tegels waar het kan komen en welke daarvan water zijn. */
+  private diveDoors(pen: Pen):{ entries: DiveEntry[]; pass: Set<number>; wet: Set<number> } {
+    const tiles = pen.region.tiles, wet = new Set(tiles.filter(i => this.tankTiles.has(i)));
+    const free = (i: number): boolean => this.walkable(i);
+    // (waar een voeremmer hangt, past geen laddertje)
+    const hung = new Set(this.troughs.filter(tr => tr.kind === 'bucket' && wet.has(tileIndex(tr.x, tr.y))).map(tr => edgeKey(bucketEdge(tr.x, tr.y, tr.rot ?? 0))));
+    return { entries: tankEntries(this.grid, tiles, i => this.tankTiles.has(i), free, hung), pass: tankPass(tiles, i => wet.has(i), free), wet };
+  }
+
+  /**
+   * Kan het personeel in deze bak duiken? Null als het kan: er is een trapje of een vrij stuk glas waar het bij kan, en
+   * van daaruit kan het bij elke voerbak en emmer in de bak zwemmen. Anders waar het misgaat: een plekje tegen het glas
+   * (het liefst aan het pad), of de voerbak waar het niet bij kan.
+   */
+  private tankProblem(pen: Pen, reach = this.staffReach()): ReachProblem | null {
+    const { entries, pass } = this.diveDoors(pen);
+    const open = entries.filter(e => reach.has(e.out));
+    if (!open.length) {
+      const spot = this.glassSpot(pen);
+      return { why: 'tank', gx: spot ? spot[0] : pen.cx, gy: spot ? spot[1] : pen.cy, tiles: [] };
+    }
+    const seen = new Set<number>();
+    for (const e of open) for (const i of swimSteps(this.grid, pass, e.inner).keys()) seen.add(i);
+    const inside = new Set(pen.region.tiles);
+    for (const tr of this.troughs) {
+      const i = tileIndex(tr.x, tr.y);
+      if (!inside.has(i)) continue;
+      if (tr.kind === 'bucket' ? !seen.has(i) : !this.grid.neighbors(i).some(j => seen.has(j))) return { why: 'tank', gx: tr.x + 0.5, gy: tr.y + 0.5, tiles: [i] };
+    }
+    return null;
+  }
+
+  /** Wat je ziet en hoort bij een duik (zie DiveFx in diveplan.ts). Bij de eerste plons ooit vertelt de verzorger wat er gebeurt. */
+  diveFx(kind: DiveFx, gx: number, gy: number, h: number): void {
+    const at: [number, number] = [gx, gy];
+    if (kind === 'suit' || kind === 'unsuit') {
+      this.view.poof(gx, gy, h, 0.75, 0x8fd3ff);
+      sfx('erase', { volume: 0.4, every: 0.2, at });
+      if (kind === 'suit') sfx('diver.zip', { volume: 0.5, every: 0.2, at });
+    } else if (kind === 'ladder') {
+      this.view.poof(gx, gy, h, 0.45);
+      sfx('place', { volume: 0.4, every: 0.2, at });
+    } else if (kind === 'splash' || kind === 'cannon') {
+      const big = kind === 'cannon';
+      this.view.burst(gx, gy, h + 0.02, 0xd6f1ff, big ? 14 : 8);
+      if (big) this.view.burst(gx, gy, h + 0.05, 0xffffff, 8);
+      sfx(big ? 'ride.bigsplash' : 'animal.splash', { volume: big ? 0.5 : 0.45, every: 0.3, at });
+      if (!this.told.has('dive')) {
+        this.told.add('dive');
+        this.lines.push(this.lineAbout(say.diveFirst(), { gx, gy }));
+      }
+    } else if (kind === 'out') {
+      this.view.burst(gx, gy, h + 0.02, 0xd6f1ff, 5);
+      sfx('park.splash', { volume: 0.4, every: 0.3, at });
+    } else if (kind === 'scrub') {
+      this.view.burst(gx, gy, h, 0xffffff, 2);
+      if (Math.random() < 0.45) this.floatAt(icon('sparkle'), gx, gy, h + 0.1);
+      sfx('diver.scrub', { volume: 0.35, every: 0.4, at });
+    } else if (kind === 'toss') {
+      this.view.burst(gx, gy, h, 0xd6f1ff, 3);
+      sfx('park.coinplop', { volume: 0.4, every: 0.15, at });
+    } else {
+      this.view.burst(gx, gy, h, 0xd6f1ff, 10);
+      sfx('park.brolly', { volume: 0.5, every: 0.5, at });
+    }
   }
 
   /**

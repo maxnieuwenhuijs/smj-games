@@ -1390,6 +1390,18 @@
       "seconds": 1.6,
       "variants": 2,
       "prompt": "A big wooden safari park gate swinging open with a friendly creak, with three soft electronic warning beeps on top. For a children's game. Clean, no background noise."
+    },
+    {
+      "id": "diver.zip",
+      "seconds": 0.8,
+      "variants": 2,
+      "prompt": "A quick zipper being pulled up on a rubber wetsuit, followed by one soft rubbery snap of swimming goggles. Short, playful, cartoon, clean recording with no background noise."
+    },
+    {
+      "id": "diver.scrub",
+      "seconds": 0.8,
+      "variants": 2,
+      "prompt": "A wet sponge scrubbing on aquarium glass underwater: three quick soft squeaks with a few tiny bubbles. Short, cute, cartoon, clean recording with no background noise."
     }
   ]
 }

@@ -764,6 +764,9 @@
   "say.gate.far": "Je personeel kan niet bij de poort komen: er staat iets in de weg. Maak een vrije weg naar de poort.",
   "say.trough.blocked": "Ik kan niet bij de voerbak: er is geen vrije plek naast de bak. Maak er wat ruimte omheen.",
   "say.bucket.blocked": "Ik kan niet bij de voeremmer: buiten tegen het glas staat iets in de weg.",
+  "say.gate.tank": "Je personeel kan niet in het aquarium duiken: tegen het glas staat overal iets. Maak een plekje vrij, of bouw een poort in het glas. Dat wordt een trapje.",
+  "say.dive.first": "Plons! In het aquarium trekt je personeel een duikpak aan. Zo kunnen ze zwemmen, het glas poetsen en de voeremmer vullen.",
+  "access.tank": "Personeel kan niet in het aquarium duiken",
   "access.ok": "Personeel kan erin",
   "access.nogate": "Geen poort: personeel kan er niet in",
   "access.blocked": "Er staat iets voor de poort",
@@ -893,7 +896,7 @@
   "alert.murky": "Het water is vies! Tik met de veger op de bak, dan wordt het weer schoon.",
   "say.filter.tip": "Zet een waterfilter in de bak. Dan blijft het water veel langer schoon.",
   "say.bucket.glass": "In het water zinkt een voerbak. Zet hem tegen het glas, dan wordt het een voeremmer.",
-  "say.bucket.new": "Een voeremmer aan het glas! Ik doe het voer er van buiten in, en de dieren zwemmen eronder om te eten.",
+  "say.bucket.new": "Een voeremmer aan het glas! Ik duik het aquarium in en doe er het voer in, en de dieren zwemmen eronder om te eten.",
   "alert.wrongfood": "Dat lust {the} niet.",
 
   "host.first": "Daar zijn de eerste gasten!",
