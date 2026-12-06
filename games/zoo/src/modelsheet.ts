@@ -13,6 +13,7 @@ import { FACES, sampleHead, showSample } from './faces';
 import { SAMPLE_PEOPLE, SAMPLE_THINGS, samplePerson, sampleThing } from './people';
 import { sampleTruck } from './road';
 import { RIDE_SEATS, isRide, newRide, rideStep } from './rides';
+import { ROCK_LOOKS, rockTurnFor, type RockKind } from './rocks';
 
 const query = new URLSearchParams(location.search);
 const num = (key: string, fallback: number): number => (query.has(key) ? Number(query.get(key)) : fallback);
@@ -138,6 +139,21 @@ const prop = (kind: PropKind): Item => ({
   put: (x, y) => {
     if (ghost) view.ghostProp(kind, x + 0.5, y + 0.5, rot, true);
     else props.push({ kind, gx: x + 0.5, gy: y + 0.5, rot });
+  },
+});
+/**
+ * Eén vorm van een rots (zie rocks.ts): de steen, de kiezels, de rots en de lavasteen uit Natuur, de kei, de rotsen om
+ * op te klimmen en de rots om op te slapen. Hij staat zo gedraaid dat hij op deze plek vorm `look` krijgt.
+ */
+const rock = (kind: RockKind, look: number): Item => ({
+  name: `${kind} ${look + 1}`, size: 1,
+  put: (x, y) => {
+    const turn = rockTurnFor(kind, x + 0.5, y + 0.5, look);
+    if (kind === 'boulder') return void (ghost ? view.ghostDecor(x, y, kind, true, undefined, turn) : view.makeDecor(x, y, kind, undefined, turn));
+    if (kind === 'rocks') return void (ghost ? view.ghostToy(x, y, kind, true, turn) : view.makeToy(x, y, kind, turn));
+    if (kind === 'rock') return void (ghost ? view.ghostBed(x, y, kind, true, turn) : view.makeBed(x, y, kind, turn));
+    if (ghost) view.ghostProp(kind, x + 0.5, y + 0.5, turn, true);
+    else props.push({ kind, gx: x + 0.5, gy: y + 0.5, rot: turn });
   },
 });
 /** Drie tegels pad naast elkaar (het bloemenpad heeft bloemetjes langs de rand). */
@@ -307,6 +323,8 @@ const GROUPS: Record<string, Item[]> = {
   natuur: WILD_PROPS.map(prop),
   // het kleine spul voor het park, elk in het midden van een eigen tegel
   parkjes: PARK_PROPS.map(prop),
+  // elke rots in al zijn vormen: per soort een rij, de gewone vorm voorop (zie rocks.ts)
+  rotsen: (Object.keys(ROCK_LOOKS) as RockKind[]).flatMap(kind => Array.from({ length: ROCK_LOOKS[kind] }, (_, look) => rock(kind, look))),
   // vijvers die aan elkaar haken: los, twee naast elkaar, een blok, een hoek, drie op een rij en een grillige grote
   vijvers: [
     pond('vijver los', 1, [[0, 0]]),
@@ -333,6 +351,7 @@ const LOOK: Record<string, { tall?: number; gap?: number; row?: number; wide?: n
   kramen: { tall: 3.2 }, gebouwen: { tall: 3, gap: 2, wide: 9 }, speeltuin: { tall: 3.6, gap: 2, wide: 8 }, speeltuin2: { tall: 3.4, gap: 2, wide: 9 }, attracties: { tall: 8.6, gap: 2, wide: 14, rowGap: 4 }, afval: { tall: 0.5 }, klein: { tall: 1.2 },
   voer: { tall: 1.4 }, hekken: { tall: 1.4 }, slijtage: { tall: 1.4, row: 3 }, trein: { tall: 1.2, row: 1 }, spoor: { tall: 1.2 }, kabelbaan: { tall: 3.4 }, parkjes: { tall: 0.7, gap: 0, row: 5 }, grond: { tall: 0.4, gap: 0, row: 7 }, gezichten: { tall: 0.8, gap: 0, row: 8 },
   poppetjes: { tall: 1.2, gap: 0, row: 8 }, spullen: { tall: 1.6, gap: 0, row: 7 },
+  rotsen: { tall: 1.1, row: 4 },
 };
 const look = only ? {} : LOOK[groupName] ?? {};
 const perRow = num('rij', look.row ?? (look.wide ? Infinity : Math.ceil(Math.sqrt(items.length * 1.6))));

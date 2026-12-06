@@ -28,6 +28,8 @@ import { Poofs } from './poof';
 import { FLOW, LAND, LAP, MIST, flakeAt, lampAt, landAt, lapAt, puffAt, reedAt, ringAt, rumbleAt, shimmerAt, swell } from './toymotion';
 import { boneParts, cycadParts, eggsParts, electricFence, electricGhost, electricPostMat, fernBedParts, fernFood, horsetailParts, lavaRockParts, poseDinoToy, powerBoxGhost, stepPower, stoneBallParts } from './dinoview';
 import { boxSide, isElectric, poweredEdges } from './electric';
+import { isRock, rockLook, rockLooks } from './rocks';
+import { dressRock, rockParts, varyRock } from './rockview';
 
 /**
  * Het licht: tone mapping laat felle plekken zacht aflopen in plaats van hard wit af te kappen. Neutral houdt de
@@ -5228,6 +5230,9 @@ const PROP_PARTS: Record<PropKind, Part[]> = {
   ],
 };
 
+/** De onderdelen van vorm `look` van een natuurding: een andere vorm van een steen of rots (zie rockview.ts), of de gewone. */
+const propLook = (kind: PropKind, look: number): Part[] => (isRock(kind) && rockParts(kind, look)) || PROP_PARTS[kind];
+
 function buildDecor(kind: DecorKind, mat?: THREE.Material): THREE.Group {
   const group = build(DECOR_PARTS[kind], mat);
   const kids = group.children;
@@ -8450,6 +8455,8 @@ export class View {
 
   makeBed(x: number, y: number, kind: BedKind, rot = 0): THREE.Group {
     const group = this.at(build(BED_PARTS[kind]), x, y, rot);
+    // de rots om op te slapen heeft meer vormen (zie rocks.ts)
+    varyRock(group, kind, x + 0.5, y + 0.5, rot, BED_PARTS[kind]);
     shadeGroup(group);
     this.scene.add(group);
     return group;
@@ -8457,6 +8464,7 @@ export class View {
 
   ghostBed(x: number, y: number, kind: BedKind, ok: boolean, rot = 0): void {
     this.ghostMat.color.setHex(ok ? OK_COLOR : BAD_COLOR);
+    varyRock(this.ghostBeds[kind], kind, x + 0.5, y + 0.5, rot, BED_PARTS[kind], this.ghostMat);
     this.at(this.ghostBeds[kind], x, y, rot).visible = true;
   }
 
@@ -8481,6 +8489,8 @@ export class View {
   makeDecor(x: number, y: number, kind: DecorKind, edge?: 'h' | 'v' | 'c', rot = 0, shift = 0, lift = 0): THREE.Group {
     const group = this.atSpot(buildDecor(kind), x, y, edge, rot, shift, lift);
     this.varyTree(group, x, y, kind);
+    // de kei heeft meer vormen (zie rocks.ts)
+    varyRock(group, kind, x + 0.5, y + 0.5, rot, DECOR_PARTS[kind]);
     this.scene.add(group);
     return group;
   }
@@ -8588,6 +8598,7 @@ export class View {
 
   ghostDecor(x: number, y: number, kind: DecorKind, ok: boolean, edge?: 'h' | 'v' | 'c', rot = 0, shift = 0, lift = 0): void {
     this.ghostMat.color.setHex(ok ? OK_COLOR : BAD_COLOR);
+    varyRock(this.ghostDecors[kind], kind, x + 0.5, y + 0.5, rot, DECOR_PARTS[kind], this.ghostMat);
     this.atSpot(this.ghostDecors[kind], x, y, edge, rot, shift, lift).visible = true;
   }
 
@@ -8617,7 +8628,7 @@ export class View {
     });
   }
 
-  private propMeshes = new Map<PropKind, THREE.InstancedMesh[]>();
+  private propMeshes = new Map<string, THREE.InstancedMesh[]>();
 
   /**
    * Alle natuurdingen in het park (`gx`, `gy`: het midden, in tegels). Per soort wordt alles in één keer getekend:
@@ -8626,9 +8637,13 @@ export class View {
    */
   syncProps(list: { kind: PropKind; gx: number; gy: number; rot: number }[]): void {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), scale = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    for (const kind of PROPS) {
-      const items = list.filter(p => p.kind === kind);
-      let meshes = this.propMeshes.get(kind);
+    // stenen en rotsen hebben meer vormen (zie rocks.ts): elke vorm heeft eigen onderdelen en wordt apart getekend
+    for (const [kind, look] of PROPS.flatMap(k => Array.from({ length: rockLooks(k) }, (_, i): [PropKind, number] => [k, i]))) {
+      const items = list.filter(p => p.kind === kind && rockLook(kind, p.gx, p.gy, p.rot) === look);
+      const key = look ? `${kind}.${look}` : kind, parts = propLook(kind, look);
+      let meshes = this.propMeshes.get(key);
+      // (een vorm die nog nergens staat, hoeft nog niets te tekenen)
+      if (!meshes && !items.length) continue;
       if (!meshes || items.length > meshes[0].instanceMatrix.count) {
         for (const old of meshes ?? []) {
           this.scene.remove(old);
@@ -8636,8 +8651,8 @@ export class View {
         }
         const room = Math.max(32, Math.ceil(items.length * 1.5));
         // de schaduw in de kleuren: één keer, met alle onderdelen op hun plek
-        shadeGroup(build(PROP_PARTS[kind]));
-        meshes = PROP_PARTS[kind].map(([geo, mat, shadow = true]) => {
+        shadeGroup(build(parts));
+        meshes = parts.map(([geo, mat, shadow = true]) => {
           const mesh = new THREE.InstancedMesh(geo, mat, room);
           mesh.castShadow = shadow;
           mesh.receiveShadow = !shadow;
@@ -8645,7 +8660,7 @@ export class View {
           this.scene.add(mesh);
           return mesh;
         });
-        this.propMeshes.set(kind, meshes);
+        this.propMeshes.set(key, meshes);
       }
       const big = PROP[kind].size === 2;
       items.forEach((p, i) => {
@@ -8667,6 +8682,8 @@ export class View {
   ghostProp(kind: PropKind, gx: number, gy: number, rot: number, ok: boolean): void {
     this.ghostMat.color.setHex(ok ? OK_COLOR : BAD_COLOR);
     const ghost = this.ghostProps[kind];
+    // een steen of rots: het voorbeeld heeft de vorm die hij hier krijgt (zie rocks.ts)
+    if (rockLooks(kind) > 1) dressRock(ghost, propLook(kind, rockLook(kind, gx, gy, rot)), this.ghostMat);
     ghost.position.set(toWorldX(gx), 0, toWorldZ(gy));
     ghost.rotation.y = (rot * Math.PI) / 2;
     ghost.visible = true;
@@ -8674,6 +8691,8 @@ export class View {
 
   makeToy(x: number, y: number, kind: ToyKind, rot = 0): THREE.Group {
     const group = this.at(buildToy(kind), x, y, rot);
+    // de rotsen om op te klimmen hebben meer vormen (zie rocks.ts)
+    varyRock(group, kind, x + 0.5, y + 0.5, rot, TOY_PARTS[kind]);
     this.scene.add(group);
     return group;
   }
@@ -8711,6 +8730,7 @@ export class View {
 
   ghostToy(x: number, y: number, kind: ToyKind, ok: boolean, rot = 0): void {
     this.ghostMat.color.setHex(ok ? OK_COLOR : BAD_COLOR);
+    varyRock(this.ghostToys[kind], kind, x + 0.5, y + 0.5, rot, TOY_PARTS[kind], this.ghostMat);
     this.at(this.ghostToys[kind], x, y, rot).visible = true;
   }
 
