@@ -3026,7 +3026,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /**
    * Mag hier iets op de rand staan (bankje, afvalbak, bloembak, paraplubak)? Niet dubbel, en niet in of tegen een
    * gebouw. Op een vrije rand niet tegen een verblijf aan. Staat er een hek, dan mag het er net naast, aan de kant
-   * buiten het verblijf en met het gezicht naar het hek (zo kijk je vanaf een bankje naar de dieren); niet bij een poort.
+   * buiten het verblijf: met het gezicht naar het hek (zo kijk je vanaf een bankje naar de dieren), of met de draaiknop
+   * met de rug ernaartoe (zie edgeAway); niet bij een poort.
    */
   private edgeFits(e: Edge): boolean {
     if (!this.grid.validEdge(e) || this.edgeItemAt(e) || this.edgeDecorAt(e)) return false;
@@ -3053,10 +3054,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /**
    * Staat dit met zijn rug naar de rand? Een afvalbak tegen een hek wel: anders zit de klep aan de kant van het hek
-   * en kan niemand erbij. Een bankje kijkt juist naar het hek, naar de dieren.
+   * en kan niemand erbij. Een bankje kijkt juist naar het hek, naar de dieren. `turned`: met de draaiknop omgedraaid,
+   * dan andersom: zo kan een bankje ook met de rugleuning naar het hok staan (en kijk je naar het pad).
    */
-  private edgeAway(kind: ShopKind, e: Edge): boolean {
-    return kind === 'bin' && this.fencedFace(e) !== 0;
+  private edgeAway(kind: ShopKind, e: Edge, turned = false): boolean {
+    return this.fencedFace(e) !== 0 && (kind === 'bin') !== turned;
   }
 
   /** De rand van tegel (x, y) waar een los ding uit een ouder spel het best past: het liefst langs het pad. */
@@ -3170,7 +3172,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         continue;
       }
       s.face = this.faceOf(s);
-      s.away = this.edgeAway(s.kind, { o: s.edge, x: s.x, y: s.y }) || undefined;
+      s.away = this.edgeAway(s.kind, { o: s.edge, x: s.x, y: s.y }, s.turned) || undefined;
       this.view.poseShop(s.mesh, s.x, s.y, s.kind, { o: s.edge, face: s.face, away: s.away });
     }
   }
@@ -4385,7 +4387,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** `set`: de kant waar een bankje of bak naartoe kijkt, zoals de speler die bij het neerzetten koos. */
   private addShop(x: number, y: number, kind: ShopKind, sells?: string[], edge?: 'h' | 'v', turned?: boolean, rot?: number, manual?: boolean, set?: number): ShopObj {
     const face = edge ? this.faceOf({ x, y, edge, turned, set }) : undefined;
-    const away = (edge && this.edgeAway(kind, { o: edge, x, y })) || undefined;
+    const away = (edge && this.edgeAway(kind, { o: edge, x, y }, turned)) || undefined;
     // een gebouw kijkt vanzelf naar het pad, tenzij de speler het zelf heeft gedraaid
     const turn = edge ? undefined : rot ?? this.autoRot(x, y, kind);
     const [w, h] = edge ? [1, 1] : shopSpan(kind, turn ?? 0);
@@ -5210,9 +5212,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const [cx, cy] = shopCenter({ x: e.x, y: e.y, kind, size: 1, sells: [], edge: e.o });
     if (!this.edgeFits(e)) return this.nope(cx, cy);
     if (!this.pay(SHOP_PRICE[kind], cx, cy)) return;
-    // met de draaiknop staat het andersom: langs een pad met de rug naar het pad, anders van je af
-    const auto = this.edgeFace(e), flipped = this.flip < 0;
-    this.addShop(e.x, e.y, kind, undefined, e.o, auto !== 0 && flipped, undefined, undefined, auto ? side : side * this.flip);
+    // met de draaiknop staat het andersom: langs een pad met de rug naar het pad, anders van je af; tegen een hek
+    // met de rug naar het hek (een bankje met de rugleuning naar het hok, kijkend naar het pad)
+    const auto = this.edgeFace(e), flipped = this.flip < 0, fenced = this.fencedFace(e) !== 0;
+    this.addShop(e.x, e.y, kind, undefined, e.o, fenced ? flipped : auto !== 0 && flipped, undefined, undefined, auto ? side : side * this.flip);
     sfx('place');
     this.floatAt(icon('sparkle'), cx, cy, 0.5);
     this.backToHand();
@@ -6209,8 +6212,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         const kind = this.shopKind();
         if (onEdge(kind)) {
           const e = this.itemEdge(g.gx, g.gy);
-          // het voorbeeld staat al zoals het komt: naar het pad, of anders naar de kant waar je bent
-          if (e) this.view.ghostShop(e.x, e.y, kind, this.edgeFits(e), { o: e.o, face: this.faceFor(e, this.edgeSide(e, g.gx, g.gy)) * this.flip, away: this.edgeAway(kind, e) });
+          // het voorbeeld staat al zoals het komt: naar het pad, of anders naar de kant waar je bent; tegen een hek
+          // blijft het aan de buitenkant en draait de draaiknop het om (met de rug naar het hek)
+          const fenced = e ? this.fencedFace(e) : 0;
+          if (e) this.view.ghostShop(e.x, e.y, kind, this.edgeFits(e), { o: e.o, face: fenced || this.faceFor(e, this.edgeSide(e, g.gx, g.gy)) * this.flip, away: this.edgeAway(kind, e, fenced !== 0 && this.flip < 0) });
           return this.hud.setCursor(CUR[this.shopKind()]);
         }
         const [ax, ay, rot] = this.shopPose(g, kind);

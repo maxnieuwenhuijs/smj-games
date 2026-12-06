@@ -1849,6 +1849,15 @@ Max: "als een hek met alleen glas een zeehond heeft en dus water en andere type 
 - **Een zeedier wil een volle bak** (`checkWishes` in `animal.ts`): staat een dolfijn, rog, haai of orka in een glazen verblijf dat niet helemaal vol water staat, dan is zijn grond niet goed en zegt de verzorger "De dolfijn wil een bak van glas die helemaal vol water staat." (`alert.tank`, ingesproken voor de vier zeedieren).
 - **Nagekeken in het spel:** een glazen verblijf half water en half rots met een zeehond heeft laag water; een glazen verblijf helemaal vol water heeft hoog water; een dolfijn in het halve verblijf wil meer water, een dolfijn in de volle bak niet.
 
+## Bankjes tegen een hek kun je ook met de rug naar het hok zetten (6 december 2026)
+
+Max: "doe dat je bankjes ook met de rugleuning naar het hok kan draaien, of gewoon alle kanten uit: nu forceer je steeds dat de rugleuning niet naar het hok kan staan". Tegen een hek stond een bankje altijd aan de buitenkant met het gezicht naar het hek, en de draaiknop deed daar niets.
+
+- **De draaiknop draait het om** (`edgeAway` en `placeOnEdge` in `game.ts`): tegen een hek staat een bankje nog steeds aan de buitenkant, maar met de draaiknop (of de toets R) staat het met de rugleuning naar het hok en kijk je naar het pad. Op een rand zonder hek kon je al alle kanten op. Een afvalbak gaat andersom: gewoon met de rug naar het hek, gedraaid met de klep ernaartoe.
+- **Het voorbeeld klopt:** het doorzichtige voorbeeld onder je muis laat de gedraaide stand zien. Tegen een hek sprong het bij het draaien eerst naar de binnenkant van het hek; nu blijft het buiten.
+- **Bewaard:** de stand wordt bewaard met het spel (`turned`). Gasten gaan vanzelf met hun gezicht naar de zitkant zitten (`edgePose` in `people.ts`).
+- **Nagekeken in het spel:** twee bankjes tegen hetzelfde hek: het gewone kijkt naar het hok, het gedraaide staat met de rugleuning naar het hok.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
