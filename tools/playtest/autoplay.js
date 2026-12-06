@@ -163,6 +163,8 @@ export const T = {
     });
     z().view.paintTerrain(z().grid);
     this.fence(slot, info.need ? KIND[info.need] : 1);
+    // vanaf het personeel willen de dieren een poort (de wens 'gate'): een nieuw verblijf krijgt er meteen een
+    if (game.level >= FEATURE.keeper) gate(n);
     this.furnish(sp);
     return slot;
   },

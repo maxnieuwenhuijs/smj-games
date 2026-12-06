@@ -693,6 +693,7 @@
   "say.caught": "Phew, safely back home!",
   "say.escaped.wall": "{The} has escaped! Tap it and put it back. A stone wall keeps it inside.",
   "say.escaped.net": "{The} has escaped! Tap it and put it back. A high net keeps it inside.",
+  "say.escaping": "Look! {The} wants to escape!",
   "say.guard.back": "Well done, guard! The animal is safely back home.",
   "say.guard.new": "New under Staff: the guard! He brings escaped animals back home.",
   "say.tip.keeper": "Choose Staff and put a feeder or a cleaner in the park. Then we will help you!",

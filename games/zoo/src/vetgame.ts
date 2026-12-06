@@ -12,6 +12,7 @@ import { drum, sfx } from './audio';
 import { icon, type IconId } from './icons';
 import { burst, openCard, track, type PlayCard, type Point } from './playcard';
 import { VET, VET_GAMES, breath, castStrips, heartBeat, measured, near, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, topOf, vitaminCount, warmUp, wipe, type VetGame } from './vetplan';
+import { BODY_GAMES, type VetBody } from './vetplan';
 
 export interface VetOptions {
   /** Het plaatje van het zieke dier (HTML, van speciesIcon). */
@@ -28,6 +29,12 @@ export interface VetOptions {
   voice?: () => void;
   /** Eén keer aangeroepen als de kaart dichtgaat: is het dier beter, of is de kaart weggeklikt? */
   onDone: (cured: boolean) => void;
+  /**
+   * Het hele dier (zie vetbody.ts): een plaatje van het hele lijf, met de plek van het hart. Voor de spelletjes op het
+   * lijf (BODY_GAMES: het hart zoeken); pas gevraagd als zo'n spelletje aan de beurt is. Zonder, of als het niet lukt,
+   * blijft het kopplaatje.
+   */
+  body?: () => Promise<VetBody | null>;
 }
 
 /** Het plaatje bij elk spelletje, voor de bolletjes bovenaan de kaart. */
@@ -57,6 +64,10 @@ interface Visit {
   coat: [string, string];
   /** Wat het spelletje van nu moet stoppen als het klaar is. */
   stop: (() => void)[];
+  /** Welk plaatje er nu staat: de kop (het kopplaatje) of het hele dier (zie dress), het hele dier zodra het er is, en waar daarop het hart zit. */
+  look?: 'head' | 'body';
+  body?: Promise<VetBody | null>;
+  heart?: Point | null;
 }
 
 const rnd = (n: number): number => Math.floor(Math.random() * n);
@@ -132,7 +143,48 @@ function next(v: Visit): void {
   if (v.at >= v.games.length) return cured(v);
   const game = v.games[v.at];
   v.card.title(t(`vet.${game}.how`));
-  GAMES[game](v, () => stepDone(v));
+  dress(v, game, () => GAMES[game](v, () => stepDone(v)));
+}
+
+/**
+ * Het hart zoeken (en elk ander spelletje uit BODY_GAMES) doet de dokter op het hele dier, de rest op het kopplaatje.
+ * Staat er nog het andere plaatje, dan wisselt het eerst (het hele dier wordt pas nu gevraagd, zie VetOptions.body),
+ * en dan pas begint het spelletje. Lukt het hele dier niet, dan blijft de kop staan.
+ */
+function dress(v: Visit, game: VetGame, go: () => void): void {
+  const want = BODY_GAMES.includes(game) && v.opts.body ? 'body' : 'head';
+  if (want === (v.look ?? 'head')) return go();
+  if (want === 'head') {
+    v.heart = null;
+    return repaint(v, 'head', v.opts.picture, go);
+  }
+  void (v.body ??= v.opts.body!().catch(() => null)).then(body => {
+    if (!v.card.open || v.games[v.at] !== game) return;
+    if (!body) return go();
+    v.heart = body.heart;
+    repaint(v, 'body', `<img class="ic" src="${body.src}" alt="" draggable="false">`, go);
+  });
+}
+
+/** Een ander plaatje van het dier neerzetten, en opnieuw bekijken waar op het plaatje dier zit (zie solidOf); dan `go`. */
+function repaint(v: Visit, look: 'head' | 'body', html: string, go: () => void): void {
+  const pic = v.patient.querySelector<HTMLElement>('.vg-pic')!;
+  pic.innerHTML = html;
+  v.look = look;
+  pic.classList.remove('swap');
+  void pic.offsetWidth;
+  pic.classList.add('swap');
+  const img = pic.querySelector<HTMLImageElement>('img');
+  const ready = (): void => {
+    if (!v.card.open) return;
+    v.solid = solidOf(img);
+    v.coat = coatOf(img);
+    go();
+  };
+  if (img && !img.complete) {
+    img.addEventListener('load', ready, { once: true });
+    img.addEventListener('error', ready, { once: true });
+  } else ready();
 }
 
 /** Een spelletje is gelukt: het dier krijgt wat meer kleur en veert op, en dan komt het volgende. */
@@ -226,7 +278,8 @@ function plasterGame(v: Visit, done: () => void): void {
  * het gevonden. Wie lang zoekt, ziet de plek zachtjes oplichten.
  */
 function stethoGame(v: Visit, done: () => void): void {
-  const [heart] = pickSpots(v.solid, 1, 0);
+  // op het hele dier zit het hart op de borst (uit het model, zie vetbody.ts); op het kopplaatje ergens op het dier
+  const heart = v.heart ?? pickSpots(v.solid, 1, 0)[0];
   v.layer.innerHTML =
     `<i class="vg-glow" style="${spot(heart)}"></i><span class="vg-found" style="${spot(heart)}">${icon('heart')}</span>` +
     `<span class="vg-tool vg-scope">${icon('stetho')}</span><div class="vg-pad"></div>`;

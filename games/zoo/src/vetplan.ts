@@ -194,3 +194,35 @@ export function topOf(solid: (x: number, y: number) => boolean): number {
   for (let y = 0.04; y < 0.9; y += 0.02) for (let x = 0.3; x <= 0.7; x += 0.05) if (solid(x, y)) return y;
   return 0.2;
 }
+
+// ------------------------------------------------------------ het hele dier (6 december 2026)
+/**
+ * Het hele dier bij de dokter (zie vetbody.ts): het plaatje (een adres, bijvoorbeeld een data-URL) en waar het hart
+ * zit, als deel van het plaatje (0 tot 1, van links en van boven).
+ */
+export interface VetBody {
+  src: string;
+  heart: { x: number; y: number };
+}
+
+/**
+ * De spelletjes op het lijf: die doet de dokter op het hele dier in plaats van op het kopplaatje (dat is alleen de
+ * kop). Het hart zoeken: anders zat het hart op de kop.
+ */
+export const BODY_GAMES: VetGame[] = ['stetho'];
+
+/**
+ * Waar het hart zit in het model van een dier (model-eenheden: y omhoog, z naar voren). `body`: de romp zelf, van
+ * onder naar boven (y0, y1) en van achter naar voren (z0, z1). `shoulder`: waar de voorpoten, vleugels, armen of
+ * vinnen aan de romp vastzitten (z). `legs`: het dier staat op vier poten. Op vier poten zit het hart voor in de borst,
+ * op de hoogte van de voorpoten en wat onder het midden. Een vogel, een zeedier of een dier dat rechtop staat (de
+ * pinguïn, de kangoeroe) heeft het op de borst: een stukje voor het midden. Nooit helemaal voor- of achteraan (daar
+ * zit de kop of de staart). Geeft [hoogte, plek naar voren].
+ */
+export function heartSpot(body: { y0: number; y1: number; z0: number; z1: number }, shoulder: number, legs: boolean): [number, number] {
+  const long = Math.max(0, body.z1 - body.z0), high = Math.max(0, body.y1 - body.y0);
+  const want = legs ? shoulder : Math.max(shoulder, body.z0 + long * 0.62);
+  const z = Math.max(body.z0 + long * 0.3, Math.min(body.z1 - long * 0.15, want));
+  const up = legs ? 0.4 : high > long * 0.9 ? 0.55 : 0.42;
+  return [body.y0 + high * up, z];
+}

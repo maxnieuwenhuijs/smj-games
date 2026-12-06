@@ -693,6 +693,7 @@
   "say.caught": "Gelukkig, weer veilig thuis!",
   "say.escaped.wall": "{The} is ontsnapt! Tik erop en zet hem terug. Met een stenen muur blijft hij binnen.",
   "say.escaped.net": "{The} is ontsnapt! Tik erop en zet hem terug. Met een hoog net blijft hij binnen.",
+  "say.escaping": "Kijk! {The} wil ontsnappen!",
   "say.guard.back": "Goed zo, bewaker! Het dier is weer veilig thuis.",
   "say.guard.new": "Nieuw bij Personeel: de bewaker! Hij brengt ontsnapte dieren weer naar huis.",
   "say.tip.keeper": "Kies Personeel en zet een voerder of een schoonmaker in het park. Dan helpen wij je!",

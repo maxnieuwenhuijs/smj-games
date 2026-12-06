@@ -258,6 +258,10 @@ const ICONS = {
   move:
     disc('#2bb5a8') +
     '<path d="M24 9 V39 M9 24 H39 M24 9 l-5 5 M24 9 l5 5 M24 39 l-5 -5 M24 39 l5 -5 M9 24 l5 -5 M9 24 l5 5 M39 24 l-5 -5 M39 24 l-5 5" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>',
+  // een hand die iets vastpakt: de cursor zolang je een dier aan zijn nekvel draagt (zie scruff.ts)
+  grip:
+    `<g fill="${SKIN}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"><rect x="15" y="1" width="18" height="10" rx="3" fill="#2bb5a8"/><rect x="11" y="10" width="26" height="20" rx="8"/>` +
+    '<rect x="14" y="24" width="6" height="12" rx="3"/><rect x="21" y="25" width="6" height="12" rx="3"/><rect x="28" y="24" width="6" height="11" rx="3"/><path d="M11 22 Q6 26 9 31 Q12 35 17 33"/></g>',
   empty:
     `<rect x="4" y="8" width="7" height="34" rx="2" fill="${WOOD_D}"/><rect x="11" y="13" width="6" height="26" rx="2" fill="${RED}"/>` +
     `<path d="M23 25 H41 M41 25 l-7 -7 M41 25 l-7 7" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,

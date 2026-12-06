@@ -2,6 +2,7 @@
 // (tools/voice) vraagt hier de volledige lijst op, zodat elke zin ook ingesproken kan worden.
 // Geen DOM en geen Three.js in dit bestand: het draait ook buiten de browser.
 import { ALSO, AQUATIC, CLIMATE, GOAL_OWNER, LEVELS, PREY_OF, SEASONS, SPECIES, type FenceNeed, type Goal, type Season, type SpeciesId, type WishId, TOY_OF, SPACE, WILD_PROPS, herdOf } from './data';
+import { ESCAPE_WAY } from './data';
 import { STAFF, TEACHERS, type FigureId, type Mood, type TeacherId } from './figures';
 import { STAR_FACTORS, type StarFactor } from './stars';
 import { VET_GAMES } from './vetplan';
@@ -87,6 +88,8 @@ export function wishLine(tr: Tr, wish: WishId, sp: SpeciesId, need: FenceNeed | 
   // van het dier) of waar te veel van staat ('green.less' of 'stone.less')
   if (wish === 'wild') return { who: 'keeper', mood: 'worried', key: `alert.wild.${ask ?? 'more.tuft'}` };
   if (wish === 'fun' && toy !== TOY_OF[sp]) return { who: 'keeper', mood: 'worried', key: 'alert.fun.more', id: `alert.fun.${sp}` };
+  // een poort voor het personeel: voor alle dieren dezelfde zin (het spel zegt liever precies wat er mis is, zie say.cantReach)
+  if (wish === 'gate') return say.noGate();
   const fence = wish === 'enclosure' && need;
   return {
     who: wish === 'enclosure' || wish === 'space' ? 'builder' : 'keeper',
@@ -219,6 +222,11 @@ export const say = {
   moved: (name: string): Line => ({ who: 'keeper', mood: 'happy', key: 'say.moved', vars: { name } }),
   sick: (tr: Tr, sp: SpeciesId): Line => wishLine(tr, 'health', sp, null, false),
   healed: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.healed' }),
+  /**
+   * Een dier wil ontsnappen: het staat nog even onrustig naar het hek te kijken. Tik op de melding, dan zie je het
+   * gebeuren (daarna volgt `escaped`).
+   */
+  escaping: (tr: Tr, sp: SpeciesId): Line => ({ who: 'keeper', mood: 'urgent', key: 'say.escaping', vars: speciesVars(tr, sp), id: `say.escaping.${sp}` }),
   /** Een dier is ontsnapt. `need`: het hek was verkeerd; dan zegt de verzorger ook welk hek helpt. */
   escaped: (tr: Tr, sp: SpeciesId, need?: FenceNeed | null): Line => ({
     who: 'keeper', mood: 'urgent', key: need && need !== 'glass' ? `say.escaped.${need}` : 'say.escaped', vars: speciesVars(tr, sp), id: `say.escaped.${sp}`,
@@ -467,6 +475,8 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
     add(say.back(tr, sp));
     add(say.escaped(tr, sp));
     if (need && need !== 'glass') add(say.escaped(tr, sp, need));
+    // de waarschuwing vlak voordat een dier ontsnapt (een zeedier ontsnapt nooit)
+    if (ESCAPE_WAY[sp]) add(say.escaping(tr, sp));
     add(say.fact(sp));
     // bang voor een roofdier: één zin per roofdier en dier dat bang voor hem is
     for (const prey of PREY_OF[sp] ?? []) add(say.scared(tr, prey, sp));
