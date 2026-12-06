@@ -2272,6 +2272,75 @@ Het werk van deze ronde is door acht helpers tegelijk gebouwd, elk in een eigen 
 - **De wens om een poort bij een aquarium** gebruikt nu de regels van de duikers (`gateProblem` met `tankProblem`): kan het personeel er niet in duiken (geen poort en geen plek voor een laddertje, of een voerbak waar het niet bij kan), dan wil een zeedier dat.
 - **De zin bij de voeremmer** zegt nu dat de verzorger het aquarium in duikt (de oude zin zei "van buiten").
 
+## Rotsen in meer vormen (6 december 2026)
+
+Max: "Meerdere type vormen rots als je plaatst voor het aangezicht."
+
+**Om welke rotsen het gaat** (alle plekken waar je een rots neerzet):
+
+- Natuur: de steen (`stone`), de kiezels (`pebbles`), de rots (`crag`, een hele tegel) en de lavasteen uit Dinoland (`lavarock`).
+- Park: de kei (`boulder`, een kleine versiering in een kwart tegel).
+- Speelgoed: de rotsen om op te klimmen (`rocks`).
+- Slaapplek: de rots (`rock`).
+- Niet: het hol, de waterval en de keienbal. Daar zitten wel stenen aan, maar het zijn andere dingen.
+
+**Vier vormen per rots** (`games/zoo/src/rockview.ts`). Vorm 0 is de gewone, zoals hij altijd was: die staat nog gewoon in `view.ts` (`PROP_PARTS`, `DECOR_PARTS.boulder`, `TOY_PARTS.rocks`, `BED_PARTS.rock`) en is niet veranderd. Daarnaast drie nieuwe:
+
+- **steen:** hoog en spits (een puntige steen met een kleintje ertegenaan), plat en breed (een platte steen met een kleinere erop, als een opstapje), rond met een kapje mos en een plukje gras;
+- **kiezels:** een hoopje op elkaar, platte bonte strandkiezels (wit, zandkleur, grijs, roestbruin), een paar kiezels om een steentje met mos, met sprietjes gras;
+- **rots:** een hoge rotspunt met twee kleinere punten en keien aan de voet, platte lagen op elkaar als een tafel (met een plukje mos), grote ronde keien met mos, gras en madeliefjes;
+- **lavasteen:** een spitse punt die bovenin gloeit als een vulkaantje, met gloeiende scheuren aan twee kanten; een platte korst met gloeiende naden; een groepje van drie lavakeien met gloeiende lava ertussen;
+- **kei:** een staande kei met mos op zijn kop, een platte zitkei met een kei met mos ernaast en gele boterbloempjes, een stapeltje van drie ronde keien (een steenmannetje) met een lieveheersbeestje bovenop (dat zie je van elke kant);
+- **rotsen om op te klimmen:** met kussentjes mos en gras, warm grijs met een lage opstap en een stapeltje van twee keien, donkere leisteen met lichte kiezels rondom;
+- **rots om op te slapen:** rond met een deken van mos en een varentje, hoekig met een grote kei met mos achter in de hoek en kiezels voor, warme zandsteen in lagen met droog gras en gele bloempjes.
+
+De stijl is die van de rest: platte facetjes, zachte kleuren, kleine plukjes gras. Een paar hulpjes in `rockview.ts`: `rough` schuift de hoekpunten een vast stukje op, zodat een steen er niet uitziet als een doosje (punten op dezelfde plek schuiven even ver, dus geen kiertjes, en de onderkant blijft liggen). `mossCap` en `mossTop` maken een kapje mos dat de steen volgt: een iets kleinere kopie, wat hoger, zodat alleen de bovenkant groen is en er nergens mos zweeft. `cushions` zijn kussentjes mos.
+
+**Aan het spel verandert niets.** Het blijft dezelfde soort rots, met dezelfde prijs, hetzelfde aantal, dezelfde wensen (de lievelingssteen telt per soort) en dezelfde regels voor het neerzetten. Bij de rotsen om op te klimmen en de rots om op te slapen blijven de plekken waar de dieren staan en liggen precies even hoog en even groot: de bovenste kei houdt op op `TOY_LIFT.rocks` (0,3) en de onderste op `SLOPE.step` (0,14), de bovenkant van de slaapplek ligt op 0,22. Onderdeel 1 van de rotsen blijft de bovenste kei die wiebelt, om hetzelfde punt (`ROCK_TIP`). De twee plekjes op de rand van de slaapplek liggen, net als bij de gewone rots, op de schuine rand van de onderste laag.
+
+**Welke vorm waar komt** (`games/zoo/src/rocks.ts`, alleen rekenen): `rockLook(kind, gx, gy, rot)` neemt een vast toevalsgetal bij het midden van de rots (`rockSpotLook`, in kwarten van een tegel, dezelfde som als `hash` in `view.ts` met een eigen getal) en telt daar de kwartslagen van de draaiknop bij op. Zo hoeft er niets bij in het opgeslagen spel: dezelfde rots ziet er na opslaan en laden precies zo uit, en wie een paar rotsen neerzet zonder te draaien krijgt vanzelf van alles door elkaar. `ROCK_LOOKS` zegt hoeveel vormen elke soort heeft: vier, en hooguit vier, want de draaiknop heeft vier standen. `rockTurnFor` zoekt de kwartslagen voor een vorm (voor de modellenplaat).
+
+**De draaiknop (en de toets R):** elke keer draait de rots een kwartslag en krijgt hij de volgende vorm; na vier keer is hij weer de eerste. Zo voelde het het best: een kwartslag van een ronde steen zag je bijna niet, nu is elke druk op de knop duidelijk een andere rots en kan een kind zelf een vorm kiezen. Het voorbeeld laat precies de vorm zien die er komt, ook het rode voorbeeld van de gum.
+
+**Oude spellen:** de rotsen houden hun soort, plek en draaiing. Ze krijgen nu een van de vier vormen, gekozen bij hun plek. Een oude steen kan er dus anders uitzien dan eerst, maar daarna blijft hij altijd zo.
+
+**De haakjes in `view.ts`** (klein, elk een eigen regel):
+
+- twee imports en `propLook` (de onderdelen van een vorm van een natuurding, of de gewone);
+- `syncProps` tekent per soort en per vorm een eigen rij (sleutel `stone.2` en zo; `propMeshes` heeft nu een tekst als sleutel). Een vorm die nog nergens staat, maakt nog niets aan; dat geldt nu ook voor de rest van de natuur, zodat er geen lege rijen meer worden getekend;
+- `ghostProp`, `makeBed` en `ghostBed`, `makeDecor` en `ghostDecor`, `makeToy` en `ghostToy`: elk één regel `varyRock(...)` of `dressRock(...)`.
+
+`varyRock` (in `rockview.ts`) geeft een model de vorm van zijn plek en draaiing: `dressRock` zet de vormen van de onderdelen om, in dezelfde volgorde, en zet een onderdeel dat de vorm niet heeft uit. Een echt model krijgt daarna de schaduw in de kleuren (`shadeGroup`).
+
+**Snel genoeg:** elke vorm is één geverfd onderdeel (de lavasteen heeft er de gloed bij), dat alle rotsen met die vorm delen, en de natuur wordt per vorm in één keer getekend. Voor alle stenen samen zijn dat hooguit 23 rijen (eerst 8), en alleen voor de vormen die in het park staan. Elke vorm wordt één keer gemaakt (`once`), pas als hij voor het eerst nodig is.
+
+**De modellenplaat:** een nieuwe groep `rotsen` in `modellen.html` (`rock` in `modelsheet.ts`): per soort een rij met de vier vormen, de gewone voorop. Mooist met `?groep=rotsen&ruimte=0`.
+
+**Tests:**
+
+- `rocks.test.ts` (8 tests): drie tot vier vormen per soort, alle stenen uit Natuur doen mee, wat geen rots is heeft altijd vorm 0, dezelfde plek geeft dezelfde vorm, de draaiknop komt alle vormen langs, `rockTurnFor`, elke vorm komt vaak genoeg voor, en kiezels op één tegel zijn niet allemaal hetzelfde.
+- `rockview.test.ts` (7 tests): elke vorm bestaat en wordt gedeeld, alles is geverfd (één onderdeel per vorm, de lavasteen gloeit los), elke vorm staat op de grond en blijft op zijn plek (een kwart tegel, een tegel, of zo groot als de gewone kei), de rotsen hebben drie onderdelen met de bovenste en de onderste kei op de goede hoogte (gemeten met een lijn van boven), de slaapplek is op alle zes plekjes even hoog als de gewone, `dressRock` zet onderdelen erbij en uit, en `varyRock` geeft het model en het voorbeeld dezelfde vorm.
+
+**Nagekeken in het spel** (eigen server op poort 5198, een nieuw park, level 60):
+
+- Acht stenen, acht kiezels, acht lavastenen en vier rotsen naast elkaar neergezet: alle vormen door elkaar. Vier stenen op een rij met de draaiknop op 0 tot 3.
+- Het voorbeeld: voor de steen, de kiezels, de rots, de lavasteen, de kei, de rotsen en de slaapplek, in alle vier de standen van de draaiknop, laat het voorbeeld precies de vorm zien die er daarna komt te staan (dezelfde gedeelde vormen). Met R verandert het voorbeeld meteen.
+- Echt opgeslagen, de pagina opnieuw geladen en het park weer geopend: alle 32 natuurstenen, de 4 slaapplekken, de 5 keer rotsen en de 8 keien hadden dezelfde vorm als ervoor.
+- De loopstand: tussen de rotsen door gelopen. De punten, het mos en de gloed van de lavasteen zien er van dichtbij goed uit; niets zweeft of steekt raar uit.
+- De modellenplaat `rotsen`, ook in de winter.
+- `npx tsc --noEmit`, `npx vitest run` (50 bestanden, 700 tests) en `npm run build`: alles goed.
+
+**Niet nagekeken:**
+
+- Een dier dat echt op de nieuwe rotsen klimt of op de nieuwe slaapplek slaapt (alleen de hoogtes zijn getest, en die zijn gelijk aan de gewone).
+- Een park van een oudere versie van een echt apparaat (alleen eigen spellen; het opgeslagen spel is niet veranderd).
+- Hoe snel het is op een trage tablet.
+- 's Nachts (de nacht is een laag over het beeld; aan de rotsen verandert niets).
+
+Geen nieuwe teksten, stemmen of geluiden.
+
+**Bij het samenvoegen** nog eens nagekeken in een bestaand park (level 32): een rij stenen, rotsen en lavastenen met de draaiknop op 0 tot 3 neergezet. De vormen komen door elkaar, het mos zit op de stenen en niets zweeft. Rotsen naast het spoor staan op de tegel ernaast, niet op de rails.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
