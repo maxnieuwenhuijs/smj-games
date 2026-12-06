@@ -26,6 +26,8 @@ import { dayLook, newLook } from './daylight';
 import { wears } from './wear';
 import { Poofs } from './poof';
 import { FLOW, LAND, LAP, MIST, flakeAt, lampAt, landAt, lapAt, puffAt, reedAt, ringAt, rumbleAt, shimmerAt, swell } from './toymotion';
+import { boneParts, cycadParts, eggsParts, electricFence, electricGhost, electricPostMat, fernBedParts, fernFood, horsetailParts, lavaRockParts, poseDinoToy, powerBoxGhost, stepPower, stoneBallParts } from './dinoview';
+import { boxSide, isElectric, poweredEdges } from './electric';
 
 /**
  * Het licht: tone mapping laat felle plekken zacht aflopen in plaats van hard wit af te kappen. Neutral houdt de
@@ -462,6 +464,8 @@ const BED_PARTS: Record<BedKind, Part[]> = {
   cave: [[CAVE_FLOOR_GEO, DARK_MAT, false], [CAVE_GEO, MATTE_MAT]],
   climb: [[CLIMB_GEO, MATTE_MAT], [CLIMB_LEAF_GEO, LEAF_MAT]],
   // koraal: een platte steen met roze takken, oranje buizen, gele bollen en een zeester; laag genoeg om onder water te staan
+  // Dinoland: een zacht bed van varenbladeren (zie dinoview.ts)
+  fernbed: fernBedParts(),
   coral: [
     [merge([prism(0.4, 0.46, 0.08, 0, 0.04, 0, 8).scale(1, 1, 0.85), stone(0.2, 0.12, 0.16, 0.3, 0.02, 0.24, 0.6)]), ROCK_MAT],
     [merge([
@@ -819,6 +823,10 @@ const TOY_PARTS: Record<ToyKind, Part[]> = {
   logarch: [],
   tyreswing: [],
   pole: [],
+  // Dinoland (zie dinoview.ts): de keienbal en het reuzenbot liggen los (TOY_LOOSE); het nest met eieren staat vast
+  stoneball: [],
+  bone: [],
+  eggs: eggsParts(),
   // de ballen liggen los: die staan in TOY_LOOSE
   ball: [],
   bush: [
@@ -871,6 +879,9 @@ const tyreGeo = (r: number, thick: number): [number, ...THREE.BufferGeometry[]][
  * rechtop en draait mee met de kant waar hij heen gaat.
  */
 const TOY_LOOSE: Partial<Record<ToyKind, { x: number; z: number; r: number; turn?: number; wheel?: boolean; parts: Part[] }[]>> = {
+  // Dinoland: de keienbal rolt als een bal, het reuzenbot als een stam
+  stoneball: [{ x: 0, z: 0.02, r: 0.24, parts: stoneBallParts() }],
+  bone: [{ x: 0.04, z: 0, r: 0.075, turn: 0.4, parts: boneParts() }],
   // de band staat rechtop, met de as langs x
   tyre: [{ x: 0.12, z: 0.1, r: 0.22, wheel: true, parts: [[painted(...tyreGeo(0.22, 0.07)), MATTE_MAT]] }],
   // de band om elke bal laat zien dat hij rolt
@@ -4697,7 +4708,7 @@ export const EDGE_SHIFT = 0.22;
  * Hoe hoog elk soort hek is (zie EdgeKind): [bovenop de paal, bovenop de bovenste lat]. Een lage lamp die op het
  * hek staat, komt daar bovenop.
  */
-export const FENCE_TOP: Record<number, [number, number]> = { 1: [0.5, 0.41], 2: [0.85, 0.8], 3: [0.39, 0.39], 4: [0.92, 0.92], 5: [0.74, 0.74], 6: [0.64, 0.64], 7: [0.4, 0.36], 8: [0.9, 0.9] };
+export const FENCE_TOP: Record<number, [number, number]> = { 1: [0.5, 0.41], 2: [0.85, 0.8], 3: [0.39, 0.39], 4: [0.92, 0.92], 5: [0.74, 0.74], 6: [0.64, 0.64], 7: [0.4, 0.36], 8: [0.9, 0.9], 10: [1.32, 1.1], 11: [1.32, 1.1] };
 /** Hoe iets op een rand staat: langs welke rand, en aan welke kant het pad ligt (1, -1 of 0 = geen van beide). */
 export interface EdgePose {
   o: 'h' | 'v';
@@ -4939,6 +4950,10 @@ const PROP_PARTS: Record<PropKind, Part[]> = {
   oak: DECOR_PARTS.tree,
   fir: DECOR_PARTS.pine,
   coco: DECOR_PARTS.palm,
+  // Dinoland: paardenstaart, een palmvaren en lavasteen (zie dinoview.ts)
+  horsetail: horsetailParts(),
+  cycad: cycadParts(),
+  lavarock: lavaRockParts(),
   crag: [
     [merge([stone(0.62, 0.58, 0.52, -0.06, -0.06, 0, 0.3), stone(0.4, 0.4, 0.4, 0.26, -0.05, 0.14, 1.1), stone(0.36, 0.38, 0.34, -0.1, 0.44, -0.04, 2), stone(0.24, 0.24, 0.24, -0.3, -0.04, 0.24, 0.6)]), ROCK_MAT],
     [merge([stone(0.24, 0.14, 0.22, -0.1, 0.76, -0.04, 0.8), stone(0.2, 0.14, 0.18, 0.3, 0.3, 0.14, 1.7), stone(0.14, 0.1, 0.12, 0.1, -0.02, 0.36, 0.2)]), STONE],
@@ -5935,6 +5950,7 @@ const WORLD_LOOK: Record<WorldId, { sky: number; ground: number; leaves: [number
   jungle: { sky: 0xbfeccd, ground: 0x3f8f45, leaves: [0x2f7f3a, 0x3a9146, 0x276f33] },
   ice: { sky: 0xdcefff, ground: 0xe9f1f8, leaves: [0xcfe3dc, 0xe6f1ee, 0xb9d6cc] },
   far: { sky: 0xc5ecf5, ground: 0x74bf8f, leaves: [0x3f9f78, 0x4fb088, 0x358c6a] },
+  dino: { sky: 0xffe2c4, ground: 0x6f9a4a, leaves: [0x3f7f3a, 0x5fa544, 0x2f6f33] },
 };
 
 // Losse stukjes voer: een bak met vier porties toont vier stukjes. Elk stukje is één onderdeel met zijn eigen
@@ -5984,6 +6000,8 @@ const FOOD_GEOS: Record<FoodId, THREE.BufferGeometry> = {
     [0x5f87ab, new THREE.ConeGeometry(0.065, 0.1, 4).rotateX(-Math.PI / 2).scale(0.3, 1, 1).translate(0, 0, 0.15), boxAt(0.012, 0.04, 0.08, 0, 0.06, -0.01)],
     [0x22201c, dot(0.013, -0.03, 0.018, -0.1), dot(0.013, 0.03, 0.018, -0.1)],
   ),
+  // Dinoland: een bosje varens met een touwtje erom (zie dinoview.ts)
+  fern: fernFood(),
   // twee stengels bamboe met knopen en een paar blaadjes
   bamboo: painted(
     [0x9bd05a, rod(0.026, [-0.035, 0, -0.15], [-0.035, 0, 0.15], 6), rod(0.026, [0.035, 0.012, -0.14], [0.035, 0.012, 0.16], 6)],
@@ -6067,6 +6085,9 @@ export class View {
   private ghostPicketMesh = new THREE.Mesh(PICKET_GEO, this.ghostMat);
   private ghostPetgateMesh = new THREE.Mesh(PETGATE_GEO, this.ghostMat);
   private ghostSafariGateMesh = new THREE.Mesh(SAFARIGATE_GHOST_GEO, this.ghostMat);
+  /** Dinoland: het voorbeeld van het stroomhek en van de stroomkast. */
+  private ghostElectricMesh = new THREE.Mesh(electricGhost(), this.ghostMat);
+  private ghostBoxMesh = new THREE.Mesh(powerBoxGhost(), this.ghostMat);
   private ghostBeds = Object.fromEntries(BEDS.map(k => [k, build(BED_PARTS[k], this.ghostMat)])) as Record<BedKind, THREE.Group>;
   private ghostToys = Object.fromEntries(TOYS.map(k => [k, buildToy(k, this.ghostMat)])) as Record<ToyKind, THREE.Group>;
   private ghostDecors = Object.fromEntries(DECORS.map(k => [k, buildDecor(k, this.ghostMat)])) as Record<DecorKind, THREE.Group>;
@@ -6228,7 +6249,7 @@ export class View {
 
     this.ghostTileMesh.position.y = 0.012;
     this.ghostRing.position.y = 0.014;
-    this.ghosts = [this.ghostFenceMesh, this.ghostGateMesh, this.ghostWallMesh, this.ghostNetMesh, this.ghostGlassMesh, this.ghostWindowMesh, this.ghostPicketMesh, this.ghostPetgateMesh, this.ghostSafariGateMesh, this.ghostTroughMesh, this.ghostBucketMesh, ...Object.values(this.ghostBeds), ...Object.values(this.ghostToys), ...Object.values(this.ghostDecors), ...Object.values(this.ghostProps), ...Object.values(this.ghostShops), this.ghostTileMesh, this.ghostRing, this.ghostCableMesh];
+    this.ghosts = [this.ghostFenceMesh, this.ghostGateMesh, this.ghostWallMesh, this.ghostNetMesh, this.ghostGlassMesh, this.ghostWindowMesh, this.ghostPicketMesh, this.ghostPetgateMesh, this.ghostSafariGateMesh, this.ghostElectricMesh, this.ghostBoxMesh, this.ghostTroughMesh, this.ghostBucketMesh, ...Object.values(this.ghostBeds), ...Object.values(this.ghostToys), ...Object.values(this.ghostDecors), ...Object.values(this.ghostProps), ...Object.values(this.ghostShops), this.ghostTileMesh, this.ghostRing, this.ghostCableMesh];
     this.ghosts.push(this.ghostPylonMesh);
     for (const g of this.ghosts) {
       g.visible = false;
@@ -7884,8 +7905,9 @@ export class View {
     const score = new Map<number, number>();
     const count = (list: Edge[], weight: number): void => {
       for (const n of list) {
-        const kind = grid.getEdge(n);
-        if (kind === 1 || kind === 3 || kind === 4 || kind === 5 || kind === 7) score.set(kind, (score.get(kind) ?? 0) + weight);
+        // (de stroomkast hoort bij het stroomhek)
+        const kind = grid.getEdge(n) === 11 ? 10 : grid.getEdge(n);
+        if (kind === 1 || kind === 3 || kind === 4 || kind === 5 || kind === 7 || kind === 10) score.set(kind, (score.get(kind) ?? 0) + weight);
       }
     };
     count(beside, 2);
@@ -7929,8 +7951,10 @@ export class View {
 
   /** `wear`: per rand hoe versleten het hek is (1, 2 of 3; zie wear.ts). `tints`: per rand de gekozen kleur (zie FENCE_COLORS). */
   syncFences(grid: Grid, wear?: Map<string, number>, tints?: Map<string, number>): void {
-    const wanted = new Map<string, { e: Edge; kind: number; style: number; worn: number; tint: number; stair: number; off: number }>();
+    const wanted = new Map<string, { e: Edge; kind: number; style: number; worn: number; tint: number; stair: number; off: number; pow?: number }>();
     const penKinds = new Map<number, EdgeKind>();
+    // Dinoland: op welke stukken stroomhek er stroom staat (zie electric.ts)
+    const powered = poweredEdges(grid);
     for (const edge of grid.edges()) {
       // een hek tussen twee verblijven: aan elke kant het hek van dat verblijf. Zijn die verschillend (steen naast
       // hout, steen naast net), dan staat er een dubbel hek: elk een stukje naar zijn eigen kant geschoven
@@ -7945,8 +7969,10 @@ export class View {
         const worn = wears(item.kind) && item.kind === edge.kind ? wear?.get(edgeKey(item.e)) ?? 0 : 0;
         const tint = tints?.get(edgeKey(item.e)) ?? 0;
         // een poort in een bak van glas is een trapje aan de buitenkant: aan welke kant dat is
-        const stair = item.kind === 2 && style === 5 ? this.stairSide(grid, item.e) : 0;
-        wanted.set(`${edgeKey(item.e)}:${item.kind}:${style}:${worn}:${tint}:${stair}:${off}`, { ...item, style, worn, tint, stair, off });
+        // (en aan welke kant de stroomkast hangt: buiten het verblijf met het stroomhek)
+        const stair = item.kind === 2 && style === 5 ? this.stairSide(grid, item.e) : item.kind === 11 ? boxSide(grid, item.e) : 0;
+        const pow = isElectric(item.kind) && powered.has(edgeKey(item.e)) ? 1 : 0;
+        wanted.set(`${edgeKey(item.e)}:${item.kind}:${style}:${worn}:${tint}:${stair}:${off}:${pow}`, { ...item, style, worn, tint, stair, off, pow });
       }
     }
     for (const [key, mesh] of this.fences)
@@ -7954,8 +7980,21 @@ export class View {
         this.scene.remove(mesh);
         this.fences.delete(key);
       }
-    for (const [key, { e, kind, style, worn, tint, stair, off }] of wanted) {
+    for (const [key, { e, kind, style, worn, tint, stair, off, pow }] of wanted) {
       if (this.fences.has(key)) continue;
+      if (kind === 10 || kind === 11) {
+        // Dinoland: het stroomhek, met de stroomkast eraan; met stroom gloeien de draden en zijn de lampjes groen
+        // (een geel bord om het andere stuk: zo zie je het gevaar zonder dat het druk wordt)
+        const fence = electricFence(tint ? this.tintMat(10, tint, 0) : electricPostMat(), !!pow, kind === 11 ? (stair < 0 ? -1 : 1) : 0, (e.x + e.y) % 2 === 0);
+        this.placeEdge(fence, e);
+        if (off) {
+          if (e.o === 'h') fence.position.z += off * DOUBLE_FENCE;
+          else fence.position.x += off * DOUBLE_FENCE;
+        }
+        this.scene.add(fence);
+        this.fences.set(key, fence);
+        continue;
+      }
       if (kind === 9) {
         // de safaripoort: de palen met het bord, twee deuren die los openzwaaien en twee zwaailichten
         const posts = new THREE.Mesh(SAFARIGATE_GEO, PAINT_MAT), gate = new THREE.Group().add(posts);
@@ -7985,7 +8024,7 @@ export class View {
         continue;
       }
       const geo = kind === 8 ? PETGATE_GEO : kind === 7 ? PICKET_GEO : kind === 6 ? WINDOW_GEO : kind === 5 || stair ? GLASS_FRAME_GEO : kind === 4 ? NET_GEO : kind === 3 ? WALL_GEO : kind === 2 ? GATE_GEO : WORN_GEOS[worn];
-      const frame = new THREE.Mesh(geo, tint ? this.tintMat(style, tint, worn) : style === 5 ? GLASS_FRAME_MAT : style === 3 ? STONE_MAT : style === 4 ? NET_MAT : style === 7 ? WHITE_MAT : WORN_MATS[worn]);
+      const frame = new THREE.Mesh(geo, tint ? this.tintMat(style, tint, worn) : style === 10 ? electricPostMat() : style === 5 ? GLASS_FRAME_MAT : style === 3 ? STONE_MAT : style === 4 ? NET_MAT : style === 7 ? WHITE_MAT : WORN_MATS[worn]);
       frame.castShadow = true;
       let mesh: THREE.Object3D = frame;
       if (kind === 5 || kind === 6 || stair) {
@@ -8396,7 +8435,7 @@ export class View {
       this.runPool = [];
       this.runKind = kind;
     }
-    const model = kind === 9 ? this.ghostSafariGateMesh : kind === 8 ? this.ghostPetgateMesh : kind === 7 ? this.ghostPicketMesh : kind === 6 ? this.ghostWindowMesh : kind === 5 ? this.ghostGlassMesh : kind === 4 ? this.ghostNetMesh : kind === 3 ? this.ghostWallMesh : kind === 2 ? this.ghostGateMesh : this.ghostFenceMesh;
+    const model = kind === 11 ? this.ghostBoxMesh : kind === 10 ? this.ghostElectricMesh : kind === 9 ? this.ghostSafariGateMesh : kind === 8 ? this.ghostPetgateMesh : kind === 7 ? this.ghostPicketMesh : kind === 6 ? this.ghostWindowMesh : kind === 5 ? this.ghostGlassMesh : kind === 4 ? this.ghostNetMesh : kind === 3 ? this.ghostWallMesh : kind === 2 ? this.ghostGateMesh : this.ghostFenceMesh;
     while (this.runPool.length < edges.length) {
       const piece = model.clone();
       this.scene.add(piece);
@@ -8493,7 +8532,7 @@ export class View {
    * `u` onder nul staat het weer stil. Geeft terug of dit zulk speelgoed is.
    */
   animateToy(group: THREE.Object3D, kind: ToyKind, u: number, seconds: number, through: boolean): boolean {
-    return poseToy(group, kind, u, seconds, through);
+    return poseDinoToy(group, kind, u) || poseToy(group, kind, u, seconds, through);
   }
 
   /** De waterval stroomt altijd; `lively`: 1 als er een dier onder staat (zie poseFall). */
@@ -8575,7 +8614,7 @@ export class View {
   }
 
   ghostFence(e: Edge, kind: number, ok: boolean): void {
-    const mesh = kind === 9 ? this.ghostSafariGateMesh : kind === 8 ? this.ghostPetgateMesh : kind === 7 ? this.ghostPicketMesh : kind === 6 ? this.ghostWindowMesh : kind === 5 ? this.ghostGlassMesh : kind === 4 ? this.ghostNetMesh : kind === 3 ? this.ghostWallMesh : kind === 2 ? this.ghostGateMesh : this.ghostFenceMesh;
+    const mesh = kind === 11 ? this.ghostBoxMesh : kind === 10 ? this.ghostElectricMesh : kind === 9 ? this.ghostSafariGateMesh : kind === 8 ? this.ghostPetgateMesh : kind === 7 ? this.ghostPicketMesh : kind === 6 ? this.ghostWindowMesh : kind === 5 ? this.ghostGlassMesh : kind === 4 ? this.ghostNetMesh : kind === 3 ? this.ghostWallMesh : kind === 2 ? this.ghostGateMesh : this.ghostFenceMesh;
     this.ghostMat.color.setHex(ok ? OK_COLOR : BAD_COLOR);
     this.placeEdge(mesh, e);
     mesh.visible = true;
@@ -9199,6 +9238,8 @@ export class View {
     this.stepSteam(dt);
     this.stepFireworks(dt);
     chaseLamps(this.speckTime);
+    // Dinoland: de draden van het stroomhek gloeien en flikkeren
+    stepPower(this.speckTime);
     for (const d of this.drops) {
       d.life -= dt;
       d.vy -= 5 * dt;

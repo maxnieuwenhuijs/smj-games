@@ -7,9 +7,15 @@ export type Terrain = 'grass' | 'mud' | 'sand' | 'water' | 'path' | 'snow' | 'fo
   // het spoor van het treintje, en een overweg: spoor dwars over een pad (die ontstaat vanzelf, je kiest hem niet)
   | 'rails' | 'crossing'
   // de glazen tunnel door een bak van glas: gasten lopen er tussen de vissen door
-  | 'seatunnel';
-export type FoodId = 'veg' | 'hay' | 'fruit' | 'grain' | 'meat' | 'leaves' | 'fish' | 'bamboo';
-export type BedKind = 'straw' | 'shed' | 'rock' | 'shade' | 'nest' | 'cave' | 'climb' | 'coral';
+  | 'seatunnel'
+  // Dinoland: donkere vulkaangrond met gloeiende scheurtjes, de grond van de T-rex
+  | 'lava';
+export type FoodId = 'veg' | 'hay' | 'fruit' | 'grain' | 'meat' | 'leaves' | 'fish' | 'bamboo'
+  // Dinoland: een bosje varens, voor de plantenetende dino's
+  | 'fern';
+export type BedKind = 'straw' | 'shed' | 'rock' | 'shade' | 'nest' | 'cave' | 'climb' | 'coral'
+  // Dinoland: een zacht bed van grote varenbladeren
+  | 'fernbed';
 export type ShopKind = 'foodstall' | 'drinkstall' | 'bench' | 'toilet' | 'icecream' | 'balloon' | 'flowers' | 'bin' | 'souvenir' | 'playground' | 'hats' | 'fountain' | 'carousel'
   | 'slide' | 'swing' | 'seesaw' | 'springer' | 'trampoline'
   // het klimkasteel: een groot klimtoestel van 10 bij 3 voor de kleintjes
@@ -30,10 +36,15 @@ export type ShopKind = 'foodstall' | 'drinkstall' | 'bench' | 'toilet' | 'icecre
   | 'candy'
   // het station van de safaritrein: een jeep rijdt een rondje door het verblijf ernaast
   | 'safari';
-export type FenceOption = 'fence' | 'gate' | 'wall' | 'net' | 'glass' | 'window' | 'picket' | 'petgate' | 'safarigate';
-/** Wat voor hek een dier nodig heeft: sterke dieren een stenen muur, klimmers en vliegers een hoog net. */
-export type FenceNeed = 'wall' | 'net' | 'glass';
-export type WorldId = 'farm' | 'savanna' | 'jungle' | 'ice' | 'far';
+export type FenceOption = 'fence' | 'gate' | 'wall' | 'net' | 'glass' | 'window' | 'picket' | 'petgate' | 'safarigate'
+  // Dinoland: het extra grote stroomhek, en de stroomkast die je eraan hangt (zie electric.ts)
+  | 'electric' | 'powerbox';
+/**
+ * Wat voor hek een dier nodig heeft: sterke dieren een stenen muur, klimmers en vliegers een hoog net. De T-rex wil
+ * een stroomhek, en dat werkt alleen met een stroomkast eraan (zie electric.ts).
+ */
+export type FenceNeed = 'wall' | 'net' | 'glass' | 'electric';
+export type WorldId = 'farm' | 'savanna' | 'jungle' | 'ice' | 'far' | 'dino';
 export type SpeciesId =
   | 'pig' | 'cow' | 'sheep' | 'horse' | 'donkey' | 'goat' | 'alpaca' | 'chicken' | 'duck' | 'rabbit'
   | 'zebra' | 'giraffe' | 'lion' | 'camel' | 'rhino' | 'hippo' | 'elephant' | 'ostrich' | 'cheetah' | 'gazelle'
@@ -41,7 +52,11 @@ export type SpeciesId =
   | 'penguin' | 'seal' | 'polarbear' | 'reindeer' | 'wolf' | 'arcticfox' | 'bear' | 'yak' | 'owl' | 'walrus'
   | 'flamingo' | 'turtle' | 'otter' | 'beaver' | 'pelican' | 'koala' | 'redpanda' | 'lemur' | 'bison' | 'kangaroo'
   // het aquarium: geen beloning van een level, maar erbij vanaf een bepaald level (zie BONUS)
-  | 'dolphin' | 'orca' | 'ray' | 'shark';
+  | 'dolphin' | 'orca' | 'ray' | 'shark'
+  // Dinoland (na level 50): tien dino's als beloning van een level, de T-rex als laatste
+  | 'tricera' | 'stego' | 'parasaur' | 'brachio' | 'ankylo' | 'ptero' | 'spino' | 'dilo' | 'raptor' | 'trex'
+  // en vijf erbij (zie BONUS); de mosasaurus en de plesiosaurus wonen in een bak van glas
+  | 'iguanodon' | 'diplo' | 'mosa' | 'pachy' | 'plesio';
 export type Variant = 'male' | 'female' | 'young_m' | 'young_f';
 export type WishId = 'health' | 'enclosure' | 'food' | 'bed' | 'terrain' | 'friend' | 'clean' | 'space' | 'fun' | 'climate' | 'wild'
   // een zeedier wil een waterfilter in zijn bak (vanaf FEATURE.murk, tegelijk met het aquarium)
@@ -55,10 +70,12 @@ export type ToyKind = 'ball' | 'bush' | 'log' | 'flowerbed' | 'hoop'
   // speelgoed dat zelf beweegt: een losse autoband, een wipplank, een slingerbal, een kruipboog, een bandenschommel en een klimpaal
   | 'tyre' | 'rocker' | 'tetherball' | 'logarch' | 'tyreswing' | 'pole'
   // een waterfilter voor in een bak van glas: daarmee blijft het water langer schoon
-  | 'filter';
+  | 'filter'
+  // Dinoland: een reuzenbot om op te kauwen, een grote keienbal om te rollen (stoneball) en een nest met dino-eieren
+  | 'bone' | 'stoneball' | 'eggs';
 
 /** De volgorde is ook de waarde in het opslagbestand: nieuwe soorten komen achteraan. */
-export const TERRAINS: Terrain[] = ['grass', 'mud', 'sand', 'water', 'path', 'snow', 'forest', 'stones', 'ice', 'swamp', 'meadow', 'steppe', 'gravel', 'planks', 'flowerpath', 'bridge', 'brick', 'cobble', 'marble', 'rails', 'crossing', 'seatunnel'];
+export const TERRAINS: Terrain[] = ['grass', 'mud', 'sand', 'water', 'path', 'snow', 'forest', 'stones', 'ice', 'swamp', 'meadow', 'steppe', 'gravel', 'planks', 'flowerpath', 'bridge', 'brick', 'cobble', 'marble', 'rails', 'crossing', 'seatunnel', 'lava'];
 export const TERRAIN_INFO: Record<Terrain, { colors: [number, number] }> = {
   grass: { colors: [0x86c95c, 0x7cc053] },
   mud: { colors: [0x9c6b44, 0x8f6039] },
@@ -85,6 +102,8 @@ export const TERRAIN_INFO: Record<Terrain, { colors: [number, number] }> = {
   rails: { colors: [0xb3a892, 0xa59a84] },
   crossing: { colors: [0xd8c7ab, 0xcdbb9d] },
   seatunnel: { colors: [0x6ec3e8, 0x62b7dd] },
+  // vulkaangrond: donker bruingrijs (de gloeiende scheurtjes tekent ground.ts)
+  lava: { colors: [0x4a3d3a, 0x3d322f] },
 };
 /** Alles waar gasten over lopen. `PATH_FROM`: na hoeveel gehaalde levels je het vrijspeelt. */
 export const PATH_KINDS: Terrain[] = ['path', 'gravel', 'planks', 'flowerpath', 'bridge', 'brick', 'cobble', 'marble', 'seatunnel'];
@@ -109,10 +128,10 @@ export const isRail = (terrain: number): boolean => terrain === RAILS || terrain
 /** Grond die met de seizoenen meekleurt: wit in de winter, geel in de herfst. */
 export const SEASONAL: Terrain[] = ['grass', 'forest', 'meadow', 'steppe'];
 
-export const FOODS: FoodId[] = ['veg', 'hay', 'fruit', 'grain', 'meat', 'leaves', 'fish', 'bamboo'];
-export const BEDS: BedKind[] = ['straw', 'shed', 'rock', 'shade', 'nest', 'cave', 'climb', 'coral'];
+export const FOODS: FoodId[] = ['veg', 'hay', 'fruit', 'grain', 'meat', 'leaves', 'fish', 'bamboo', 'fern'];
+export const BEDS: BedKind[] = ['straw', 'shed', 'rock', 'shade', 'nest', 'cave', 'climb', 'coral', 'fernbed'];
 export const TOYS: ToyKind[] = ['ball', 'bush', 'log', 'flowerbed', 'hoop', 'tunnel', 'drink', 'hill', 'rocks', 'frame', 'fall', 'lamp', 'icebox',
-  'tyre', 'rocker', 'tetherball', 'logarch', 'tyreswing', 'pole', 'filter'];
+  'tyre', 'rocker', 'tetherball', 'logarch', 'tyreswing', 'pole', 'filter', 'stoneball', 'eggs', 'bone'];
 /**
  * Wat geen speelgoed is maar wel in een verblijf hoort: de warmtelamp, het ijsblok en het waterfilter. Ze staan onder
  * een eigen knop (Verzorging) in plaats van bij Speelgoed. In het spel en in het opslagbestand zijn het nog steeds
@@ -126,10 +145,13 @@ export const TOY_FROM: Record<ToyKind, number> = {
   tyre: 13, rocker: 16, tetherball: 19, logarch: 23, tyreswing: 28, pole: 32,
   // het waterfilter komt tegelijk met het aquarium (BONUS.dolphin)
   filter: 20,
+  // Dinoland: de keienbal met de eerste dino, het nest met eieren bij de ankylosaurus en het reuzenbot bij de spinosaurus
+  stoneball: 51, eggs: 55, bone: 57,
 };
 export const TOY_PRICE: Partial<Record<ToyKind, number>> = {
   hill: 4, rocks: 3, drink: 3, fall: 8, lamp: 5, icebox: 5, frame: 6, tunnel: 4,
   tyre: 3, rocker: 4, tetherball: 4, logarch: 5, tyreswing: 6, pole: 6, filter: 6,
+  stoneball: 4, eggs: 5, bone: 4,
 };
 /** Hier klimt een dier bovenop: zo hoog staat het dan (in tegels). */
 export const TOY_LIFT: Partial<Record<ToyKind, number>> = { hill: 0.34, rocks: 0.3, frame: 0.8, rocker: 0.21, pole: 1 };
@@ -192,6 +214,8 @@ export const TOY_DRINK: ToyKind[] = ['drink', 'fall'];
  */
 export const CLIMATE: Partial<Record<SpeciesId, 'lamp' | 'icebox'>> = {
   crocodile: 'lamp', turtle: 'lamp', lemur: 'lamp', penguin: 'icebox', polarbear: 'icebox', walrus: 'icebox', arcticfox: 'icebox',
+  // dino's met een dikke huid houden van de zon: de stegosaurus, de ankylosaurus en de dilophosaurus
+  stego: 'lamp', ankylo: 'lamp', dilo: 'lamp',
 };
 /**
  * Vriendjes: deze soorten kunnen goed samen in één verblijf. Een vriendje van de andere soort telt mee als
@@ -200,6 +224,8 @@ export const CLIMATE: Partial<Record<SpeciesId, 'lamp' | 'icebox'>> = {
 export const PALS: [SpeciesId, SpeciesId][] = [
   ['zebra', 'giraffe'], ['ostrich', 'gazelle'], ['cow', 'sheep'], ['horse', 'donkey'], ['goat', 'alpaca'], ['chicken', 'duck'],
   ['reindeer', 'yak'], ['flamingo', 'pelican'], ['otter', 'beaver'], ['dolphin', 'ray'],
+  // Dinoland: twee eenden-dino's, twee langnekken en twee gepantserde dino's
+  ['parasaur', 'iguanodon'], ['brachio', 'diplo'], ['stego', 'ankylo'],
 ];
 export const palsOf = (sp: SpeciesId): SpeciesId[] => PALS.filter(p => p.includes(sp)).map(p => (p[0] === sp ? p[1] : p[0]));
 /**
@@ -212,7 +238,15 @@ const LITTLE: SpeciesId[] = ['chicken', 'duck', 'rabbit'];
 const FARM: SpeciesId[] = ['pig', 'cow', 'sheep', 'horse', 'donkey', 'goat', 'alpaca'];
 const PLAINS: SpeciesId[] = ['zebra', 'gazelle', 'giraffe', 'ostrich', 'camel', 'kangaroo', 'reindeer', 'flamingo', 'peacock'];
 const BIG_CAT: SpeciesId[] = [...LITTLE, ...FARM, ...PLAINS];
+/** De plantenetende dino's: daar is de T-rex de baas over. */
+const DINO_PREY: SpeciesId[] = ['tricera', 'stego', 'parasaur', 'brachio', 'ankylo', 'iguanodon', 'diplo', 'pachy'];
 export const PREY_OF: Partial<Record<SpeciesId, SpeciesId[]>> = {
+  // Dinoland: de enge dino's (zie SCARY)
+  trex: [...DINO_PREY, ...LITTLE, 'pig', 'cow', 'sheep', 'goat'],
+  raptor: [...LITTLE, 'pig', 'sheep', 'goat', 'parasaur', 'iguanodon', 'pachy'],
+  spino: ['parasaur', 'iguanodon', 'duck'],
+  dilo: [...LITTLE, 'pachy', 'parasaur'],
+  mosa: ['dolphin', 'ray', 'plesio'],
   lion: BIG_CAT, tiger: BIG_CAT, cheetah: BIG_CAT, panther: BIG_CAT,
   wolf: [...LITTLE, ...FARM, 'reindeer', 'gazelle'],
   bear: [...LITTLE, 'sheep', 'goat', 'pig', 'reindeer'],
@@ -268,6 +302,10 @@ export const SPACE: Partial<Record<SpeciesId, number>> = {
   elephant: 12, giraffe: 12, rhino: 10, hippo: 10, polarbear: 9, bison: 9, walrus: 9,
   lion: 8, tiger: 8, bear: 8, gorilla: 8, camel: 8, panther: 8, cheetah: 8, wolf: 8, kangaroo: 8,
   horse: 6, cow: 6, zebra: 6, donkey: 6, reindeer: 6, yak: 6, crocodile: 6, seal: 6, panda: 6, ostrich: 6,
+  // Dinoland: de dino's zijn groot. Een brachiosaurus wil er 16, twee T-rexen samen 28. De raptor is klein, maar met
+  // zijn vieren willen ze toch 12 tegels; de pterodactylus vliegt en past overal
+  brachio: 16, diplo: 14, trex: 14, spino: 14, mosa: 14, tricera: 10, stego: 10, parasaur: 10, plesio: 10, ankylo: 9, iguanodon: 9,
+  dilo: 7, pachy: 6, raptor: 3,
 };
 /**
  * Groepsdieren willen met meer bij elkaar zijn: zoveel van dezelfde soort in één verblijf (jongen tellen mee).
@@ -278,6 +316,8 @@ export const HERD: Partial<Record<SpeciesId, number>> = {
   dolphin: 3, ray: 3,
   duck: 4, rabbit: 4, gazelle: 4, monkey: 4, lemur: 4,
   sheep: 3, goat: 3, alpaca: 3, zebra: 3, ostrich: 3, parrot: 3, toucan: 3, reindeer: 3, wolf: 3, otter: 3, pelican: 3, bison: 3,
+  // Dinoland: raptors jagen met z'n vieren; triceratopsen, eenden-dino's en pterodactylussen leven in een groepje
+  raptor: 4, tricera: 3, parasaur: 3, iguanodon: 3, ptero: 3,
 };
 export const herdOf = (sp: SpeciesId): number => HERD[sp] ?? 2;
 
@@ -369,6 +409,9 @@ export const TOY_OF: Partial<Record<SpeciesId, ToyKind>> = {
   dolphin: 'hoop', orca: 'ball', shark: 'ball',
   penguin: 'ball', seal: 'ball', polarbear: 'log', reindeer: 'bush', wolf: 'ball', arcticfox: 'flowerbed', bear: 'log', yak: 'bush', owl: 'log', walrus: 'ball',
   otter: 'ball', beaver: 'log', koala: 'bush', redpanda: 'log', lemur: 'bush', bison: 'log', kangaroo: 'ball',
+  // Dinoland: steeds iets wat er al is als de dino komt
+  tricera: 'stoneball', stego: 'log', parasaur: 'drink', brachio: 'bush', ankylo: 'stoneball', ptero: 'rocks', spino: 'bone', dilo: 'bone', raptor: 'ball', trex: 'bone',
+  iguanodon: 'bush', diplo: 'fall', mosa: 'ball', pachy: 'stoneball', plesio: 'hoop',
 };
 /**
  * De speelgoedsleutel: welk speelgoed elke soort leuk vindt, het liefste eerst (dat is zijn lievelingsding uit
@@ -437,6 +480,22 @@ export const TOY_LIKES: Record<SpeciesId, ToyKind[]> = {
   orca: ['ball', 'hoop'],
   ray: [],
   shark: ['ball'],
+  // Dinoland: de keienbal voor wie duwt en stoot, de eieren voor de grazers, het reuzenbot voor de vleeseters
+  tricera: ['stoneball', 'eggs', 'log', 'tyre', 'hill'],
+  stego: ['log', 'stoneball', 'eggs', 'bush', 'drink'],
+  parasaur: ['drink', 'eggs', 'bush', 'fall', 'flowerbed'],
+  brachio: ['bush', 'eggs', 'fall', 'drink'],
+  ankylo: ['stoneball', 'eggs', 'log', 'rocks', 'tyre'],
+  ptero: ['rocks', 'pole', 'frame', 'fall'],
+  spino: ['bone', 'drink', 'fall', 'log'],
+  dilo: ['bone', 'ball', 'logarch', 'rocks', 'tunnel'],
+  raptor: ['ball', 'bone', 'tunnel', 'logarch', 'hill'],
+  trex: ['bone', 'stoneball', 'log', 'tyre', 'rocks'],
+  iguanodon: ['bush', 'eggs', 'drink', 'flowerbed', 'hill'],
+  diplo: ['fall', 'eggs', 'bush', 'drink'],
+  mosa: ['ball'],
+  pachy: ['stoneball', 'eggs', 'hill', 'rocks', 'tyre'],
+  plesio: ['hoop', 'ball'],
 };
 /** Vindt deze soort dit ding leuk? */
 export const likesToy = (sp: SpeciesId, kind: string): boolean => (TOY_LIKES[sp] as string[]).includes(kind);
@@ -540,7 +599,9 @@ export const BUNTING_COLORS: number[][] = [
 ];
 /** De plek in zo'n lijst met kleuren; een kleur die niet (meer) bestaat is de gewone (0). */
 export const colorIndex = (list: readonly unknown[], i: number | undefined): number => (i !== undefined && Number.isInteger(i) && i > 0 && i < list.length ? i : 0);
-export const FENCE_COLORS: Record<1 | 3 | 4 | 5 | 7, number[]> = {
+export const FENCE_COLORS: Record<1 | 3 | 4 | 5 | 7 | 10, number[]> = {
+  // het stroomhek: de kleur van de palen (de draden en de gele borden blijven zoals ze zijn)
+  10: [0x5f6b73, 0x2b2f36, 0xf7f4ec, 0xffd23f, 0xe0584f, 0x4a90e2, 0x6cc04a, 0xf08a24, 0xa06ad9, 0x3f7f6b],
   1: [0xc58a4b, 0xf3ead6, 0xe0584f, 0x4a90e2, 0x6cc04a, 0xffd23f, 0xf48fb1, 0xa06ad9, 0xf08a24, 0x6b4a2a],
   3: [0xa9adb3, 0xe8dcc0, 0xc9553f, 0xf7f4ec, 0x5a6470, 0x8fae7a, 0x8fb4d9, 0xe6a9b8, 0xe5c66a, 0x8a6a4a],
   4: [0x3f7f6b, 0x2b2f36, 0xf3f3f3, 0x4a90e2, 0xe0584f, 0xffd23f, 0xf08a24, 0xa06ad9, 0xf48fb1, 0xb9c2c9],
@@ -652,7 +713,7 @@ export function menuServe(menu: readonly string[], asked: { food?: string; drink
   };
   return { food: one('foodstall', asked.food), drink: one('drinkstall', asked.drink) };
 }
-export const WORLDS: WorldId[] = ['farm', 'savanna', 'jungle', 'ice', 'far'];
+export const WORLDS: WorldId[] = ['farm', 'savanna', 'jungle', 'ice', 'far', 'dino'];
 
 // ------------------------------------------------------------ munten
 /** Er passen eerst nooit meer munten in de kas dan dit: twee cijfers, net genoeg voor twee van de duurste dieren. */
@@ -861,6 +922,23 @@ export const SPECIES: Record<SpeciesId, SpeciesInfo> = {
   orca: sp('water', 'fish', 'coral', 60, 'glass'),
   ray: sp('water', 'fish', 'coral', 35, 'glass'),
   shark: sp('water', 'meat', 'coral', 55, 'glass'),
+  // Dinoland: de grazers eten varens, de langnekken bladeren hoog uit de boom, de vleeseters vlees en wie vist, vis
+  tricera: sp('steppe', 'fern', 'fernbed', 36, 'wall'),
+  stego: sp('forest', 'fern', 'fernbed', 40, 'wall'),
+  parasaur: sp('swamp', 'fern', 'fernbed', 38),
+  brachio: sp('grass', 'leaves', 'shade', 55, 'wall'),
+  ankylo: sp('forest', 'fern', 'rock', 44, 'wall'),
+  ptero: sp('stones', 'fish', 'rock', 42, 'net'),
+  spino: sp('swamp', 'fish', 'cave', 60, 'wall'),
+  dilo: sp('forest', 'meat', 'cave', 50, 'wall'),
+  raptor: sp('sand', 'meat', 'nest', 48, 'net'),
+  // de T-rex: de grote finale. Hij wil een stroomhek met een stroomkast eraan (zie electric.ts)
+  trex: sp('lava', 'meat', 'cave', 80, 'electric'),
+  iguanodon: sp('swamp', 'fern', 'fernbed', 38),
+  diplo: sp('grass', 'leaves', 'shade', 52, 'wall'),
+  mosa: sp('water', 'fish', 'coral', 65, 'glass'),
+  pachy: sp('stones', 'fern', 'fernbed', 40, 'wall'),
+  plesio: sp('water', 'fish', 'coral', 58, 'glass'),
 };
 
 /**
@@ -877,6 +955,9 @@ export const ALSO: Partial<Record<SpeciesId, Terrain[]>> = {
   bear: ['stones', 'water'], yak: ['stones'], walrus: ['ice', 'water'],
   flamingo: ['swamp', 'sand'], turtle: ['water', 'grass'], otter: ['grass', 'stones'], beaver: ['forest', 'mud'], pelican: ['sand'], redpanda: ['stones'],
   lemur: ['sand'], bison: ['steppe', 'mud'], kangaroo: ['steppe', 'grass'],
+  // Dinoland: een stukje vulkaangrond voor de raptor en de dilophosaurus, water voor wie vist
+  tricera: ['grass'], stego: ['grass'], parasaur: ['water', 'forest'], brachio: ['forest'], ankylo: ['stones'], ptero: ['sand', 'water'],
+  spino: ['water'], dilo: ['lava'], raptor: ['lava'], trex: ['forest'], iguanodon: ['grass'], diplo: ['steppe'], pachy: ['grass'],
 };
 
 // ------------------------------------------------------------ levels
@@ -890,7 +971,9 @@ export type GoalType =
   // zoveel gasten hebben in dit level een ritje gemaakt in een attractie (`shop`), en zoveel tegels glazen tunnel
   | 'rode' | 'tunnel'
   // zoveel versieringen in het park (de knop Park), en zoveel stuks natuur in de verblijven (de knop Natuur)
-  | 'decor' | 'wild';
+  | 'decor' | 'wild'
+  // Dinoland: zoveel grote verblijven met een stroomhek waar stroom op staat (een stroomkast eraan, zie electric.ts)
+  | 'electric';
 export interface Goal {
   type: GoalType;
   n: number;
@@ -926,7 +1009,7 @@ const happyWorld = (world: WorldId, n: number): Goal => ({ type: 'happyworld', w
 const rode = (n: number, kind: ShopKind): Goal => ({ type: 'rode', shop: kind, n });
 
 /**
- * Vijftig levels in vijf werelden van tien. Elk level speelt één dier vrij, en het dier dat je net kreeg komt in het
+ * Zestig levels in zes werelden van tien (de zesde is Dinoland). Elk level speelt één dier vrij, en het dier dat je net kreeg komt in het
  * volgende level terug: steeds op een andere manier. Een groepsdier wil met zijn hele groep blij zijn (drie
  * schapen, vijf kippen), twee vriendjes moeten samen in één verblijf, of er moet een jong komen. De rest loopt op:
  * meer gasten, meer soorten tegelijk blij, meer soorten speelgoed, zoveel blije dieren uit één wereld, en vanaf de
@@ -995,6 +1078,19 @@ export const LEVELS: Level[] = [
   { goals: [happy('redpanda'), young('redpanda'), goal('kinds', 12), goal('guests', 22)], reward: 'lemur' },
   { goals: [happy('lemur', 4), shop('coaster'), goal('born', 6), goal('happyany', 28)], reward: 'bison' },
   { goals: [happy('bison', 3), rode(12, 'coaster'), goal('kinds', 12), goal('guests', 22), goal('happyany', 30)], reward: 'kangaroo' },
+  // ---- wereld 6: Dinoland. Grote dino's met varens, keienballen en reuzenbotten; ze brullen, en soms breekt er een
+  // uit. Er komen er steeds meer bij (zie BONUS), en het allerlaatste level maakt het stroomhek klaar voor de T-rex.
+  { goals: [happy('kangaroo'), goal('kinds', 13), happyWorld('far', 18), goal('guests', 23)], reward: 'tricera' },
+  { goals: [happy('tricera', 3), goal('toys', 9), goal('happyany', 32)], reward: 'stego' },
+  { goals: [happy('stego'), young('tricera'), goal('guests', 24), goal('tidy', 10)], reward: 'parasaur' },
+  { goals: [happy('parasaur', 3), goal('kinds', 14), goal('born', 6)], reward: 'brachio' },
+  { goals: [happy('brachio'), happyWorld('dino', 7), goal('guests', 24)], reward: 'ankylo' },
+  { goals: [happy('ankylo'), happy('mosa'), goal('tidy', 12), goal('kinds', 15)], reward: 'ptero' },
+  { goals: [happy('ptero', 3), goal('healed', 4), goal('guests', 25)], reward: 'spino' },
+  { goals: [happy('spino'), goal('happyany', 36), goal('keeper', 10), goal('toys', 10)], reward: 'dilo' },
+  { goals: [happy('dilo'), goal('caught', 2), happy('plesio'), goal('guests', 25)], reward: 'raptor' },
+  // de grote finale: maak het stroomhek klaar, dan komt de T-rex
+  { goals: [happy('raptor', 4), goal('electric', 1), goal('kinds', 16), goal('happyany', 38)], reward: 'trex' },
 ];
 
 export const LEVELS_PER_WORLD = 10;
@@ -1003,10 +1099,13 @@ export function worldOf(levelIndex: number): WorldId {
   return WORLDS[Math.min(WORLDS.length - 1, Math.floor(levelIndex / LEVELS_PER_WORLD))];
 }
 
-/** De wereld waar een soort bij hoort: de wereld van het level waarin je hem krijgt. De zeedieren horen bij het aquarium. */
+/**
+ * De wereld waar een soort bij hoort: de wereld van het level waarin je hem krijgt. De zeedieren horen bij het aquarium,
+ * de dino's die erbij komen (ook de mosasaurus en de plesiosaurus) bij Dinoland.
+ */
 export function homeWorld(sp: SpeciesId): WorldId | 'aqua' {
   const i = LEVELS.findIndex(l => l.reward === sp);
-  return i < 0 ? 'aqua' : worldOf(i);
+  return i < 0 ? (DINOS.includes(sp) ? 'dino' : 'aqua') : worldOf(i);
 }
 
 /** Soorten die vrij zijn als je `done` levels hebt gehaald. */
@@ -1018,8 +1117,17 @@ export function unlockedSpecies(done: number): SpeciesId[] {
  * De dieren van het aquarium zijn geen beloning van een level: je krijgt ze erbij zodra je zoveel levels
  * gehaald hebt. Ze leven alleen in water, achter glas.
  */
-export const BONUS: Partial<Record<SpeciesId, number>> = { dolphin: 20, ray: 23, shark: 27, orca: 35 };
-export const AQUATIC: SpeciesId[] = ['dolphin', 'orca', 'ray', 'shark'];
+export const BONUS: Partial<Record<SpeciesId, number>> = { dolphin: 20, ray: 23, shark: 27, orca: 35,
+  // Dinoland: vijf dino's komen erbij, naast de tien die een level je geeft
+  iguanodon: 53, diplo: 54, mosa: 55, pachy: 56, plesio: 58 };
+export const AQUATIC: SpeciesId[] = ['dolphin', 'orca', 'ray', 'shark', 'mosa', 'plesio'];
+/** Alle dino's van Dinoland (de zesde wereld). */
+export const DINOS: SpeciesId[] = ['tricera', 'stego', 'parasaur', 'brachio', 'ankylo', 'ptero', 'spino', 'dilo', 'raptor', 'trex', 'iguanodon', 'diplo', 'mosa', 'pachy', 'plesio'];
+/**
+ * De enge dino's: die brullen af en toe, en dan schrikken de gasten in de buurt en rennen ze een stukje weg (zie
+ * dinos.ts). Niet te vaak, en nooit echt eng.
+ */
+export const SCARY: SpeciesId[] = ['trex', 'raptor', 'spino', 'dilo'];
 
 /**
  * Natuur voor in de verblijven (en in het park): graspollen, bloemetjes, varens, struikjes, kiezels en stenen. Elke
@@ -1027,7 +1135,9 @@ export const AQUATIC: SpeciesId[] = ['dolphin', 'orca', 'ray', 'shark'];
  */
 export type PropKind = 'tuft' | 'daisies' | 'fern' | 'shrub' | 'pebbles' | 'stone' | 'oak' | 'fir' | 'coco' | 'crag'
   // klein spul voor in het park (de groep `park`): ook op een kwart tegel, zodat er een paar op één tegel passen
-  | 'pot' | 'gnome' | 'pinwheel' | 'ducky' | 'birdhouse' | 'can' | 'bucket' | 'snail' | 'crate';
+  | 'pot' | 'gnome' | 'pinwheel' | 'ducky' | 'birdhouse' | 'can' | 'bucket' | 'snail' | 'crate'
+  // Dinoland: oerplanten en oerstenen. Paardenstaart (een plant), een palmvaren (een boom) en lavasteen (een steen)
+  | 'horsetail' | 'cycad' | 'lavarock';
 export type PropGroup = 'green' | 'stone' | 'park';
 /** Waar een dier om vraagt: bomen, planten (graspollen, bloemetjes, varens, struikjes) of stenen. */
 export type WildKind = 'tree' | 'plant' | 'stone';
@@ -1049,6 +1159,10 @@ export const PROP: Record<PropKind, { group: PropGroup; wild?: WildKind; size: 1
   pebbles: { group: 'stone', wild: 'stone', size: 1, price: 1, from: 14 }, stone: { group: 'stone', wild: 'stone', size: 1, price: 1 },
   oak: { group: 'green', wild: 'tree', size: 2, price: 3 }, fir: { group: 'green', wild: 'tree', size: 2, price: 3, from: 30 }, coco: { group: 'green', wild: 'tree', size: 2, price: 3, from: 20 },
   crag: { group: 'stone', wild: 'stone', size: 2, price: 3, from: 17 },
+  // Dinoland: steeds één tegelijk, als de dino die erom vraagt eraan komt (de natuur blijft voor het spul voor het park)
+  horsetail: { group: 'green', wild: 'plant', size: 1, price: 1, from: 53 },
+  cycad: { group: 'green', wild: 'tree', size: 2, price: 3, from: 54 },
+  lavarock: { group: 'stone', wild: 'stone', size: 1, price: 1, from: 56 },
   // voor het park: een paar per keer, vanaf een paar levels na de natuur
   pot: { group: 'park', size: 1, price: 1, from: 10 }, gnome: { group: 'park', size: 1, price: 1, from: 10 }, pinwheel: { group: 'park', size: 1, price: 1, from: 10 },
   ducky: { group: 'park', size: 1, price: 1, from: 12 },
@@ -1075,6 +1189,8 @@ export type WildTaste = Record<WildKind, 0 | 1 | 2 | 3>;
 const taste = (tree: 0 | 1 | 2 | 3, plant: 0 | 1 | 2 | 3, stone: 0 | 1 | 2 | 3): WildTaste => ({ tree, plant, stone });
 export const WILD_BASE: Partial<Record<Terrain, WildTaste>> = {
   grass: taste(1, 2, 0), mud: taste(1, 1, 0), forest: taste(3, 2, 1), sand: taste(1, 1, 2), snow: taste(0, 0, 2), water: taste(0, 1, 1),
+  // Dinoland: de dino's wonen ook op droog gras, in het moeras, op rotsgrond en op vulkaangrond
+  steppe: taste(1, 2, 1), swamp: taste(1, 2, 0), stones: taste(0, 1, 3), lava: taste(1, 1, 2),
 };
 export const WILD_TASTE: Partial<Record<SpeciesId, Partial<WildTaste>>> = {
   // boerderij
@@ -1088,6 +1204,9 @@ export const WILD_TASTE: Partial<Record<SpeciesId, Partial<WildTaste>>> = {
   penguin: { stone: 3 }, seal: { stone: 3, plant: 0 }, reindeer: { tree: 1, plant: 1, stone: 1 }, wolf: { tree: 1 }, bear: { tree: 2, stone: 2 }, yak: { stone: 3 }, owl: { tree: 2 }, walrus: { stone: 3 },
   // water en verre landen
   flamingo: { plant: 2 }, turtle: { plant: 2 }, otter: { stone: 2 }, beaver: { tree: 2 }, pelican: { stone: 1 }, redpanda: { stone: 1 }, bison: { plant: 3, tree: 0 }, kangaroo: { plant: 2, tree: 0 },
+  // Dinoland: de langnekken willen veel bomen, de grazers veel planten, de vleeseters stenen om op te staan
+  tricera: { stone: 0 }, stego: { tree: 2, stone: 0 }, parasaur: { plant: 3 }, brachio: { tree: 3, plant: 1 }, ankylo: { tree: 2, stone: 0 }, ptero: { plant: 0 },
+  spino: { stone: 1 }, dilo: { tree: 2, stone: 2 }, raptor: { plant: 2 }, trex: { plant: 2 }, iguanodon: { plant: 3 }, diplo: { tree: 3, plant: 1 }, pachy: { plant: 2, stone: 2 },
 };
 /** Per soort natuur en per stand: van minstens tot hooguit zoveel stuks per tegel land. De standen overlappen een stukje, zodat twee soorten met een andere smaak samen kunnen wonen. */
 export const WILD_LEVEL: Record<WildKind, [number, number][]> = {
@@ -1145,6 +1264,11 @@ export const WILD_FAV: Partial<Record<SpeciesId, Partial<WildFav>>> = {
   // water en verre landen
   flamingo: { stone: 'pebbles' }, pelican: { stone: 'pebbles' }, turtle: { plant: 'daisies', stone: 'pebbles' }, otter: { plant: 'fern', stone: 'pebbles' }, beaver: { plant: 'fern', stone: 'pebbles' },
   koala: { plant: 'shrub' }, redpanda: { tree: 'fir', plant: 'fern' }, lemur: { tree: 'coco', plant: 'fern' }, kangaroo: { plant: 'shrub', stone: 'pebbles' },
+  // Dinoland: paardenstaart, palmvaren en lavasteen. De vriendjes willen hetzelfde (eenden-dino's, langnekken, pantsers)
+  tricera: { plant: 'shrub' }, stego: { plant: 'fern' }, ankylo: { plant: 'fern' }, parasaur: { plant: 'horsetail' }, iguanodon: { plant: 'horsetail' },
+  brachio: { tree: 'cycad', plant: 'horsetail' }, diplo: { tree: 'cycad', plant: 'horsetail' }, ptero: { stone: 'lavarock' }, pachy: { plant: 'shrub', stone: 'lavarock' },
+  spino: { plant: 'horsetail', stone: 'lavarock' }, dilo: { tree: 'cycad', stone: 'lavarock' }, raptor: { plant: 'shrub', stone: 'lavarock' },
+  trex: { tree: 'cycad', plant: 'fern', stone: 'lavarock' },
 };
 /**
  * De lievelingsboom, -plant en -steen van deze soort. `done`: hoeveel levels er gehaald zijn; is een lieveling dan
@@ -1229,6 +1353,11 @@ export const FEATURE = {
   guess: 6, parade: 13, facepaint: 17,
   /** Vanaf de savanne kiest elk dier zelf wat het vandaag het belangrijkst vindt (zie wishOrder); op de boerderij is de volgorde nog vast. */
   moods: 10,
+  /**
+   * Dinoland: de zesde wereld begint (`dino`), de eerste enge dino brult (`roar`, de spinosaurus), en in het laatste
+   * level komen het stroomhek en de stroomkast (`electric`): klaar voor de T-rex. Zie dinos.ts en electric.ts.
+   */
+  dino: 50, roar: 57, electric: 59,
 };
 
 /**
@@ -1250,6 +1379,9 @@ export const ESCAPE_WAY: Record<SpeciesId, EscapeWay | null> = {
   flamingo: 'fly', turtle: 'slip', otter: 'slip', beaver: 'slip', pelican: 'fly', koala: 'climb', redpanda: 'climb', lemur: 'climb', bison: 'push', kangaroo: 'jump',
   // aquarium
   dolphin: null, orca: null, ray: null, shark: null,
+  // Dinoland: de grote duwen het hek om, de raptor en de dilophosaurus springen eroverheen, de pterodactylus vliegt
+  tricera: 'push', stego: 'push', parasaur: 'slip', brachio: 'push', ankylo: 'push', ptero: 'fly', spino: 'push', dilo: 'jump', raptor: 'jump', trex: 'push',
+  iguanodon: 'slip', diplo: 'push', mosa: null, pachy: 'push', plesio: null,
 };
 
 /**
@@ -1314,6 +1446,7 @@ export const GOAL_OWNER: Record<GoalType, 'builder' | 'keeper' | 'host' | 'cashi
   young: 'keeper',
   toys: 'keeper',
   happyworld: 'keeper',
+  electric: 'builder',
 };
 
 /** De wens 'safe' (niet bang zijn) staat vooraan: zolang een dier bang is, zie je dat het eerst. */

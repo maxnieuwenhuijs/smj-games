@@ -16,6 +16,7 @@ import { FaceCrowd, beardColor, faceFor, giveFace, setFace } from './faces';
 import { BALLOON_FLY, KID_CHANCE, KID_WAIT, WAVE, balloonCatchable, balloonDrift, balloonHome, waveFresh, type KidMoment } from './kids';
 import { PAINT, PARADE, WAY, paintNext, type FacePaint } from './guestfun';
 import { PERSON_SHADE, shadeAttribute } from './shade';
+import { FLEE_SPEED, FRIGHT, fleeTile, newFright, panicPose, refreshFright, type Fright, type FrightKind } from './panic';
 
 /** De tegel waar gasten binnenkomen en weer weggaan: midden aan de voorkant. */
 export const ENTRANCE = tileIndex(Math.floor(W / 2), H - 1);
@@ -1565,6 +1566,8 @@ export class Guest implements Leader {
   hello = 0;
   /** Zoveel tellen moppert de gast nog: armen in de zij en hoofdschudden. */
   private moan = 0;
+  /** Dinoland: geschrokken van een brullende dino, of in paniek voor een losgebroken dino (zie panic.ts en `flee`). */
+  fright: Fright | null = null;
   private hop = 0;
   /** Zoveel tellen rent een blij kind nog. */
   private dash = 0;
@@ -4894,6 +4897,115 @@ export class Guest implements Leader {
     }
   }
 
+  /**
+   * Dinoland: een enge dino brult vlakbij (`roar`) of er loopt er een los (`panic`), op (gx, gy). Wie loopt, kijkt of
+   * in de rij staat, schrikt; wie in een attractie zit, op een bankje of op de wc, merkt er niets van. Wat de gast ging
+   * doen, doet hij straks.
+   */
+  scare(kind: FrightKind, gx: number, gy: number): void {
+    if (this.gone || this.lost || this.walkway || this.riding || this.inside || this.poke) return;
+    // achter iemand aan (de juf, de jarige, de gids of papa en mama): wel schrikken, met de armen in de lucht, maar
+    // blijven volgen (zie frightArms); de juf of de gids zelf blijft rustig en loopt door
+    if (this.leader) {
+      if (this.fright) return refreshFright(this.fright, kind, gx, gy);
+      this.fright = newFright(kind, gx, gy, this.child, true);
+      this.cue = 'guest.uhoh';
+      return;
+    }
+    if (this.tour) return;
+    if (this.state !== 'walk' && this.state !== 'idle' && this.state !== 'watch' && this.state !== 'queue') return;
+    if (this.fright) return refreshFright(this.fright, kind, gx, gy);
+    if (this.errand) this.postpone(this.errand);
+    this.shop = null;
+    this.errand = null;
+    this.slot = null;
+    this.gate = -1;
+    this.idle = null;
+    this.act = null;
+    this.calm();
+    this.stall = 0;
+    this.route = [];
+    this.state = 'idle';
+    this.fright = newFright(kind, gx, gy, this.child, !!this.wheels);
+    this.cue = 'guest.uhoh';
+  }
+
+  /**
+   * Geschrokken of in paniek: eerst even stilstaan van schrik, dan wegrennen over het pad (de andere kant op dan de
+   * dino), springen, wegduiken of rondjes rennen, met de armen in de lucht en het hoedje dat van het hoofd vliegt. Aan
+   * het eind opgelucht, en soms moet de gast erom lachen. Geeft false als het voorbij is.
+   */
+  private flee(dt: number, w: GuestWorld, reach: Set<number>): boolean {
+    const f = this.fright!;
+    f.t += dt;
+    if (f.t >= f.until) {
+      this.fright = null;
+      this.calm();
+      this.route = [];
+      this.state = 'idle';
+      this.timer = 0.6;
+      if (!this.wheels) this.fire('relief');
+      if (f.laugh) this.cue = 'guest.laugh';
+      return false;
+    }
+    const runs = f.style === 'run' || f.style === 'circle';
+    if (runs && f.t > f.wait && (this.state !== 'walk' || !this.route.length)) {
+      const steps = f.style === 'circle' ? 2 : FRIGHT[f.kind].steps;
+      const to = fleeTile(this.tile, f.x, f.y, steps, W, i => reach.has(i) && !isRail(w.grid.terrain[i]), i => w.grid.neighbors(i));
+      if (to !== null && !this.go(w, reach, to)) this.route = [];
+    }
+    let moving = false;
+    if (runs && this.state === 'walk' && this.route.length && f.t > f.wait) {
+      moving = true;
+      if (this.stride(dt, FLEE_SPEED[f.kind], w)) this.state = 'idle';
+    } else this.turnTo(f.x - this.gx, f.y - this.gy, dt);
+    this.phase += dt * (moving ? 17 : 11);
+    swing(this.limbs, moving ? Math.sin(this.phase) * 0.95 : 0);
+    const p = panicPose(f, moving), right = this.limbs[2], left = this.limbs[3];
+    right.rotation.set(p.rx, 0, p.rz);
+    left.rotation.set(p.lx, 0, p.lz);
+    this.head.rotation.set(p.hx, p.hy, 0);
+    if (p.legs !== null) this.limbs[0].rotation.x = this.limbs[1].rotation.x = p.legs;
+    // in de rolstoel blijf je zitten (en achter de kinderwagen blijf je staan): alleen de armen en het hoofd doen mee
+    if (this.wheels === 'chair') this.limbs[0].rotation.x = this.limbs[1].rotation.x = -1.45;
+    this.hop = this.wheels ? 0 : p.hop;
+    this.lean = p.lean;
+    this.tilt = p.tilt;
+    this.twist = 0;
+    this.back = this.wheels ? 0 : p.back;
+    this.aside = 0;
+    if (this.headwear) {
+      this.headwear.position.set(0, p.hat, 0);
+      this.headwear.rotation.set(0, p.hatSpin, p.hatTilt);
+    }
+    this.place();
+    return true;
+  }
+
+  /**
+   * Geschrokken terwijl de gast achter iemand aan loopt (zie scare): de benen blijven volgen (follow), maar de armen
+   * gaan de lucht in, het hoofd schudt en het hoedje vliegt. Aan het eind moet hij er soms om lachen. De volgende
+   * keer zet follow de armen en het hoofd vanzelf weer gewoon.
+   */
+  private frightArms(dt: number): void {
+    const f = this.fright!;
+    f.t += dt;
+    if (f.t >= f.until) {
+      this.fright = null;
+      this.calm();
+      if (f.laugh) this.cue = 'guest.laugh';
+      return;
+    }
+    const p = panicPose(f, this.state === 'walk');
+    this.limbs[2].rotation.set(p.rx, 0, p.rz);
+    this.limbs[3].rotation.set(p.lx, 0, p.lz);
+    this.head.rotation.set(p.hx, p.hy, 0);
+    if (this.headwear) {
+      this.headwear.position.set(0, p.hat, 0);
+      this.headwear.rotation.set(0, p.hatSpin, p.hatTilt);
+    }
+  }
+
   /** De weg kwijt: staan en om je heen kijken, een paar passen een willekeurige kant op, en weer kijken. */
   private roam(dt: number, w: GuestWorld, reach: Set<number>): void {
     this.astray -= dt;
@@ -4939,9 +5051,16 @@ export class Guest implements Leader {
       this.sprout = Math.min(1, this.sprout + dt * 4);
       this.mesh.scale.setScalar(this.size * (0.05 + 0.95 * this.sprout));
     }
-    if (this.leader) return this.follow(dt, w);
+    if (this.leader) {
+      this.follow(dt, w);
+      // Dinoland: geschrokken terwijl de gast achter iemand aan loopt (zie scare)
+      if (this.fright) this.frightArms(dt);
+      return;
+    }
     if (this.lost) return this.cry(dt, w, reach);
     if (this.walkway) return this.outdoors(dt, w, reach);
+    // Dinoland: geschrokken of in paniek (zie panic.ts): zolang dat duurt, doet de gast niets anders
+    if (this.fright && this.flee(dt, w, reach)) return;
     // wielen, ballon en paraplu, en opletten wat er om de gast heen gebeurt (iets vies, een ontsnapt dier, de ster)
     this.extras(dt, w);
     const ease = w.ease(), demand = w.demand() * ease;

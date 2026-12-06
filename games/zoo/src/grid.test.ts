@@ -222,14 +222,17 @@ describe('levels', () => {
 describe('vijftig levels', () => {
   const species = Object.keys(SPECIES) as SpeciesId[];
 
-  it('er zijn vijftig levels en vijftig dieren, elk dier één keer', () => {
-    expect(LEVELS).toHaveLength(50);
-    // vijftig beloningen en twee zeedieren voor het aquarium
-    expect(species).toHaveLength(54);
-    expect(new Set(LEVELS.map(l => l.reward)).size).toBe(50);
+  it('er zijn zestig levels en zestig dieren, elk dier één keer', () => {
+    expect(LEVELS).toHaveLength(60);
+    // zestig beloningen, vier zeedieren voor het aquarium en vijf dino's die erbij komen
+    expect(species).toHaveLength(69);
+    expect(new Set(LEVELS.map(l => l.reward)).size).toBe(60);
     expect(worldOf(0)).toBe('farm');
     expect(worldOf(10)).toBe('savanna');
     expect(worldOf(49)).toBe('far');
+    // Dinoland: de zesde wereld, en de T-rex is de allerlaatste beloning
+    expect(worldOf(50)).toBe('dino');
+    expect(LEVELS[LEVELS.length - 1].reward).toBe('trex');
   });
 
   it('elk level gaat over het dier dat je net kreeg', () => {
@@ -327,7 +330,7 @@ describe('vijftig levels', () => {
     const most = (type: string, from: number, to: number): number =>
       Math.max(0, ...LEVELS.slice(from, to).flatMap(l => l.goals.filter(g => g.type === type).map(g => g.n)));
     for (const type of ['guests', 'kinds', 'happyany'])
-      for (let w = 1; w < 5; w++) expect(most(type, w * 10, w * 10 + 10), `${type} wereld ${w + 1}`).toBeGreaterThanOrEqual(most(type, (w - 1) * 10, w * 10));
+      for (let w = 1; w * 10 < LEVELS.length; w++) expect(most(type, w * 10, w * 10 + 10), `${type} wereld ${w + 1}`).toBeGreaterThanOrEqual(most(type, (w - 1) * 10, w * 10));
   });
 
   it('een oud opgeslagen spel gaat verder waar het was', () => {
@@ -869,7 +872,8 @@ describe('ontsnappen', () => {
   });
 
   it('wie het hek omduwt, heeft een stenen muur nodig', () => {
-    for (const sp of Object.keys(SPECIES) as SpeciesId[]) if (ESCAPE_WAY[sp] === 'push') expect(SPECIES[sp].need, sp).toBe('wall');
+    // (de T-rex wil nog meer: een stroomhek, zie electric.ts)
+    for (const sp of Object.keys(SPECIES) as SpeciesId[]) if (ESCAPE_WAY[sp] === 'push') expect(['wall', 'electric'], sp).toContain(SPECIES[sp].need);
   });
 
   it('het goede hek houdt de eigen manier tegen: dan glipt een dier hooguit door een kier', () => {

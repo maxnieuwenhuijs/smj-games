@@ -14,6 +14,8 @@ import { Grid, tileIndex, tileXY } from './grid';
 import { MODEL_SCALE, modelInfo, spawnModel, type ModelInfo, type Spawned } from './models';
 import { BonePose, Rig } from './rig';
 import { toWorldX, toWorldZ } from './view';
+import { fenceFits } from './electric';
+import { SCARY } from './data';
 
 export interface Bed {
   x: number;
@@ -177,9 +179,8 @@ type State = 'idle' | 'walk' | 'eat' | 'poop' | 'pee' | 'rest' | 'emote';
 // nog een paar minuten voor ze echt honger hebben. Jongen eten mee zonder dat de bak er leger van wordt, en
 // poepen niet. Zo wordt het zorgen niet zwaarder als er jongen bij komen.
 const HUNGER_PER_SEC = 1 / 1200;
-const NEED_KIND: Record<FenceNeed, number> = { wall: 3, net: 4, glass: 5 };
 /** Zo hoog ligt een dier dat op zijn slaapplek slaapt: boven op de rots of het stro, niet erin. */
-const BED_LIFT: Record<string, number> = { straw: 0.1, shed: 0.1, rock: 0.22, nest: 0.07, cave: 0.03 };
+const BED_LIFT: Record<string, number> = { straw: 0.1, shed: 0.1, rock: 0.22, nest: 0.07, cave: 0.03, fernbed: 0.08 };
 /** Tot deze hoogte ligt het schaduwvlekje op de slaapplek; wie hoger zit (een schommel, een paal), heeft het op de grond. */
 const BLOB_PERCH = 0.25;
 const WATER_TILE = TERRAINS.indexOf('water');
@@ -293,6 +294,10 @@ export const SHOW_OF: Record<SpeciesId, ShowStyle> = {
   flamingo: 'fan', turtle: 'lean', otter: 'roll', beaver: 'wave', pelican: 'snap', koala: 'wave', redpanda: 'wave', lemur: 'ape', bison: 'stomp', kangaroo: 'hop',
   // aquarium
   dolphin: 'jump', orca: 'jump', ray: 'jump', shark: 'jump',
+  // Dinoland: stampen, de lange nek naar de gast buigen, langs het hek rennen of happen. De T-rex stampt bij het hek;
+  // zijn grote brul komt af en toe vanzelf (zie dinos.ts)
+  tricera: 'stomp', stego: 'stomp', parasaur: 'bob', brachio: 'lean', ankylo: 'stomp', ptero: 'bob', spino: 'snap', dilo: 'snap', raptor: 'run', trex: 'stomp',
+  iguanodon: 'wave', diplo: 'lean', mosa: 'jump', pachy: 'hop', plesio: 'jump',
 };
 /** Hoe graag een dier iets voor de gasten doet als het aan de beurt is, naar zijn karakter. */
 const KEEN: Record<Nature, number> = { plain: 0.5, shy: 0.12, playful: 0.8, sleepy: 0.25, brave: 0.7 };
@@ -305,7 +310,7 @@ const PACE: Record<Nature, number> = { plain: 1, shy: 0.85, playful: 1.2, sleepy
 /** Komt het roofdier dichterbij dan dit (in tegels), dan rent een bang dier weg. */
 const FEAR_NEAR = 2;
 /** Dingen voor dieren op het land: een zeedier doet er niets mee. */
-const LAND_TOYS: string[] = ['hill', 'rocks', 'frame', 'tunnel', 'drink', 'fall', 'lamp', 'icebox', 'tyre', 'rocker', 'tetherball', 'logarch', 'tyreswing', 'pole'];
+const LAND_TOYS: string[] = ['hill', 'rocks', 'frame', 'tunnel', 'drink', 'fall', 'lamp', 'icebox', 'tyre', 'rocker', 'tetherball', 'logarch', 'tyreswing', 'pole', 'stoneball', 'eggs', 'bone'];
 /** Zoveel ruimte blijft er tussen het lijf van een dier en het hek. */
 const FENCE_GAP = 0.1;
 const GOLD = new THREE.Color(0xf2c14e);
@@ -476,6 +481,8 @@ export class Animal {
   tugPull = 0;
   /** Touwtrekken: hoe hard het dier op dit moment terugrukt (0 tot 1); daar springt het touw strak van. */
   tugJerk = 0;
+  /** Zo lang duurt het kunstje dat het dier nu doet (in tellen). */
+  private trickLen = 0;
   /** Zo lang (in tellen) glimt de vacht nog van het borstelen. */
   private gleam = 0;
   /** Het dier draagt iets in zijn bek (een bal of een stok): de kop trots omhoog en kwispelen. */
@@ -1323,8 +1330,9 @@ export class Animal {
         sy = 1 - low * (1 - clamp(UNDER.clear / tall, 0.6, 0.92));
         pitch = low * 0.1;
       } else if (k.kind === 'roar') {
-        // brullen: de kop omhoog, een stapje naar voren, en trillen van het geluid
-        const s = swell(u, 2.2, 0.3);
+        // brullen: de kop omhoog, een stapje naar voren, en trillen van het geluid. Een dino brult in zijn eigen
+        // animatie (Play, zie bigRoar): dan doet dit er maar een beetje bovenop
+        const s = swell(u, this.trickLen || 2.2, 0.3) * (this.anim === 'Play' ? 0.45 : 1);
         pitch = -0.3 * s;
         along = 0.08 * s;
         roll = Math.sin(u * 38) * 0.035 * s;
@@ -1525,6 +1533,7 @@ export class Animal {
   private doTrick(kind: Trick, seconds: number, clip: string): void {
     this.state = 'emote';
     this.timeLeft = seconds;
+    this.trickLen = seconds;
     this.route = [];
     this.eatAt = null;
     this.play(clip);
@@ -1799,6 +1808,18 @@ export class Animal {
     if (turn) this.face(gx, gy);
     this.acting = true;
     w.showOff(this);
+    return true;
+  }
+
+  /**
+   * Een enge dino brult (zie dinos.ts): de kop omhoog, een stapje naar voren en trillen van het geluid. Heeft het model
+   * een eigen animatie 'Roar', dan speelt die eronder. Geeft false als het dier nu niet kan (slaapt, ziek, bezig).
+   */
+  bigRoar(): boolean {
+    if (this.sick || this.sleeping || this.bolting || this.led || this.playing || this.trick || this.state === 'eat') return false;
+    // de enge dino's brullen in hun animatie Play (1,5 tel: één brul, zie tools/animals/packs/60_dino.py)
+    if (SCARY.includes(this.species) && this.model.actions.Play) this.doTrick('roar', 1.5, 'Play');
+    else this.doTrick('roar', SHOW.roar[0], 'Idle');
     return true;
   }
 
@@ -2114,7 +2135,8 @@ export class Animal {
     const [x, y] = tileXY(this.tile);
     const region = w.grid.enclosureAt(x, y);
     const info = SPECIES[this.species];
-    this.needsFence = region && info.need && w.grid.penKind(region) !== NEED_KIND[info.need] ? info.need : null;
+    // (een stroomhek telt pas als er een stroomkast aan hangt: zie electric.ts)
+    this.needsFence = region && info.need && !fenceFits(w.grid, region, info.need) ? info.need : null;
     this.fenceBroken = !!region && w.brokenPen(region.id);
     const result: Record<WishId, boolean> = {
       health: !this.sick, enclosure: !!region && !this.needsFence && !this.fenceBroken, food: this.hunger < HUNGRY, bed: false, terrain: false, friend: false, clean: false, space: true, fun: true, climate: true, water: true, wild: true, safe: true,

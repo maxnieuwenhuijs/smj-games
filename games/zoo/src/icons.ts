@@ -1,4 +1,5 @@
 // Eigen plaatjes voor knoppen, wolkjes en cursors. Geen emoji: die zien er op elk apparaat anders uit.
+import { DINO_ICONS } from './dinoicons';
 const WOOD = '#c58a4b', WOOD_D = '#a8743f', INK = '#3a2a1a', GRASS = '#86c95c', GRASS_D = '#5fa544';
 const MUD = '#9c6b44', MUD_D = '#7a5132', RED = '#e0584f', SUN = '#ffd23f', SUN_D = '#e5b520';
 const SKIN = '#f6cfa6', PINK = '#f3a6b8', PINK_D = '#e27f9c', GREEN = '#6cc04a', GREY = '#8a8f98';
@@ -1247,6 +1248,8 @@ const ICONS = {
     '<path d="M12 23 q-3 -3.5 0 -7 t0 -7 M22 20 q-3 -3.5 0 -7 t0 -7" fill="none" stroke="#8fae3a" stroke-width="2.6" stroke-linecap="round"/>' +
     `<path d="M29 22 q2 4 5 -2" fill="none" stroke="${GREY}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.5 2.5"/>` +
     `<ellipse cx="35" cy="10.5" rx="3.4" ry="2.6" fill="#cfeaff" stroke="${GREY}" stroke-width="1" transform="rotate(-30 35 10.5)"/><ellipse cx="41" cy="10.5" rx="3.4" ry="2.6" fill="#cfeaff" stroke="${GREY}" stroke-width="1" transform="rotate(30 41 10.5)"/><ellipse cx="38" cy="15" rx="4" ry="3" fill="${INK}"/>`,
+  // Dinoland: de wereld, het stroomhek, de stroomkast, de vulkaangrond, het varenbed, het speelgoed en de oerplanten
+  ...DINO_ICONS,
 } satisfies Record<string, string>;
 
 // Slaapplekken krijgen een zzz in de hoek: zo zie je dat de rots bij de slaapplekken iets anders is dan de rotsen
@@ -1255,7 +1258,7 @@ const ZZZ_PATH = 'M27 4 H35 L27 13 H35 M38 12 H44 L38 19 H44';
 const ZZZ =
   `<path d="${ZZZ_PATH}" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>` +
   `<path d="${ZZZ_PATH}" fill="none" stroke="#3d6fd6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
-for (const bed of ['straw', 'shed', 'rock', 'shade', 'nest', 'cave', 'climb', 'coral'] as const) ICONS[bed] += ZZZ;
+for (const bed of ['straw', 'shed', 'rock', 'shade', 'nest', 'cave', 'climb', 'coral', 'fernbed'] as const) ICONS[bed] += ZZZ;
 
 export type IconId = keyof typeof ICONS;
 export const ICON_IDS = Object.keys(ICONS) as IconId[];

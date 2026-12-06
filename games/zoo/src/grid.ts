@@ -2,12 +2,13 @@
 // Geen Three.js hier, zodat dit los te testen is.
 // Het raster is zo groot als het park ooit kan worden. Je begint met het middelste stuk tegen de voorkant
 // (BASE_W bij BASE_H); links, rechts en achter ligt een strook van PLOT tegels die je erbij kunt kopen.
-// Met alle drie de stroken is het park 64 bij 46 = 2944 tegels: genoeg om van elk dier uit elk level te houden wat
-// erom gevraagd werd (zie keptAnimals in levels.ts), met alle attracties erbij, ook als je ruim bouwt. (Tot 1 december
-// 2026 waren de stroken 8 breed en was het hele park 44 bij 36; tot 3 december 12 breed, 52 bij 40.)
+// Met alle drie de stroken is het park 72 bij 50 = 3600 tegels: genoeg om van elk dier uit elk level te houden wat
+// erom gevraagd werd (zie keptAnimals in levels.ts), ook de grote dino's van Dinoland, met alle attracties erbij, ook
+// als je ruim bouwt (zie space.ts). (Tot 1 december 2026 waren de stroken 8 breed en was het hele park 44 bij 36; tot
+// 3 december 12 breed, 52 bij 40; tot 6 december 18 breed, 64 bij 46.)
 export const BASE_W = 28;
 export const BASE_H = 28;
-export const PLOT = 18;
+export const PLOT = 22;
 export const W = BASE_W + 2 * PLOT;
 export const H = BASE_H + PLOT;
 
@@ -47,8 +48,10 @@ export const MIN_ENCLOSURE = 4;
  * 0 = niets, 1 = houten hek, 2 = poort, 3 = stenen muur, 4 = hoog net, 5 = glas (aquarium), 6 = kijkvenster (past in
  * elk hek), 7 = het witte hekje van de kinderboerderij, 8 = het poortje waar gasten door naar binnen gaan,
  * 9 = de safaripoort: een dubbele poort tussen twee verblijven waar alleen de jeep van de safaritrein doorheen kan.
+ * 10 = het extra grote stroomhek van Dinoland, 11 = een stuk stroomhek met de stroomkast eraan (zie electric.ts): voor
+ * het verblijf telt dat als stroomhek, en pas met zo'n kast staat er stroom op het hek.
  */
-export type EdgeKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+export type EdgeKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
 /** 'h' ligt aan de noordkant van tegel (x,y); 'v' aan de westkant. */
 export interface Edge {
@@ -266,7 +269,9 @@ export class Grid {
         [-1, 0, this.v[x + y * (W + 1)]],
         [1, 0, this.v[x + 1 + y * (W + 1)]],
       ];
-      for (const [dx, dy, kind] of sides) {
+      for (const [dx, dy, raw] of sides) {
+        // de stroomkast hangt aan het stroomhek: voor het soort verblijf is het gewoon stroomhek
+        const kind = raw === 11 ? 10 : raw;
         const out = !this.inBounds(x + dx, y + dy) || !inside.has(tileIndex(x + dx, y + dy));
         // een poort en een kijkvenster passen bij elk soort hek
         if (!out || kind === 2 || kind === 6 || kind === 8 || kind === 9) continue;
@@ -293,7 +298,7 @@ export class Grid {
    */
   sharedSide(e: Edge, kinds = new Map<number, EdgeKind>()): [EdgeKind, EdgeKind] | null {
     const kind = this.getEdge(e);
-    if (kind !== 1 && kind !== 3 && kind !== 4 && kind !== 5 && kind !== 7) return null;
+    if (kind !== 1 && kind !== 3 && kind !== 4 && kind !== 5 && kind !== 7 && kind !== 10) return null;
     const of = (x: number, y: number): EdgeKind => {
       const region = this.enclosureAt(x, y);
       if (!region) return 0;
