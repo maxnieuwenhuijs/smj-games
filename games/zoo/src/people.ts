@@ -19,6 +19,8 @@ import { PERSON_SHADE, shadeAttribute } from './shade';
 import { Diver } from './diver';
 import type { DiveEntry, DiveFx, DivePlan } from './diveplan';
 import { FLEE_SPEED, FRIGHT, fleeTile, newFright, panicPose, refreshFright, type Fright, type FrightKind } from './panic';
+import { newSwing, swingStep, type Swing } from './scruff';
+import { HANG, LAND, landAt, nayTurn, pickParent, type LostPlan } from './lostplan';
 
 /** De tegel waar gasten binnenkomen en weer weggaan: midden aan de voorkant. */
 export const ENTRANCE = tileIndex(Math.floor(W / 2), H - 1);
@@ -149,6 +151,12 @@ export interface GuestSave {
 
 /** `busy`: het is er wel, maar te druk: er zijn te weinig van voor zoveel gasten. */
 export type GuestWish = { kind: Need | 'bored' | 'fav' | 'dark' | 'wide' | 'astray'; lacking: boolean; product?: string; busy?: boolean };
+
+/**
+ * Hoe je een verdwaald kind loslaat (zie Guest.putDown): bij het goede verblijf (`glad`), ergens anders (`sad`), of het
+ * was maar een tik en het gaat terug op zijn plek (`back`).
+ */
+export type PutDown = 'glad' | 'sad' | 'back';
 
 /**
  * De geluidjes bij wat een gast doet (de namen uit tools/voice/sounds.json). Hoe hard elk klinkt en hoe lang het
@@ -799,6 +807,11 @@ function swing(limbs: THREE.Mesh[], amount: number): void {
   limbs[2].rotation.x = -amount * 0.8;
   limbs[3].rotation.x = amount * 0.8;
 }
+
+/** Het handje: zo ver onder de schouder zit het midden van de hand als de arm recht hangt (zie ARM_GEO). */
+const ARM_TIP = 0.17;
+/** Kladjes voor een verdwaald kind dat aan zijn handje hangt (zie Guest.hang). */
+const KID_BODY = new THREE.Quaternion(), KID_SWING = new THREE.Quaternion(), KID_TURN = new THREE.Euler(), KID_HAND = new THREE.Vector3();
 
 // ------------------------------------------------------------ gast
 type GuestState = 'idle' | 'walk' | 'watch' | 'buy' | 'sit' | 'accident' | 'queue' | 'use';
@@ -1480,12 +1493,26 @@ export class Guest implements Leader {
   private showMood = 0;
   /** Heeft de gast al een show gezien? Dan komt hij niet nog eens. */
   sawShow = false;
-  /** Een verdwaald kind staat te huilen tot de speler erop tikt; dan rent het naar `seeker`. */
+  /**
+   * Een verdwaald kind staat te huilen tot de speler het naar het verblijf brengt waar papa of mama wacht (zie
+   * lostplan.ts); dan rent het naar `seeker`. Komt er niemand helpen, dan vinden ze elkaar na een poos vanzelf.
+   */
   lost = false;
   private seeker: Guest | null = null;
   private found = false;
   private helped = false;
   private lostFor = 0;
+  /** Het dier dat het verdwaalde kind zoekt en niet kan vinden: het plaatje staat in het wolkje boven zijn hoofd. */
+  seeks: string | null = null;
+  /** Aan zijn handje opgepakt (zie `grab`): boven welk punt de hand is (tegels), hoe hoog, hoe het slingert en waar het nu te zien is. */
+  private held: { gx: number; gy: number; h: number; was: [number, number] | null; swing: Swing; t: number; yaw: number; shown: [number, number, number] } | null = null;
+  /** Net losgelaten (zie `putDown`): van waar het valt, naar welke plek, hoe lang al, en wat het daarna doet. */
+  private landing: { fx: number; fy: number; fh: number; tx: number; ty: number; t: number; how: PutDown } | null = null;
+  /** Zoveel tellen juicht het kind nog (het goede verblijf), of schudt het nog verdrietig nee (een verkeerde plek). */
+  private cheer = 0;
+  private nay = 0;
+  /** Papa of mama wacht bij het verblijf van het dier dat het kind zoekt: op deze padtegel, met het gezicht naar (x, y). */
+  private waitAt: { tile: number; x: number; y: number } | null = null;
   /** De weg kwijt: zoveel tellen zoekt de gast nog, met een vraagteken boven zijn hoofd (0: hij weet de weg). */
   astray = 0;
   /** Tot deze leeftijd raakt de gast niet nog eens de weg kwijt; en of de juf bij deze stop al getwijfeld heeft. */
@@ -2105,7 +2132,9 @@ export class Guest implements Leader {
    */
   showFace(): void {
     const seat = this.state === 'sit' ? this.shop?.kind : undefined;
-    const doing = this.lost ? (this.found ? 'joy' : 'cry')
+    // een verdwaald kind huilt; aan je hand kijkt het blij, en bij een verkeerde plek kijkt het sip. Papa of mama is ongerust
+    const doing = this.lost ? (this.held ? 'ride' : this.found || this.cheer > 0 ? 'joy' : this.nay > 0 ? 'glum' : this.landing ? 'lookup' : 'cry')
+      : this.waitAt ? 'worry'
       // een kind dat zijn ijsje liet vallen, huilt; wie zijn ballon ziet wegvliegen, kijkt met grote ogen
       : this.ask === 'icecream' ? 'cry' : !this.shot && balloonCatchable(this.flown) ? 'lookup' : this.ask === 'coin' && !this.shot ? 'slump'
       : this.shot ?? (this.joy > 0 ? 'joy' : this.moan > 0 ? 'moan' : this.state === 'accident' ? 'oops' : this.eating > 0 ? this.bite
@@ -2145,21 +2174,98 @@ export class Guest implements Leader {
     this.timer = 0.3 + Math.random();
   }
 
-  /** Dit kind is verdwaald: het staat te huilen tot het terug is bij `parent`. */
-  loseTo(parent: Guest): void {
+  /** Dit kind is verdwaald: het zoekt het dier `seeks` en staat te huilen tot het terug is bij `parent`. */
+  loseTo(parent: Guest, seeks: string): void {
     this.lost = true;
     this.seeker = parent;
+    this.seeks = seeks;
     this.badge = 'lost';
     parent.badge = 'seek';
     parent.stay += 240;
     parent.lead();
   }
 
-  /** De speler tikt op het verdwaalde kind: het rent naar papa of mama. */
-  bringBack(): void {
-    if (!this.lost || this.found) return;
-    this.found = true;
-    this.helped = true;
+  /** Papa of mama loopt naar padtegel `tile` voor het verblijf en wacht daar, met het gezicht naar (x, y) (zie `wait`). */
+  waitBy(tile: number, x: number, y: number): void {
+    this.waitAt = { tile, x, y };
+    this.route = [];
+    this.shop = null;
+    this.errand = null;
+    this.wish = null;
+    this.face = null;
+    this.act = null;
+    this.idle = null;
+    this.state = 'idle';
+  }
+
+  /** Het kind is terug: papa of mama hoeft niet meer te wachten en gaat straks weer zijn eigen gang. */
+  private stopWaiting(): void {
+    if (!this.waitAt) return;
+    this.waitAt = null;
+    this.state = 'idle';
+    this.timer = 0.8;
+  }
+
+  /** Kun je dit verdwaalde kind oppakken en naar het verblijf van zijn dier slepen? (Niet meer als het al gevonden is.) */
+  get seeking(): boolean {
+    return this.lost && !this.found && !!this.seeks && !this.landing;
+  }
+
+  /** Hangt het kind aan je hand? */
+  get carried(): boolean {
+    return !!this.held;
+  }
+
+  /** Zo hoog (tegels) houdt de hand het handje vast: de voeten bungelen dan net boven de grond. */
+  get hangHeight(): number {
+    return HANG.reach * this.size + HANG.clear;
+  }
+
+  /** Waar het kind nu hangt (tegels): recht onder de hand. Null als het niet hangt. */
+  get heldAt(): [number, number] | null {
+    return this.held ? [this.held.gx, this.held.gy] : null;
+  }
+
+  /** Waar het wolkje boven het kind hoort (tegels, en hoe hoog): boven het hoofd, of boven het handje als het hangt. */
+  get bubbleAt(): [number, number, number] {
+    if (this.held) return [this.held.shown[0], this.held.shown[1], this.held.shown[2] + 0.12];
+    const p = this.mesh.position;
+    if (this.landing) return [p.x + W / 2, p.z + H / 2, p.y + this.height + 0.2];
+    return [this.gx, this.gy, this.height + 0.2];
+  }
+
+  /**
+   * Opgepakt aan zijn handje, zoals een dier aan zijn nekvel (zie scruff.ts), maar vriendelijk. Het kind stopt met
+   * huilen en hangt onder de hand tot je het loslaat (`putDown`); waar de hand is, zegt `hold`. `view`: de kant waar je
+   * naar kijkt (zie View.viewYaw): het kind hangt met zijn gezicht naar je toe.
+   */
+  grab(view: number): void {
+    if (!this.seeking) return;
+    this.cheer = this.nay = 0;
+    this.held = { gx: this.gx, gy: this.gy, h: this.hangHeight, was: null, swing: newSwing(), t: 0, yaw: view + Math.PI, shown: [this.gx, this.gy, this.height] };
+  }
+
+  /** De hand houdt het handje nu boven (gx, gy) in tegels, op hoogte `h`. */
+  hold(gx: number, gy: number, h = this.hangHeight): void {
+    if (!this.held) return;
+    this.held.gx = gx;
+    this.held.gy = gy;
+    this.held.h = h;
+  }
+
+  /**
+   * Losgelaten: het kind maakt een boogje naar tegel `tile` en komt daar neer (zie landAt). `glad`: bij het goede
+   * verblijf; dan juicht het en rent het naar papa of mama. `sad`: ergens anders; dan schudt het verdrietig nee en
+   * wacht het tot je het nog eens probeert. `back`: alleen even opgetild (een tik); het gaat terug op zijn plek.
+   */
+  putDown(tile: number, how: PutDown): void {
+    const h = this.held;
+    if (!h) return;
+    this.held = null;
+    const p = this.mesh.position, [x, y] = tileXY(tile), back = how === 'back';
+    this.landing = { fx: p.x + W / 2, fy: p.z + H / 2, fh: Math.max(0, p.y), tx: back ? this.gx : x + 0.5 + this.ox, ty: back ? this.gy : y + 0.5 + this.oy, t: 0, how };
+    this.heading = h.yaw;
+    this.route = [];
   }
 
   /** Zwaaien (naar de speler). */
@@ -4825,22 +4931,44 @@ export class Guest implements Leader {
     this.place();
   }
 
-  /** Verdwaald: staan huilen tot er iemand helpt; daarna rennen naar papa of mama. */
+  /**
+   * Verdwaald: staan huilen tot er iemand helpt. Aan je hand hangen (zie `hang`), neerkomen waar je het loslaat (zie
+   * `land`), en dan juichen (het goede verblijf) of verdrietig nee schudden (ergens anders). Gevonden: rennen naar papa
+   * of mama.
+   */
   private cry(dt: number, w: GuestWorld, reach: Set<number>): void {
     const P = this.seeker;
     if (!P || P.gone || !reach.has(this.tile)) {
       this.gone = true;
       return;
     }
+    // aan je hand, of net losgelaten: dan telt de tijd tot ze elkaar vanzelf vinden even niet
+    if (this.held) return this.hang(dt);
+    if (this.landing) return this.land(dt);
     this.lostFor += dt;
     // komt er niemand helpen, dan vinden ze elkaar na een poos vanzelf
     if (this.lostFor > 160) this.found = true;
     this.phase += dt * 11;
-    if (this.found) {
+    this.hop = this.lean = this.twist = 0;
+    for (const limb of this.limbs) limb.rotation.set(0, 0, 0);
+    this.head.rotation.set(0, 0, 0);
+    if (this.cheer > 0) {
+      // het goede verblijf! Eerst even juichen en springen, met de armen wijd in de lucht (een V, naast het grote
+      // hoofd); daarna rent het weg
+      this.cheer -= dt;
+      this.state = 'idle';
+      this.limbs[2].rotation.set(-2.9, 0, 0.6);
+      this.limbs[3].rotation.set(-2.9, 0, -0.6);
+      this.head.rotation.x = -0.2;
+      this.hop = Math.abs(Math.sin(this.phase * 0.85)) * 0.12;
+      this.tilt = 0;
+    } else if (this.found) {
       if (Math.hypot(P.gx - this.gx, P.gy - this.gy) < 0.9) {
         this.lost = false;
+        this.seeks = null;
         this.badge = null;
         P.badge = null;
+        P.stopWaiting();
         this.joy = 2;
         P.joy = 2;
         this.join(P, 1);
@@ -4853,17 +4981,127 @@ export class Guest implements Leader {
       }
       this.stride(dt, 1.5, w);
       this.state = 'walk';
+      this.tilt = 0;
       swing(this.limbs, Math.sin(this.phase * 1.4) * 0.9);
       this.limbs[2].rotation.x = this.limbs[3].rotation.x = -2.6;
+    } else if (this.nay > 0) {
+      // een verkeerde plek: verdrietig nee schudden, met het kopje omlaag en slappe armpjes
+      this.nay -= dt;
+      this.state = 'idle';
+      this.limbs[2].rotation.z = 0.12;
+      this.limbs[3].rotation.z = -0.12;
+      this.head.rotation.set(0.28, nayTurn(LAND.nay - this.nay), 0);
+      this.tilt = 0;
     } else {
       // handen voor de ogen en schokkende schouders
       this.state = 'idle';
-      swing(this.limbs, 0);
       this.limbs[2].rotation.x = this.limbs[3].rotation.x = -2.35;
       this.limbs[2].rotation.z = 0.35;
       this.limbs[3].rotation.z = -0.35;
       this.head.rotation.x = 0.3;
       this.tilt = Math.sin(this.phase * 0.9) * 0.05;
+    }
+    this.place();
+  }
+
+  /**
+   * Aan zijn handje hangen: het handje zit precies onder je vinger of muis, met de arm recht omhoog, en het lijf hangt
+   * een beetje scheef eronder. Het slingert na als je beweegt (dezelfde slinger als een dier aan zijn nekvel, zie
+   * swingStep), de beentjes bungelen zachtjes en het andere armpje zwaait mee. Het kind kijkt je aan en draait af en toe
+   * een beetje om zijn as. Het optillen zelf gaat in een oogwenk, van de grond naar je hand.
+   */
+  private hang(dt: number): void {
+    const h = this.held!, t = (h.t += dt), m = this.mesh, s = this.size;
+    const k = Math.min(1, t / HANG.lift), e = k * k * (3 - 2 * k), low = HANG.reach * s;
+    const gx = this.gx + (h.gx - this.gx) * e, gy = this.gy + (h.gy - this.gy) * e, hh = low + (h.h - low) * e;
+    const wx = toWorldX(gx), wz = toWorldZ(gy);
+    // hoe snel de hand bewoog (tegels per tel): daar slingert het lijf van
+    const step = Math.max(dt, 1e-3), [ux, uz] = h.was ? [(wx - h.was[0]) / step, (wz - h.was[1]) / step] : [0, 0];
+    h.was = [wx, wz];
+    swingStep(h.swing, ux, uz, dt);
+    const [legL, legR, up, other] = this.limbs;
+    // de arm recht omhoog, naast het hoofd; het andere armpje hangt los; de beentjes bungelen om en om
+    up.rotation.set(-Math.PI + 0.05, 0, HANG.out);
+    other.rotation.set(Math.sin(t * 2.3) * 0.25, 0, -0.35 - Math.sin(t * 1.7) * 0.12);
+    legL.rotation.set(Math.sin(t * HANG.pace) * HANG.kick, 0, 0.06);
+    legR.rotation.set(-Math.sin(t * HANG.pace) * HANG.kick, 0, -0.06);
+    this.head.rotation.set(-0.15 + Math.sin(t * 1.3) * 0.08, Math.sin(t * 0.9) * 0.3, 0);
+    // eerst het lijf (je aankijken, een beetje scheef, zachtjes draaien en schommelen), dan de slinger om het handje
+    KID_BODY.setFromEuler(KID_TURN.set(Math.sin(t * 1.9) * 0.05, h.yaw + Math.sin(t * 0.8) * HANG.twist, HANG.lean + Math.sin(t * 1.3) * 0.05, 'YXZ'));
+    KID_SWING.setFromEuler(KID_TURN.set(-h.swing.z, 0, h.swing.x, 'XYZ'));
+    m.quaternion.copy(KID_SWING).multiply(KID_BODY);
+    m.scale.setScalar(s);
+    // het handje: het puntje van de arm (zie ARM_GEO), in de draai en de maat van het kind, precies op de plek van de hand
+    up.updateMatrix();
+    KID_HAND.set(0, -ARM_TIP, 0).applyMatrix4(up.matrix).multiplyScalar(s).applyQuaternion(m.quaternion);
+    m.position.set(wx - KID_HAND.x, hh - KID_HAND.y, wz - KID_HAND.z);
+    h.shown = [gx, gy, hh];
+    this.state = 'idle';
+  }
+
+  /**
+   * Net losgelaten: een boogje naar de tegel, neerkomen en even inveren (zie landAt). Daarna juicht het kind (het
+   * goede verblijf) of schudt het verdrietig nee (een verkeerde plek).
+   */
+  private land(dt: number): void {
+    const l = this.landing!, m = this.mesh;
+    l.t += dt;
+    const dist = Math.hypot(l.tx - l.fx, l.ty - l.fy), p = landAt(l.t, l.fh, dist);
+    // rechtop, met de armpjes omhoog als bij een sprongetje; het draait zich naar waar het heen gaat
+    for (const limb of this.limbs) limb.rotation.set(0, 0, 0);
+    this.limbs[2].rotation.set(-2.5, 0, 0.3);
+    this.limbs[3].rotation.set(-2.5, 0, -0.3);
+    this.head.rotation.set(0, 0, 0);
+    if (dist > 0.3 && !p.done) this.turnTo(l.tx - l.fx, l.ty - l.fy, dt);
+    m.position.set(toWorldX(l.fx + (l.tx - l.fx) * p.k), p.up, toWorldZ(l.fy + (l.ty - l.fy) * p.k));
+    m.rotation.set(0, this.heading, 0);
+    m.scale.set(this.size * (1 + 0.1 * p.squash), this.size * (1 - 0.16 * p.squash), this.size * (1 + 0.1 * p.squash));
+    if (!p.done) return;
+    // het staat weer, op zijn nieuwe plek
+    m.scale.setScalar(this.size);
+    this.gx = l.tx;
+    this.gy = l.ty;
+    this.landing = null;
+    this.state = 'idle';
+    if (l.how === 'glad') {
+      this.found = true;
+      this.helped = true;
+      this.cheer = LAND.cheer;
+      this.cue = 'guest.laugh';
+    } else if (l.how === 'sad') this.nay = LAND.nay;
+    this.place();
+  }
+
+  /**
+   * Papa of mama wacht bij het verblijf van het dier dat het kind zoekt: erheen lopen en daar aan de rand blijven staan,
+   * met het gezicht naar het verblijf. Af en toe kijkt hij om zich heen, met een hand boven de ogen: komt het kind er al aan?
+   */
+  private wait(dt: number, w: GuestWorld, reach: Set<number>): void {
+    const at = this.waitAt!;
+    if (!reach.has(this.tile)) {
+      this.gone = true; // het pad onder papa of mama is weggehaald
+      return;
+    }
+    this.phase += dt * 11;
+    this.hop = this.lean = this.tilt = this.twist = this.back = this.aside = 0;
+    for (const limb of this.limbs) limb.rotation.set(0, 0, 0);
+    this.head.rotation.set(0, 0, 0);
+    // (kan hij er niet komen, dan wacht hij gewoon waar hij is)
+    if (this.tile !== at.tile && !this.route.length && !this.go(w, reach, at.tile)) at.tile = this.tile;
+    if (this.route.length) {
+      this.state = 'walk';
+      this.stride(dt, 0.95, w);
+      swing(this.limbs, Math.sin(this.phase) * 0.7);
+    } else {
+      this.state = 'idle';
+      this.turnTo(at.x - this.gx, at.y - this.gy, dt);
+      const look = Math.sin(this.phase * 0.05 + this.whim * 6);
+      this.head.rotation.y = look * 0.75;
+      if (Math.abs(look) > 0.8) {
+        // een hand boven de ogen, turend in de verte
+        this.limbs[2].rotation.set(-2.6, 0, -0.9);
+        this.head.rotation.x = -0.1;
+      }
     }
     this.place();
   }
@@ -5060,6 +5298,7 @@ export class Guest implements Leader {
       return;
     }
     if (this.lost) return this.cry(dt, w, reach);
+    if (this.waitAt) return this.wait(dt, w, reach);
     if (this.walkway) return this.outdoors(dt, w, reach);
     // Dinoland: geschrokken of in paniek (zie panic.ts): zolang dat duurt, doet de gast niets anders
     if (this.fright && this.flee(dt, w, reach)) return;
@@ -7210,17 +7449,20 @@ export class GuestManager {
     return guest;
   }
 
-  /** Een kind raakt zijn papa of mama kwijt: het staat ergens op het pad te huilen. */
-  spawnLost(): { child: Guest; parent: Guest } | null {
-    const parents = this.guests.filter(g => !g.child && g.free);
-    const parent = parents[Math.floor(Math.random() * parents.length)];
-    if (!parent || this.list.length < 8) return null;
-    // een plek een eind bij papa of mama vandaan
-    const far = this.list.filter(t => Math.hypot(tileXY(t)[0] - parent.gx, tileXY(t)[1] - parent.gy) > 5);
-    const tile = far[Math.floor(Math.random() * far.length)];
-    if (tile === undefined) return null;
-    const child = this.make({ child: true }, tile);
-    child.loseTo(parent);
+  /**
+   * Een kind raakt zijn papa of mama kwijt (zie lostplan.ts): het staat op tegel `child` te huilen en zoekt het dier
+   * `species`. Papa of mama is een grote gast die nergens mee bezig is (zie pickParent): die loopt naar padtegel `wait`
+   * voor het verblijf en wacht daar, met het gezicht naar `face`. Null: er is niemand die papa of mama kan zijn, of het
+   * park is nog te klein.
+   */
+  spawnLost(plan: LostPlan): { child: Guest; parent: Guest } | null {
+    if (this.list.length < 8) return null;
+    const adults = this.guests.filter(g => !g.child && g.free);
+    const parent = adults[pickParent(adults, plan.child, plan.wait)];
+    if (!parent) return null;
+    const child = this.make({ child: true }, plan.child);
+    child.loseTo(parent, plan.species);
+    parent.waitBy(plan.wait, ...plan.face);
     return { child, parent };
   }
 

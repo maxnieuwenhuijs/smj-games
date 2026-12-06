@@ -50,6 +50,7 @@ import { CableCar, type TrainSeat } from './people';
 import { Clown } from './people';
 import { CLUES, FACE_PAINTS, PARADE, WAY, guessChoices, nearestTile, paintId, paintToggle, paradeLoop, paradeWait } from './guestfun';
 import { WayLine } from './guestui';
+import { LOST, dropHits, landTile, penFront, planLost, walkSpots, wiggle, type LostPen } from './lostplan';
 import { STRINGS, glowSpots, stringLinks } from './strings';
 import { HISTORY, addSample, funBands, newHistory, tally, topCounts } from './parkstats';
 import { drum } from './audio';
@@ -132,6 +133,8 @@ const GUEST_SOUND: Partial<Record<GuestCue, [number, number]>> = {
   'park.scribble': [0.3, 4], 'park.splash': [0.25, 3], 'park.brolly': [0.25, 3],
   'guest.whee': [0.3, 4], 'ride.boing': [0.2, 1.8], 'ride.creak': [0.18, 4], 'ride.bump': [0.25, 2.5],
 };
+/** Een zin over het verdwaalde kind die in de rij kan staan: het verhaal en welk dier het zoekt (zie startLost). */
+const lostLine = (line: Line): boolean => line.key === 'say.lost' || line.key === 'say.lost.to';
 /** De geluiden bij de kunstjes van de dieren: [welk geluid, hoe hard, hoe snel afgespeeld]. Trappelen is stampen, maar lichter en vlugger. */
 const TRICK_SOUND: Record<TrickSound, [string, number, number]> = {
   stomp: ['animal.stomp', 0.4, 1], trot: ['animal.stomp', 0.28, 1.35], clap: ['animal.clap', 0.4, 1], slide: ['animal.slide', 0.35, 1], fan: ['animal.fan', 0.4, 1], splash: ['animal.splash', 0.45, 1],
@@ -6522,6 +6525,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       if (spot) this.view.ghostTile(spot.x, spot.y, this.canHost(spot.x, spot.y, this.moving) ? 0x8fd16a : 0xe0584f);
       return this.hud.setCursor(CUR.grip);
     }
+    if (this.lostDrag) {
+      // het verdwaalde kind hangt aan je hand (zie lostCarry): het verblijf eronder licht zacht op, zodat je ziet waar
+      // je het brengt (of het het goede is, zie je pas als je het loslaat)
+      const at = this.holdAt(cx, cy, this.lostDrag.kid.hangHeight);
+      this.hoverPen = at ? this.penAt(Math.floor(at.gx), Math.floor(at.gy)) ?? null : null;
+      return this.hud.setCursor(CUR.grip);
+    }
     switch (this.mode()) {
       case 'terrain': {
         const terrain = this.groundKind();
@@ -7080,13 +7090,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       if (worn) return this.pointTo('hammer', g.gx, g.gy);
     }
     if (this.tool === 'hand') {
-      // een verdwaald kind: één tik en het rent naar papa of mama
-      const kid = this.pick(this.guests.guests.filter(q => q.lost), cx, cy, q => q.height * 0.6, 0.7);
-      if (kid) {
-        kid.bringBack();
-        sfx('chime');
-        return this.floatAt(icon('heart'), kid.gx, kid.gy, kid.height + 0.3);
-      }
+      // een verdwaald kind: een tik lost het niet op (sleep het naar het verblijf van zijn dier, zie lostStart), maar
+      // het wolkje wiebelt en je hoort nog eens welk dier het zoekt
+      const kid = this.pick(this.guests.guests.filter(q => q.seeking), cx, cy, q => q.height * 0.6, 0.7);
+      if (kid) return this.lostHint(kid);
       const animal = this.tapAnimal(cx, cy);
       // een ziek dier: meteen naar de dokter
       if (animal?.sick) return this.vetGame(animal);
@@ -7167,6 +7174,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       if (this.pointers.size === 2) {
         this.drag = null;
         this.wayEnd(false, false, 0, 0);
+        // een tweede vinger: het verdwaalde kind dat je vasthad, gaat terug op zijn plek
+        this.lostEnd(false, false, 0, 0);
         this.pinch = this.pinchState();
         return;
       }
@@ -7184,8 +7193,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const sweeping = this.tool !== 'action' || this.actionTarget(e.clientX, e.clientY);
       const paint = !pan && !this.moving && (PAINT_TOOLS.has(this.tool) || this.mode() === 'terrain') && sweeping;
       this.drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, pan, paint };
-      // begin je op een gast die de weg kwijt is, dan wijs je met deze veeg de weg (zie wayStart)
-      if (!pan) this.wayStart(e.clientX, e.clientY);
+      // begin je op een verdwaald kind, dan pak je het op (zie lostStart); op een gast die de weg kwijt is, dan wijs
+      // je met deze veeg de weg (zie wayStart)
+      if (!pan && !this.lostStart(e.clientX, e.clientY)) this.wayStart(e.clientX, e.clientY);
       this.stroke.clear();
       const start = paint && this.tool === 'fence' ? this.aim(e.clientX, e.clientY) : null;
       this.line = start ? { gx0: start.gx, gy0: start.gy, e0: nearestEdge(start.gx, start.gy), axis: null, fixed: 0, from: 0 } : null;
@@ -7220,7 +7230,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // kijkruit zet je altijd los neer met een tik
       if (d.paint && this.tool === 'fence' && !this.looseFence()) this.fenceDrag(e.clientX, e.clientY);
       else if (d.paint) this.paintStroke(prev.x, prev.y, e.clientX, e.clientY);
-      else if (this.wayDrag && !d.pan) {
+      else if (this.lostDrag && !d.pan) {
+        // het verdwaalde kind hangt aan je hand en gaat mee (zie lostCarry): het beeld schuift niet
+      } else if (this.wayDrag && !d.pan) {
         if (d.moved) this.wayMove(e.clientX, e.clientY);
       } else if (d.pan || d.moved) this.view.pan(dx, dy);
       this.hover(e.clientX, e.clientY, d.moved);
@@ -7233,7 +7245,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const d = this.drag;
       if (!d || d.id !== e.pointerId) return;
       this.drag = null;
-      // de weg gewezen: dan was het geen tik
+      // een verdwaald kind losgelaten, of de weg gewezen: dan was het geen gewone tik
+      if (this.lostEnd(d.moved, e.type === 'pointerup', e.clientX, e.clientY)) return;
       if (this.wayEnd(d.moved, e.type === 'pointerup', e.clientX, e.clientY)) return;
       // een heel kort veegje met het hek telt als een tik op die rand
       // een hok gesleept: nu pas komen de hekken. Een heel kort veegje met het hek telt als een tik op die rand
@@ -7847,6 +7860,187 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       for (const a of this.mudBack.keys()) if (!this.animals.includes(a)) this.mudBack.delete(a);
       for (const a of this.dirtySince.keys()) if (!this.animals.includes(a)) this.dirtySince.delete(a);
     }
+  }
+
+  // ------------------------------------------------------------ het verdwaalde kind (zie lostplan.ts)
+  /** Het verdwaalde kind dat je aan zijn handje vasthebt (zie lostStart): het hangt onder je vinger of muis. */
+  private lostDrag: { kid: Guest } | null = null;
+  /** Wanneer het wolkje boven een verdwaald kind voor het laatst wiebelde (na een tik), en wanneer de hint het laatst klonk. */
+  private lostWiggle = new WeakMap<Guest, number>();
+  private lostHintAt = -1e9;
+  /** Hoe vaak je een verdwaald kind al op een verkeerde plek losliet: zo klinkt 'probeer het nog eens' om en om anders. */
+  private lostMiss = 0;
+
+  /**
+   * Om te testen in de browser (`__zoo.lostTest()`): het verdwaalde kind komt meteen, ook in een level waar het nog
+   * niet bij hoort. Geeft false als het niet kan (geen verblijf met dieren aan het pad, of niemand om papa of mama te zijn).
+   */
+  lostTest(): boolean {
+    return this.startLost();
+  }
+
+  /**
+   * Een kind is zijn papa of mama kwijt en zoekt een dier dat het niet kan vinden; papa of mama wacht bij dat verblijf
+   * (zie planLost). De gastvrouw vertelt het, en zegt welk dier: de spelers kunnen nog niet lezen, dus het dier moet je
+   * horen. Het beeld schuift zo dat het kind en het verblijf samen in beeld zijn. Geeft false als het niet kan; dan
+   * gaat het verdwaalde kind niet door.
+   */
+  private startLost(): boolean {
+    const spots = walkSpots(this.grid, this.guests.paths);
+    const plan = planLost(this.lostPens(new Set(spots)), spots);
+    const pair = plan ? this.guests.spawnLost(plan) : null;
+    if (!plan || !pair) return false;
+    this.mention(this.lineAbout(say.lost(), pair.child), 60, 'soon');
+    this.lines.push(this.lineAbout(say.lostTo(t, plan.species as SpeciesId), pair.child), 'soon');
+    this.marked = null;
+    this.showBoth(pair.child, this.pens.find(p => p.region.id === plan.pen)?.region.tiles ?? []);
+    return true;
+  }
+
+  /** De verblijven voor het verdwaalde kind: met de soorten die er echt wonen (geen ontsnapt dier) en de padtegels ervoor. */
+  private lostPens(spots: ReadonlySet<number>): LostPen[] {
+    return this.pens.map(p => ({
+      id: p.region.id,
+      tiles: p.region.tiles,
+      species: [...new Set(this.animalsIn(p.region.id).filter(a => !a.escaped && !a.carried).map(a => a.species as string))],
+      front: penFront(this.grid, p.region.tiles, spots),
+    }));
+  }
+
+  /** Bij het loslaten: de tegels van elk verblijf waar dit dier woont, en die van de andere verblijven met dieren. */
+  private lostGoal(sp: string): { goal: number[][]; others: number[][] } {
+    const goal: number[][] = [], others: number[][] = [];
+    for (const p of this.pens) {
+      const here = this.animalsIn(p.region.id).filter(a => !a.escaped);
+      if (here.length) (here.some(a => a.species === sp) ? goal : others).push(p.region.tiles);
+    }
+    return { goal, others };
+  }
+
+  /**
+   * Het verdwaalde kind (met zijn wolkje erboven) en het verblijf samen in beeld, in het stuk dat vrij is: onder de
+   * spraakwolk, naast de doelen en boven de knoppen onderin (die nemen een flink stuk van het scherm). Het beeld zoomt
+   * zo nodig wat uit (hooguit tot LOST.zoom tegels hoog) en schuift er rustig heen. Het beeld van boven is plat: hoe
+   * groot iets op het scherm is, hangt alleen af van de zoom, niet van waar je kijkt.
+   */
+  private showBoth(kid: Guest, tiles: readonly number[]): void {
+    if (this.walk.on) return this.view.flyTo(kid.gx, kid.gy);
+    // wat er in beeld moet: de voeten van het kind, de bovenkant van zijn wolkje, en elke hoek van het verblijf
+    const pts: [number, number, number][] = [[kid.gx, kid.gy, 0], [kid.gx, kid.gy, kid.height + 1.3]];
+    for (const tile of tiles) {
+      const [x, y] = tileXY(tile);
+      pts.push([x, y, 0], [x + 1, y, 0], [x, y + 1, 0], [x + 1, y + 1, 0]);
+    }
+    const box = (): { x0: number; y0: number; x1: number; y1: number } => {
+      const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      for (const [gx, gy, h] of pts) {
+        const s = this.view.toScreen(gx, gy, h);
+        [b.x0, b.y0, b.x1, b.y1] = [Math.min(b.x0, s.x), Math.min(b.y0, s.y), Math.max(b.x1, s.x), Math.max(b.y1, s.y)];
+      }
+      return b;
+    };
+    const goals = document.getElementById('goals')?.getBoundingClientRect(), bottom = document.getElementById('bottom')?.getBoundingClientRect();
+    const left = goals && goals.width > 0 && goals.right < innerWidth * 0.4 ? goals.right + 12 : 12, right = innerWidth - 12;
+    const top = 130, low = Math.min(innerHeight, bottom && bottom.height > 0 ? bottom.top : innerHeight) - 12;
+    let b = box();
+    const room = Math.min((right - left) / Math.max(1, b.x1 - b.x0), (low - top) / Math.max(1, b.y1 - b.y0));
+    if (room < 1) {
+      this.view.zoomBy(Math.min(this.view.zoom / room, Math.max(this.view.zoom, LOST.zoom)) / this.view.zoom);
+      b = box();
+    }
+    // het midden van wat in beeld moet, komt in het midden van wat vrij is: het beeld kijkt straks naar het punt op de
+    // grond dat nu zoveel naast het midden van het scherm ligt
+    const at = this.view.groundPoint(innerWidth / 2 - ((left + right) / 2 - (b.x0 + b.x1) / 2), innerHeight / 2 - ((top + low) / 2 - (b.y0 + b.y1) / 2));
+    this.view.flyTo(at?.gx ?? kid.gx, at?.gy ?? kid.gy);
+  }
+
+  /**
+   * Begint een veeg op een verdwaald kind dat een dier zoekt (met het handje)? Dan pak je het op aan zijn handje: het
+   * hangt onder je vinger of muis tot je het loslaat, en het beeld schuift niet mee. Geeft true als je een kind pakte.
+   */
+  private lostStart(cx: number, cy: number): boolean {
+    this.lostDrag = null;
+    if (this.tool !== 'hand' || this.moving || this.celebrating) return false;
+    const kid = this.pick(this.guests.guests.filter(q => q.seeking), cx, cy, q => q.height * 0.6, 0.7);
+    if (!kid) return false;
+    kid.grab(this.view.viewYaw);
+    this.lostDrag = { kid };
+    this.wayDrag = null;
+    this.guestSound('guest.whee', kid);
+    return true;
+  }
+
+  /** Elk beeldje: het verdwaalde kind dat je vasthebt, hangt aan zijn handje onder je vinger of muis (zie holdAt). */
+  private lostCarry(): void {
+    const held = this.lostDrag;
+    if (!held) return;
+    if (!this.guests.guests.includes(held.kid) || !held.kid.carried) {
+      this.lostDrag = null;
+      return;
+    }
+    if (!this.lastHover) return;
+    const h = held.kid.hangHeight, at = this.holdAt(this.lastHover[0], this.lastHover[1], h);
+    if (at) held.kid.hold(at.gx, at.gy, h);
+  }
+
+  /**
+   * Je laat het verdwaalde kind los. `moved`: je hebt het echt verplaatst; anders was het een tik: het gaat terug op zijn
+   * plek, het wolkje wiebelt en je hoort de hint nog eens. `drop`: echt losgelaten (niet afgebroken, dan gaat het ook
+   * terug). Bij het goede verblijf (of vlak ernaast) juicht het kind en rent het naar papa of mama; ergens anders komt
+   * het veilig neer, schudt het nee en mag je het nog eens proberen. Het komt altijd neer op de dichtstbijzijnde plek
+   * waar gasten lopen (zie landTile). Geeft true als je een kind vasthad.
+   */
+  private lostEnd(moved: boolean, drop: boolean, cx: number, cy: number): boolean {
+    const held = this.lostDrag;
+    this.lostDrag = null;
+    if (!held) return false;
+    const kid = held.kid;
+    this.hoverPen = null;
+    if (!this.guests.guests.includes(kid) || !kid.carried) return true;
+    if (!moved || !drop) {
+      kid.putDown(kid.tile, 'back');
+      if (drop) this.lostHint(kid);
+      return true;
+    }
+    const sp = kid.seeks ?? '';
+    // waar je het losliet: recht onder het hangende kind, en onder je vinger of muis zelf (één van de twee is genoeg).
+    // (de hand eerst naar waar je losliet: bij een heel snelle veeg hing het kind nog waar het het vorige beeldje was)
+    const hold = this.holdAt(cx, cy, kid.hangHeight);
+    if (hold) kid.hold(hold.gx, hold.gy, kid.hangHeight);
+    const under = kid.heldAt, aimed = this.aim(cx, cy);
+    const points: [number, number][] = [];
+    if (under) points.push(under);
+    if (aimed) points.push([aimed.gx, aimed.gy]);
+    const { goal, others } = this.lostGoal(sp);
+    const right = dropHits(points, goal, others);
+    const [gx, gy] = points[0] ?? [kid.gx, kid.gy];
+    const tile = landTile(gx, gy, walkSpots(this.grid, this.guests.paths)) ?? kid.tile;
+    const [tx, ty] = tileXY(tile);
+    kid.putDown(tile, right ? 'glad' : 'sad');
+    if (right) {
+      sfx('heart', { volume: 0.6 });
+      this.floatAt(icon('heart'), tx + 0.5, ty + 0.5, kid.height + 0.5);
+      // (wat er nog over dit kind in de rij stond, hoeft niet meer: het is al gelukt)
+      this.lines.drop(lostLine);
+      this.sayNow(this.lineAbout(say.lostGood(), kid));
+      return true;
+    }
+    // niet erg: het kind blijft het dier zoeken, en de gastvrouw zegt nog eens welk dier (de spelers kunnen nog niet lezen)
+    this.nope(tx + 0.5, ty + 0.5, kid.height + 0.5);
+    this.sayNow(this.lineAbout(say.lostBad(this.lostMiss++), kid));
+    if (!this.lines.has(l => l.key === 'say.lost.to')) this.lines.push(this.lineAbout(say.lostTo(t, sp as SpeciesId), kid), 'soon');
+    return true;
+  }
+
+  /** Een tik op het verdwaalde kind lost het niet op: het wolkje wiebelt, en de gastvrouw zegt nog eens welk dier het zoekt. */
+  private lostHint(kid: Guest): void {
+    this.lostWiggle.set(kid, this.clock);
+    sfx('tap');
+    // (bij elke tik opnieuw beginnen hoeft niet: wie vlak achter elkaar tikt, hoort de zin één keer)
+    if (!kid.seeks || this.clock - this.lostHintAt < 2.5) return;
+    this.lostHintAt = this.clock;
+    this.lines.drop(l => l.key === 'say.lost.to');
+    this.sayNow(this.lineAbout(say.lostTo(t, kid.seeks as SpeciesId), kid), true);
   }
 
   // ------------------------------------------------------------ de weg wijzen, schmink, raden en de optocht
@@ -10083,11 +10277,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (!kind) return;
     this.lastEvent = kind;
     if (kind === 'lost') {
-      const pair = this.guests.spawnLost();
-      if (!pair) return;
-      this.mention(this.lineAbout(say.lost(), pair.child), 60, 'soon');
-      this.marked = null;
-      this.view.flyTo(pair.child.gx, pair.child.gy);
+      // een kind zoekt een dier en papa of mama wacht daar (zie startLost); kan dat niet, dan gaat het niet door
+      this.startLost();
       return;
     }
     // hoe liever de klassen komen, hoe groter de klas; er komt een juf of een meester mee
@@ -10316,10 +10507,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   reunited(child: Guest, parent: Guest, helped: boolean): void {
     this.floatAt(icon('heart'), (child.gx + parent.gx) / 2, (child.gy + parent.gy) / 2, parent.height + 0.3);
     this.guests.cheerNear(parent.gx, parent.gy, 2.5);
+    // wat er nog over het verdwaalde kind in de rij stond (welk dier het zoekt), hoeft niet meer
+    if (!this.guests.guests.some(q => q.lost && q !== child)) this.lines.drop(lostLine);
     if (!helped) return;
     sfx('chime');
     this.earn(3, parent.gx, parent.gy);
-    this.sayNow(say.found());
+    // (zegt de gastvrouw nog dat je het kind goed losliet, dan komt dit vlak daarna)
+    if (this.hud.speaking) this.lines.unshift(say.found());
+    else this.sayNow(say.found());
   }
 
   /** De beroemde gast gaat naar huis. Had hij het naar zijn zin, dan komen er een paar minuten meer gasten. */
@@ -10932,11 +11127,16 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // een vast plaatje boven een bijzondere gast: de juf, de jarige, de beroemde gast, het verdwaalde kind
       if (g.badge) {
         let badge = this.guestBadges.get(g);
-        if (!badge) this.guestBadges.set(g, (badge = this.hud.makeBadge(icon(g.badge as IconId), g.badge === 'lost' || g.badge === 'seek' ? 'sad' : 'star')));
-        const at = this.view.toScreen(g.gx, g.gy, g.height + 0.2);
+        // het verdwaalde kind: een groter wolkje met het plaatje van het dier dat het zoekt
+        const seek = g.badge === 'lost' && g.seeks;
+        if (!badge) this.guestBadges.set(g, (badge = this.hud.makeBadge(seek ? speciesIcon(g.seeks!) : icon(g.badge as IconId), seek ? 'sad seek' : g.badge === 'lost' || g.badge === 'seek' ? 'sad' : 'star')));
+        // (een kind aan je hand: het wolkje gaat mee, boven zijn handje)
+        const [bx, by, bh] = g.bubbleAt, at = this.view.toScreen(bx, by, bh);
         // twijfelt de juf over de weg, dan staat er even een vraagteken in plaats van haar bordje
         badge.hidden = g.astray > 0;
-        badge.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%) scale(0.85)`;
+        // na een tik op het verdwaalde kind wiebelt het wolkje even
+        const turn = seek ? wiggle(this.clock - (this.lostWiggle.get(g) ?? -1e9)) : 0;
+        badge.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%) rotate(${turn.toFixed(1)}deg) scale(0.85)`;
       }
       let bubble = this.guestBubbles.get(g);
       // een wolkje staat er alleen als de gast iets echt niet kan vinden (of de weg kwijt is): wie gewoon onderweg is
@@ -11079,6 +11279,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.view.highlight(glow.tiles, glow.edges, 0.9, this.clock);
     } else this.view.highlight(lit ? lit.region.tiles : null, lit ? this.grid.borderEdges(lit.region) : [], this.menuPen ? 1 : 0.6, this.clock);
     this.carryStep();
+    this.lostCarry();
     for (const a of this.animals) a.update(dt, this);
     this.updateCare(dt);
     // eerst de attracties een stukje verder, dan de gasten: wie erop zit, zit zo precies op zijn zitje
