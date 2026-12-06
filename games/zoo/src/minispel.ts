@@ -12,6 +12,8 @@ import { CLUES, guessChoices } from './guestfun';
 import { icon, type IconId } from './icons';
 import { MINI_KINDS, closeMini, miniOpen, playMini, type MiniKind, type MiniOptions, type MiniResult } from './minigame';
 import { probeIcons, speciesIcon } from './models';
+import { loadManifest } from './models';
+import { vetBody } from './vetbody';
 import nl from './nl.json';
 import { cardOpen } from './playcard';
 import './style.css';
@@ -98,7 +100,9 @@ const VET_LABELS: Record<VetGame, string> = { thermo: 'Koorts', plaster: 'Pleist
   drops: 'Oogdruppels', ice: 'IJszakje', xray: 'Röntgen', pill: 'Pilletje', brush: 'Borstelen', nails: 'Nagels', breathe: 'Ademhalen', vitamins: 'Vitamientjes', fleas: 'Vlooien', measure: 'Meten' };
 function vet(games?: VetGame[]): void {
   const sp = ($('patient') as HTMLSelectElement).value || PARK[Math.floor(Math.random() * PARK.length)];
-  playVet({ picture: speciesIcon(sp), games, skip: skipFor(sp), food: icon(SPECIES[sp as SpeciesId].food), voice: () => animalSound(sp, false), onDone: cured => note(`dokter ${games?.join('+') ?? 'bezoek'} (${sp}): ${cured ? 'beter' : 'weggeklikt'}  (open: ${cardOpen()})`) });
+  playVet({ picture: speciesIcon(sp), games, skip: skipFor(sp), food: icon(SPECIES[sp as SpeciesId].food), voice: () => animalSound(sp, false), onDone: cured => note(`dokter ${games?.join('+') ?? 'bezoek'} (${sp}): ${cured ? 'beter' : 'weggeklikt'}  (open: ${cardOpen()})`),
+    // het hele dier voor het hart zoeken, net als in het spel (zie vetbody.ts)
+    body: () => vetBody(`${sp}_male`) });
 }
 for (const [label, games] of [['Bezoek', undefined], ...VET_GAMES.map(g => [VET_LABELS[g], [g]])] as [string, VetGame[] | undefined][]) {
   const b = document.createElement('button');
@@ -134,5 +138,5 @@ for (const mend of MENDS)
 // geluid mag pas na een tik
 addEventListener('pointerdown', unlockAudio, { capture: true });
 // de kopplaatjes van de dieren, net als in het spel; daarna pas kloppen de woorden met een dier
-await Promise.all([loadAudio(lang), probeIcons(Object.keys(SPECIES))]);
+await Promise.all([loadAudio(lang), probeIcons(Object.keys(SPECIES)), loadManifest()]);
 $('uitslag').textContent = 'Klaar om te proberen.';

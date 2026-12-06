@@ -540,6 +540,9 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 #menu[data-kind='guest'] .row .tool.small b { font-size: clamp(7px, 1.6vw, 10px); }
 .wish.no { background: #fbdcd9; }
 .wish.no .ic { opacity: 0.55; }
+/* een wens waar je op kunt tikken (de poort voor het personeel): de bouwer zegt wat er mis is en je ziet de plek */
+.wish.tap { border: 0; font: inherit; color: inherit; cursor: pointer; box-shadow: inset 0 0 0 2px #f2a19a; }
+.wish.tap:active { transform: translateY(2px); }
 
 /* ---------- praatvenster ---------- */
 /* Bovenin tussen de doelen en de huisknop; op een smal scherm even over de doelen heen. */

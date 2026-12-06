@@ -8,6 +8,7 @@ import { pickSetup } from './miniask';
 import { cardOpen } from './playcard';
 import { playVet } from './vetgame';
 import { skipFor } from './vetplan';
+import { vetBody } from './vetbody';
 import { playFix } from './fixgame';
 import { MEND, MEND_ICON, MEND_SOUND, WEAR, needsGame, pushable, wearGap, wearStep, wears, type Mend } from './wear';
 import { ambience, animalSound, hasVoice, heard, isMuted, layer, listen, music, playTune, playVoice, preload, reshuffle, sfx } from './audio';
@@ -194,6 +195,11 @@ const ESCAPE_WRONG: [number, number] = [80, 130];
 const ESCAPE_BROKEN: [number, number] = [45, 80];
 /** Is er een dier niet blij (bijvoorbeeld in een te klein verblijf), dan ontsnapt er ook wat eerder een. */
 const ESCAPE_SAD: [number, number] = [170, 250];
+/**
+ * Zo lang (tellen) waarschuwt de verzorger voordat een dier echt naar het hek rent: het staat eerst onrustig naar het
+ * hek te kijken. Zo kun je op de melding tikken en zien hoe het ontsnapt (zie letEscape en escapeNews).
+ */
+const ESCAPE_WARN = 3.5;
 /** Zo lang (in tellen) laat een schoonmaker een vies dier aan de speler over voor hij het zelf gaat wassen. */
 const WASH_AFTER = 90;
 /** Zo dicht bij een los ding (een lamp, een bankje, een bak) moet je tikken om het met de gum weg te halen (tegels). */
@@ -340,6 +346,8 @@ const CUR: Record<string, string> = {
   feed: cursor('feed', 16, 8),
   menu: cursor('hand', 14, 5),
   move: cursor('move'),
+  // een dier aan zijn nekvel dragen: de hand knijpt op de plek van de muis (zie scruff.ts)
+  grip: cursor('grip', 16, 23),
   catch: cursor('catch', 20, 12),
   hammer: cursor('hammer', 8, 26),
   picker: cursor('picker', 5, 30),
@@ -2621,6 +2629,44 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       if (!this.fillSpots(tr).some(i => reach.has(i))) return { why: tr.kind === 'bucket' ? 'bucket' : 'trough', gx: tr.x + 0.5, gy: tr.y + 0.5, tiles: [tileIndex(tr.x, tr.y)] };
     }
     return 'ok';
+  }
+
+  /** Per verblijf: waarom het personeel er niet in kan (null: het kan erin), uitgerekend met dezelfde `staffReach`. */
+  private lockCache: { reach: Set<number>; pens: Map<number, ReachProblem | null> } | null = null;
+
+  /**
+   * Waarom het personeel niet in dit verblijf kan, voor de wens 'gate' (zie penProblem): geen poort, iets voor de
+   * poort, of een poort die nergens heen leidt. Null als het er wel in kan, voor het level met personeel, en bij een
+   * aquarium (dat doet het personeel van buiten, net als in penAccess).
+   */
+  private gateProblem(regionId: number): ReachProblem | null {
+    if (!this.has('keeper')) return null;
+    const reach = this.staffReach();
+    if (this.lockCache?.reach !== reach) this.lockCache = { reach, pens: new Map() };
+    const pens = this.lockCache.pens;
+    if (!pens.has(regionId)) {
+      const pen = this.pens.find(p => p.region.id === regionId);
+      pens.set(regionId, pen && !this.tankPens.includes(pen) ? this.penProblem(pen.region, reach) : null);
+    }
+    return pens.get(regionId) ?? null;
+  }
+
+  staffLocked(regionId: number): boolean {
+    return !!this.gateProblem(regionId);
+  }
+
+  /**
+   * Een tik op de wens 'gate' in het menu van een dier: het beeld gaat naar het verblijf, de plek licht op (het hele
+   * verblijf als er geen poort is) en de bouwer zegt wat er mis is (zie say.cantReach).
+   */
+  private explainGate(a: Animal): void {
+    this.hud.hideMenu();
+    const region = this.grid.regions[this.grid.regionOf[a.tile]], problem = region ? this.gateProblem(region.id) : null;
+    if (!region || !problem) return;
+    this.view.flyTo(problem.gx, problem.gy);
+    this.view.flash(problem.tiles.length ? problem.tiles : region.tiles);
+    this.floatAt(icon(REACH_ICON[problem.why]), problem.gx, problem.gy, 0.9);
+    this.sayNow(say.cantReach(problem.why), true);
   }
 
   /**
@@ -5529,12 +5575,32 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const { e } = best, mid: [number, number] = e.o === 'h' ? [e.x + 0.5, e.y] : [e.x, e.y + 0.5];
     a.homeTile = a.tile;
     a.fledFence = a.needsFence;
-    const hit = a.escape(best.x + 0.5, best.y + 0.5, way, mid);
+    const hit = a.escape(best.x + 0.5, best.y + 0.5, way, mid, ESCAPE_WARN);
     if (way === 'push' && pushable(this.grid.getEdge(e))) this.pushes.push({ a, e, out: best.d > 0 ? 1 : -1, at: this.clock + hit });
     sfx('alarm');
     animalSound(a.species, a.young, 1, [a.gx, a.gy]);
-    this.floatAt(icon('catch'), a.gx, a.gy, a.top + 0.25);
-    if (!this.celebrating) {
+    // eerst de waarschuwing, terwijl het dier nog onrustig naar het hek kijkt: tik op de melding en je ziet het
+    // gebeuren. Is het eruit, dan zegt de verzorger dat het ontsnapt is (zie escapeNews)
+    this.floatAt(icon('scared'), a.gx, a.gy, a.top + 0.25);
+    this.fleeing.push(a);
+    if (!this.celebrating) this.sayNow(this.lineAbout(say.escaping(t, a.species), a));
+  }
+
+  /** De dieren die nu aan het ontsnappen zijn: is er een buiten, dan zegt de verzorger het (zie escapeNews). */
+  private fleeing: Animal[] = [];
+
+  /**
+   * Een dier is over of door het hek: nu pas zegt de verzorger dat het ontsnapt is en wat je moet doen (de waarschuwing
+   * kwam al voordat het ontsnapte, zie letEscape). Heb je het intussen opgepakt of teruggezet, dan hoeft dat niet.
+   */
+  private escapeNews(): void {
+    const out = this.fleeing.filter(a => !a.bolting || !this.animals.includes(a));
+    if (!out.length) return;
+    this.fleeing = this.fleeing.filter(a => !out.includes(a));
+    for (const a of out) {
+      if (!this.animals.includes(a) || !a.escaped || this.moving === a) continue;
+      this.floatAt(icon('catch'), a.gx, a.gy, a.top + 0.25);
+      if (this.celebrating) continue;
       this.sayNow(this.lineAbout(say.escaped(t, a.species, a.fledFence), a));
       this.callForHelp('name.help.2');
     }
@@ -5654,6 +5720,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       for (const p of this.pushes) if (this.clock >= p.at && p.a.escaped && p.a.bolting && pushable(this.grid.getEdge(p.e))) this.knockDown(p.e, p.out);
       this.pushes = this.pushes.filter(p => this.clock < p.at);
     }
+    if (this.fleeing.length) this.escapeNews();
     // het oor van de speler: het midden van het beeld. Ingezoomd hoor je alleen wat daar vlakbij is, maar wel goed;
     // uitgezoomd hoor je meer tegelijk, maar doffer en verder weg
     const [earX, earY, zoom, rx, ry] = this.view.hearing();
@@ -5748,6 +5815,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // bang: de kop van het roofdier, met een uitroepteken
       // bang: geef ze elk een eigen verblijf, met Hek
       case 'safe': return speciesIcon(a.scaredOf ?? 'lion') + icon('scared', 'badge') + fromKnop('fence');
+      // het personeel kan er niet in: een poort, die bouw je bij Hek; staat er iets voor de poort, dan een rood kruisje
+      case 'gate': return this.gateProblem(this.grid.regionOf[a.tile])?.why === 'blocked' ? icon('gate') + icon('cross', 'badge') : icon('gate') + fromKnop('fence');
     }
   }
 
@@ -5861,7 +5930,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       (a.rare ? icon('rare') : '') + (a.nature !== 'plain' ? `<span class="wish ok" title="${t(`nature.${a.nature}`)}">${icon(`nature_${a.nature}` as IconId)}</span>` : '') +
       '</span></span>' +
       // de wensen staan in de volgorde van dit dier: wat het vandaag het belangrijkst vindt, staat vooraan
-      '<span class="needs">' + a.wishes.filter(k => (k !== 'health' || a.sick) && (k !== 'safe' || !wishes.safe) && (k !== 'fun' || (this.has('fun') && a.funNeed > 0)) && (k !== 'space' || !!SPACE[a.species]) && (k !== 'climate' || (this.has('climate') && !!CLIMATE[a.species])) && (k !== 'water' || (this.wantsWater() && AQUATIC.includes(a.species))) && (k !== 'wild' || (this.has('wild') && !!wildWant(a.species)))).map(k =>
+      '<span class="needs">' + a.wishes.filter(k => (k !== 'health' || a.sick) && (k !== 'safe' || !wishes.safe) && (k !== 'fun' || (this.has('fun') && a.funNeed > 0)) && (k !== 'space' || !!SPACE[a.species]) && (k !== 'climate' || (this.has('climate') && !!CLIMATE[a.species])) && (k !== 'water' || (this.wantsWater() && AQUATIC.includes(a.species))) && (k !== 'wild' || (this.has('wild') && !!wildWant(a.species))) && (k !== 'gate' || !wishes.gate)).map(k =>
         // bij de grond staat elk stukje van de mix apart: zo zie je wat er nog bij moet
         k === 'terrain'
           ? [SPECIES[a.species].terrain, ...(ALSO[a.species] ?? [])].map((kind, i) => {
@@ -5870,6 +5939,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
           }).join('')
           : k === 'wild' ? this.wildChips(a)
           : k === 'fun' ? this.funChips(a)
+          // de poort: een tik en de bouwer zegt wat er mis is (zie explainGate)
+          : k === 'gate' ? `<button class="wish no tap gatewish" type="button">${this.wishIcon(a, k)}${meter(0.12)}</button>`
           : `<span class="wish ${wishes[k] ? 'ok' : 'no'}">${this.wishIcon(a, k)}${meter(this.wishLevel(a, k, wishes[k]))}</span>`).join('') + '</span>' +
       this.likesRow(a);
     const opt = (id: string, ic: IconId, key: string): ToolOption => ({ id, icon: icon(ic), label: t(key) });
@@ -5905,6 +5976,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.hud.hideMenu();
       this.showReal(a.species);
     });
+    document.querySelector('#menu .gatewish')?.addEventListener('click', () => this.explainGate(a));
     const canvas = document.querySelector<HTMLCanvasElement>('#menu canvas.portrait3d');
     this.live = canvas ? { a, canvas, label: document.querySelector<HTMLElement>('#menu .doing'), was: '', skip: false } : null;
     this.updateLive();
@@ -6088,6 +6160,77 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return this.pick(this.animals.filter(a => a.escaped), cx, cy, a => a.top * 0.45, 0.8);
   }
 
+  /** Het dier dat je nu aan zijn nekvel vasthoudt (zie scruff.ts en `moving`). */
+  private holding: Animal | null = null;
+
+  /**
+   * Elk beeldje: het dier dat je terugbrengt of verzet (`moving`) hangt aan zijn nekvel onder je vinger of muis. Zet
+   * je het neer, dan doet moveTo de rest. Klik je het weg (of kies je een andere knop), dan valt het terug waar het
+   * stond; een ontsnapt dier dat je al oppakte voordat het over het hek was, is dan gewoon weer thuis.
+   */
+  private carryStep(): void {
+    const a = this.moving && this.animals.includes(this.moving) && !this.walk.on ? this.moving : null;
+    if (this.holding !== a) {
+      const was = this.holding;
+      if (was?.carried) {
+        was.letGo();
+        if (was.escaped && this.grid.enclosureAt(...tileXY(was.tile))) was.settle();
+      }
+      this.holding = a;
+      if (a) {
+        a.grab(this.view.viewYaw);
+        const bubble = this.bubbles.get(a);
+        if (bubble) bubble.hidden = true;
+      }
+    }
+    if (!a || !this.lastHover) return;
+    const h = a.hangHeight, at = this.holdAt(this.lastHover[0], this.lastHover[1], h);
+    if (at) a.hold(at.gx, at.gy, h);
+  }
+
+  /** Kwam het laatste tikje of de laatste beweging van een muis (en niet van een vinger)? Zie holdAt. */
+  private pointerMouse = false;
+
+  /**
+   * Boven welk punt (in tegels) de hand een dier aan zijn nekvel vasthoudt, op hoogte `h`. Met een muis zit het nekvel
+   * precies onder de muis en hangt het dier eronder (zie underCursor). Met een vinger hangt het dier boven de plek onder
+   * je vinger, zodat je vinger het niet bedekt en het neerkomt waar je tikt.
+   */
+  private holdAt(cx: number, cy: number, h: number): { gx: number; gy: number } | null {
+    return this.pointerMouse ? this.underCursor(cx, cy, h) : this.aim(cx, cy);
+  }
+
+  /**
+   * Het punt op hoogte `h` (tegels) dat op het scherm precies onder de vinger of muis (cx, cy) ligt, in tegels: daar
+   * houdt de hand het nekvel vast. Het beeld van boven is plat (zonder perspectief), dus een stap over de grond schuift
+   * het punt op het scherm overal even ver: twee stapjes zeggen genoeg.
+   */
+  private underCursor(cx: number, cy: number, h: number): { gx: number; gy: number } | null {
+    const g = this.view.groundPoint(cx, cy);
+    if (!g) return null;
+    const o = this.view.toScreen(g.gx, g.gy, h), ex = this.view.toScreen(g.gx + 1, g.gy, h), ey = this.view.toScreen(g.gx, g.gy + 1, h);
+    const ax = ex.x - o.x, ay = ex.y - o.y, bx = ey.x - o.x, by = ey.y - o.y, det = ax * by - ay * bx;
+    if (Math.abs(det) < 1e-6) return g;
+    const dx = cx - o.x, dy = cy - o.y;
+    return { gx: g.gx + (dx * by - dy * bx) / det, gy: g.gy + (ax * dy - ay * dx) / det };
+  }
+
+  /**
+   * Waar het dier dat je vasthoudt neerkomt als je nu tikt: recht onder het hangende dier (zie holdAt). Mag het daar
+   * niet staan maar wel op de tegel onder de muis zelf (je wijst bijvoorbeeld vlak achter een hek), dan daar.
+   * Null: allebei buiten het park (dan laat je het dier los en valt het terug waar het stond).
+   */
+  private dropSpot(cx: number, cy: number, a: Animal): { x: number; y: number } | null {
+    const tile = (p: { gx: number; gy: number } | null): { x: number; y: number } | null => {
+      const x = p ? Math.floor(p.gx) : -1, y = p ? Math.floor(p.gy) : -1;
+      return this.grid.inBounds(x, y) ? { x, y } : null;
+    };
+    const below = tile(this.holdAt(cx, cy, a.hangHeight)), aimed = tile(this.aim(cx, cy));
+    if (below && this.canHost(below.x, below.y, a)) return below;
+    if (aimed && this.canHost(aimed.x, aimed.y, a)) return aimed;
+    return below ?? aimed;
+  }
+
   private pickPoop(cx: number, cy: number): PoopObj | undefined {
     return this.pick(this.poops, cx, cy, () => 0.08, 0.5);
   }
@@ -6127,9 +6270,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.view.ghostAnimal(key, () => spawnModel(key).root, x, y, ok, SEX_COLOR[sex]);
 
     if (this.moving) {
-      const a = this.moving;
-      if (inside) animalGhost(`${a.species}_${a.variant}`, sexOf(a), this.canHost(x, y, a));
-      return this.hud.setCursor(CUR.move);
+      // het dier zelf hangt aan zijn nekvel onder je vinger of muis (zie carryStep); de tegel waar het neerkomt is
+      // groen als het daar mag
+      const spot = this.dropSpot(cx, cy, this.moving);
+      if (spot) this.view.ghostTile(spot.x, spot.y, this.canHost(spot.x, spot.y, this.moving) ? 0x8fd16a : 0xe0584f);
+      return this.hud.setCursor(CUR.grip);
     }
     switch (this.mode()) {
       case 'terrain': {
@@ -6600,13 +6745,15 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     }
     if (this.moving) {
       const a = this.moving;
-      if (!inside) {
+      // het dier hangt aan zijn nekvel onder je vinger: het komt recht onder zich neer (zie dropSpot)
+      const spot = this.dropSpot(cx, cy, a);
+      if (!spot) {
         this.moving = null;
         return;
       }
-      if (!this.canHost(x, y, a)) return this.nope(x + 0.5, y + 0.5);
+      if (!this.canHost(spot.x, spot.y, a)) return this.nope(spot.x + 0.5, spot.y + 0.5);
       const wasLoose = a.escaped;
-      a.moveTo(x + 0.5, y + 0.5);
+      a.moveTo(spot.x + 0.5, spot.y + 0.5);
       this.moving = null;
       sfx('place');
       this.floatAt(icon('sparkle'), a.gx, a.gy, 0.5);
@@ -6748,6 +6895,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
     canvas.addEventListener('pointerdown', e => {
       canvas.setPointerCapture(e.pointerId);
+      this.pointerMouse = e.pointerType === 'mouse';
       // in de loopstand kijk je rond en tik je dingen aan (zie walkmode.ts); bouwen gaat dan niet
       if (this.walk.on) return;
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -6786,6 +6934,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     });
 
     canvas.addEventListener('pointermove', e => {
+      this.pointerMouse = e.pointerType === 'mouse';
       if (this.walk.on) return;
       const prev = this.pointers.get(e.pointerId);
       if (!prev) return this.hover(e.clientX, e.clientY, false);
@@ -9917,6 +10066,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // en het pilletje gaat in zijn eigen eten
       skip: skipFor(a.species),
       food: icon(SPECIES[a.species].food),
+      // het hart zoeken gaat op het hele dier, niet op het kopplaatje (zie vetbody.ts)
+      body: () => vetBody(`${a.species}_${a.variant}`),
       say: text => void playVoice(voiceId('keeper', text)),
       voice: () => animalSound(a.species, a.young, 0.8),
       onDone: cured => {
@@ -10192,17 +10343,18 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // zorgwensen (ziek, verblijf, bang, voer, schoon) tellen zwaarder dan het soort hek, ondergrond, slaapplek en een vriendje
       const care = a.unmet === 'health' || (a.unmet === 'enclosure' && !a.needsFence) || a.unmet === 'safe' || a.unmet === 'food' || (a.unmet === 'clean' && !this.dustOnly(a));
       // verveling, te weinig ruimte, stof en een kapot hek maken een dier ongelukkig, maar het wordt er nooit voor opgehaald
-      const calm = this.dustOnly(a) || a.unmet === 'fun' || a.unmet === 'climate' || a.unmet === 'water' || a.unmet === 'wild' || a.unmet === 'space' || (a.unmet === 'terrain' && a.mixOnly) || (a.unmet === 'enclosure' && a.fenceBroken && !a.escaped);
+      const calm = this.dustOnly(a) || a.unmet === 'fun' || a.unmet === 'climate' || a.unmet === 'water' || a.unmet === 'gate' || a.unmet === 'wild' || a.unmet === 'space' || (a.unmet === 'terrain' && a.mixOnly) || (a.unmet === 'enclosure' && a.fenceBroken && !a.escaped);
       const rate = a.unmet === null ? -2 : calm ? 0 : care ? 1 : 0.4;
       a.neglect = Math.max(0, a.neglect + rate * 0.4);
       if (a.neglect > NEGLECT_GONE) taken.push(a);
       const bubble = this.bubbles.get(a)!;
-      bubble.hidden = a.happy;
+      bubble.hidden = a.happy || a.carried;
       bubble.classList.toggle('warn', a.neglect > NEGLECT_WARN);
       bubble.classList.toggle('danger', a.neglect > NEGLECT_WARN * 1.8);
       // het wolkje laat altijd zien wat er nu nog mist: ook als de wens dezelfde blijft maar het plaatje verandert
       // (eerst zand, dan droog gras; eerst een boom, dan twee stenen)
-      const shown = a.escaped ? icon('catch') : a.unmet ? this.wishIcon(a, a.unmet) : '';
+      // (een dier dat nog bezig is met ontsnappen heeft een uitroepteken; is het eruit, dan het netje: vang het)
+      const shown = a.escaped ? icon(a.bolting ? 'scared' : 'catch') : a.unmet ? this.wishIcon(a, a.unmet) : '';
       if (shown && this.bubbleShows.get(a) !== shown) {
         this.bubbleShows.set(a, shown);
         bubble.innerHTML = shown;
@@ -10258,14 +10410,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.hud.setWallet(this.coins, this.coinCap, this.has('paths') ? crowd.total : null, this.has('night') || this.has('keeper') ? this.clockText() : null, this.has('night') ? (this.night > 0.5 ? 'moon' : 'sun') : null, skyIcon, this.walk.on ? this.hand.worn() : '');
 
     // een dier wacht al een poos op iets: de verzorger of de bouwer zegt wat er aan de hand is
-    const light = worst && (worst.wish === 'bed' || worst.wish === 'terrain' || worst.wish === 'friend' || worst.wish === 'fun' || worst.wish === 'climate' || worst.wish === 'water' || worst.wish === 'wild' || worst.wish === 'space' || (worst.wish === 'enclosure' && !!worst.a.needsFence));
+    const light = worst && (worst.wish === 'bed' || worst.wish === 'terrain' || worst.wish === 'friend' || worst.wish === 'fun' || worst.wish === 'climate' || worst.wish === 'water' || worst.wish === 'gate' || worst.wish === 'wild' || worst.wish === 'space' || (worst.wish === 'enclosure' && !!worst.a.needsFence));
     if (worst && worst.age > (light ? ALERT_AFTER * 2 : ALERT_AFTER)) {
       const { a, wish } = worst;
       const murky = wish === 'clean' && !a.escaped && this.murkyFor(a);
       const dust = wish === 'clean' && !a.escaped && this.dustOnly(a);
       // vies water: na de melding vertelt de verzorger dat een waterfilter helpt (als die er nog niet in staat)
       if (murky && this.said.has('alert.murky') && !this.toys.some(toy => toy.kind === 'filter' && this.grid.regionOf[tileIndex(toy.x, toy.y)] === this.grid.regionOf[a.tile])) this.mention(say.filterTip(), 600);
-      this.alert(this.lineAbout(a.escaped ? say.escaped(t, a.species, a.fledFence) : murky ? say.murky() : dust ? say.dusty() : wish === 'enclosure' && a.fenceBroken ? say.broken(this.broken.get(this.grid.regionOf[a.tile])) : wish === 'safe' && a.scaredOf ? say.scared(t, a.species, a.scaredOf) : wishLine(t, wish, a.species, a.needsFence, a.neglect > NEGLECT_WARN, a.wildAsk ? (a.wildAsk.more ? `more.${a.wildAsk.prop}` : `${a.wildAsk.group}.less`) : undefined, a.funAsk ?? TOY_LIKES[a.species][0]), a));
+      this.alert(this.lineAbout(a.escaped ? say.escaped(t, a.species, a.fledFence) : murky ? say.murky() : dust ? say.dusty() : wish === 'enclosure' && a.fenceBroken ? say.broken(this.broken.get(this.grid.regionOf[a.tile])) : wish === 'safe' && a.scaredOf ? say.scared(t, a.species, a.scaredOf) : wish === 'gate' ? say.cantReach(this.gateProblem(this.grid.regionOf[a.tile])?.why ?? 'nogate') : wishLine(t, wish, a.species, a.needsFence, a.neglect > NEGLECT_WARN, a.wildAsk ? (a.wildAsk.more ? `more.${a.wildAsk.prop}` : `${a.wildAsk.group}.less`) : undefined, a.funAsk ?? TOY_LIKES[a.species][0]), a));
       if (a.neglect > NEGLECT_WARN * 1.5 && !this.hud.speaking) this.callForHelp('name.help.1');
     }
     // de gastvrouw let op de gasten
@@ -10570,6 +10722,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const [hx, hy] = this.hoverAt.at(), glow = this.glowBlock(hx, hy, this.hoverAt.w, this.hoverAt.h);
       this.view.highlight(glow.tiles, glow.edges, 0.9, this.clock);
     } else this.view.highlight(lit ? lit.region.tiles : null, lit ? this.grid.borderEdges(lit.region) : [], this.menuPen ? 1 : 0.6, this.clock);
+    this.carryStep();
     for (const a of this.animals) a.update(dt, this);
     this.updateCare(dt);
     // eerst de attracties een stukje verder, dan de gasten: wie erop zit, zit zo precies op zijn zitje

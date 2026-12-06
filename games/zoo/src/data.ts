@@ -47,7 +47,9 @@ export type WishId = 'health' | 'enclosure' | 'food' | 'bed' | 'terrain' | 'frie
   // een zeedier wil een waterfilter in zijn bak (vanaf FEATURE.murk, tegelijk met het aquarium)
   | 'water'
   // niet bang hoeven zijn: geen roofdier in het eigen verblijf
-  | 'safe';
+  | 'safe'
+  // een poort in het hek, zodat het personeel erin kan (vanaf FEATURE.keeper; niet in een aquarium)
+  | 'gate';
 /** Iets leuks in een verblijf: speelgoed of groen. Elk dier is er blij mee. */
 export type ToyKind = 'ball' | 'bush' | 'log' | 'flowerbed' | 'hoop'
   // heuvel, rotsen, drinkvijver, waterval, warmtelamp, ijsblok, klimrek en tunnel
@@ -1317,7 +1319,7 @@ export const GOAL_OWNER: Record<GoalType, 'builder' | 'keeper' | 'host' | 'cashi
 };
 
 /** De wens 'safe' (niet bang zijn) staat vooraan: zolang een dier bang is, zie je dat het eerst. */
-export const WISH_ORDER: WishId[] = ['health', 'enclosure', 'safe', 'food', 'bed', 'terrain', 'friend', 'clean', 'space', 'fun', 'climate', 'water', 'wild'];
+export const WISH_ORDER: WishId[] = ['health', 'enclosure', 'safe', 'food', 'bed', 'terrain', 'friend', 'clean', 'space', 'fun', 'climate', 'water', 'wild', 'gate'];
 /** Deze wensen gaan altijd voor: ziek, een open hek en bang zijn zie je meteen. De rest kiest elk dier zelf (zie wishOrder). */
 export const WISH_FIRST: WishId[] = ['health', 'enclosure', 'safe'];
 /** Een rij gokken tussen 0 en 1 die bij hetzelfde getal steeds hetzelfde is (mulberry32). */

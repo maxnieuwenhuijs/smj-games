@@ -13,6 +13,7 @@ import { dirtLook, dirtSkin, setDirt, type DirtLook } from './dirt';
 import { Grid, tileIndex, tileXY } from './grid';
 import { MODEL_SCALE, modelInfo, spawnModel, type ModelInfo, type Spawned } from './models';
 import { BonePose, Rig } from './rig';
+import { SCRUFF, dropAt, hangDepth, newSwing, sideOn, swingStep, type Swing } from './scruff';
 import { toWorldX, toWorldZ } from './view';
 
 export interface Bed {
@@ -109,6 +110,11 @@ export interface AnimalWorld {
   wantsWild(): boolean;
   /** Zijn dieren al bang voor een roofdier in hun verblijf (vanaf FEATURE.safe)? */
   wantsSafe(): boolean;
+  /**
+   * Kan het personeel niet in dit verblijf (geen poort, of iets voor de poort)? Pas vanaf het level met personeel, en
+   * nooit bij een aquarium: dat doet het personeel van buiten. Dan wil een dier een poort (de wens 'gate').
+   */
+  staffLocked(regionId: number): boolean;
   /** Een bang dier schrikt en rent weg: een uitroepteken boven zijn kop. */
   fright(animal: Animal): void;
   /** Hoeveel bomen, planten en stenen er in dit verblijf staan (in stuks), en hoeveel tegels land het heeft. */
@@ -311,6 +317,8 @@ const FENCE_GAP = 0.1;
 const GOLD = new THREE.Color(0xf2c14e);
 const WHITE = new THREE.Color(0xffffff);
 const TINT = new THREE.Color();
+/** Rekenhulpjes voor het hangen aan het nekvel (zie `hang`): de draaiing van het lijf, van de slinger, en het nekvel zelf. */
+const HANG_BODY = new THREE.Quaternion(), HANG_SWING = new THREE.Quaternion(), HANG_TURN = new THREE.Euler(), HANG_NECK = new THREE.Vector3();
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 /** Zacht aanzwellen en weer afnemen: 0 aan het begin en het eind van `len` tellen, 1 ertussen; `edge`: zo lang duurt het op- en afbouwen. */
@@ -424,9 +432,10 @@ export class Animal {
   /**
    * Het ontsnappen: eerst stiekem rondkijken op (fx, fy) (`peek` tellen), dan rennen naar (ix, iy) vlak voor het hek
    * (`run` tellen), dan op de eigen manier over of door het hek bij (ex, ey) naar (tx, ty) buiten (`seconds` tellen).
-   * (nx, ny): de kant naar buiten. `cue`: hoeveel momenten uit BOLT_CUES er al geweest zijn.
+   * (nx, ny): de kant naar buiten. `cue`: hoeveel momenten uit BOLT_CUES er al geweest zijn. `wait`: zoveel tellen
+   * van het rondkijken staat het dier eerst onrustig naar het hek te kijken (de verzorger waarschuwt dan al).
    */
-  private bolt: { way: EscapeWay; fx: number; fy: number; ix: number; iy: number; ex: number; ey: number; tx: number; ty: number; nx: number; ny: number; peek: number; run: number; seconds: number; cue: number } | null = null;
+  private bolt: { way: EscapeWay; fx: number; fy: number; ix: number; iy: number; ex: number; ey: number; tx: number; ty: number; nx: number; ny: number; peek: number; run: number; seconds: number; cue: number; wait: number } | null = null;
   /** Loopt achter de bewaker aan: steeds naar het punt dat dit geeft; null betekent dat de bewaker het dier loslaat. */
   private leash: (() => [number, number] | null) | null = null;
   /** De sprong door de hoepel: van waar naar waar. */
@@ -541,6 +550,15 @@ export class Animal {
   private treatWait = 0;
   private treatHop = 0;
   private treatStage = 0;
+  /**
+   * Aan het nekvel opgepakt (zie scruff.ts): boven welk punt de hand het vasthoudt (in tegels) en hoe hoog, waar de
+   * hand het vorige beeldje was (in de wereld), hoe het slingert, hoe lang het al hangt en naar welke kant het keek.
+   * Null: het staat gewoon op de grond.
+   */
+  private held: { gx: number; gy: number; h: number; was: [number, number] | null; swing: Swing; t: number; yaw: number } | null = null;
+  /** Neergezet: zo lang (tellen) valt en veert het dier nog, en van welke hoogte (tegels). */
+  private plop = 0;
+  private plopFrom = 0;
 
   constructor(readonly species: SpeciesId, readonly variant: Variant, gx: number, gy: number) {
     this.aquatic = AQUATIC.includes(species);
@@ -755,9 +773,22 @@ export class Animal {
         // vlak voor het hek (mx, my), net erachter (ox, oy)
         const mx = b.ex - b.nx * 0.12, my = b.ey - b.ny * 0.12, ox = b.ex + b.nx * 0.25, oy = b.ey + b.ny * 0.25;
         const lead = b.peek + b.run;
-        if (u < b.peek) {
+        if (u < b.wait) {
+          // het plan smeden (de verzorger waarschuwt al): onrustig staan trappelen, steeds naar het hek kijken en weer
+          // om zich heen, met een voorpoot schrapen en met de staart zwiepen
+          const s = swell(u, b.wait, 0.3);
+          at(b.fx, b.fy, b.fx, b.fy, 0);
+          y += Math.abs(Math.sin(u * 7)) * tall * 0.025 * s;
+          roll = Math.sin(u * 3.5) * 0.05 * s;
+          pitch = 0.04 * s;
+          B.turn = Math.sin(u * 2.3) * 0.55 * s;
+          B.nod = (0.08 + Math.sin(u * 5.1) * 0.05) * s;
+          B.wag = Math.sin(u * 9) * 0.45 * s;
+          B.tailUp = 0.2 * s;
+          if (this.rig.info.frontLegs) B.fl -= Math.max(0, Math.sin(u * 6)) * 0.3 * s;
+        } else if (u < b.peek) {
           // eerst stiekem om zich heen kijken: een beetje ineengedoken, kop naar links en naar rechts (is er niemand?)
-          const s = swell(u, b.peek, 0.25), q = u / b.peek;
+          const s = swell(u - b.wait, b.peek - b.wait, 0.25), q = (u - b.wait) / (b.peek - b.wait);
           at(b.fx, b.fy, b.fx, b.fy, 0);
           sy = 1 - 0.07 * s;
           sx = sz = 1 + 0.02 * s;
@@ -1469,6 +1500,14 @@ export class Animal {
     }
     this.drawX = px;
     this.drawY = py;
+    if (this.plop > 0) {
+      // net neergezet na het hangen aan het nekvel: het laatste stukje vallen en dan inveren (zie dropAt)
+      const d = dropAt(SCRUFF.drop - this.plop, this.plopFrom);
+      y += d.up;
+      sy *= 1 - 0.22 * d.squash;
+      sx *= 1 + 0.1 * d.squash;
+      sz *= 1 + 0.1 * d.squash;
+    }
     const root = this.model.root;
     root.position.set(toWorldX(px), y, toWorldZ(py));
     root.rotation.order = 'YXZ';
@@ -2020,8 +2059,9 @@ export class Animal {
    * Ontsnapt uit het verblijf en gaat rondlopen, met (gx, gy) buiten het verblijf. Met `way` en `edge` (het midden
    * van het stuk hek waar het overheen gaat) zie je het: eerst stiekem rondkijken, dan naar het hek rennen, dan
    * springen, klimmen, vliegen, het hek omduwen of erdoor glippen. Geeft terug na hoeveel tellen het hek omvalt.
+   * `wait`: zoveel tellen staat het dier eerst onrustig naar het hek te kijken, zodat je erbij kunt zijn als het gebeurt.
    */
-  escape(gx: number, gy: number, way?: EscapeWay, edge?: [number, number]): number {
+  escape(gx: number, gy: number, way?: EscapeWay, edge?: [number, number], wait = 0): number {
     if (!way || !edge) {
       this.moveTo(gx, gy);
       this.escaped = true;
@@ -2032,8 +2072,8 @@ export class Animal {
     this.escaped = true;
     const [ex, ey] = edge, len = Math.hypot(gx - ex, gy - ey) || 1, nx = (gx - ex) / len, ny = (gy - ey) / len;
     const ix = ex - nx * 0.35, iy = ey - ny * 0.35;
-    const d = Math.hypot(ix - this.gx, iy - this.gy), run = Math.min(1.4, d / 1.8), seconds = BOLT[way], peek = BOLT_PEEK;
-    this.bolt = { way, fx: this.gx, fy: this.gy, ix, iy, ex, ey, tx: gx, ty: gy, nx, ny, peek, run, seconds, cue: 0 };
+    const d = Math.hypot(ix - this.gx, iy - this.gy), run = Math.min(1.4, d / 1.8), seconds = BOLT[way], peek = BOLT_PEEK + Math.max(0, wait);
+    this.bolt = { way, fx: this.gx, fy: this.gy, ix, iy, ex, ey, tx: gx, ty: gy, nx, ny, peek, run, seconds, cue: 0, wait: Math.max(0, wait) };
     this.doTrick('bolt', peek + run + seconds + 0.1, 'Idle');
     return peek + run + seconds * BOLT_HIT;
   }
@@ -2097,6 +2137,7 @@ export class Animal {
 
   /** Wordt opgetild en ergens anders neergezet. */
   moveTo(gx: number, gy: number): void {
+    this.land();
     this.stop();
     this.escaped = false;
     this.gx = gx;
@@ -2109,6 +2150,105 @@ export class Animal {
     this.place();
   }
 
+  /** Hangt het dier aan zijn nekvel (zie `grab`)? */
+  get carried(): boolean {
+    return !!this.held;
+  }
+
+  /**
+   * Opgepakt aan het nekvel (zie scruff.ts): het dier stopt met wat het deed (ook met ontsnappen) en hangt onder de
+   * hand, tot het ergens wordt neergezet (`moveTo`) of losgelaten (`letGo`). Waar de hand is, zegt `hold`. `view`: de
+   * kant waar je naar kijkt (zie View.viewYaw); dan hangt het met zijn zij naar je toe (zie sideOn).
+   */
+  grab(view?: number): void {
+    this.stop();
+    this.state = 'emote';
+    this.timeLeft = 1;
+    this.play('Idle');
+    const yaw = view === undefined ? this.heading : sideOn(this.heading, view);
+    this.held = { gx: this.px, gy: this.py, h: this.hangHeight, was: null, swing: newSwing(), t: 0, yaw };
+  }
+
+  /** De hand houdt het nekvel nu boven (gx, gy) in tegels, op hoogte `h`. */
+  hold(gx: number, gy: number, h = this.hangHeight): void {
+    if (!this.held) return;
+    this.held.gx = gx;
+    this.held.gy = gy;
+    this.held.h = h;
+  }
+
+  /** Zo hoog (tegels) houdt de hand het nekvel: de laagste poot hangt dan net boven de grond (zie hangDepth). */
+  get hangHeight(): number {
+    const [y, z] = this.neckAt();
+    return hangDepth(y, z, -this.info.back, this.hangTilt) * MODEL_SCALE + SCRUFF.clear;
+  }
+
+  /** Zo schuin hangt het lijf aan het nekvel: een dier op vier poten flink (de kont zakt), een rechtop staand dier of een vogel een beetje. */
+  private get hangTilt(): number {
+    return this.rig.info.frontLegs ? SCRUFF.tilt : SCRUFF.lean;
+  }
+
+  /** Losgelaten zonder neerzetten (weggeklikt, of het menu ging dicht): het dier valt terug op de plek waar het stond. */
+  letGo(): void {
+    if (!this.held) return;
+    this.land();
+    this.snap = true;
+    this.state = 'idle';
+    this.timeLeft = 0.6;
+    this.play('Idle');
+    this.place();
+  }
+
+  /** Het nekvel, in model-eenheden: boven op de romp, recht boven het draaipunt van de kop. */
+  private neckAt(): [number, number] {
+    const [mid, , half] = this.rig.info.body, [y, z] = this.rig.info.neck;
+    return [Math.min(mid + half, y + half), z];
+  }
+
+  /** Niet meer vastgehouden: het valt het laatste stukje naar de grond en veert in (zie dropAt). */
+  private land(): void {
+    if (!this.held) return;
+    this.plopFrom = Math.max(0, this.held.h - this.neckAt()[0] * MODEL_SCALE);
+    this.plop = SCRUFF.drop;
+    this.held = null;
+  }
+
+  /**
+   * Hangen aan het nekvel: het nekvel zit precies onder de hand, het lijf hangt een beetje schuin met de kop omhoog en
+   * slingert na als de hand beweegt. De poten bungelen, de staart hangt, de kop kijkt rond, en een vogel fladdert.
+   */
+  private hang(dt: number): void {
+    const h = this.held!, t = (h.t += dt);
+    const wx = toWorldX(h.gx), wz = toWorldZ(h.gy);
+    // hoe snel de hand bewoog (tegels per tel): daar slingert het lijf van
+    const step = Math.max(dt, 1e-3), [ux, uz] = h.was ? [(wx - h.was[0]) / step, (wz - h.was[1]) / step] : [0, 0];
+    h.was = [wx, wz];
+    swingStep(h.swing, ux, uz, dt);
+    // eerst het lijf zelf (kop omhoog, zachtjes om zijn as draaien en schommelen), dan de slinger om de hand
+    const root = this.model.root, tilt = this.hangTilt;
+    HANG_BODY.setFromEuler(HANG_TURN.set(-tilt + Math.sin(t * 1.9) * SCRUFF.sway, h.yaw + Math.sin(t * 0.8) * SCRUFF.twist, Math.sin(t * 1.3) * SCRUFF.sway, 'YXZ'));
+    HANG_SWING.setFromEuler(HANG_TURN.set(-h.swing.z, 0, h.swing.x, 'XYZ'));
+    root.quaternion.copy(HANG_SWING).multiply(HANG_BODY);
+    root.scale.setScalar(MODEL_SCALE);
+    const [ny, nz] = this.neckAt();
+    HANG_NECK.set(0, ny * MODEL_SCALE, nz * MODEL_SCALE).applyQuaternion(root.quaternion);
+    root.position.set(wx - HANG_NECK.x, h.h - HANG_NECK.y, wz - HANG_NECK.z);
+    // de poten hangen recht naar beneden (tegen het schuin hangen in) en trappelen om en om
+    const B = this.bones, beat = t * SCRUFF.pace, kick = SCRUFF.kick;
+    B.clear();
+    if (this.rig.info.frontLegs) {
+      B.fl = tilt + Math.sin(beat) * kick;
+      B.fr = tilt - Math.sin(beat) * kick;
+    } else B.spread = 0.45 + Math.sin(t * SCRUFF.flap) * 0.4; // vleugels, armen of vinnen: wijd uit en fladderen
+    B.hl = tilt * 0.9 + Math.sin(beat + 1.7) * kick * 0.8;
+    B.hr = tilt * 0.9 - Math.sin(beat + 1.7) * kick * 0.8;
+    B.tailUp = -0.35 + Math.sin(t * 2.1) * 0.1;
+    B.wag = Math.sin(t * 3.1) * 0.3;
+    B.nod = 0.3 + Math.sin(t * 1.7) * 0.08;
+    B.turn = Math.sin(t * 1.1) * 0.35;
+    this.rig.apply(B);
+  }
+
   /** Welke wensen zijn vervuld? */
   checkWishes(w: AnimalWorld): Record<WishId, boolean> {
     const [x, y] = tileXY(this.tile);
@@ -2118,6 +2258,8 @@ export class Animal {
     this.fenceBroken = !!region && w.brokenPen(region.id);
     const result: Record<WishId, boolean> = {
       health: !this.sick, enclosure: !!region && !this.needsFence && !this.fenceBroken, food: this.hunger < HUNGRY, bed: false, terrain: false, friend: false, clean: false, space: true, fun: true, climate: true, water: true, wild: true, safe: true,
+      // een poort waar het personeel door kan (een lichte wens: zie staffLocked)
+      gate: !region || !w.staffLocked(region.id),
     };
     // een roofdier in hetzelfde verblijf: daar is dit dier bang voor
     const hunter = region && w.wantsSafe() ? this.hunterNear(w) : null;
@@ -3353,6 +3495,9 @@ export class Animal {
     this.rig.restore();
     this.model.mixer.update(dt);
     this.bob += dt;
+    if (this.plop > 0) this.plop = Math.max(0, this.plop - dt);
+    // aan het nekvel opgepakt: dan alleen hangen (zie hang)
+    if (this.held) return this.hang(dt);
     if (this.trick) this.trick.t += dt;
     if (this.leap && this.trick?.kind !== 'leap' && this.trick?.kind !== 'breach') {
       const dry = this.leap.dry && !wet(w, this.tile);

@@ -25,12 +25,14 @@ export interface RigInfo {
   hindLegs: boolean;
   /** De romp: hoe hoog het midden zit, de halve breedte en de halve hoogte (model-eenheden). Voor het omrollen. */
   body: [number, number, number];
+  /** Het draaipunt van de kop (onderaan de nek): hoe hoog en hoe ver naar voren (model-eenheden). Voor het nekvel (scruff.ts). */
+  neck: [number, number];
 }
 
 const BONES = ['body', 'head', 'lids', 'leg_FL', 'leg_FR', 'leg_HL', 'leg_HR', 'tail1', 'tail2'] as const;
 type BoneName = (typeof BONES)[number];
 /** Voor een model zonder botten of zonder meting: veilige waarden, zodat er niets raars gebeurt. */
-const NO_INFO: RigInfo = { muzzle: [0, 0, 0.3], shut: null, coat: 0xd9c9a8, hip: 0.4, shoulder: 0.4, frontLegs: true, hindLegs: true, body: [0.5, 0.25, 0.25] };
+const NO_INFO: RigInfo = { muzzle: [0, 0, 0.3], shut: null, coat: 0xd9c9a8, hip: 0.4, shoulder: 0.4, frontLegs: true, hindLegs: true, body: [0.5, 0.25, 0.25], neck: [0.6, 0.3] };
 
 /** Het bot waar een hoekpunt het meest aan hangt. */
 function mainBone(joints: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, weights: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number): number {
@@ -46,7 +48,7 @@ function mainBone(joints: THREE.BufferAttribute | THREE.InterleavedBufferAttribu
  */
 export function measureRig(scene: THREE.Object3D, clips: readonly THREE.AnimationClip[]): RigInfo {
   scene.updateMatrixWorld(true);
-  const info: RigInfo = { ...NO_INFO, muzzle: [...NO_INFO.muzzle], body: [...NO_INFO.body] };
+  const info: RigInfo = { ...NO_INFO, muzzle: [...NO_INFO.muzzle], body: [...NO_INFO.body], neck: [...NO_INFO.neck] };
   const v = new THREE.Vector3(), at = new THREE.Vector3();
   const head: THREE.Vector3[] = [];
   const low: Partial<Record<BoneName, number>> = {}, count: Partial<Record<BoneName, number>> = {};
@@ -86,9 +88,10 @@ export function measureRig(scene: THREE.Object3D, clips: readonly THREE.Animatio
     const bone = scene.getObjectByName(name);
     return bone ? bone.getWorldPosition(new THREE.Vector3()) : null;
   };
-  const hip = pivot('leg_HL'), shoulder = pivot('leg_FL');
+  const hip = pivot('leg_HL'), shoulder = pivot('leg_FL'), neck = pivot('head');
   if (hip) info.hip = hip.y;
   if (shoulder) info.shoulder = shoulder.y;
+  if (neck) info.neck = [neck.y, neck.z];
   info.hindLegs = (count.leg_HL ?? 0) > 0;
   // een voorpoot die tot (bijna) op de grond komt, is een poot om op te staan; anders een arm, vleugel of vin
   info.frontLegs = (count.leg_FL ?? 0) > 0 && info.hindLegs && (low.leg_FL ?? 1) < top * 0.12;
