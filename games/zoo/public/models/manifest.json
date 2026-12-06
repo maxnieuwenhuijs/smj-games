@@ -24,6 +24,30 @@
    "length": 0.653,
    "v": "1bf7c021"
   },
+  "ankylo_female": {
+   "height": 1.023,
+   "back": 0.656,
+   "length": 3.071,
+   "v": "01704684"
+  },
+  "ankylo_male": {
+   "height": 1.105,
+   "back": 0.7,
+   "length": 3.289,
+   "v": "9a595a72"
+  },
+  "ankylo_young_f": {
+   "height": 0.521,
+   "back": 0.301,
+   "length": 1.524,
+   "v": "6e26a588"
+  },
+  "ankylo_young_m": {
+   "height": 0.523,
+   "back": 0.301,
+   "length": 1.524,
+   "v": "f92a1212"
+  },
   "arcticfox_female": {
    "height": 0.489,
    "back": 0.171,
@@ -119,6 +143,30 @@
    "back": 0.297,
    "length": 1.122,
    "v": "9b247a1a"
+  },
+  "brachio_female": {
+   "height": 3.278,
+   "back": 0.773,
+   "length": 4.004,
+   "v": "cfc3ad47"
+  },
+  "brachio_male": {
+   "height": 3.579,
+   "back": 0.835,
+   "length": 4.324,
+   "v": "1cd88962"
+  },
+  "brachio_young_f": {
+   "height": 1.43,
+   "back": 0.35,
+   "length": 1.854,
+   "v": "cbd880aa"
+  },
+  "brachio_young_m": {
+   "height": 1.434,
+   "back": 0.35,
+   "length": 1.854,
+   "v": "a16e3cbc"
   },
   "camel_female": {
    "height": 1.885,
@@ -239,6 +287,54 @@
    "back": 0.221,
    "length": 1.398,
    "v": "440b69ee"
+  },
+  "dilo_female": {
+   "height": 1.288,
+   "back": 0.304,
+   "length": 2.475,
+   "v": "018c88a2"
+  },
+  "dilo_male": {
+   "height": 1.418,
+   "back": 0.324,
+   "length": 2.64,
+   "v": "197a2685"
+  },
+  "dilo_young_f": {
+   "height": 0.685,
+   "back": 0.147,
+   "length": 1.262,
+   "v": "97fdec9f"
+  },
+  "dilo_young_m": {
+   "height": 0.693,
+   "back": 0.147,
+   "length": 1.262,
+   "v": "5d119c6d"
+  },
+  "diplo_female": {
+   "height": 1.686,
+   "back": 0.627,
+   "length": 4.579,
+   "v": "c010dfdd"
+  },
+  "diplo_male": {
+   "height": 1.787,
+   "back": 0.664,
+   "length": 4.852,
+   "v": "b1a1f5ed"
+  },
+  "diplo_young_f": {
+   "height": 0.798,
+   "back": 0.276,
+   "length": 1.991,
+   "v": "4fa6627f"
+  },
+  "diplo_young_m": {
+   "height": 0.798,
+   "back": 0.276,
+   "length": 1.991,
+   "v": "3c90b75d"
   },
   "dolphin_female": {
    "height": 0.513,
@@ -504,6 +600,30 @@
    "length": 1.12,
    "v": "1bd87c34"
   },
+  "iguanodon_female": {
+   "height": 1.562,
+   "back": 0.478,
+   "length": 3.312,
+   "v": "4143d27d"
+  },
+  "iguanodon_male": {
+   "height": 1.664,
+   "back": 0.509,
+   "length": 3.529,
+   "v": "a636107c"
+  },
+  "iguanodon_young_f": {
+   "height": 0.823,
+   "back": 0.226,
+   "length": 1.64,
+   "v": "05860a1d"
+  },
+  "iguanodon_young_m": {
+   "height": 0.823,
+   "back": 0.226,
+   "length": 1.64,
+   "v": "446e1dfc"
+  },
   "kangaroo_female": {
    "height": 1.037,
    "back": 0.18,
@@ -624,6 +744,30 @@
    "length": 0.631,
    "v": "80bd89bc"
   },
+  "mosa_female": {
+   "height": 0.516,
+   "back": 0.586,
+   "length": 3.384,
+   "v": "bf177598"
+  },
+  "mosa_male": {
+   "height": 0.55,
+   "back": 0.624,
+   "length": 3.606,
+   "v": "8de0b64c"
+  },
+  "mosa_young_f": {
+   "height": 0.316,
+   "back": 0.266,
+   "length": 1.601,
+   "v": "9fd0ca42"
+  },
+  "mosa_young_m": {
+   "height": 0.316,
+   "back": 0.266,
+   "length": 1.601,
+   "v": "e0f23ed7"
+  },
   "orca_female": {
    "height": 0.911,
    "back": 1.218,
@@ -720,6 +864,30 @@
    "length": 0.245,
    "v": "401e8eb5"
   },
+  "pachy_female": {
+   "height": 1.114,
+   "back": 0.269,
+   "length": 1.87,
+   "v": "c248dc80"
+  },
+  "pachy_male": {
+   "height": 1.244,
+   "back": 0.285,
+   "length": 1.987,
+   "v": "6ed99dd9"
+  },
+  "pachy_young_f": {
+   "height": 0.595,
+   "back": 0.133,
+   "length": 0.998,
+   "v": "51d1b36c"
+  },
+  "pachy_young_m": {
+   "height": 0.603,
+   "back": 0.133,
+   "length": 0.998,
+   "v": "9f5c55c8"
+  },
   "panda_female": {
    "height": 1.023,
    "back": 0.378,
@@ -767,6 +935,30 @@
    "back": 0.214,
    "length": 1.071,
    "v": "aecf4a8e"
+  },
+  "parasaur_female": {
+   "height": 2.012,
+   "back": 0.524,
+   "length": 3.384,
+   "v": "6b808e62"
+  },
+  "parasaur_male": {
+   "height": 2.31,
+   "back": 0.555,
+   "length": 3.586,
+   "v": "6952bbdb"
+  },
+  "parasaur_young_f": {
+   "height": 0.952,
+   "back": 0.245,
+   "length": 1.667,
+   "v": "43f2d174"
+  },
+  "parasaur_young_m": {
+   "height": 0.971,
+   "back": 0.245,
+   "length": 1.667,
+   "v": "7c74c9e2"
   },
   "parrot_female": {
    "height": 0.53,
@@ -888,6 +1080,30 @@
    "length": 0.551,
    "v": "5192041a"
   },
+  "plesio_female": {
+   "height": 1.254,
+   "back": 0.52,
+   "length": 2.43,
+   "v": "e8a8dd2d"
+  },
+  "plesio_male": {
+   "height": 1.351,
+   "back": 0.56,
+   "length": 2.617,
+   "v": "9b6fcb5f"
+  },
+  "plesio_young_f": {
+   "height": 0.566,
+   "back": 0.241,
+   "length": 1.165,
+   "v": "bc3882d8"
+  },
+  "plesio_young_m": {
+   "height": 0.566,
+   "back": 0.241,
+   "length": 1.165,
+   "v": "151485c8"
+  },
   "polarbear_female": {
    "height": 1.288,
    "back": 0.638,
@@ -912,6 +1128,30 @@
    "length": 1.21,
    "v": "7bb263e2"
   },
+  "ptero_female": {
+   "height": 1.347,
+   "back": 0.244,
+   "length": 1.446,
+   "v": "c2d7c86d"
+  },
+  "ptero_male": {
+   "height": 1.51,
+   "back": 0.26,
+   "length": 1.541,
+   "v": "5f58e380"
+  },
+  "ptero_young_f": {
+   "height": 0.685,
+   "back": 0.124,
+   "length": 0.715,
+   "v": "7391e5b1"
+  },
+  "ptero_young_m": {
+   "height": 0.691,
+   "back": 0.124,
+   "length": 0.715,
+   "v": "ef13c0d5"
+  },
   "rabbit_female": {
    "height": 0.639,
    "back": 0.174,
@@ -935,6 +1175,30 @@
    "back": 0.104,
    "length": 0.527,
    "v": "9eaf00ad"
+  },
+  "raptor_female": {
+   "height": 0.994,
+   "back": 0.208,
+   "length": 1.803,
+   "v": "465a4d7e"
+  },
+  "raptor_male": {
+   "height": 1.09,
+   "back": 0.222,
+   "length": 1.92,
+   "v": "2f7f28f3"
+  },
+  "raptor_young_f": {
+   "height": 0.524,
+   "back": 0.1,
+   "length": 0.917,
+   "v": "3ad44d15"
+  },
+  "raptor_young_m": {
+   "height": 0.524,
+   "back": 0.1,
+   "length": 0.917,
+   "v": "5d4d70cb"
   },
   "ray_female": {
    "height": 0.267,
@@ -1128,6 +1392,54 @@
    "length": 0.456,
    "v": "a85ec85f"
   },
+  "spino_female": {
+   "height": 1.873,
+   "back": 0.556,
+   "length": 4.159,
+   "v": "7f05db20"
+  },
+  "spino_male": {
+   "height": 2.141,
+   "back": 0.594,
+   "length": 4.441,
+   "v": "16a1e9a9"
+  },
+  "spino_young_f": {
+   "height": 0.861,
+   "back": 0.261,
+   "length": 2.02,
+   "v": "622288f1"
+  },
+  "spino_young_m": {
+   "height": 0.879,
+   "back": 0.261,
+   "length": 2.02,
+   "v": "2a0ccaf0"
+  },
+  "stego_female": {
+   "height": 1.633,
+   "back": 0.576,
+   "length": 3.013,
+   "v": "015beae3"
+  },
+  "stego_male": {
+   "height": 1.822,
+   "back": 0.614,
+   "length": 3.234,
+   "v": "c74c4b1e"
+  },
+  "stego_young_f": {
+   "height": 0.748,
+   "back": 0.267,
+   "length": 1.484,
+   "v": "b15f4df5"
+  },
+  "stego_young_m": {
+   "height": 0.756,
+   "back": 0.267,
+   "length": 1.484,
+   "v": "2ded3fb3"
+  },
   "tiger_female": {
    "height": 1.012,
    "back": 0.465,
@@ -1175,6 +1487,54 @@
    "back": 0.076,
    "length": 0.438,
    "v": "bfb2efa5"
+  },
+  "trex_female": {
+   "height": 2.475,
+   "back": 0.655,
+   "length": 4.088,
+   "v": "72e81d69"
+  },
+  "trex_male": {
+   "height": 2.64,
+   "back": 0.699,
+   "length": 4.36,
+   "v": "94801dd5"
+  },
+  "trex_young_f": {
+   "height": 1.353,
+   "back": 0.312,
+   "length": 2.029,
+   "v": "a952e5da"
+  },
+  "trex_young_m": {
+   "height": 1.353,
+   "back": 0.312,
+   "length": 2.029,
+   "v": "dae881f8"
+  },
+  "tricera_female": {
+   "height": 1.609,
+   "back": 0.633,
+   "length": 3.118,
+   "v": "bde5580d"
+  },
+  "tricera_male": {
+   "height": 1.784,
+   "back": 0.677,
+   "length": 3.333,
+   "v": "c36eece1"
+  },
+  "tricera_young_f": {
+   "height": 0.796,
+   "back": 0.287,
+   "length": 1.584,
+   "v": "507bd46f"
+  },
+  "tricera_young_m": {
+   "height": 0.817,
+   "back": 0.287,
+   "length": 1.584,
+   "v": "22dc98d8"
   },
   "turtle_female": {
    "height": 0.533,

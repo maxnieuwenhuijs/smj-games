@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BED_ROOM_DEFAULT, BED_SLOTS, SLOT_TAKEN, bedRoom, bedSlots, bedsShort, fitsOn, freeSlot, roomNeed, sleepSize, slotAt } from './beds';
+import { BIG_SLEEPER, BED_ROOM_DEFAULT, BED_SLOTS, SLOT_TAKEN, bedRoom, bedSlots, bedsShort, fitsOn, freeSlot, roomNeed, sleepSize, slotAt } from './beds';
 import { BEDS, SPACE, SPECIES, herdOf, type SpeciesId } from './data';
 
 const ALL = Object.keys(SPECIES) as SpeciesId[];
@@ -11,8 +11,9 @@ describe('hoeveel dieren er op een slaapplek passen', () => {
     expect(sleepSize('cow')).toBe(2);
     expect(sleepSize('cow', true)).toBe(1);
     expect(sleepSize('chicken', true)).toBe(0.5);
-    // groot is: elk dier dat ruimte nodig heeft (SPACE)
-    for (const sp of ALL) expect(sleepSize(sp), sp).toBe(SPACE[sp] ? 2 : 1);
+    // groot is: elk dier dat veel ruimte nodig heeft (SPACE vanaf BIG_SLEEPER); de kleine raptor neemt één plekje
+    for (const sp of ALL) expect(sleepSize(sp), sp).toBe((SPACE[sp] ?? 0) >= BIG_SLEEPER ? 2 : 1);
+    expect(sleepSize('raptor')).toBe(1);
     expect(roomNeed(cows(2, 1))).toBe(5);
   });
 

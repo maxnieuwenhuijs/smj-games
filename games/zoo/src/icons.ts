@@ -1,4 +1,5 @@
 // Eigen plaatjes voor knoppen, wolkjes en cursors. Geen emoji: die zien er op elk apparaat anders uit.
+import { DINO_ICONS } from './dinoicons';
 const WOOD = '#c58a4b', WOOD_D = '#a8743f', INK = '#3a2a1a', GRASS = '#86c95c', GRASS_D = '#5fa544';
 const MUD = '#9c6b44', MUD_D = '#7a5132', RED = '#e0584f', SUN = '#ffd23f', SUN_D = '#e5b520';
 const SKIN = '#f6cfa6', PINK = '#f3a6b8', PINK_D = '#e27f9c', GREEN = '#6cc04a', GREY = '#8a8f98';
@@ -1257,6 +1258,8 @@ const ICONS = {
     `<rect x="7" y="18" width="30" height="13" rx="5.5" fill="#ff7a1a"/><rect x="10" y="20.5" width="24" height="8" rx="3.5" fill="#bfeaff"/><circle cx="17" cy="24.5" r="2.1" fill="${INK}"/><circle cx="27" cy="24.5" r="2.1" fill="${INK}"/>` +
     `<path d="M17 35.5 Q22 39.5 27 35.5" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>` +
     `<g fill="#fff" stroke="#6ec3e8" stroke-width="1.8"><circle cx="40" cy="14" r="3.4"/><circle cx="43.5" cy="6" r="2.4"/><circle cx="36" cy="5" r="1.7"/></g>`,
+  // Dinoland: de wereld, het stroomhek, de stroomkast, de vulkaangrond, het varenbed, het speelgoed en de oerplanten
+  ...DINO_ICONS,
 } satisfies Record<string, string>;
 
 // Slaapplekken krijgen een zzz in de hoek: zo zie je dat de rots bij de slaapplekken iets anders is dan de rotsen
@@ -1265,7 +1268,7 @@ const ZZZ_PATH = 'M27 4 H35 L27 13 H35 M38 12 H44 L38 19 H44';
 const ZZZ =
   `<path d="${ZZZ_PATH}" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>` +
   `<path d="${ZZZ_PATH}" fill="none" stroke="#3d6fd6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
-for (const bed of ['straw', 'shed', 'rock', 'shade', 'nest', 'cave', 'climb', 'coral'] as const) ICONS[bed] += ZZZ;
+for (const bed of ['straw', 'shed', 'rock', 'shade', 'nest', 'cave', 'climb', 'coral', 'fernbed'] as const) ICONS[bed] += ZZZ;
 
 export type IconId = keyof typeof ICONS;
 export const ICON_IDS = Object.keys(ICONS) as IconId[];

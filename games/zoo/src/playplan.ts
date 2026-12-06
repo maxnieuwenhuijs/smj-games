@@ -103,6 +103,22 @@ export const PLAY_OF: Record<SpeciesId, PlayStyle> = {
   orca: { games: ['fetch', 'simon', 'rhythm'], toss: 'push', moves: SEA, beat: 'clap' },
   ray: { games: ['treats', 'simon'], moves: ['spin', 'breach', 'flip'] },
   shark: { games: ['treats', 'simon'], moves: ['spin', 'breach', 'flip'] },
+  // Dinoland: de grote duwen een keienbal terug, de eenden-dino toetert het ritme, de T-rex brult het
+  tricera: { games: ['fetch', 'rhythm', 'treats'], toss: 'push', beat: 'stomp' },
+  stego: { games: ['treats', 'rhythm', 'brush'], beat: 'stomp', rub: 'tickle' },
+  parasaur: { games: ['rhythm', 'simon', 'treats'], moves: ['hop', 'bow', 'stretch'], beat: 'howl' },
+  brachio: { games: ['treats', 'brush', 'simon'], moves: ['bow', 'spin', 'stretch'], rub: 'brush' },
+  ankylo: { games: ['fetch', 'treats', 'rhythm'], toss: 'push', beat: 'stomp' },
+  ptero: { games: ['treats', 'simon', 'hide'], moves: ['hop', 'spin', 'fan'] },
+  spino: { games: ['treats', 'rhythm', 'tug'], beat: 'snap' },
+  dilo: { games: ['tug', 'hide', 'treats'] },
+  raptor: { games: ['fetch', 'tug', 'simon', 'hide'], toss: 'stick', moves: ['hop', 'jumpturn', 'spin'] },
+  trex: { games: ['tug', 'rhythm', 'treats'], beat: 'roar' },
+  iguanodon: { games: ['simon', 'treats', 'brush'], moves: ['wave', 'bow', 'spin'], rub: 'tickle' },
+  diplo: { games: ['treats', 'brush', 'simon'], moves: ['bow', 'stretch', 'spin'], rub: 'brush' },
+  mosa: { games: ['fetch', 'simon', 'treats'], toss: 'push', moves: SEA },
+  pachy: { games: ['fetch', 'rhythm', 'simon'], toss: 'push', moves: ['hop', 'bow', 'jumpturn'], beat: 'stomp' },
+  plesio: { games: ['simon', 'treats', 'rhythm'], moves: SEA, beat: 'clap' },
 };
 
 /** Bewegingen bij nadoen voor een dier zonder eigen lijstje. */

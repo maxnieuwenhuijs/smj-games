@@ -70,6 +70,9 @@ import { WalkTool, type ToolJob } from './walktool';
 import { TOOL, litterTool, type ToolKind } from './tooluse';
 import { paintOf, walkOffer, walkPrice } from './held';
 import { BlobShadows } from './blobs';
+import { Dinos, dinoNews, type DinoHost } from './dinos';
+import { DINOS } from './data';
+import { ELECTRIC, canHangBox, electricOn, electricPens } from './electric';
 import { RIDE_GLOW, RIDE_TOP, isRide, newPose, newRide, planVisit, rideLocal, rideStep, rideWorld, visitPose, type Visit } from './rides';
 import { FLUME, FLUME_SPLASH_AT, balloonAt, isLap, lapTime, newSpot, shipAngle, swingerGo, trackDist, trackOf, trainCar, type LapKind, type RideState } from './rides';
 import { fitsOn } from './beds';
@@ -213,9 +216,9 @@ const MAX_LITTER = 8;
 /** Zoveel stuks afval kun je tegelijk in je handen hebben. */
 const MAX_CARRY = 5;
 const SEX_COLOR: Record<Sex, number> = { male: 0x4a90e2, female: 0xf06aa6 };
-const FENCE_KIND: Record<string, EdgeKind> = { fence: 1, gate: 2, wall: 3, net: 4, glass: 5, window: 6, picket: 7, petgate: 8, safarigate: 9 };
-const FENCE_SOUND = ['', 'fence', 'fence', 'stone', 'net', 'stone', 'stone', 'fence', 'fence', 'fence'];
-const NEED_ICON: Record<FenceNeed, IconId> = { wall: 'wall', net: 'net', glass: 'glass' };
+const FENCE_KIND: Record<string, EdgeKind> = { fence: 1, gate: 2, wall: 3, net: 4, glass: 5, window: 6, picket: 7, petgate: 8, safarigate: 9, electric: 10, powerbox: 11 };
+const FENCE_SOUND = ['', 'fence', 'fence', 'stone', 'net', 'stone', 'stone', 'fence', 'fence', 'fence', 'electric.build', 'power.on'];
+const NEED_ICON: Record<FenceNeed, IconId> = { wall: 'wall', net: 'net', glass: 'glass', electric: 'electric' };
 const PATH = TERRAINS.indexOf('path');
 const WATER = TERRAINS.indexOf('water');
 const MUD = TERRAINS.indexOf('mud');
@@ -316,6 +319,8 @@ const CLASS_TASKS: Record<Exclude<ClassTask, 'guide'>, { label: string; minis: M
 /** De juf heeft een oranje vest aan, de meester een groene trui: zo lopen ze ook door het park. */
 const TEACHER_SHIRT: Record<TeacherId, number> = { teacher: 0xf08a24, master: 0x4f9a5a };
 const HOME = Object.fromEntries(LEVELS.map((l, i) => [l.reward, worldOf(i)])) as Record<SpeciesId, WorldId>;
+// de dino's die erbij komen (zie BONUS) staan ook bij Dinoland, net als de dino's van de levels
+for (const sp of DINOS) HOME[sp] ??= 'dino';
 const between = ([lo, hi]: [number, number]): number => lo + Math.random() * (hi - lo);
 /** De rand bij een sleutel van edgeKey ('h12,7'). */
 const edgeOf = (key: string): Edge => {
@@ -359,7 +364,7 @@ const CUR: Record<string, string> = {
   staff: cursor('keeper'),
 };
 for (const id of [...TERRAINS, ...BEDS, ...SHOPS, ...TOYS, ...DECORS]) CUR[id] = cursor(id);
-for (const id of ['window', 'picket', 'petgate', 'safarigate'] as const) CUR[id] = cursor(id);
+for (const id of ['window', 'picket', 'petgate', 'safarigate', 'electric', 'powerbox'] as const) CUR[id] = cursor(id);
 CUR[PYLON] = cursor(PYLON);
 CUR.rake = cursor('rake', 6, 40);
 CUR.snowball = cursor('snowball', 24, 27);
@@ -507,7 +512,8 @@ const toyIcon = (kind: string): string => icon(kind as IconId) + (kind === toyKn
 const wildIcon = (kind: WildKind): string => icon(WILD_ICON[kind]) + (kind === 'plant' ? '' : `<i class="from">${icon('tuft')}</i>`);
 const PROP_ICON: Record<PropKind, IconId> = { tuft: 'tuft', daisies: 'daisies', fern: 'fern', shrub: 'shrub', pebbles: 'pebbles', stone: 'stone', oak: 'oak', fir: 'pine', coco: 'palm', crag: 'boulder',
   // het kleine spul voor het park heeft een plaatje met dezelfde naam
-  pot: 'pot', gnome: 'gnome', pinwheel: 'pinwheel', ducky: 'ducky', birdhouse: 'birdhouse', can: 'can', bucket: 'bucket', snail: 'snail', crate: 'crate' };
+  pot: 'pot', gnome: 'gnome', pinwheel: 'pinwheel', ducky: 'ducky', birdhouse: 'birdhouse', can: 'can', bucket: 'bucket', snail: 'snail', crate: 'crate',
+  horsetail: 'horsetail', cycad: 'cycad', lavarock: 'lavarock' };
 /** Eén natuurding in een wolkje of in het menu van een dier, met klein het plaatje van de knop Natuur erbij. */
 const propAskIcon = (kind: PropKind): string => icon(PROP_ICON[kind]) + (kind === 'tuft' ? '' : `<i class="from">${icon('tuft')}</i>`);
 interface ToyObj {
@@ -862,6 +868,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private walkTool!: WalkTool;
   /** Wat je in de loopstand ziet gebeuren als je iets aantikt: een muntje, vlinders, iets wat in de bak vliegt (walkfx.ts). */
   private walkFx!: WalkFx;
+  /** Dinoland: brullende dino's, gasten die schrikken, paniek als er een dino uitbreekt, en het stroomhek (zie dinos.ts). */
+  private dinos!: Dinos;
   /**
    * Het spoor (zie rails.ts). `crossLook`: per overweg welk soort pad eronder ligt. `railsKey`: het spoor en de haltes
    * van de laatste keer dat de routes zijn uitgezocht; `railsIn`: over zoveel tellen wordt er weer gekeken of er iets
@@ -894,6 +902,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     // wie in de glazen tunnel loopt, loopt lager: het beeld weet waar de tunnels liggen
     setSink((gx, gy) => this.view.sink(gx, gy));
     this.guests = new GuestManager(this.view.scene, this);
+    this.dinos = new Dinos(this.dinoHost());
     this.road = new Road(this.view.scene);
     this.blobs = new BlobShadows(this.view.scene);
     this.view.crossLooks = this.crossLook;
@@ -961,6 +970,28 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (hello) this.lines.push(hello);
     this.introduceLevel();
     (window as unknown as { __zoo: Game }).__zoo = this;
+  }
+
+  /** Wat Dinoland (dinos.ts) van het park moet weten: de dino's die brullen, de gasten die schrikken, het stroomhek. */
+  private dinoHost(): DinoHost {
+    return {
+      clock: () => this.clock,
+      level: () => this.level,
+      animals: () => this.animals,
+      guests: () => this.guests.guests,
+      grid: () => this.grid,
+      quiet: () => this.deepNight() || this.playing() || this.celebrating,
+      sound: (id, gx, gy, volume) => sfx(id, { volume, every: 0.5, at: [gx, gy] }),
+      float: (html, gx, gy, h) => this.floatAt(html, gx, gy, h),
+      sparks: (gx, gy, h) => this.view.burst(gx, gy, h, 0xffe066, 5),
+      inView: (gx, gy) => heard(gx, gy) > 0.05,
+      mention: (line, gx, gy) => this.mention(this.lineAbout(line, { gx, gy }), 150),
+      once: (id, line, gx, gy) => {
+        if (this.told.has(id)) return;
+        this.told.add(id);
+        this.lines.push(this.lineAbout(line, { gx, gy }));
+      },
+    };
   }
 
   /** Wat het spelen met de seizoenen en de nacht (parkplay.ts) van het park moet weten. */
@@ -1334,7 +1365,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return ['fence', ...(this.has('keeper') ? ['gate'] : []), ...(needs.has('wall') ? ['wall'] : []), ...(needs.has('net') ? ['net'] : []), ...(needs.has('glass') ? ['glass'] : []),
       ...(this.has('window') ? ['window'] : []), ...(this.has('petting') ? ['picket', 'petgate'] : []),
       // de safaripoort: een dubbele poort tussen twee verblijven, voor de jeep van de safaritrein
-      ...(this.has('safari') ? ['safarigate'] : [])];
+      ...(this.has('safari') ? ['safarigate'] : []),
+      // Dinoland: het stroomhek en de stroomkast die je eraan hangt (zie electric.ts)
+      ...(this.has('electric') || needs.has('electric') ? ['electric', 'powerbox'] : [])];
   }
 
   /** De werelden waar je al een dier van hebt. */
@@ -2097,7 +2130,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     // boven het gekozen hek hangen twee knoppen met het plaatje van dat hek: een heel hok slepen, of los plaatsen
     // (een poort, kijkruit of poortje zet je altijd los neer: daar valt niets te kiezen)
     const fenceKind = FENCE_KIND[this.option.fence], fenceIcon = icon(this.option.fence as IconId);
-    const choice = this.tool === 'fence' && !this.moving && fenceKind !== 2 && fenceKind !== 6 && fenceKind !== 8;
+    const choice = this.tool === 'fence' && !this.moving && fenceKind !== 2 && fenceKind !== 6 && fenceKind !== 8 && fenceKind !== ELECTRIC.box;
     this.hud.setPick(choice ? [
       { id: 'box', icon: fenceIcon + icon('fencebox', 'mark'), label: t('fence.mode.box'), on: this.option.fenceMode === 'box' },
       { id: 'loose', icon: fenceIcon, label: t('fence.mode.loose'), on: this.option.fenceMode !== 'box' },
@@ -2149,7 +2182,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private hintTool(): string | null {
     const goal = this.shownGoals()[this.firstOpenGoal()];
     switch (goal?.type) {
-      case 'enclosure': return 'fence';
+      case 'enclosure':
+      case 'electric': return 'fence';
       case 'trough': return 'trough';
       case 'bed': return 'bed';
       case 'path':
@@ -2205,6 +2239,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       young: (g.species ? speciesIcon(g.species) : icon('paw')) + icon('born', 'badge'),
       toys: icon('ball') + icon('tyre', 'badge'),
       happyworld: icon(`world_${g.world ?? 'farm'}` as IconId) + icon('heart', 'badge'),
+      electric: icon('electric') + icon('powerbox', 'badge'),
     };
     return { icon: html[g.type], label: textOf(t, line), n: g.n, who: line.who };
   }
@@ -2340,6 +2375,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (this.level === FEATURE.cart) once(say.cartNew());
     if (this.level === FEATURE.wear) once(say.wearNew());
     for (const role of ['photo', 'guide', 'vet'] as const) if (this.level === FEATURE[role]) once(say.staffNew(role));
+    // Dinoland: welkom, de eerste brul, het stroomhek voor de T-rex, en daar is de T-rex (zie dinos.ts)
+    for (const line of dinoNews(this.level)) once(line);
     // vanaf nu kun je hulp aannemen: de verzorger vertelt hoe
     if (this.level === FEATURE.keeper) this.showStaffGuide();
     // de lucht, het gras en het achtergrondgeluid blijven overal hetzelfde: ze wisselen niet meer per wereld
@@ -2351,6 +2388,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const first = level?.goals[0];
     if (first?.type === 'path') this.option.terrain = 'path';
     for (const g of level?.goals ?? []) if (g.type === 'shop' && g.shop && !this.stats.shops[g.shop]) this.pickShop(g.shop);
+    // het laatste level: het stroomhek staat alvast klaar bij de knop Hek
+    if (level?.goals.some(g => g.type === 'electric')) this.option.fence = 'electric';
     // een kraam die er al was, kan vanaf nu iets nieuws verkopen
     if (PRODUCTS.some(p => p.from === this.level && p.from > FEATURE[p.shop]) && !this.told.has(`products.${this.level}`)) {
       this.told.add(`products.${this.level}`);
@@ -3442,7 +3481,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (!this.grid.validEdge(e) || this.edgeItemAt(e) || this.edgeDecorAt(e)) return false;
     const fence = this.grid.getEdge(e);
     if (fence !== 0) {
-      if (fence === 2 || fence === 8 || fence === 9 || kind === 'arch') return false;
+      // (en niet bij de stroomkast: die hangt al aan de buitenkant van het hek)
+      if (fence === 2 || fence === 8 || fence === 9 || fence === ELECTRIC.box || kind === 'arch') return false;
       return edgeSides({ x: e.x, y: e.y, edge: e.o }).some(i => !this.grid.enclosureAt(...tileXY(i)) && !this.shopAt(...tileXY(i)) && this.grid.terrain[i] !== WATER && !isRail(this.grid.terrain[i]));
     }
     const sides = edgeSides({ x: e.x, y: e.y, edge: e.o }).map(i => tileXY(i));
@@ -5732,7 +5772,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    */
   private letEscape(forGoal: boolean, only?: Animal, how?: EscapeWay): void {
     // een zeedier springt nooit uit zijn bak
-    const options = (only ? [only] : this.animals).filter(a => !a.sick && !a.escaped && !a.led && ESCAPE_WAY[a.species] && this.grid.enclosureAt(...tileXY(a.tile)));
+    const options = (only ? [only] : this.animals).filter(a => !a.sick && !a.escaped && !a.led && ESCAPE_WAY[a.species] && this.grid.enclosureAt(...tileXY(a.tile)))
+      // (uit een verblijf met een stroomhek waar stroom op staat komt niemand: zie electric.ts)
+      .filter(a => !electricOn(this.grid, this.grid.enclosureAt(...tileXY(a.tile))!));
     const a = pickEscaper(options.map(item => ({ item, chance: escapeChance(item.species, !!item.needsFence, item.happy, item.fenceBroken) })), forGoal);
     if (!a) return;
     const region = this.grid.enclosureAt(...tileXY(a.tile))!;
@@ -5916,6 +5958,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.pushes = this.pushes.filter(p => this.clock < p.at);
     }
     if (this.fleeing.length) this.escapeNews();
+    // Dinoland: brullen, schrikken, paniek en het stroomhek
+    this.dinos.update(dt);
     // het oor van de speler: het midden van het beeld. Ingezoomd hoor je alleen wat daar vlakbij is, maar wel goed;
     // uitgezoomd hoor je meer tegelijk, maar doffer en verder weg
     const [earX, earY, zoom, rx, ry] = this.view.hearing();
@@ -6489,7 +6533,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         const e = L?.axis
           ? L.axis === 'h' ? { o: 'h' as const, x: Math.floor(g.gx), y: L.fixed } : { o: 'v' as const, x: L.fixed, y: Math.floor(g.gy) }
           : nearestEdge(g.gx, g.gy);
-        if (e && this.grid.validEdge(e)) this.view.ghostFence(e, kind, kind === 1 ? this.grid.getEdge(e) === 0 : this.grid.getEdge(e) !== kind && !(kind === 6 && this.windowInTank(e)));
+        // (de stroomkast past alleen aan een stuk stroomhek)
+        if (e && this.grid.validEdge(e)) this.view.ghostFence(e, kind, kind === ELECTRIC.box ? canHangBox(this.grid, e) : kind === 1 ? this.grid.getEdge(e) === 0 : this.grid.getEdge(e) !== kind && !(kind === 6 && this.windowInTank(e)));
         return this.hud.setCursor(CUR[this.option.fence]);
       }
       case 'trough':
@@ -6719,6 +6764,15 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       if (!e || (along && !this.covered(e, g.gx, g.gy))) return;
       const kind = FENCE_KIND[this.option.fence];
       if (kind === 1 && this.grid.getEdge(e) !== 0) return;
+      // de stroomkast hangt alleen aan een stroomhek, en een stroomhek eroverheen haalt de kast niet weg
+      if (kind === ELECTRIC.box && !canHangBox(this.grid, e)) {
+        if (first && this.grid.getEdge(e) !== ELECTRIC.box) {
+          this.nope(e.o === 'h' ? e.x + 0.5 : e.x, e.o === 'h' ? e.y : e.y + 0.5);
+          this.sayNow(say.boxWhere());
+        }
+        return;
+      }
+      if (kind === ELECTRIC.fence && this.grid.getEdge(e) === ELECTRIC.box) return;
       // een aquarium is al helemaal van glas: daar hoeft geen kijkraam in
       if (kind === 6 && this.windowInTank(e)) {
         if (first) this.nope(e.o === 'h' ? e.x + 0.5 : e.x, e.o === 'h' ? e.y : e.y + 0.5);
@@ -6742,7 +6796,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       }
       const e = along ? edgeAlong(g.gx, g.gy, along, 0.3) : nearestEdge(g.gx, g.gy, 0.3);
       if (e && this.grid.getEdge(e) !== 0 && (!along || this.covered(e, g.gx, g.gy))) {
-        this.grid.setEdge(e, 0);
+        // (de gum op een stroomkast haalt alleen de kast weg: het stroomhek blijft staan)
+        this.grid.setEdge(e, this.grid.getEdge(e) === ELECTRIC.box ? ELECTRIC.fence : 0);
         sfx('erase', { every: 0.08 });
         return this.gridChanged();
       }
@@ -6850,7 +6905,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const g = this.aim(cx, cy), L = this.line;
     if (!g || !L) return;
     const kind = FENCE_KIND[this.option.fence];
-    if (kind === 2 || kind === 6 || kind === 8 || kind === 9) return;
+    if (kind === 2 || kind === 6 || kind === 8 || kind === 9 || kind === ELECTRIC.box) return;
     // met losse hekken sleep je geen hok
     if (this.option.fenceMode !== 'box') return;
     const land = this.grid.land;
@@ -6882,7 +6937,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   /** Staat de knop Hek op losse hekken, en is het een gewoon hek (geen poort of kijkruit, die zet je met een tik)? */
   private looseFence(): boolean {
     const kind = FENCE_KIND[this.option.fence];
-    return this.option.fenceMode === 'loose' && kind !== 2 && kind !== 6 && kind !== 8;
+    return this.option.fenceMode === 'loose' && kind !== 2 && kind !== 6 && kind !== 8 && kind !== ELECTRIC.box;
   }
 
   private clearRect(): void {
@@ -6897,6 +6952,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     let changed = false;
     for (const e of this.boxEdges(box)) {
       if (kind === 1 && this.grid.getEdge(e) !== 0) continue;
+      // (een stroomhek over het oude hek heen laat de stroomkast hangen)
+      if (kind === ELECTRIC.fence && this.grid.getEdge(e) === ELECTRIC.box) continue;
       if (this.grid.setEdge(e, kind)) changed = true;
     }
     if (!changed) return;
@@ -7458,7 +7515,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     };
     this.view.fireworks(seconds);
     for (const g of this.guests.guests) this.cheer(g);
-    this.lines.push(seconds >= FIREWORK.finale ? say.fireworkFinale() : say.fireworkWorld(), 'news');
+    // de grote show na het allerlaatste level: de directeur zegt het meteen, terwijl de pijlen de lucht in gaan
+    if (seconds >= FIREWORK.finale) this.lines.unshift(say.fireworkFinale());
+    else this.lines.push(say.fireworkWorld(), 'news');
   }
 
   /** Tijdens het feest: de klok loopt langzamer, de lampen kleuren, de dieren komen naar het hek en aan het eind confetti. */
@@ -9376,9 +9435,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private openRealBook(): void {
     sfx('tap');
     const all = Object.keys(SPECIES) as SpeciesId[], seen = this.seenSpecies();
-    const groups = BOOK_WORLDS.map((w, i) => ({
+    const groups = BOOK_WORLDS.map(w => ({
       title: t(`world.${w}`),
-      entries: all.slice(i * 10, i * 10 + 10).map(sp => ({ id: sp, name: t(`species.${sp}`), seen: seen.has(sp), pic: speciesIcon(sp) })),
+      // (per wereld de soorten die daar thuishoren: de zeedieren bij het aquarium, alle dino's bij Dinoland)
+      entries: all.filter(sp => (HOME[sp] ?? 'aqua') === w).map(sp => ({ id: sp, name: t(`species.${sp}`), seen: seen.has(sp), pic: speciesIcon(sp) })),
     }));
     const card = realBook(t('real.book'), t('real.count', { n: seen.size, all: all.length }), groups, this.real, id => this.showReal(id as SpeciesId));
     this.hud.showCustom(card, t('guide.ok'));
@@ -10576,6 +10636,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     stats.tunnels = this.grid.terrain.reduce((n, kind) => n + (kind === TUBE ? 1 : 0), 0);
     stats.decor = this.decors.length;
     stats.wild = this.props.filter(p => PROP[p.kind].wild && this.grid.enclosureAt(p.sx >> 1, p.sy >> 1)).length;
+    stats.electric = electricPens(this.grid);
     stats.keepers = this.workers.length;
     // een kraam telt pas als hij aan het pad staat, anders kan er niemand bij
     for (const s of this.shops) {
@@ -10788,7 +10849,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
           this.level++;
           this.fresh = new Set(soon);
           // een hele wereld af: vuurwerk boven het park. Na het allerlaatste level een grote show
-          if (this.level % LEVELS_PER_WORLD === 0) this.startFireworks(this.level >= LEVELS.length ? FIREWORK.finale : FIREWORK.world);
+          // (zolang er nog geen modellen zijn voor de dino's is level 50 het laatste: dan daar de grote show)
+          if (this.level % LEVELS_PER_WORLD === 0) this.startFireworks(this.level >= this.maxLevel ? FIREWORK.finale : FIREWORK.world);
           // de glazen tunnel komt vrij: de bouwer legt uit waar hij hoort
           if (this.level === PATH_FROM.seatunnel) this.lines.push(say.tunnelNew());
           this.fed = 0;

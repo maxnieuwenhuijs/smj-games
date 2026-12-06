@@ -46,6 +46,8 @@ export interface Stats {
   /** Hoeveel versieringen er in het park staan (de knop Park), en hoeveel stuks natuur in de verblijven. */
   decor: number;
   wild: number;
+  /** Dinoland: zoveel grote verblijven met een stroomhek waar stroom op staat (zie electric.ts). */
+  electric: number;
 }
 
 /** De naam waaronder een tweetal soorten in `Stats.together` staat: op alfabet, zodat de volgorde niet uitmaakt. */
@@ -55,7 +57,7 @@ export function emptyStats(): Stats {
   return {
     enclosures: 0, troughs: 0, beds: 0, paths: 0, guests: 0, coins: 0, shops: {}, animals: {}, happy: {},
     happyAll: 0, kinds: 0, fed: 0, cleaned: 0, born: 0, healed: 0, caught: 0, keepers: 0, tidied: 0, sold: {}, soldAt: {}, soldAll: 0,
-    young: {}, together: {}, toyKinds: 0, happyWorld: {}, rode: {}, tunnels: 0, decor: 0, wild: 0,
+    young: {}, together: {}, toyKinds: 0, happyWorld: {}, rode: {}, tunnels: 0, decor: 0, wild: 0, electric: 0,
   };
 }
 
@@ -89,6 +91,7 @@ export function goalProgress(goal: Goal, s: Stats): number {
     case 'young': value = s.young[goal.species ?? ''] ?? 0; break;
     case 'toys': value = s.toyKinds; break;
     case 'happyworld': value = s.happyWorld[goal.world ?? ''] ?? 0; break;
+    case 'electric': value = s.electric; break;
   }
   return Math.max(0, Math.min(goal.n, value));
 }

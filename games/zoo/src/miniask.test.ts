@@ -346,7 +346,7 @@ describe('vragen over dieren', () => {
 
   it('wat eet dit dier: het goede voer staat erbij, en de andere twee lijken er niet op', () => {
     const rnd = seeded(11);
-    const plants = ['hay', 'grain', 'leaves', 'bamboo', 'veg', 'fruit'];
+    const plants = ['hay', 'grain', 'leaves', 'bamboo', 'fern', 'veg', 'fruit'];
     for (const sp of EAT_CLEAR)
       for (let i = 0; i < 20; i++) {
         const options = eatChoices(sp, rnd), right = SPECIES[sp].food;
@@ -357,7 +357,7 @@ describe('vragen over dieren', () => {
         const wrong = options.filter(f => f !== right);
         // een vleeseter of viseter kiest nooit tussen vlees en vis; een planteneter nooit tussen hooi en blaadjes
         if (right === 'meat' || right === 'fish') for (const f of wrong) expect(plants).toContain(f);
-        if (right === 'hay' || right === 'leaves' || right === 'bamboo' || right === 'grain') for (const f of wrong) expect(['hay', 'grain', 'leaves', 'bamboo']).not.toContain(f);
+        if (right === 'hay' || right === 'leaves' || right === 'bamboo' || right === 'grain' || right === 'fern') for (const f of wrong) expect(['hay', 'grain', 'leaves', 'bamboo', 'fern']).not.toContain(f);
         if (right === 'veg' || right === 'fruit') for (const f of wrong) expect(['veg', 'fruit']).not.toContain(f);
       }
     expect(eatChoices('lion', rnd)).toContain('meat');
@@ -367,7 +367,7 @@ describe('vragen over dieren', () => {
 
   it('wie slaapt hier: de andere twee dieren slapen ergens heel anders', () => {
     const rnd = seeded(12);
-    const near: Record<string, string[]> = { straw: ['shed'], shed: ['straw'], rock: ['cave'], cave: ['rock'], shade: ['climb'], climb: ['shade'], nest: [], coral: [] };
+    const near: Record<string, string[]> = { straw: ['shed', 'fernbed'], shed: ['straw', 'fernbed'], fernbed: ['straw', 'shed'], rock: ['cave'], cave: ['rock'], shade: ['climb'], climb: ['shade'], nest: [], coral: [] };
     for (const sp of all)
       for (const park of [[], ['pig', 'cow', 'chicken', 'lion', 'monkey', 'dolphin'], [sp]]) {
         const options = bedChoices(sp, park, rnd);

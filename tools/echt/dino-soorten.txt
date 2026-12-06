@@ -1,0 +1,22 @@
+# Voorstel voor het soort-regeltje op de kaart "Het echte dier" bij de dino's.
+# In het spel staat daar "Soort: {kind}" (real.kind), met de naam uit real.kind.<id> (zie game.ts, showReal).
+# Dino's leven niet meer: de beelden zijn skeletten in musea (echte fossielen of afgietsels daarvan) en nagemaakte
+# dino's (levensgrote beelden in dinoparken en musea, schilderijen en 3D-tekeningen van wetenschappers). Daarom staat
+# er tussen haakjes bij wat je ziet, bijvoorbeeld "Soort: Tyrannosaurus rex (skelet en nagemaakt)". Zo past het zonder
+# codewijziging in real.kind.<id>.
+# Elke regel: id = Nederlands (nl.json) | Engels (en.json)
+trex = Tyrannosaurus rex (skelet en nagemaakt) | Tyrannosaurus rex (skeleton and model)
+raptor = Velociraptor (skelet en nagemaakt) | Velociraptor (skeleton and model)
+brachio = Brachiosaurus (skelet en nagemaakt) | Brachiosaurus (skeleton and model)
+diplo = Diplodocus (skelet en nagemaakt) | Diplodocus (skeleton and model)
+stego = Stegosaurus (skelet en nagemaakt) | Stegosaurus (skeleton and model)
+tricera = Triceratops (skelet en nagemaakt) | Triceratops (skeleton and model)
+ankylo = Ankylosaurus (schedel en nagemaakt) | Ankylosaurus (skull and model)
+spino = Spinosaurus (skelet en nagemaakt) | Spinosaurus (skeleton and model)
+parasaur = Parasaurolophus (skelet en nagemaakt) | Parasaurolophus (skeleton and model)
+ptero = Pteranodon (skelet en nagemaakt) | Pteranodon (skeleton and model)
+mosa = Mosasaurus (skelet en nagemaakt) | Mosasaurus (skeleton and model)
+pachy = Pachycephalosaurus (skelet en nagemaakt) | Pachycephalosaurus (skeleton and model)
+dilo = Dilophosaurus (skelet en nagemaakt) | Dilophosaurus (skeleton and model)
+plesio = Plesiosauriër (skelet en nagemaakt) | Plesiosaur (skeleton and model)
+iguanodon = Iguanodon (skelet en nagemaakt) | Iguanodon (skeleton and model)

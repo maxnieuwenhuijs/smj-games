@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS, unlockedSpecies, type Goal } from './data';
+import { LEVELS, bonusSpecies, unlockedSpecies, type Goal } from './data';
 import { emptyStats, keptAnimals, levelDone, missingAnimals } from './levels';
 
 const need = (kept: Goal[], sp: string): number | undefined => kept.find(g => g.species === sp)?.n;
@@ -23,7 +23,8 @@ describe('dieren van eerdere levels', () => {
 
   it('vraagt alleen om dieren die je al kunt hebben', () => {
     for (let lv = 0; lv <= LEVELS.length; lv++) {
-      const have = new Set<string>([...unlockedSpecies(lv), 'dolphin', 'ray', 'shark', 'orca']);
+      // (de zeedieren en de dino's die erbij komen, zie BONUS)
+      const have = new Set<string>([...unlockedSpecies(lv), ...bonusSpecies(lv)]);
       for (const g of keptAnimals(LEVELS, lv)) {
         expect(g.type).toBe('animals');
         expect(have.has(g.species!), `${g.species} in level ${lv + 1}`).toBe(true);

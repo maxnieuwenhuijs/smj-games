@@ -505,6 +505,27 @@ const PAINT: Record<Surface, (p: Pen, base: number) => void> = {
     }
   },
 
+  /** Vulkaangrond (Dinoland): donkere as met zwarte brokjes, gloeiende oranje scheurtjes en hier en daar een plukje groen. */
+  lava(p, base) {
+    p.fill(base);
+    mottle(p, [darker(base, 0.18), lighter(base, 0.08), mix(base, 0x7a5a4a, 0.4)], 46, 24, 60, 0.26);
+    speckle(p, 300, [0x2f2420, 0x6b5a52, 0x3d302c], 0.8, 1.8, 0.75);
+    for (let i = 0; i < 12; i++) pebble(p, p.r(0, S), p.r(0, S), p.r(2.6, 5), p.r(2, 3.6), p.pick([0x2f2624, 0x3d3330, 0x4a3f3c]));
+    // gloeiende scheurtjes: een brede donkerrode gloed met een fel oranje lijntje erin, soms met een zijtakje
+    for (let i = 0; i < 11; i++) {
+      const crack = wander(p, p.r(0, S), p.r(0, S), p.r(0, TAU), 3 + Math.floor(p.rnd() * 3), 10, 20, 0.7);
+      const twigs = [crack];
+      if (p.rnd() < 0.5) twigs.push(wander(p, crack[2], crack[3], p.r(0, TAU), 2, 8, 14, 0.5));
+      for (const pts of twigs) {
+        p.line(pts, 7, 0x9a2a10, 0.4);
+        p.line(pts, 3, 0xff7a1a, 0.95);
+        p.line(pts, 0.9, 0xffd23f, 0.8);
+      }
+    }
+    // een paar plukjes oergras dat er toch groeit
+    scatter(p, 6, (x, y) => tuft(p, x, y, p.r(7, 10), 0x5f8a3a, 3 + Math.floor(p.rnd() * 2)));
+  },
+
   /** Het gewone pad: aangestampt zand met steentjes. */
   path(p, base) {
     p.fill(base);

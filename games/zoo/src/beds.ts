@@ -16,7 +16,9 @@ export const BED_ROOM_DEFAULT = 4;
 export const bedRoom = (kind: string): number => BED_ROOM[kind as BedKind] ?? BED_ROOM_DEFAULT;
 
 /** Hoeveel plekjes dit dier op een slaapplek nodig heeft: een groot dier twee, een klein dier één, een jong de helft. */
-export const sleepSize = (species: SpeciesId, young = false): number => (SPACE[species] ? 2 : 1) * (young ? 0.5 : 1);
+/** Vanaf zoveel tegels ruimte (SPACE) telt een dier als groot op een slaapplek: een kleine raptor (3) neemt maar één plekje. */
+export const BIG_SLEEPER = 6;
+export const sleepSize = (species: SpeciesId, young = false): number => ((SPACE[species] ?? 0) >= BIG_SLEEPER ? 2 : 1) * (young ? 0.5 : 1);
 
 /** Een dier dat ergens moet slapen: alleen de soort en of het een jong is, tellen mee. */
 export interface Sleeper {

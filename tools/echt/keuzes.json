@@ -642,5 +642,174 @@
    "from": 2,
    "len": 7
   }
+ },
+ "tricera": {
+  "photos": [
+   "TriceratopsFernForest.jpg",
+   "2014 Triceratops horridus fossil.jpg",
+   "Triceratops (6).jpg",
+   "Triceratops herd AM.jpg"
+  ]
+ },
+ "stego": {
+  "photos": [
+   "Bałtów Park Jurajski 001.jpg",
+   "Stegosaurus Skeleton (36329568742).jpg",
+   "Naturalis Biodiversity Center - Museum - Exhibition Primeval parade 20 - Stegosaurus skeleton.jpg",
+   "Stegosaurus stenops Life Reconstruction.png"
+  ],
+  "film": {
+   "file": "Lifesize Dinosaurs Part of $20 Million Theatrical Show.ogv",
+   "from": 164,
+   "len": 12
+  }
+ },
+ "parasaur": {
+  "photos": [
+   "Dinosaurier 2018 Tolk Schau.jpg",
+   "FMNH Parasaurolophus fossil.jpg",
+   "Dinozaur 1.jpg",
+   "Parasaurolophus walkeri 3445.jpg"
+  ],
+  "focus": [
+   0.05,
+   0.5
+  ]
+ },
+ "brachio": {
+  "photos": [
+   "Brachiosaurus, DinoPark Košice.jpg",
+   "Giraffatitan skeleton in Museum für Naturkunde Berlin 0816.jpg",
+   "Brachiosaurus inside Field Museum.jpg",
+   "Dinopark - panoramio.jpg"
+  ],
+  "focus": [
+   0.62,
+   0.5
+  ]
+ },
+ "ankylo": {
+  "photos": [
+   "Ankylosaurus Dinopark Denkendorf.jpg",
+   "Royal Alberta museum Ankylosaurus.jpg",
+   "Ankylosaur head - cast - Custer County Montana - Museum of the Rockies - 2013-07-08.jpg"
+  ],
+  "focus": [
+   0.1,
+   0.5
+  ]
+ },
+ "ptero": {
+  "photos": [
+   "Pteranodon, DinoPark Košice.jpg",
+   "Pteranodon longiceps launch.jpg",
+   "Pteranodon longiceps skeleton.jpg",
+   "Pteranodon NHM Wien.JPG"
+  ],
+  "focus": [
+   0.6,
+   0.5
+  ]
+ },
+ "spino": {
+  "photos": [
+   "Spinosaurus (2).jpg",
+   "Spino Fukuispecialexhibit03JH.jpg",
+   "Underwater Spinosaurus ecology.jpg",
+   "Spinoface.jpg"
+  ],
+  "film": {
+   "file": "A Dinosaur Fit for Land and Water.webm",
+   "from": 105,
+   "len": 10
+  },
+  "focus": [
+   0.0,
+   0.5
+  ]
+ },
+ "dilo": {
+  "photos": [
+   "Dilophosaurus model Rogowo.jpg",
+   "Dilophosaurus skeleton RTMoP.JPG",
+   "Dilophosaurus in bird-like resting pose.jpg",
+   "Dilophosaurus, Taronga Zoo, 2019-01-30.jpg"
+  ]
+ },
+ "raptor": {
+  "photos": [
+   "Modell eines Velociraptors.jpg",
+   "Velociraptor skeleton white background.jpg",
+   "Velociraptor Restoration.png",
+   "Natural History Museum, London Velociraptor.jpg"
+  ],
+  "focus": [
+   0.85,
+   0.5
+  ]
+ },
+ "trex": {
+  "photos": [
+   "Senckenberg T-Rex.jpg",
+   "SUE-T-REX-FMNH-PR-2081-By-JJxFile.jpg",
+   "T-Rex Naturalis Leiden hnapel 2019 01.jpg",
+   "Tyrannosaurus rex model of the Natural History Museum London.jpg"
+  ],
+  "film": {
+   "file": "Dinosaur NHM Tyrannosaurus MVI 9149.ogv",
+   "from": 0,
+   "len": 9
+  }
+ },
+ "iguanodon": {
+  "photos": [
+   "Iguanodon Dinopark Denkendorf.jpg",
+   "Iguanodon de Bernissart IRSNB 01.JPG",
+   "Iguanodon interpretación.jpg",
+   "Naturhistoriska 201911 (3).jpg"
+  ],
+  "focus": [
+   0.6,
+   0.5
+  ]
+ },
+ "diplo": {
+  "photos": [
+   "Diplodocus (2).jpg",
+   "Diplodocus (replica).001 - London.JPG",
+   "CM Diplodocus.jpg",
+   "Diplodocus carnegii.jpg"
+  ],
+  "focus": [
+   0.8,
+   0.5
+  ]
+ },
+ "mosa": {
+  "photos": [
+   "Mosasaurus hoffmannii - skeleton.jpg",
+   "Mosasaurus missouriensis paleoart.jpg",
+   "Mosasaurus beaugei 34.JPG"
+  ],
+  "focus": [
+   0.15,
+   0.5
+  ]
+ },
+ "pachy": {
+  "photos": [
+   "Pachycephalosaurus (2).jpg",
+   "Pachycephalosaurus wyomingensis ROM.jpg",
+   "AMNH 1696 Pachycephalosaurus.jpg",
+   "Pachycephalosaurus Reconstruction.jpg"
+  ]
+ },
+ "plesio": {
+  "photos": [
+   "Plesiosaurus in Japan.jpg",
+   "Fossil-Plesiosaurier-Skelett.jpg",
+   "Styxosaurus and Xiphactinus.jpg",
+   "Paleo Hall at HMNS plesiosaur.jpg"
+  ]
  }
 }

@@ -21,7 +21,9 @@ export const LEG_GAMES: VetGame[] = ['cast', 'nails'];
  *   CLAWED: poten met klauwen of nagels (geen hoeven, geen vogelpoten): alleen die krijgen hun nagels geknipt.
  *   NO_LEGS: geen poten of alleen vinnen en flippers: geen gips en geen nagels.
  */
-export const NO_TEETH = ['chicken', 'duck', 'ostrich', 'parrot', 'peacock', 'toucan', 'penguin', 'owl', 'flamingo', 'pelican', 'turtle', 'ray'];
+export const NO_TEETH = ['chicken', 'duck', 'ostrich', 'parrot', 'peacock', 'toucan', 'penguin', 'owl', 'flamingo', 'pelican', 'turtle', 'ray',
+  // Dinoland: de pterodactylus had wel tandjes, maar deze dino's hebben een snavel of een hoornen bek
+  'tricera', 'ankylo', 'parasaur', 'iguanodon', 'pachy'];
 export const FURRY = [
   'cow', 'sheep', 'horse', 'donkey', 'goat', 'alpaca', 'rabbit', 'zebra', 'giraffe', 'lion', 'camel', 'cheetah', 'gazelle',
   'monkey', 'tiger', 'gorilla', 'panda', 'sloth', 'panther', 'polarbear', 'reindeer', 'wolf', 'arcticfox', 'bear', 'yak',
@@ -30,8 +32,10 @@ export const FURRY = [
 export const CLAWED = [
   'rabbit', 'lion', 'cheetah', 'monkey', 'tiger', 'gorilla', 'panda', 'sloth', 'panther', 'polarbear', 'wolf', 'arcticfox',
   'bear', 'otter', 'beaver', 'koala', 'redpanda', 'lemur', 'kangaroo',
+  // Dinoland: de vleeseters hebben klauwen (een dino heeft geen vacht: borstelen en vlooien doen ze geen van allen)
+  'trex', 'raptor', 'spino', 'dilo', 'iguanodon',
 ];
-export const NO_LEGS = ['dolphin', 'orca', 'ray', 'shark', 'seal', 'walrus'];
+export const NO_LEGS = ['dolphin', 'orca', 'ray', 'shark', 'seal', 'walrus', 'mosa', 'plesio'];
 
 /** De spelletjes die dit dier niet krijgt, omdat ze niet bij zijn lijf passen (zie NO_TEETH, FURRY, CLAWED, NO_LEGS). */
 export function skipFor(species: string): VetGame[] {

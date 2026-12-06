@@ -1594,5 +1594,449 @@
    "license": "CC BY 2.5",
    "url": "https://commons.wikimedia.org/wiki/File:Effects-of-an-Electric-Field-on-White-Sharks-In-Situ-Testing-of-an-Electric-Deterrent-pone.0062730.s004.ogv"
   }
+ },
+ "tricera": {
+  "photos": [
+   {
+    "src": "tricera/1.webp",
+    "by": "Martinvl",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:TriceratopsFernForest.jpg"
+   },
+   {
+    "src": "tricera/2.webp",
+    "by": "Ginkgoales",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2014_Triceratops_horridus_fossil.jpg"
+   },
+   {
+    "src": "tricera/3.webp",
+    "by": "Elekes Andor",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Triceratops_(6).jpg"
+   },
+   {
+    "src": "tricera/4.webp",
+    "by": "IJReid",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Triceratops_herd_AM.jpg"
+   }
+  ],
+  "thumb": "tricera/thumb.webp"
+ },
+ "stego": {
+  "photos": [
+   {
+    "src": "stego/1.webp",
+    "by": "Jakub Hałun",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Ba%C5%82t%C3%B3w_Park_Jurajski_001.jpg"
+   },
+   {
+    "src": "stego/2.webp",
+    "by": "Gary Todd",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Stegosaurus_Skeleton_(36329568742).jpg"
+   },
+   {
+    "src": "stego/3.webp",
+    "by": "Henk Caspers / Naturalis",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Naturalis_Biodiversity_Center_-_Museum_-_Exhibition_Primeval_parade_20_-_Stegosaurus_skeleton.jpg"
+   },
+   {
+    "src": "stego/4.webp",
+    "by": "Fred Wierum",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Stegosaurus_stenops_Life_Reconstruction.png"
+   }
+  ],
+  "thumb": "stego/thumb.webp",
+  "film": {
+   "src": "stego/film.mp4",
+   "poster": "stego/film.webp",
+   "by": "Voice of America",
+   "license": "Public domain",
+   "url": "https://commons.wikimedia.org/wiki/File:Lifesize_Dinosaurs_Part_of_$20_Million_Theatrical_Show.ogv"
+  }
+ },
+ "parasaur": {
+  "photos": [
+   {
+    "src": "parasaur/1.webp",
+    "by": "Marseille77",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Dinosaurier_2018_Tolk_Schau.jpg"
+   },
+   {
+    "src": "parasaur/2.webp",
+    "by": "Zissoudisctrucker",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:FMNH_Parasaurolophus_fossil.jpg"
+   },
+   {
+    "src": "parasaur/3.webp",
+    "by": "Amigo1964",
+    "license": "CC BY 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Dinozaur_1.jpg"
+   },
+   {
+    "src": "parasaur/4.webp",
+    "by": "Ghedoghedo",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Parasaurolophus_walkeri_3445.jpg"
+   }
+  ],
+  "thumb": "parasaur/thumb.webp"
+ },
+ "brachio": {
+  "photos": [
+   {
+    "src": "brachio/1.webp",
+    "by": "DinoTeam",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Brachiosaurus,_DinoPark_Ko%C5%A1ice.jpg"
+   },
+   {
+    "src": "brachio/2.webp",
+    "by": "Dosseman",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Giraffatitan_skeleton_in_Museum_f%C3%BCr_Naturkunde_Berlin_0816.jpg"
+   },
+   {
+    "src": "brachio/3.webp",
+    "by": "Gary Todd",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Brachiosaurus_inside_Field_Museum.jpg"
+   },
+   {
+    "src": "brachio/4.webp",
+    "by": "Michal Jakubský",
+    "license": "CC BY 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Dinopark_-_panoramio.jpg"
+   }
+  ],
+  "thumb": "brachio/thumb.webp"
+ },
+ "ankylo": {
+  "photos": [
+   {
+    "src": "ankylo/1.webp",
+    "by": "Christian-wittmann-1964",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Ankylosaurus_Dinopark_Denkendorf.jpg"
+   },
+   {
+    "src": "ankylo/2.webp",
+    "by": "jasonwoodhead23",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Royal_Alberta_museum_Ankylosaurus.jpg"
+   },
+   {
+    "src": "ankylo/3.webp",
+    "by": "Tim Evanson",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Ankylosaur_head_-_cast_-_Custer_County_Montana_-_Museum_of_the_Rockies_-_2013-07-08.jpg"
+   }
+  ],
+  "thumb": "ankylo/thumb.webp"
+ },
+ "ptero": {
+  "photos": [
+   {
+    "src": "ptero/1.webp",
+    "by": "DinoTeam",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Pteranodon,_DinoPark_Ko%C5%A1ice.jpg"
+   },
+   {
+    "src": "ptero/2.webp",
+    "by": "IJReid",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Pteranodon_longiceps_launch.jpg"
+   },
+   {
+    "src": "ptero/3.webp",
+    "by": "Mira Mechtley",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Pteranodon_longiceps_skeleton.jpg"
+   },
+   {
+    "src": "ptero/4.webp",
+    "by": "Dr. Bernd Gross",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Pteranodon_NHM_Wien.JPG"
+   }
+  ],
+  "thumb": "ptero/thumb.webp"
+ },
+ "spino": {
+  "photos": [
+   {
+    "src": "spino/1.webp",
+    "by": "Elekes Andor",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Spinosaurus_(2).jpg"
+   },
+   {
+    "src": "spino/2.webp",
+    "by": "Palaeotaku",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Spino_Fukuispecialexhibit03JH.jpg"
+   },
+   {
+    "src": "spino/3.webp",
+    "by": "ABelov2014",
+    "license": "CC BY 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Underwater_Spinosaurus_ecology.jpg"
+   },
+   {
+    "src": "spino/4.webp",
+    "by": "Didier Descouens",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Spinoface.jpg"
+   }
+  ],
+  "thumb": "spino/thumb.webp",
+  "film": {
+   "src": "spino/film.mp4",
+   "poster": "spino/film.webp",
+   "by": "VOA",
+   "license": "Public domain",
+   "url": "https://commons.wikimedia.org/wiki/File:A_Dinosaur_Fit_for_Land_and_Water.webm"
+  }
+ },
+ "dilo": {
+  "photos": [
+   {
+    "src": "dilo/1.webp",
+    "by": "Ania_alf",
+    "license": "CC BY 2.5",
+    "url": "https://commons.wikimedia.org/wiki/File:Dilophosaurus_model_Rogowo.jpg"
+   },
+   {
+    "src": "dilo/2.webp",
+    "by": "Emily Willoughby",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Dilophosaurus_skeleton_RTMoP.JPG"
+   },
+   {
+    "src": "dilo/3.webp",
+    "by": "Heather Kyoht Luterman",
+    "license": "CC BY 2.5",
+    "url": "https://commons.wikimedia.org/wiki/File:Dilophosaurus_in_bird-like_resting_pose.jpg"
+   },
+   {
+    "src": "dilo/4.webp",
+    "by": "Mitch Ames",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Dilophosaurus,_Taronga_Zoo,_2019-01-30.jpg"
+   }
+  ],
+  "thumb": "dilo/thumb.webp"
+ },
+ "raptor": {
+  "photos": [
+   {
+    "src": "raptor/1.webp",
+    "by": "Chrisi1964",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Modell_eines_Velociraptors.jpg"
+   },
+   {
+    "src": "raptor/2.webp",
+    "by": "Eduard Solà Vázquez",
+    "license": "CC BY 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Velociraptor_skeleton_white_background.jpg"
+   },
+   {
+    "src": "raptor/3.webp",
+    "by": "Fred Wierum",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Velociraptor_Restoration.png"
+   },
+   {
+    "src": "raptor/4.webp",
+    "by": "Ricardalovesmonuments",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Natural_History_Museum,_London_Velociraptor.jpg"
+   }
+  ],
+  "thumb": "raptor/thumb.webp"
+ },
+ "trex": {
+  "photos": [
+   {
+    "src": "trex/1.webp",
+    "by": "Melchior Böhni",
+    "license": "CC BY 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Senckenberg_T-Rex.jpg"
+   },
+   {
+    "src": "trex/2.webp",
+    "by": "Jorge Jaramillo",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:SUE-T-REX-FMNH-PR-2081-By-JJxFile.jpg"
+   },
+   {
+    "src": "trex/3.webp",
+    "by": "Hnapel",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:T-Rex_Naturalis_Leiden_hnapel_2019_01.jpg"
+   },
+   {
+    "src": "trex/4.webp",
+    "by": "APK",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Tyrannosaurus_rex_model_of_the_Natural_History_Museum_London.jpg"
+   }
+  ],
+  "thumb": "trex/thumb.webp",
+  "film": {
+   "src": "trex/film.mp4",
+   "poster": "trex/film.webp",
+   "by": "deror_avi",
+   "license": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Dinosaur_NHM_Tyrannosaurus_MVI_9149.ogv"
+  }
+ },
+ "iguanodon": {
+  "photos": [
+   {
+    "src": "iguanodon/1.webp",
+    "by": "Christian-wittmann-1964",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Iguanodon_Dinopark_Denkendorf.jpg"
+   },
+   {
+    "src": "iguanodon/2.webp",
+    "by": "Ben2",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Iguanodon_de_Bernissart_IRSNB_01.JPG"
+   },
+   {
+    "src": "iguanodon/3.webp",
+    "by": "DinosIgea",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Iguanodon_interpretaci%C3%B3n.jpg"
+   },
+   {
+    "src": "iguanodon/4.webp",
+    "by": "abdeaitali",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Naturhistoriska_201911_(3).jpg"
+   }
+  ],
+  "thumb": "iguanodon/thumb.webp"
+ },
+ "diplo": {
+  "photos": [
+   {
+    "src": "diplo/1.webp",
+    "by": "Elekes Andor",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Diplodocus_(2).jpg"
+   },
+   {
+    "src": "diplo/2.webp",
+    "by": "Fernando Losada Rodríguez",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Diplodocus_(replica).001_-_London.JPG"
+   },
+   {
+    "src": "diplo/3.webp",
+    "by": "ScottRobertAnselmo",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:CM_Diplodocus.jpg"
+   },
+   {
+    "src": "diplo/4.webp",
+    "by": "Fred Wierum",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Diplodocus_carnegii.jpg"
+   }
+  ],
+  "thumb": "diplo/thumb.webp"
+ },
+ "mosa": {
+  "photos": [
+   {
+    "src": "mosa/1.webp",
+    "by": "Ghedoghedo",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Mosasaurus_hoffmannii_-_skeleton.jpg"
+   },
+   {
+    "src": "mosa/2.webp",
+    "by": "Corbin Rainbolt",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Mosasaurus_missouriensis_paleoart.jpg"
+   },
+   {
+    "src": "mosa/3.webp",
+    "by": "Ghedoghedo",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Mosasaurus_beaugei_34.JPG"
+   }
+  ],
+  "thumb": "mosa/thumb.webp"
+ },
+ "pachy": {
+  "photos": [
+   {
+    "src": "pachy/1.webp",
+    "by": "Elekes Andor",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Pachycephalosaurus_(2).jpg"
+   },
+   {
+    "src": "pachy/2.webp",
+    "by": "IJReid",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Pachycephalosaurus_wyomingensis_ROM.jpg"
+   },
+   {
+    "src": "pachy/3.webp",
+    "by": "Skye McDavid",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:AMNH_1696_Pachycephalosaurus.jpg"
+   },
+   {
+    "src": "pachy/4.webp",
+    "by": "Fred Wierum",
+    "license": "CC BY 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Pachycephalosaurus_Reconstruction.jpg"
+   }
+  ],
+  "thumb": "pachy/thumb.webp"
+ },
+ "plesio": {
+  "photos": [
+   {
+    "src": "plesio/1.webp",
+    "by": "Kumiko",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Plesiosaurus_in_Japan.jpg"
+   },
+   {
+    "src": "plesio/2.webp",
+    "by": "Ra'ike",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Meyerasaurus_victor_SMNS_12478.jpg"
+   },
+   {
+    "src": "plesio/3.webp",
+    "by": "ABelov2014",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Styxosaurus_and_Xiphactinus.jpg"
+   },
+   {
+    "src": "plesio/4.webp",
+    "by": "Kim Alaniz",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Paleo_Hall_at_HMNS_plesiosaur.jpg"
+   }
+  ],
+  "thumb": "plesio/thumb.webp"
  }
 }

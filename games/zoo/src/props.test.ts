@@ -21,12 +21,14 @@ describe('natuur komt stap voor stap vrij', () => {
       expect(PARK_PROPS.some(k => PROP[k].from === from)).toBe(false);
     }
     let seen = 4;
-    for (let done = FEATURE.wild; done <= 50; done++) {
+    for (let done = FEATURE.wild; done <= LEVELS.length; done++) {
       const n = wildProps(done).length;
       expect(n - seen).toBeLessThanOrEqual(1);
       seen = n;
     }
-    expect(wildProps(30)).toEqual(WILD_PROPS);
+    // na het ijs is alle natuur er, behalve de oerplanten van Dinoland; die zijn er pas aan het eind
+    expect(wildProps(30)).toEqual(WILD_PROPS.filter(k => (PROP[k].from ?? 0) <= 50));
+    expect(wildProps(LEVELS.length)).toEqual(WILD_PROPS);
   });
 });
 

@@ -377,6 +377,21 @@ export const say = {
   bedMore: (): Line => ({ who: 'keeper', mood: 'worried', key: 'alert.bed.more' }),
   /** De eerste keer dat iemand van het personeel in een aquarium duikt (zie diver.ts): de verzorger vertelt wat er gebeurt. */
   diveFirst: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.dive.first' }),
+  /**
+   * Dinoland (zie dinos.ts en electric.ts): welkom in Dinoland, de eerste dino die brult, de eerste keer dat gasten van
+   * een brul schrikken, het stroomhek voor de T-rex, en na het allerlaatste level: daar is de T-rex.
+   */
+  dinoNew: (): Line => ({ who: 'director', mood: 'happy', key: 'say.dino.new' }),
+  roarNew: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.roar.new' }),
+  roarFirst: (): Line => ({ who: 'host', mood: 'happy', key: 'say.roar.first' }),
+  electricNew: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.electric.new' }),
+  trexNew: (): Line => ({ who: 'director', mood: 'happy', key: 'say.trex.new' }),
+  /** Er is een dino uitgebroken en de gasten rennen alle kanten op (grappige paniek, zie panic.ts). */
+  panic: (): Line => ({ who: 'host', mood: 'urgent', key: 'say.panic' }),
+  /** Het stroomhek staat nog uit (geen stroomkast), er staat voor het eerst stroom op, of de kast hangt niet aan een stroomhek. */
+  powerOff: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.power.off' }),
+  powerOn: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.power.on' }),
+  boxWhere: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.box.where' }),
 };
 
 /** De uitleg bij elk spelletje van de dokter (vetgame.ts): de verzorger leest hem voor. */
@@ -542,6 +557,8 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
   add(say.aquaNew());
   add(say.filterNew());
   add(say.diveFirst());
+  // Dinoland: welkom, brullen, paniek, het stroomhek en de stroomkast, en de T-rex
+  for (const line of [say.dinoNew(), say.roarNew(), say.roarFirst(), say.electricNew(), say.trexNew(), say.panic(), say.powerOff(), say.powerOn(), say.boxWhere()]) add(line);
   for (const line of [say.moodsNew(), say.windowNew(), say.cartNew(), say.wearNew(), say.staffNew('photo'), say.staffNew('guide'), say.staffNew('vet')]) add(line);
   for (const kind of [...BUSY_KINDS, 'any']) add(say.busy(kind));
   add(say.cash('short'));

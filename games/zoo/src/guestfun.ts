@@ -80,6 +80,10 @@ export const CLUES: Record<SpeciesId, Clue> = {
   flamingo: c(2, '#f48fb1'), turtle: c(4, '#6c9a4a'), otter: c(4, '#6b4a2a'), beaver: c(4, BROWN), pelican: c(2, WHITE, '#f5a623'), koala: c(4, GREY),
   redpanda: c(4, '#d9532b', BLACK), lemur: c(4, GREY, BLACK), bison: c(4, '#5a3a22'), kangaroo: c(2, '#c9875a'),
   dolphin: c(0, '#7fa8c9'), orca: c(0, BLACK, WHITE), ray: c(0, '#7a8a9a'), shark: c(0, '#8a9aa8'),
+  // Dinoland: de vleeseters lopen op twee poten, de grazers op vier (de eenden-dino's en de pterodactylus op twee)
+  tricera: c(4, '#c98a4a', '#e9d8b4'), stego: c(4, '#6c9a4a', '#e0584f'), parasaur: c(2, '#5f9fd6', '#f2c14e'), brachio: c(4, '#8fae7a'), ankylo: c(4, '#a8745a', '#c9b29a'),
+  ptero: c(2, '#e08a4a', '#f7f4ec'), spino: c(2, '#4f8a7a', '#e0584f'), dilo: c(2, '#f2c14e', '#e0584f'), raptor: c(2, '#a0603a', '#f2c14e'), trex: c(2, '#5f8a3a', '#e9d8b4'),
+  iguanodon: c(2, '#7a9a5a'), diplo: c(4, '#9a8a6a'), mosa: c(0, '#4a7a9a', WHITE), pachy: c(2, '#c98a4a', '#5a3a22'), plesio: c(0, '#5fa8a0'),
 };
 /**
  * De drie plaatjes om uit te kiezen: het goede dier en twee andere die in het park wonen, door elkaar. Liefst twee

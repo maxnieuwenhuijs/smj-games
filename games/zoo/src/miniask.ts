@@ -296,7 +296,7 @@ export function askPool(park: readonly string[], clear: readonly SpeciesId[], mi
 }
 
 /** Voer dat op elkaar lijkt, staat in dezelfde groep: daar kies je nooit tussen (hooi of blaadjes, vlees of vis). */
-const FOOD_GROUP: Record<FoodId, number> = { hay: 0, grain: 0, leaves: 0, bamboo: 0, veg: 1, fruit: 1, meat: 2, fish: 2 };
+const FOOD_GROUP: Record<FoodId, number> = { hay: 0, grain: 0, leaves: 0, bamboo: 0, fern: 0, veg: 1, fruit: 1, meat: 2, fish: 2 };
 /** Dieren waarvan een kind weet wat ze eten: een leeuw vlees, een pinguïn vis, een panda bamboe, een konijn een wortel. */
 export const EAT_CLEAR: SpeciesId[] = [
   'lion', 'tiger', 'cheetah', 'panther', 'wolf', 'crocodile', 'shark',
@@ -328,7 +328,7 @@ export function eaterChoices(answer: SpeciesId, park: readonly string[], rnd: Rn
 }
 
 /** Slaapplekken die op elkaar lijken (stro of stal, rots of grot, boom of klimboom): daar kies je nooit tussen. */
-const BED_GROUP: Record<BedKind, number> = { straw: 0, shed: 0, rock: 1, cave: 1, shade: 2, climb: 2, nest: 3, coral: 4 };
+const BED_GROUP: Record<BedKind, number> = { straw: 0, shed: 0, fernbed: 0, rock: 1, cave: 1, shade: 2, climb: 2, nest: 3, coral: 4 };
 /**
  * Wie slaapt hier: het dier `answer` en twee dieren die ergens heel anders slapen, door elkaar. Het liefst dieren uit
  * `park`; wonen daar te weinig andere slapers, dan komen er andere dieren bij.

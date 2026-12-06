@@ -967,6 +967,111 @@
       "prompt": "A kangaroo joey making a cute, high-pitched soft clicking. Short, clean recording with no background noise."
     },
     {
+      "id": "young.tricera",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby dinosaur making a cute, squeaky little grunt, like a tiny rhino calf. Cartoon style. Short, clean recording with no background noise."
+    },
+    {
+      "id": "young.stego",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby plant-eating dinosaur making a soft, cute, high little hum and squeak. Cartoon style. Short, clean recording with no background noise."
+    },
+    {
+      "id": "young.parasaur",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby dinosaur making a tiny, high, cute toot, like a little toy trumpet. Short, clean recording with no background noise."
+    },
+    {
+      "id": "young.brachio",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby long-necked dinosaur making a soft, cute, gentle little moo. Cartoon style. Short, clean recording with no background noise."
+    },
+    {
+      "id": "young.ankylo",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby armoured dinosaur making a cute little snuffle and squeak. Cartoon style. Short, clean recording with no background noise."
+    },
+    {
+      "id": "young.ptero",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby flying reptile making a tiny, cute, high peep, like a seagull chick. Short, clean recording with no background noise."
+    },
+    {
+      "id": "young.spino",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby dinosaur making a cute, small gurgling growl, like a crocodile hatchling chirp. Cartoon style. Short, clean recording with no background noise."
+    },
+    {
+      "id": "young.dilo",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby dinosaur making a cute, tiny trilling chirp. Cartoon style. Short, clean recording with no background noise."
+    },
+    {
+      "id": "young.raptor",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby dinosaur making quick, cute, high chirps, like a little chick. Cartoon style. Short, clean recording with no background noise."
+    },
+    {
+      "id": "young.trex",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby dinosaur trying to roar but making a tiny, cute, squeaky little roar. Funny, cartoon style. Short, clean recording with no background noise."
+    },
+    {
+      "id": "young.iguanodon",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby plant-eating dinosaur making a cute, soft, short little bleat. Cartoon style. Short, clean recording with no background noise."
+    },
+    {
+      "id": "young.diplo",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby long-necked dinosaur making a soft, cute, gentle little hum. Cartoon style. Short, clean recording with no background noise."
+    },
+    {
+      "id": "young.mosa",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby sea reptile making a cute little bubbly squeak in the water. Cartoon style. Short, clean recording with no background noise."
+    },
+    {
+      "id": "young.pachy",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby dome-headed dinosaur making a cute, short, huffy little grunt. Cartoon style. Short, clean recording with no background noise."
+    },
+    {
+      "id": "young.plesio",
+      "seconds": 1,
+      "influence": 0.5,
+      "variants": 2,
+      "prompt": "A baby long-necked sea reptile making a soft, cute, whistly little call with a few bubbles. Short, clean recording with no background noise."
+    },
+    {
       "id": "toilet.pee",
       "seconds": 1.5,
       "variants": 3,
@@ -1078,6 +1183,172 @@
       "seconds": 1.5,
       "influence": 0.4,
       "prompt": "Soft underwater bubbles and a gentle flapping swish, like a ray gliding by. Calm, cartoon, clean recording."
+    },
+    {
+      "id": "animal.tricera",
+      "seconds": 1.5,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "A big friendly dinosaur snorting and grunting, like a huge rhinoceros with a low rumble. Cartoon style, not scary. Clean recording with no background noise."
+    },
+    {
+      "id": "animal.stego",
+      "seconds": 1.5,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "A big friendly plant-eating dinosaur making a low, slow, grumbling hum. Cartoon style, gentle, not scary. Clean recording with no background noise."
+    },
+    {
+      "id": "animal.parasaur",
+      "seconds": 1.8,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "A dinosaur honking through the long hollow crest on its head: one deep, round, trumpet-like toot, like a friendly foghorn. Clean recording with no background noise."
+    },
+    {
+      "id": "animal.brachio",
+      "seconds": 2,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "A gigantic long-necked dinosaur making a very deep, slow, gentle call, warm and friendly, like a huge soft moo. Clean recording with no background noise."
+    },
+    {
+      "id": "animal.ankylo",
+      "seconds": 1.5,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "An armoured dinosaur making a short, low grunt and a snuffle through its nose. Cartoon style, friendly. Clean recording with no background noise."
+    },
+    {
+      "id": "animal.ptero",
+      "seconds": 1.2,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "A flying reptile making a short, high squawk, like a big seabird, friendly. Clean recording with no background noise."
+    },
+    {
+      "id": "animal.spino",
+      "seconds": 1.8,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "A big crocodile-like dinosaur making a low, rumbling growl and a snort. Cartoon style, exciting but not scary. Clean recording with no background noise."
+    },
+    {
+      "id": "animal.dilo",
+      "seconds": 1.5,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "A small dinosaur making a chirpy, rattling hiss and a curious trill. Cartoon style, funny, not scary. Clean recording with no background noise."
+    },
+    {
+      "id": "animal.raptor",
+      "seconds": 1.2,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "A small clever dinosaur making quick chirps and clicks, like a big bird calling. Cartoon style. Clean recording with no background noise."
+    },
+    {
+      "id": "animal.trex",
+      "seconds": 1.8,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "A huge dinosaur making a deep, rumbling growl and a big huff through its nose. Cartoon style, exciting but friendly, not frightening. Clean recording with no background noise."
+    },
+    {
+      "id": "animal.iguanodon",
+      "seconds": 1.5,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "A big plant-eating dinosaur making a low, friendly bellow, a bit like a cow. Cartoon style. Clean recording with no background noise."
+    },
+    {
+      "id": "animal.diplo",
+      "seconds": 2,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "A gigantic long-necked dinosaur making a deep, soft, booming hum, gentle and friendly. Clean recording with no background noise."
+    },
+    {
+      "id": "animal.mosa",
+      "seconds": 1.8,
+      "influence": 0.4,
+      "variants": 3,
+      "prompt": "A giant sea reptile coming up for air: a big splash and a deep, bubbly, gurgling grunt. Cartoon style, not scary. Clean recording with no background noise."
+    },
+    {
+      "id": "animal.pachy",
+      "seconds": 1.2,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "A dome-headed dinosaur making short, huffy grunts, a bit like a goat. Cartoon style, funny. Clean recording with no background noise."
+    },
+    {
+      "id": "animal.plesio",
+      "seconds": 1.8,
+      "influence": 0.4,
+      "variants": 3,
+      "prompt": "A long-necked sea reptile making a soft, low, whale-like call under water, with a few bubbles. Clean recording with no background noise."
+    },
+    {
+      "id": "roar.trex",
+      "seconds": 2.5,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "One huge cartoon dinosaur roar, very big and booming, like in an animated movie for young children: impressive and fun, not frightening. Clean recording with no background noise."
+    },
+    {
+      "id": "roar.raptor",
+      "seconds": 2,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "One small cartoon dinosaur roar: a high screech with a trill at the end, like in an animated film for young children. Exciting, not frightening. Clean recording with no background noise."
+    },
+    {
+      "id": "roar.spino",
+      "seconds": 2.5,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "One big cartoon dinosaur roar with a gurgling, crocodile-like rumble, like in an animated film for children. Impressive, not frightening. Clean recording with no background noise."
+    },
+    {
+      "id": "roar.dilo",
+      "seconds": 2,
+      "influence": 0.5,
+      "variants": 3,
+      "prompt": "One cartoon dinosaur roar: a hissing call with a funny, rattling frill shake, like in an animated film for young children. Silly and exciting, not frightening. Clean recording with no background noise."
+    },
+    {
+      "id": "dino.panic",
+      "seconds": 3,
+      "influence": 0.4,
+      "variants": 3,
+      "prompt": "A cartoon crowd of children and grown-ups squealing in a silly, comedic way while running away, with giggles and a slide whistle going up and down. Funny, not scary. No words, no speech. Clean recording."
+    },
+    {
+      "id": "electric.build",
+      "seconds": 0.8,
+      "influence": 0.4,
+      "prompt": "A metal fence post clanking into place, followed by a short little electric buzz. Short, cartoon. Clean, dry, no background noise."
+    },
+    {
+      "id": "power.on",
+      "seconds": 2,
+      "influence": 0.4,
+      "prompt": "A big switch flipped with a heavy clunk, followed by a rising electric hum that settles into a steady buzz. Cartoon, short. Clean, no background noise."
+    },
+    {
+      "id": "electric.hum",
+      "seconds": 3,
+      "influence": 0.4,
+      "variants": 2,
+      "prompt": "A soft, steady electric fence hum with a faint crackle. Gentle and quiet. Clean recording with no background noise."
+    },
+    {
+      "id": "electric.zap",
+      "seconds": 0.6,
+      "influence": 0.4,
+      "variants": 3,
+      "prompt": "One short, small electric spark crackle: a quick, bright zap. Cartoon, not harsh. Clean, dry, no background noise."
     },
     {
       "id": "guest.slurp",
