@@ -724,6 +724,7 @@
   "alert.food": "{The} is hungry. Give {food}!",
   "alert.bed": "{The} wants {bed} to sleep.",
   "alert.terrain": "{The} wants {terrain} in the pen.",
+  "alert.tank": "{The} wants a glass tank that is completely full of water.",
   "alert.climate": "{The} is not comfortable and wants {climate}.",
   "alert.water": "{The} wants a water filter in the tank, so the water stays clean.",
   "say.climate.new": "New: some animals like it nice and warm, and others like it cold!",

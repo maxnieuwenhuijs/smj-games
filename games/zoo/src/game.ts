@@ -3720,13 +3720,15 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.tankPens = [];
     for (const pen of this.pens) {
       if (this.grid.penKind(pen.region) !== 5) continue;
-      const before = tiles.length;
+      // een bak van glas is pas een aquarium (met hoog water) als hij helemaal vol water staat; staat er ook andere
+      // grond in (een zeehond met water en rotsen), dan is het gewoon een verblijf met glas eromheen en laag water
       // (ook boven de glazen tunnel staat het water: die ligt eronder)
-      for (const i of pen.region.tiles) if (this.grid.terrain[i] === WATER || this.grid.terrain[i] === TUBE) {
+      if (!pen.region.tiles.every(i => this.grid.terrain[i] === WATER || this.grid.terrain[i] === TUBE)) continue;
+      for (const i of pen.region.tiles) {
         tiles.push(i);
         murk.push(pen.murk);
       }
-      if (tiles.length > before) this.tankPens.push(pen);
+      this.tankPens.push(pen);
     }
     this.tankTiles = new Set(tiles);
     this.view.syncTanks(tiles.map(i => tileXY(i)), TANK_WATER, murk);

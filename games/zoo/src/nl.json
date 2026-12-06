@@ -724,6 +724,7 @@
   "alert.food": "{The} heeft honger. Geef {food}!",
   "alert.bed": "{The} wil {bed} om te slapen.",
   "alert.terrain": "{The} wil {terrain} in het verblijf.",
+  "alert.tank": "{The} wil een bak van glas die helemaal vol water staat.",
   "alert.climate": "{The} heeft het niet fijn en wil {climate}.",
   "alert.water": "{The} wil een waterfilter in de bak, dan blijft het water schoon.",
   "say.climate.new": "Nieuw: sommige dieren willen het lekker warm, en andere juist koud!",

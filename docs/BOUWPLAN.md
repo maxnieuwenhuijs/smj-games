@@ -1841,6 +1841,14 @@ Elk dier houdt minstens twaalf spelletjes over. Nagekeken met een test per soort
 
 Max: bij snoepjes geven in de loopstand zag je het snoepje alleen als je helemaal omhoogkeek. Het snoepje begon precies op je eigen plek (waar de camera staat) en ging in dezelfde hoge boog als wanneer je van boven gooit; gemeten op het scherm ging het tot ruim twee keer zo hoog als de bovenrand. Nu komt het uit je hand: een stukje voor je, iets rechts en onder je ogen, en het vliegt in een lage boog naar het dier (`tap` in `animalplay.ts`, de `rise` van `throwTreat` in `carefx.ts`). Gemeten blijft het nu onder de helft van de beeldhoogte. Van bovenaf gooien is niet veranderd.
 
+## Een glazen verblijf dat niet vol water staat, heeft laag water (6 december 2026)
+
+Max: "als een hek met alleen glas een zeehond heeft en dus water en andere type grond, dan ziet het water er raar uit". Elk verblijf met glas eromheen en water erin telde als aquarium, met het hoge aquariumwater op elke watertegel: naast rotsen of sneeuw gaf dat losse hoge waterblokken.
+
+- **Pas helemaal vol is het een aquarium** (`syncTanks` in `game.ts`): alleen een glazen verblijf waarvan elke tegel water is (of de glazen tunnel eronder), krijgt hoog water, kan vies worden, krijgt een voeremmer en telt als bak voor het waterfilter. Staat er ook andere grond in, dan is het gewoon een verblijf met glas eromheen en laag water, zoals een vijver.
+- **Een zeedier wil een volle bak** (`checkWishes` in `animal.ts`): staat een dolfijn, rog, haai of orka in een glazen verblijf dat niet helemaal vol water staat, dan is zijn grond niet goed en zegt de verzorger "De dolfijn wil een bak van glas die helemaal vol water staat." (`alert.tank`, ingesproken voor de vier zeedieren).
+- **Nagekeken in het spel:** een glazen verblijf half water en half rots met een zeehond heeft laag water; een glazen verblijf helemaal vol water heeft hoog water; een dolfijn in het halve verblijf wil meer water, een dolfijn in de volle bak niet.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:

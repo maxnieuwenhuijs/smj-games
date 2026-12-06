@@ -91,7 +91,8 @@ export function wishLine(tr: Tr, wish: WishId, sp: SpeciesId, need: FenceNeed | 
   return {
     who: wish === 'enclosure' || wish === 'space' ? 'builder' : 'keeper',
     mood: urgent ? 'urgent' : 'worried',
-    key: fence ? `alert.${need}` : wish === 'friend' && herdOf(sp) > 2 ? 'alert.herd' : `alert.${wish}`,
+    // een zeedier zonder echt aquarium: de bak moet helemaal vol water staan
+    key: fence ? `alert.${need}` : wish === 'friend' && herdOf(sp) > 2 ? 'alert.herd' : wish === 'terrain' && AQUATIC.includes(sp) ? 'alert.tank' : `alert.${wish}`,
     vars: speciesVars(tr, sp),
     id: `alert.${wish}.${sp}`,
   };

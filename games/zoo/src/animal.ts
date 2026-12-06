@@ -2147,6 +2147,8 @@ export class Animal {
       // overblijft is minstens de helft de eigen grond
       const extras = (ALSO[this.species] ?? []).slice(0, Math.max(1, Math.floor((region.tiles.length - 1) / MIX_TILES)));
       this.mainOk = tilesOf(info.terrain) >= Math.max(1, Math.ceil((region.tiles.length - extras.length * MIX_TILES) / 2));
+      // een zeedier wil een echt aquarium: een bak van glas die helemaal vol water staat (anders is het water laag)
+      if (this.aquatic && !w.inTank(this.tile)) this.mainOk = false;
       this.lacking = extras.filter(kind => tilesOf(kind) < MIX_TILES);
       this.missing = !this.mainOk ? info.terrain : this.lacking[0] ?? null;
       this.mixOnly = this.mainOk && this.lacking.length > 0;
