@@ -107,6 +107,10 @@
   "animal.flamingo-2-b5cd9d.mp3",
   "animal.flamingo-3-b5cd9d.mp3"
  ],
+ "animal.flap": [
+  "animal.flap-1-e92806.mp3",
+  "animal.flap-2-e92806.mp3"
+ ],
  "animal.gazelle": [
   "animal.gazelle-1-2f86ab.mp3",
   "animal.gazelle-2-2f86ab.mp3",
@@ -146,6 +150,10 @@
   "animal.koala-1-3b9c3d.mp3",
   "animal.koala-2-3b9c3d.mp3",
   "animal.koala-3-3b9c3d.mp3"
+ ],
+ "animal.leaves": [
+  "animal.leaves-1-47ffa7.mp3",
+  "animal.leaves-2-47ffa7.mp3"
  ],
  "animal.lemur": [
   "animal.lemur-1-54baa5.mp3",
@@ -338,6 +346,14 @@
   "crowd.small-1-0af23e.mp3",
   "crowd.small-2-0af23e.mp3",
   "crowd.small-3-0af23e.mp3"
+ ],
+ "diver.scrub": [
+  "diver.scrub-1-6dcfdc.mp3",
+  "diver.scrub-2-6dcfdc.mp3"
+ ],
+ "diver.zip": [
+  "diver.zip-1-28d962.mp3",
+  "diver.zip-2-28d962.mp3"
  ],
  "erase": [
   "erase-1-4ec770.mp3"

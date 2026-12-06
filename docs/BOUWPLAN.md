@@ -2030,6 +2030,89 @@ Tot nu toe deed het personeel een aquarium van buiten: de voerder schepte het vo
 
 **Niet nagekeken:** de nieuwe zinnen en geluiden zijn nog niet ingesproken of gemaakt (`say.dive.first`, `say.gate.tank`, en opnieuw `say.bucket.new`; `diver.zip` en `diver.scrub`). Een orka, haai of rog in de bak (alleen dolfijnen bekeken), heel veel werkers in één bak tegelijk, een volle bak waar de dieren de hele tijd om de duiker heen zwemmen (dolfijnen zwemmen soms even door hem heen, zoals ze dat ook door elkaar doen), de proefspeler die alle levels speelt, en een echt kind op een echte tablet.
 
+## Levendige dieren: klimmen, vliegen en gebaartjes (6 december 2026)
+
+Max: "dieren levendiger zoals apen laten klimmen in bomen en slingeren etc vogels laten fladderen en vliegen ipv lopen alleen maar." En: "kijk of je bij alle dieren types ook nog wat extra 'sauce' kan toevoegen als animaties kleur texture etc".
+
+Alles gebeurt in het spel zelf, boven op de twaalf animaties uit het model: de modellen, het skelet en de animaties zijn niet veranderd. Wie er klimt, vliegt en welke gebaartjes bij welke soort horen, staat in lijstjes, zodat er makkelijk een soort bij kan.
+
+### Klimmers in de bomen en in de klimboom
+
+Een klimmer loopt af en toe naar een boom (de boom of de palm uit Natuur) of naar zijn klimboom (de slaapplek), klimt langs de stam omhoog en doet boven iets dat bij hem past. Daarna klimt hij weer omlaag en springt op de grond, op een vrije tegel naast de boom.
+
+- **Aap:** gaat bovenop de kruin zitten en kijkt rond, of hangt aan een tak onder de kruin: hand over hand naar buiten, zwaaien met bungelende benen, soms met één hand los om te zwaaien. Staan twee bomen naast elkaar (de kruinen raken elkaar bijna), dan slingert hij hand over hand naar de andere boom; staat de andere boom verder weg (tot ruim twee tegels), dan springt hij van kruin naar kruin. Bij het slingeren en springen roept hij (het eigen geluid van de aap).
+- **Maki:** zit bovenop, houdt de stam vast, of springt rechtop van stam naar stam en draait in de lucht om.
+- **Luiaard:** klimt heel langzaam en hangt dan lang ondersteboven onder een tak, met de ogen af en toe dicht.
+- **Koala:** houdt de stam vast, de wang ertegen, en soest.
+- **Rode panda:** ligt languit bovenop de kruin, met de poten en de staart naar beneden.
+- **Gorilla en panda:** klimmen maar een klein stukje (de stam vasthouden en weer omlaag).
+- **De klimboom:** gaat een klimmer slapen of schuilen bij zijn klimboom, dan klimt hij erin en gaat op de lage of de hoge plank liggen; een zwaar dier op de lage. Twee dieren nemen elk een eigen plank. Als hij wakker wordt (ook met de rek van de ochtend), klimt hij weer naar beneden; midden in de nacht blijft hij boven slapen. Overdag komt een klimmer er ook gewoon even op zitten.
+- **Het klimrek** deed al mee (sinds 1 december): dat is niet veranderd.
+
+Er klimt nooit een tweede dier in een boom waar al een dier in zit. In een boom laat het dier zich zien aan de kant van de kijker (van boven: de camera, in de loopstand: jij). Aan de andere kant van de stam verdwijnt het van boven gezien achter de kruin.
+
+### Vogels die vliegen
+
+Een vogel vliegt af en toe op: eerst door de poten en de vleugels omhoog, dan met grote slagen de lucht in, een boog door zijn verblijf (om en om fladderen en zweven, de poten naar achteren, de neus omhoog bij het stijgen) en dan neerstrijken: rechtop remmen met snelle slagen, de poten vooruit, inveren en de vleugels vouwen. Bij het opstijgen dwarrelen er veertjes; landt hij in het water, dan spat het.
+
+- **Waar hij landt:** op de grond, op het water (de eend het liefst), in zijn eigen nest (daar gaat hij even zitten) of bovenop een boom (papegaai, toekan en uil; ook op de punt van een den). In de boom kijkt hij rond en laat hij zich soms horen.
+- **Altijd in het eigen verblijf:** een vogel vliegt nooit over een hek (ook niet langs de hoek van een hek), nooit door een boom of rots en nooit het verblijf uit. Dat geldt ook voor een verblijf met een hoog net. Een boog blijft laag genoeg; alleen bovenop een boom komt een vogel hoger dan het net, en die boom staat zelf in het verblijf.
+- **De kip en de pauw** doen alleen een fladdersprongetje (laag en kort). **De pinguïn en de struisvogel** vliegen niet: de struisvogel rent met wijd uitgeslagen vleugels, de pinguïn wappert met zijn vinnen.
+- **Een jong** vliegt minder hoog en minder ver, en niet in de bomen.
+- **De pauw** zet bij het pronken nu echt zijn staart op als een waaier (ook uit zichzelf af en toe).
+- **De eend** steekt in het water af en toe zijn kop onder water en zijn kont in de lucht, en de zwemmende vogels deinen een beetje heen en weer.
+
+### Een beetje extra bij elk dier
+
+- **Gebaartjes per soort** (`sauce.ts`): staat, zit of ligt een dier even niets te doen, dan doet het om de paar tellen iets kleins dat bij zijn soort past. Paarden, zebra's en koeien zwiepen met hun staart naar de vliegen, schudden hun oren en stampen met een hoef; koeien, schapen, geiten en kamelen herkauwen; katten gapen (ogen dicht) en likken hun poot; wolven en vossen houden hun kop scheef en krabben achter hun oor; beren krabben en wiegen; apen krabben op hun hoofd; konijnen trillen met hun neus; vogels zetten hun veren op, poetsen ze en strekken hun vleugels; de uil draait zijn kop bijna helemaal om; de flamingo gaat op één poot staan; de struisvogel danst met gespreide vleugels; zeehonden en pinguïns wapperen met hun vinnen; de olifant wiegt zijn kop. Een gebaartje past bij de houding (staand, zittend, liggend of zwemmend) en hoort af te zijn voor het dier iets anders gaat doen (anders houdt het zacht op).
+- **Kijken naar wie er kijkt:** een dier draait af en toe zijn kop naar een gast in de buurt. In de loopstand kijkt het naar jou als je dichtbij bent (een klein dier kijkt omhoog), en van boven kijkt het af en toe naar de camera. De uil draait zijn kop veel verder om dan een ander dier.
+- **Na de regen** schudden de dieren die nat geregend zijn zich uit, met spatjes.
+- **Ademen:** een dier dat zit of ligt, ademt zichtbaar (in de slaap deed het dat al).
+- **Elk dier een beetje anders:** elk dier heeft een eigen tintje in zijn vacht (een paar procent lichter of donkerder, een tikje warmer of koeler) en een eigen maat (tot vier procent groter of kleiner), vast bij zijn eigen getal (dat al werd bewaard), dus na het laden hetzelfde. Zo zijn twee schapen nooit precies gelijk.
+
+### Wat er niet stuk mag
+
+- **Wolkjes, smileys en tikken** gaan mee omhoog als een dier in een boom, op een plank of in de lucht is (`rise` op het dier, gebruikt in `game.ts` bij de wolkjes, de smileys, de slaapzzz's, het aantikken, de loopstand en het hulphandje). Een aap bovenop een boom tik je aan op de plek waar hij zit, en zijn menu zegt 'zit hoog in een boom'.
+- **Eten, slapen, schuilen en bang zijn** gaan voor: een dier klimt of vliegt alleen als het verder niets nodig heeft.
+- **Onderbreken mag altijd:** aaien, een snoepje, de tuinslang, ziek worden, ontsnappen, de bewaker, oppakken, spelen in de loopstand: het dier komt dan zacht naar beneden en springt uit de boom op de tegel ernaast. Bij het feest van een gehaald level blijft een dier in de boom gewoon zitten.
+- **Zeedieren en het aquarium** doen niet mee met klimmen, vliegen, gebaartjes en kijken.
+
+### Hoe het gemaakt is
+
+- `aloft.ts`: een klim- of vliegtocht is een plan van stukjes achter elkaar (`Path`, `Seg`, `Plan`), elk met een eigen beweging: lopen, rechtop tegen de stam, klimmen (per greep een ruk, om en om met de andere hand), bovenop klauteren, zitten, hand over hand, hangen (`hangRoot` rekent uit waar de voeten zijn als de handen op de tak blijven), springen, ondersteboven draaien en hangen, de stam vasthouden, eraf springen, opstijgen, vliegen, neerstrijken en fladderen. `poseAt` geeft de plek, de stand van het lijf en wat kop, staart, poten en vleugels doen. De momenten om iets te zien of te horen (blaadjes, veertjes, stof, een plons, de roep van het dier) staan in het plan.
+- `climb.ts`: wie er klimt (`CLIMBERS`), hoe de bomen eruitzien (`TREE_SHAPE`, met de eigen grootte van elke boom uit `propSize`: dezelfde som als in `view.ts`), de klimtocht (`treePlan`) en de klimboom (`KLIMBOOM`, `bedSeat`, `bedPlan`, `bedDown`).
+- `flight.ts`: wie er vliegt (`FLYERS`), de vlucht (`flightPlan`), de vrije lijn (`lineFree`) en een plek om te landen (`groundSpot`). De vleugels zijn de botten van de voorpoten (`leg_FL`, `leg_FR`), zoals bij alle vogels in `tools/animals/packs/10_biped.py`.
+- `sauce.ts`: de gebaartjes per soort (`SAUCE`, `FLOURISH`, `flourishPose`), het kijken (`GAZE`, `gazeTurn`), de vleugels bij het rennen (`RUN_WINGS`), het deinen (`PADDLERS`), de waaier van de pauw (`FAN_TAIL`) en het eigen tintje en de eigen maat (`coatOf`, `sizeOf`).
+- `animal.ts`: een nieuw kunstje `aloft` dat het plan tekent, en kleine haakjes: `goLively` in `choose` (na eten, angst en schuilen, voor speelgoed en kunstjes), `roostNext` (boven in de klimboom), `napClimb` (slapen in de klimboom), `liveStep` en `sauceLayer` (elk beeldje), en de nieuwe stukken onderaan de klasse. `rig.ts` meet er één ding bij: hoe ver naar voren de voorpoten zitten (`shoulderZ`), om aan een tak te hangen.
+- `game.ts`: `viewer` (vanwaar er gekeken wordt), `liveFx` (blaadjes, veertjes, stof, plons), en bij de bomen in een verblijf welke boom het is (`prop` in `wildSpots`).
+- **Nieuwe teksten:** wat een dier doet in zijn menu: klimt in een boom, vliegt, hangt aan een tak, zit hoog in een boom (`doing.*`, Nederlands en Engels).
+- **Nieuwe geluiden** (nog te maken met `tools/voice/build.mjs sfx`): `animal.flap` (vleugelslagen bij het opstijgen) en `animal.leaves` (ritselende blaadjes in een boom). Zolang ze er niet zijn, is het daar stil; de veertjes en blaadjes zie je wel. De roep bij slingeren en in de boom is het bestaande geluid van de soort.
+- **Snel:** de nieuwe stukken kosten met 160 dieren samen nog geen 0,03 milliseconde per beeldje; het eigen tintje is een eigen kopie van het materiaal per dier (er komen geen nieuwe shaders bij: 27 programma's, net als ervoor).
+
+### Een soort erbij
+
+- **Een klimmer:** zet hem in `CLIMBERS` in `climb.ts` met zijn tempo, wat hij boven doet en hoe lang, bijvoorbeeld `ptero: { speed: 0.8, moves: ['top'], often: 0.2, stay: [5, 9] }`. Meer hoeft niet.
+- **Een vlieger:** zet hem in `FLYERS` in `flight.ts`, bijvoorbeeld `ptero: { flap: 2.5, glide: 0.7, top: 1.0, reach: 5, speed: 1.6, often: 0.22, legs: 1.0, stay: [6, 12], trees: true }`. Zijn vleugels moeten aan de botten van de voorpoten zitten (`leg_FL`, `leg_FR`), zoals bij de vogels.
+- **Gebaartjes:** zet hem in `SAUCE` in `sauce.ts` (zonder: `GENERAL`, kop scheef, rondkijken en oorschuddertje).
+
+### Nagekeken in het spel
+
+Met een nieuw proefhulpje (`tools/playtest/levendig.js`, te laden zoals `studio.js`): `L.setup()` bouwt vier verblijven (klimmers met bomen, een palm en een klimboom; vogels met bomen, een den en een nest; watervogels; een boerderij met kippen, een pauw, een struisvogel, een paard en schapen), en `L.climb`, `L.fly`, `L.nap` en `L.flourish` laten een dier meteen iets doen.
+
+- **Van dichtbij (loopstand) en van boven bekeken:** de aap die klimt, bovenop zit, van kruin naar kruin springt, aan een tak hangt en zwaait; de luiaard ondersteboven; de koala aan de stam; de rode panda op de kruin; de gorilla en de panda een stukje omhoog; de maki en de aap slapend op de planken van de klimboom en weer naar beneden; de toekan en de eend in de vlucht; de uil die neerstrijkt bovenop de palm; de papegaai van boven; de kip die fladdert; de pauw met zijn waaier; de flamingo op één poot; de eend kopje onder; de struisvogel die met gespreide vleugels rent; een schaapskudde met elk een eigen tintje.
+- **Onderweg verbeterd:** de aap hing eerst met zijn benen naar voren (net of hij in de lucht zat) en te dicht bij de stam; slingeren tussen bomen die ver uit elkaar staan gebeurde in de lucht (nu alleen tussen bomen naast elkaar, verder weg springt hij); de eend draaide bij het kopje onder om zijn poten het water in; de koala zat eerst aan de andere kant van de stam, en die kant zie je van boven niet.
+- **Met de klok vooruit:** twee minuten zonder fouten; klimmers zijn een kwart tot een derde van de tijd in een boom of op de klimboom, de luiaard het meest. Zeventien klimmers en vogels met honger gingen allemaal eten; midden in de nacht sliepen ze alle zeventien (de luiaard boven in de klimboom), en 's ochtends rekte hij zich uit en klom hij naar beneden. Na een regenbui schudden negen dieren zich uit.
+- **Aantikken:** een echte tik op een aap bovenop een palm opent zijn menu ('zit hoog in een boom', met de aap in de boom in het plaatje); aaien haalt hem zacht uit de boom. In de loopstand kijken kippen, schapen en de pauw om naar de speler.
+- **Tests:** `climb.test.ts` (hangen, plannen zonder sprongen en zonder door de grond, elke klimmer met elk kunstje in elke boom, slingeren of springen naar de buren, de klimboom), `flight.test.ts` (elke vlieger, landen in een boom, spatten in het water, de kip, de vrije lijn langs hekken en bomen, een plek kiezen) en `sauce.test.ts` (gebaartjes per soort en houding, zacht begin en eind, de uil, de eend, kijken, eigen maat en tintje).
+
+### Niet nagekeken
+
+- Een echte tablet of telefoon (wel gemeten op de computer), en een echt kind.
+- Het geluid: de twee nieuwe geluiden zijn er nog niet, en de roep van de soort bij slingeren is niet beluisterd.
+- De papegaai en de uil van dichtbij tijdens het neerstrijken bovenop een loofboom (wel bovenop een palm, en van boven), de pelikaan en de flamingo in de vlucht (wel gemeten), de maki die rechtop springt (alleen in de test: van boven verdwijnt hij half achter de kruinen).
+- Ontsnappen terwijl een dier in een boom zit (het hek-ontsnappen zelf is niet veranderd), het avondfeest en het spelen in de loopstand met een dier dat net in een boom zat.
+- Een dier dat middenin het klimmen wordt bewaard: het komt na het laden gewoon op de grond (op de plek waar het was, dus soms op de tegel van de boom, zoals dat ook al kon bij gewoon lopen).
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
