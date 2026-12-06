@@ -14,11 +14,14 @@ import { Grid, tileIndex, tileXY } from './grid';
 import { MODEL_SCALE, modelInfo, spawnModel, type ModelInfo, type Spawned } from './models';
 import { BonePose, Rig } from './rig';
 import { toWorldX, toWorldZ } from './view';
+import { SLOT_TAKEN, bedRoom, bedSlots, bedsShort, freeSlot, sleepSize, slotAt } from './beds';
 
 export interface Bed {
   x: number;
   y: number;
   kind: string;
+  /** Hoeveel kwartslagen de slaapplek gedraaid staat: de plekjes waar de dieren liggen, draaien mee (zie beds.ts). */
+  rot?: number;
 }
 
 export interface Trough {
@@ -411,6 +414,12 @@ export class Animal {
   private napFor = 0;
   /** De slaapplek waar het dier naartoe loopt. */
   private napBed: Bed | null = null;
+  /** Het plekje op die slaapplek (zie bedSlots in beds.ts), of -1: dan gaat het midden op de slaapplek liggen. */
+  private napSlot = -1;
+  /** Hoeveel slaapplekken er nog bij moeten zodat iedereen in het verblijf een plekje heeft (0: genoeg). */
+  bedShort = 0;
+  /** Er staat wel een goede slaapplek, maar er zijn te weinig plekjes: daar wordt het dier nooit voor opgehaald. */
+  bedFull = false;
   /** Hoeveel soortgenoten er nog bij moeten voor het dier zich thuis voelt. */
   lonely = 0;
   /** Het hek van het verblijf is kapot (en niet gewoon open). */
@@ -2135,7 +2144,7 @@ export class Animal {
       result.friend = this.lonely === 0;
       // een schoon hok, en zelf niet helemaal stoffig (dan wil het dier gewassen worden met de slang)
       result.clean = w.poopsIn(region.id) <= MAX_POOPS_CLEAN && !dusty(this.dust);
-      result.bed = w.beds.some(b => w.grid.regionOf[tileIndex(b.x, b.y)] === region.id);
+      result.bed = this.checkBed(w, region.id, true);
       // in de kinderboerderij is één ding uit het lijstje genoeg
       result.fun = this.checkFun(w, region, true);
     } else if (region) {
@@ -2161,7 +2170,7 @@ export class Animal {
       result.space = !SPACE[this.species] || region.tiles.length >= spaceNeed(w.animals.filter(a => w.grid.regionOf[a.tile] === region.id));
       // een zeedier wil ook schoon water in zijn bak
       result.clean = w.poopsIn(region.id) <= MAX_POOPS_CLEAN && !(this.aquatic && murkyWater(w.murkIn(region.id))) && !dusty(this.dust);
-      result.bed = w.beds.some(b => b.kind === info.bed && w.grid.regionOf[tileIndex(b.x, b.y)] === region.id);
+      result.bed = this.checkBed(w, region.id, false);
       result.fun = this.checkFun(w, region, false);
     }
     if (region) {
@@ -2202,6 +2211,136 @@ export class Animal {
     this.unmet = this.wishes.find(k => !result[k]) ?? null;
     this.happy = this.unmet === null;
     return result;
+  }
+
+  /**
+   * Staat er een goede slaapplek met genoeg plekjes voor iedereen die erop slaapt (zie beds.ts: een groot dier neemt
+   * twee plekjes, een jong de helft)? Zet ook `bedShort` (hoeveel slaapplekken er nog bij moeten) en `bedFull` (er
+   * staat er wel een, maar hij is te vol). `tame`: in de kinderboerderij is elke slaapplek goed en slapen alle
+   * boerderijdieren door elkaar.
+   */
+  private checkBed(w: AnimalWorld, regionId: number, tame: boolean): boolean {
+    const own = SPECIES[this.species].bed, here = (tile: number): boolean => w.grid.regionOf[tile] === regionId;
+    const beds = w.beds.filter(b => (tame || b.kind === own) && here(tileIndex(b.x, b.y))).map(b => b.kind);
+    const sleepers = w.animals.filter(a => !a.escaped && here(a.tile) && (tame ? PETTABLE.includes(a.species) : SPECIES[a.species].bed === own));
+    this.bedShort = bedsShort(sleepers, beds, own);
+    this.bedFull = beds.length > 0 && this.bedShort > 0;
+    return beds.length > 0 && this.bedShort === 0;
+  }
+
+  /**
+   * Naar een vrij plekje op een slaapplek in dit verblijf lopen en daar `seconds` tellen `clip` doen: slapen, of zitten
+   * of liggen als het regent. Ligt het dier al op zo'n plekje, dan blijft het daar. Zo liggen dieren naast elkaar in
+   * plaats van op elkaar (de plekjes staan in beds.ts). `any`: elke slaapplek is goed (schuilen, de kinderboerderij),
+   * anders alleen de eigen soort; de eigen soort en de dichtstbijzijnde gaan voor. `blocked`: tegels waar het dier niet
+   * overheen loopt. Lukt het niet (geen slaapplek, alles bezet, geen weg), dan false.
+   */
+  private goToBed(w: AnimalWorld, regionId: number, clip: string, seconds: number, any: boolean, blocked?: (i: number) => boolean): boolean {
+    const own = SPECIES[this.species].bed;
+    const far = (b: Bed): number => Math.hypot(b.x + 0.5 - this.gx, b.y + 0.5 - this.gy);
+    const beds = w.beds
+      .filter(b => (any || b.kind === own) && w.grid.regionOf[tileIndex(b.x, b.y)] === regionId)
+      .sort((p, q) => Number(q.kind === own) - Number(p.kind === own) || far(p) - far(q));
+    if (!beds.length) return false;
+    for (const b of beds)
+      for (const s of bedSlots(b.kind)) {
+        const [gx, gy] = slotAt(b.x, b.y, b.rot ?? 0, s);
+        if (Math.hypot(gx - this.gx, gy - this.gy) > 0.05) continue;
+        // ligt er al: blijven liggen
+        this.lift = s.lift;
+        this.rest(clip, seconds);
+        return true;
+      }
+    // waar de andere dieren in dit verblijf nu zijn, en het plekje waar ze naartoe lopen om te gaan liggen
+    const taken: [number, number][] = [], others = w.animals.filter(o => o !== this && !o.escaped && w.grid.regionOf[o.tile] === regionId);
+    for (const o of others) {
+      taken.push([o.gx, o.gy]);
+      const s = o.napBed && o.napFor > 0 && o.napSlot >= 0 ? bedSlots(o.napBed.kind)[o.napSlot] : undefined;
+      if (o.napBed && s) {
+        const [gx, gy] = slotAt(o.napBed.x, o.napBed.y, o.napBed.rot ?? 0, s);
+        taken.push([gx, gy]);
+      }
+    }
+    const block = blocked ?? ((i: number): boolean => w.troughs.some(t => !t.hang && tileIndex(t.x, t.y) === i) || this.dry(w, i));
+    for (const b of beds) {
+      // een volle slaapplek: dan slaapt het dier ernaast (zo zie je dat er een slaapplek bij moet)
+      if (this.bedUsed(b, others) + sleepSize(this.species, this.young) > bedRoom(b.kind) + 1e-9) continue;
+      const k = freeSlot(b.x, b.y, b.rot ?? 0, b.kind, taken);
+      const route = k < 0 ? null : w.grid.path(this.tile, tileIndex(b.x, b.y), block);
+      if (!route) continue;
+      [this.spotX, this.spotY] = slotAt(b.x, b.y, b.rot ?? 0, bedSlots(b.kind)[k]);
+      this.startWalk(route);
+      this.napFor = seconds;
+      this.napBed = b;
+      this.napSlot = k;
+      this.napClip = clip;
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Hoeveel plekjes van deze slaapplek al bezet zijn (zie beds.ts): door dieren die op een plekje liggen, zitten of
+   * staan (wie er alleen overheen loopt niet), en door dieren die er nu naartoe lopen om te gaan liggen.
+   */
+  private bedUsed(bed: Bed, others: readonly Animal[]): number {
+    const spots = bedSlots(bed.kind).map(s => slotAt(bed.x, bed.y, bed.rot ?? 0, s));
+    let used = 0;
+    for (const o of others) {
+      const coming = o.napBed === bed && o.napFor > 0 && o.napSlot >= 0;
+      const there = o.state !== 'walk' && spots.some(([gx, gy]) => Math.hypot(gx - o.gx, gy - o.gy) < SLOT_TAKEN);
+      if (coming || there) used += sleepSize(o.species, o.young);
+    }
+    return used;
+  }
+
+  /** Aangekomen op zijn plekje van de slaapplek: precies daar, op de goede hoogte, en rustig de goede kant op draaien. */
+  private lieOnSlot(bed: Bed, k: number): void {
+    const s = bedSlots(bed.kind)[k];
+    if (!s) return;
+    const [gx, gy, heading] = slotAt(bed.x, bed.y, bed.rot ?? 0, s);
+    this.gx = gx;
+    this.gy = gy;
+    this.lift = s.lift;
+    // (elk dier net iets anders, zodat ze niet als soldaatjes naast elkaar liggen)
+    this.faceTo = heading + this.ox * 0.7;
+  }
+
+  /**
+   * 's Nachts: naar het eigen plekje op de slaapplek en daar slapen. Is alles vol, dan naast de slaapplek. Lukt dat
+   * niet (er is geen slaapplek), dan false: dan slaapt het waar het is.
+   */
+  private bedtime(w: AnimalWorld, regionId: number): boolean {
+    const tame = this.tameIn(w, regionId), seconds = 5 + Math.random() * 4;
+    return this.goToBed(w, regionId, 'Sleep', seconds, tame) || this.besideBed(w, regionId, seconds, tame);
+  }
+
+  /**
+   * Alle slaapplekken zijn vol: dan gaat het dier op een tegel naast de dichtstbijzijnde liggen slapen. Zo zie je dat
+   * er een slaapplek bij moet. Ligt het daar al, dan blijft het liggen. Lukt het niet, dan false.
+   */
+  private besideBed(w: AnimalWorld, regionId: number, seconds: number, any: boolean): boolean {
+    const own = SPECIES[this.species].bed;
+    const beds = w.beds.filter(b => (any || b.kind === own) && w.grid.regionOf[tileIndex(b.x, b.y)] === regionId);
+    if (!beds.length) return false;
+    const onBed = new Set(w.beds.map(b => tileIndex(b.x, b.y)));
+    const block = (i: number): boolean => onBed.has(i) || w.troughs.some(t => !t.hang && tileIndex(t.x, t.y) === i) || this.dry(w, i);
+    // (niet in een boom of rots van de natuur gaan liggen)
+    const near = new Set(beds.flatMap(b => w.grid.neighbors(tileIndex(b.x, b.y))).filter(i => w.grid.regionOf[i] === regionId && !block(i) && !w.solidAt(i)));
+    if (near.has(this.tile)) {
+      this.rest('Sleep', seconds);
+      return true;
+    }
+    let best: number[] | null = null;
+    for (const i of near) {
+      const route = w.grid.path(this.tile, i, block);
+      if (route && (!best || route.length < best.length)) best = route;
+    }
+    if (!best) return false;
+    this.startWalk(best);
+    this.napFor = seconds;
+    this.napClip = 'Sleep';
+    return true;
   }
 
   /**
@@ -3016,6 +3155,8 @@ export class Animal {
     if (w.deepNight() && !this.escaped) {
       // een bang dier slaapt niet rustig: het schrikt steeds even wakker en trilt
       if (this.scaredOf && Math.random() < 0.5) return this.doTrick('tremble', 2.5 + Math.random() * 2, 'Sit');
+      // eerst naar zijn eigen plekje op de slaapplek (is die er niet, of is alles vol, dan slaapt het waar het is)
+      if (region && !this.scaredOf && this.bedtime(w, region.id)) return;
       this.trick = null;
       this.state = 'rest';
       this.timeLeft = 4 + Math.random() * 3;
@@ -3023,7 +3164,11 @@ export class Animal {
       return;
     }
     // 's nachts liggen de meeste dieren te slapen (wie honger heeft, gaat eerst eten)
-    if (w.isNight() && !this.scaredOf && this.hunger < HUNGRY && Math.random() < (nature === 'sleepy' ? 0.85 : 0.65)) return this.rest('Lie', 5 + Math.random() * 4);
+    if (w.isNight() && !this.scaredOf && this.hunger < HUNGRY && Math.random() < (nature === 'sleepy' ? 0.85 : 0.65)) {
+      // op zijn eigen plekje op de slaapplek gaan slapen, en anders waar het is even liggen
+      if (region && this.bedtime(w, region.id)) return;
+      return this.rest('Lie', 5 + Math.random() * 4);
+    }
     if (!region) {
       if (this.escaped) {
         // buiten rondlopen: een paar stappen naar een willekeurige kant
@@ -3108,17 +3253,10 @@ export class Animal {
         const pool = pools[Math.floor(Math.random() * pools.length)];
         if (pool && Math.random() < 0.5 && this.goRoll(w, region.id, pool.gx, pool.gy, isTrough)) return;
       } else if (SPECIES[this.species].terrain !== 'water' && Math.random() < 0.75) {
-        // schuilen: bij de slaapplek gaan zitten of liggen tot het droog is
-        const beds = w.beds.filter(b => w.grid.regionOf[tileIndex(b.x, b.y)] === region.id);
-        const mine = beds.filter(b => b.kind === SPECIES[this.species].bed);
-        const bed = (mine.length ? mine : beds)[Math.floor(Math.random() * (mine.length || beds.length))];
-        const route = bed ? w.grid.path(this.tile, tileIndex(bed.x, bed.y), isTrough) : null;
+        // schuilen: op een vrij plekje bij de slaapplek gaan zitten of liggen tot het droog is (het liefst de eigen soort)
         const clip = Math.random() < 0.5 ? 'Sit' : 'Lie';
-        if (!route || (route.length === 1 && this.lift)) return this.rest(clip, 4 + Math.random() * 3);
-        this.napFor = 6 + Math.random() * 5;
-        this.napBed = bed;
-        this.napClip = clip;
-        return this.startWalk(route);
+        if (this.goToBed(w, region.id, clip, 6 + Math.random() * 5, true, isTrough)) return;
+        return this.rest(clip, 4 + Math.random() * 3);
       }
     }
     // een speels dier doet van alles twee keer zo vaak, een slaperig dier wat minder
@@ -3224,15 +3362,8 @@ export class Animal {
     if (r < pSit) return this.rest('Sit', 4 + Math.random() * 3);
     if (r < pLie) return this.rest('Lie', 5 + Math.random() * 3);
     if (r < pBed) {
-      // naar de eigen slaapplek lopen en daar gaan slapen
-      const mine = w.beds.filter(b => b.kind === SPECIES[this.species].bed && w.grid.regionOf[tileIndex(b.x, b.y)] === region.id);
-      const bed = mine[Math.floor(Math.random() * mine.length)];
-      const route = bed ? w.grid.path(this.tile, tileIndex(bed.x, bed.y), isTrough) : null;
-      if (route) {
-        this.napFor = 10 + Math.random() * 6;
-        this.napBed = bed;
-        return this.startWalk(route);
-      }
+      // naar een vrij plekje op de eigen slaapplek lopen en daar gaan slapen (in de kinderboerderij is elke slaapplek goed)
+      if (this.goToBed(w, region.id, 'Sleep', 10 + Math.random() * 6, tame, isTrough)) return;
       if (r < (pLie + pBed) / 2 && this.happy) return this.rest('Sleep', 8 + Math.random() * 4);
     }
     if (r < 0.92) return this.emote(this.happy ? 'Play' : 'Sad', 3);
@@ -3433,8 +3564,8 @@ export class Animal {
         this.lift = slopeLift(slope.kind as 'hill' | 'rocks', TOY_LIFT[slope.kind as ToyKind] ?? 0, far);
         if (far > 0.75 && this.playAt !== slope) this.slope = null;
       }
-      // het laatste stukje naar de plas: precies naar die plek
-      const toSpot = next === undefined && (this.goal === 'roll' || (this.goal === 'play' && this.exact)) && Math.hypot(this.spotX - this.gx, this.spotY - this.gy) > 0.03;
+      // het laatste stukje naar de plas (of naar het eigen plekje op de slaapplek): precies naar die plek
+      const toSpot = next === undefined && (this.goal === 'roll' || (this.goal === 'play' && this.exact) || (this.napFor > 0 && !!this.napBed && this.napSlot >= 0)) && Math.hypot(this.spotX - this.gx, this.spotY - this.gy) > 0.03;
       if (next === undefined && !toSpot) {
         this.fast = this.rush = this.skip = false;
         if (this.wet && !swims) {
@@ -3501,7 +3632,9 @@ export class Animal {
           const seconds = this.napFor, clip = this.napClip;
           this.napFor = 0;
           this.napClip = 'Sleep';
-          if (this.napBed) {
+          // op zijn eigen plekje, naast de anderen (zie beds.ts)
+          if (this.napBed && this.napSlot >= 0) this.lieOnSlot(this.napBed, this.napSlot);
+          else if (this.napBed) {
             // midden op de slaapplek gaan liggen, en erbovenop (wie schuilt, zit er net naast het midden)
             const spread = clip === 'Sleep' ? 0 : 0.9;
             this.gx = this.napBed.x + 0.5 + this.ox * spread;

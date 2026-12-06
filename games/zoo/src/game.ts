@@ -70,6 +70,7 @@ import { paintOf, walkOffer, walkPrice } from './held';
 import { BlobShadows } from './blobs';
 import { RIDE_GLOW, RIDE_TOP, isRide, newPose, newRide, planVisit, rideLocal, rideStep, rideWorld, visitPose, type Visit } from './rides';
 import { FLUME, FLUME_SPLASH_AT, balloonAt, isLap, lapTime, newSpot, shipAngle, swingerGo, trackDist, trackOf, trainCar, type LapKind, type RideState } from './rides';
+import { fitsOn } from './beds';
 
 /** Wat je met de actieknop doet: poep vegen, een hek vasttimmeren of afval prikken; een dier een snoepje geven of wassen (care.ts); in de herfst harken, in de winter sneeuw rollen. */
 export type ActionId = 'broom' | 'hammer' | 'picker' | CareAction | 'rake' | 'snowball';
@@ -2048,6 +2049,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.hud.setTools(grouped, this.tool, hint, this.linger);
     this.hud.setSpin(this.canSpin() && !this.moving, this.spins, this.spinning());
     this.hud.setFans((this.tool === 'toy' || this.tool === 'care') && !this.moving ? this.toyFans(this.toyChoice()) : '', this.toyChoice());
+    // boven de gekozen slaapplek: welke dieren erop slapen en hoeveel er op één passen
+    if (this.tool === 'bed' && !this.moving) this.hud.setFans(this.bedFans(this.option.bed as BedKind), this.option.bed);
     // boven het gekozen hek hangen twee knoppen met het plaatje van dat hek: een heel hok slepen, of los plaatsen
     // (een poort, kijkruit of poortje zet je altijd los neer: daar valt niets te kiezen)
     const fenceKind = FENCE_KIND[this.option.fence], fenceIcon = icon(this.option.fence as IconId);
@@ -4602,12 +4605,15 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (!region) return this.nope(x + 0.5, y + 0.5);
     if (this.taken(x, y) || !this.pay(PRICE.bed, x + 0.5, y + 0.5)) return;
     const kind = this.option.bed as BedKind;
+    // (wat elk dier ervan vindt, voordat de slaapplek er staat: groen als het een plekje tekortkwam)
+    const here = this.animalsIn(region.id), verdicts = here.map(a => this.bedVerdict(a, kind));
     this.addBed(x, y, kind, this.quarter);
     this.uncover(x, y);
     sfx('place');
     this.floatAt(icon('sparkle'), x + 0.5, y + 0.5);
-    // de slaapplek waar het dier van houdt: groen; een andere: geel
-    for (const a of this.animalsIn(region.id)) this.react(a, SPECIES[a.species].bed === kind ? 'good' : 'ok', true);
+    // de slaapplek waar het dier een plekje bij wilde: groen; een die het al had: geel; een andere: grijs
+    here.forEach((a, i) => this.react(a, verdicts[i], true));
+    this.showFaces(null);
     this.backToHand();
   }
 
@@ -4651,6 +4657,36 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     fans.sort((p, q) => Number(TOY_LIKES[q][0] === kind) - Number(TOY_LIKES[p][0] === kind));
     if (!fans.length) return here.length ? icon('smile_none') : '';
     return icon('smile_good') + fans.slice(0, 7).map(sp => `<span class="fan">${speciesIcon(sp)}${TOY_LIKES[sp][0] === kind ? icon('heart', 'fav') : ''}</span>`).join('');
+  }
+
+  /**
+   * Het strookje boven de gekozen slaapplek in de balk: de soorten uit je park die erop slapen, elk met hoeveel er op
+   * één slaapplek passen (in een stal twee koeien, in een nest drie kippen: zie beds.ts). Slaapt er nog niemand uit je
+   * park op, dan de soorten die je al hebt vrijgespeeld.
+   */
+  private bedFans(kind: BedKind): string {
+    const mine = [...new Set(this.animals.map(a => a.species))].filter(sp => SPECIES[sp].bed === kind);
+    const list = mine.length ? mine : this.species().filter(sp => SPECIES[sp].bed === kind);
+    if (!list.length) return '';
+    return icon('sleep') + list.slice(0, 6).map(sp => `<span class="fan">${speciesIcon(sp)}<i class="count">${fitsOn(kind, sp)}</i></span>`).join('');
+  }
+
+  /**
+   * Wat een dier ervan zou vinden als deze slaapplek erbij komt: groen als het nog een plekje tekortkomt, geel als het
+   * al genoeg plek heeft, grijs als het er niet op slaapt (in de kinderboerderij is elke slaapplek goed).
+   */
+  private bedVerdict(a: Animal, kind: BedKind): Verdict {
+    const tame = PETTABLE.includes(a.species) && this.petRegions.has(this.grid.regionOf[a.tile]);
+    if (!tame && SPECIES[a.species].bed !== kind) return 'none';
+    return a.bedShort > 0 ? 'good' : 'ok';
+  }
+
+  /** Met een slaapplek in de hand boven een verblijf: boven elk dier daar een smiley (zie bedVerdict). */
+  private bedFaces(gx: number, gy: number): void {
+    const region = this.grid.enclosureAt(Math.floor(gx), Math.floor(gy));
+    if (!region) return this.showFaces(null);
+    const kind = this.option.bed as BedKind;
+    this.showFaces(this.animalsIn(region.id).filter(a => !a.escaped).map(a => ({ a, verdict: this.bedVerdict(a, kind) })));
   }
 
   /**
@@ -5731,7 +5767,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // bij het voer staat klein het plaatje van de knop Voerbak: daar zet je het neer
       case 'food': return icon(info.food) + `<i class="from">${icon('trough_empty')}</i>`;
       // bij de slaapplek staat klein het plaatje van de knop Slaapplek: een slaapboom lijkt anders op een boom van Natuur
-      case 'bed': return icon(info.bed) + (info.bed === 'shed' ? '' : `<i class="from">${icon('shed')}</i>`);
+      // te weinig plekjes om te slapen: erbij staat hoeveel slaapplekken er nog bij moeten (zie beds.ts)
+      case 'bed': return icon(info.bed) + (info.bed === 'shed' ? '' : `<i class="from">${icon('shed')}</i>`) + (a.bedFull || a.bedShort > 1 ? `<i class="count">+${a.bedShort}</i>` : '');
       // het liefste ding uit zijn lijstje dat er nog niet staat; moeten er meer bij, dan staat erbij hoeveel
       case 'fun': return toyIcon(a.funAsk ?? TOY_LIKES[a.species][0] ?? 'ball') + (a.funShort > 1 ? `<i class="count">+${a.funShort}</i>` : '');
       case 'climate': return toyIcon(CLIMATE[a.species] ?? 'lamp');
@@ -6109,6 +6146,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    */
   private hoverFaces(gx: number, gy: number): void {
     const mode = this.moving ? '' : this.mode();
+    if (mode === 'bed') return this.bedFaces(gx, gy);
     const region = mode === 'toy' || mode === 'care' || mode === 'prop' ? this.grid.enclosureAt(Math.floor(gx), Math.floor(gy)) : null;
     if (!region) return this.showFaces(null);
     const toy = this.toyChoice(), prop = mode === 'prop' ? this.propKind() : null;
@@ -10268,7 +10306,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const care = a.unmet === 'health' || (a.unmet === 'enclosure' && !a.needsFence) || a.unmet === 'safe' || a.unmet === 'food' || (a.unmet === 'clean' && !this.dustOnly(a));
       // verveling, te weinig ruimte, stof en een kapot hek maken een dier ongelukkig, maar het wordt er nooit voor opgehaald
       const calm = this.dustOnly(a) || a.unmet === 'fun' || a.unmet === 'climate' || a.unmet === 'water' || a.unmet === 'wild' || a.unmet === 'space' || (a.unmet === 'terrain' && a.mixOnly) || (a.unmet === 'enclosure' && a.fenceBroken && !a.escaped);
-      const rate = a.unmet === null ? -2 : calm ? 0 : care ? 1 : 0.4;
+      // (een slaapplek die te vol is ook niet: er staat er wel een, maar er moet er nog een bij)
+      const rate = a.unmet === null ? -2 : calm || (a.unmet === 'bed' && a.bedFull) ? 0 : care ? 1 : 0.4;
       a.neglect = Math.max(0, a.neglect + rate * 0.4);
       if (a.neglect > NEGLECT_GONE) taken.push(a);
       const bubble = this.bubbles.get(a)!;
@@ -10340,7 +10379,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const dust = wish === 'clean' && !a.escaped && this.dustOnly(a);
       // vies water: na de melding vertelt de verzorger dat een waterfilter helpt (als die er nog niet in staat)
       if (murky && this.said.has('alert.murky') && !this.toys.some(toy => toy.kind === 'filter' && this.grid.regionOf[tileIndex(toy.x, toy.y)] === this.grid.regionOf[a.tile])) this.mention(say.filterTip(), 600);
-      this.alert(this.lineAbout(a.escaped ? say.escaped(t, a.species, a.fledFence) : murky ? say.murky() : dust ? say.dusty() : wish === 'enclosure' && a.fenceBroken ? say.broken(this.broken.get(this.grid.regionOf[a.tile])) : wish === 'safe' && a.scaredOf ? say.scared(t, a.species, a.scaredOf) : wishLine(t, wish, a.species, a.needsFence, a.neglect > NEGLECT_WARN, a.wildAsk ? (a.wildAsk.more ? `more.${a.wildAsk.prop}` : `${a.wildAsk.group}.less`) : undefined, a.funAsk ?? TOY_LIKES[a.species][0]), a));
+      this.alert(this.lineAbout(a.escaped ? say.escaped(t, a.species, a.fledFence) : murky ? say.murky() : dust ? say.dusty() : wish === 'enclosure' && a.fenceBroken ? say.broken(this.broken.get(this.grid.regionOf[a.tile])) : wish === 'safe' && a.scaredOf ? say.scared(t, a.species, a.scaredOf) : wish === 'bed' && a.bedFull ? say.bedMore() : wishLine(t, wish, a.species, a.needsFence, a.neglect > NEGLECT_WARN, a.wildAsk ? (a.wildAsk.more ? `more.${a.wildAsk.prop}` : `${a.wildAsk.group}.less`) : undefined, a.funAsk ?? TOY_LIKES[a.species][0]), a));
       if (a.neglect > NEGLECT_WARN * 1.5 && !this.hud.speaking) this.callForHelp('name.help.1');
     }
     // de gastvrouw let op de gasten

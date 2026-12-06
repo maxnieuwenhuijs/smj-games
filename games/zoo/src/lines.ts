@@ -364,6 +364,8 @@ export const say = {
   bucketGlass: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.bucket.glass' }),
   /** De eerste voeremmer aan het glas: de verzorger legt uit hoe hij werkt. */
   bucketNew: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.bucket.new' }),
+  /** Er staat wel een slaapplek, maar er is te weinig plek voor alle dieren (zie beds.ts): er moet er nog een bij. */
+  bedMore: (): Line => ({ who: 'keeper', mood: 'worried', key: 'alert.bed.more' }),
 };
 
 /** De uitleg bij elk spelletje van de dokter (vetgame.ts): de verzorger leest hem voor. */
@@ -522,6 +524,8 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
   add({ who: 'director', mood: 'happy', key: 'say.park.open' });
   add(say.night());
   add(say.nightNew());
+  // te weinig plek op de slaapplekken: voor alle dieren dezelfde zin
+  add(say.bedMore());
   add(say.aquaNew());
   add(say.filterNew());
   for (const line of [say.moodsNew(), say.windowNew(), say.cartNew(), say.wearNew(), say.staffNew('photo'), say.staffNew('guide'), say.staffNew('vet')]) add(line);

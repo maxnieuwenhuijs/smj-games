@@ -11,6 +11,7 @@
 // te houden is. T.lost telt de dieren die door verwaarlozing zijn opgehaald. Vanaf FEATURE.guard neemt hij een
 // bewaker aan en laat hij een ontsnapt dier eerst even aan hem over; T.byGuard telt de dieren die hij thuisbracht.
 const data = await import('/src/data.ts');
+const { bedsShort } = await import('/src/beds.ts');
 const { goalProgress } = await import('/src/levels.ts');
 const models = await import('/src/models.ts');
 const { SPECIES, LEVELS, TERRAINS, FEATURE, SHOP_PRICE, PRODUCTS, PRICE } = data;
@@ -196,6 +197,7 @@ export const T = {
       else game.addTrough(slot.x0, slot.y0, null, 0, 'bucket', rot);
     }
     if (!game.beds.some(b => b.x === slot.x1 && b.y === slot.y0) && this.pay(PRICE.bed)) game.addBed(slot.x1, slot.y0, SPECIES[sp].bed);
+    this.moreBeds(sp, this.home[sp]);
     // vanaf level 10 willen dieren iets leuks in hun verblijf
     const inSlot = b => b.x >= slot.x0 && b.x <= slot.x1 && b.y >= slot.y0 && b.y <= slot.y1;
     const liked = game.level >= FEATURE.fun ? data.likedToys(sp, game.level) : [];
@@ -214,6 +216,22 @@ export const T = {
           if (this.pay(data.TOY_PRICE?.[climate] ?? PRICE.toy)) game.addToy(x, y, climate);
           break place;
         }
+    }
+  },
+
+  /**
+   * Genoeg slaapplekken voor de soort `sp` in verblijf nummer `n`: een groot dier neemt twee plekjes, een jong de helft
+   * (zie beds.ts). Er komen er hooguit drie bij, op de onderste rij en links (niet voor de poort).
+   */
+  moreBeds(sp, n) {
+    const game = z(), slot = SLOTS[n], kind = SPECIES[sp].bed;
+    if (!slot) return;
+    const inSlot = o => Math.floor(o.gx ?? o.x) >= slot.x0 && Math.floor(o.gx ?? o.x) <= slot.x1 && Math.floor(o.gy ?? o.y) >= slot.y0 && Math.floor(o.gy ?? o.y) <= slot.y1;
+    for (const [x, y] of [[slot.x1, slot.y1], [slot.x0, slot.y1], [slot.x0, slot.y0 + 1]]) {
+      const here = game.animals.filter(a => !a.escaped && SPECIES[a.species].bed === kind && inSlot(a));
+      const have = game.beds.filter(b => b.kind === kind && inSlot(b)).map(b => b.kind);
+      if (!bedsShort(here, have, kind)) return;
+      if (!game.taken(x, y) && this.pay(PRICE.bed)) game.addBed(x, y, kind);
     }
   },
 
@@ -551,6 +569,8 @@ export const T = {
     const have = LEVELS.slice(0, done).map(l => l.reward).filter(models.hasSpecies);
     if (done === 0) this.pen('pig');
     for (const sp of this.order) this.furnish(sp);
+    // een vriendje van een andere soort dat bij iemand inwoont, wil ook genoeg slaapplekken
+    for (const mate of Object.keys(this.mates)) this.moreBeds(mate, this.mates[mate]);
     // een kind dat het druk krijgt, neemt hulp aan zodra dat kan en er munten over zijn
     // een hek dat flink versleten is, timmert de proefspeler weer vast
     for (const [key, phase] of [...game.wear]) if (phase >= 2) game.repair({ o: key[0], x: Number(key.slice(1).split(',')[0]), y: Number(key.split(',')[1]) });
