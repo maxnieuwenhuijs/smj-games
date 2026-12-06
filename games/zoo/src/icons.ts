@@ -1247,6 +1247,12 @@ const ICONS = {
     '<path d="M12 23 q-3 -3.5 0 -7 t0 -7 M22 20 q-3 -3.5 0 -7 t0 -7" fill="none" stroke="#8fae3a" stroke-width="2.6" stroke-linecap="round"/>' +
     `<path d="M29 22 q2 4 5 -2" fill="none" stroke="${GREY}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.5 2.5"/>` +
     `<ellipse cx="35" cy="10.5" rx="3.4" ry="2.6" fill="#cfeaff" stroke="${GREY}" stroke-width="1" transform="rotate(-30 35 10.5)"/><ellipse cx="41" cy="10.5" rx="3.4" ry="2.6" fill="#cfeaff" stroke="${GREY}" stroke-width="1" transform="rotate(30 41 10.5)"/><ellipse cx="38" cy="15" rx="4" ry="3" fill="${INK}"/>`,
+  // een duiker in het aquarium (zie diver.ts): een donkerblauwe kap, een oranje duikbril met de ogen erachter, en belletjes
+  diver:
+    `<circle cx="22" cy="27" r="17" fill="#24386b"/><ellipse cx="22" cy="30" rx="12" ry="12.5" fill="${SKIN}"/>` +
+    `<rect x="7" y="18" width="30" height="13" rx="5.5" fill="#ff7a1a"/><rect x="10" y="20.5" width="24" height="8" rx="3.5" fill="#bfeaff"/><circle cx="17" cy="24.5" r="2.1" fill="${INK}"/><circle cx="27" cy="24.5" r="2.1" fill="${INK}"/>` +
+    `<path d="M17 35.5 Q22 39.5 27 35.5" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>` +
+    `<g fill="#fff" stroke="#6ec3e8" stroke-width="1.8"><circle cx="40" cy="14" r="3.4"/><circle cx="43.5" cy="6" r="2.4"/><circle cx="36" cy="5" r="1.7"/></g>`,
 } satisfies Record<string, string>;
 
 // Slaapplekken krijgen een zzz in de hoek: zo zie je dat de rots bij de slaapplekken iets anders is dan de rotsen

@@ -98,9 +98,10 @@ export function wishLine(tr: Tr, wish: WishId, sp: SpeciesId, need: FenceNeed | 
 }
 
 /** Waarom het personeel ergens niet bij kan: geen poort, iets voor of achter de poort, een poort die uitkomt in een ander
- * verblijf, een poort waar het niet bij kan komen, geen vrije plek naast de voerbak, of niet bij de voeremmer buiten het glas. */
-export type ReachWhy = 'nogate' | 'blocked' | 'inner' | 'far' | 'trough' | 'bucket';
-export const REACH_WHYS: ReachWhy[] = ['nogate', 'blocked', 'inner', 'far', 'trough', 'bucket'];
+ * verblijf, een poort waar het niet bij kan komen, geen vrije plek naast de voerbak, niet bij de voeremmer buiten het glas,
+ * of het kan niet in een aquarium duiken (geen trapje en nergens een vrij plekje tegen het glas, zie diver.ts). */
+export type ReachWhy = 'nogate' | 'blocked' | 'inner' | 'far' | 'trough' | 'bucket' | 'tank';
+export const REACH_WHYS: ReachWhy[] = ['nogate', 'blocked', 'inner', 'far', 'trough', 'bucket', 'tank'];
 
 /** Complimenten bij een gehaald level, elk van een ander figuur en in een andere stijl: praise.1, praise.2, ... */
 export const PRAISE: FigureId[] = ['director', 'director', 'keeper', 'builder', 'host', 'cashier', 'director', 'keeper'];
@@ -361,6 +362,8 @@ export const say = {
   bucketGlass: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.bucket.glass' }),
   /** De eerste voeremmer aan het glas: de verzorger legt uit hoe hij werkt. */
   bucketNew: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.bucket.new' }),
+  /** De eerste keer dat iemand van het personeel in een aquarium duikt (zie diver.ts): de verzorger vertelt wat er gebeurt. */
+  diveFirst: (): Line => ({ who: 'keeper', mood: 'happy', key: 'say.dive.first' }),
 };
 
 /** De uitleg bij elk spelletje van de dokter (vetgame.ts): de verzorger leest hem voor. */
@@ -520,6 +523,7 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
   add(say.nightNew());
   add(say.aquaNew());
   add(say.filterNew());
+  add(say.diveFirst());
   for (const line of [say.moodsNew(), say.windowNew(), say.cartNew(), say.wearNew(), say.staffNew('photo'), say.staffNew('guide'), say.staffNew('vet')]) add(line);
   for (const kind of [...BUSY_KINDS, 'any']) add(say.busy(kind));
   add(say.cash('short'));

@@ -16,6 +16,8 @@ import { FaceCrowd, beardColor, faceFor, giveFace, setFace } from './faces';
 import { BALLOON_FLY, KID_CHANCE, KID_WAIT, WAVE, balloonCatchable, balloonDrift, balloonHome, waveFresh, type KidMoment } from './kids';
 import { PAINT, PARADE, WAY, paintNext, type FacePaint } from './guestfun';
 import { PERSON_SHADE, shadeAttribute } from './shade';
+import { Diver } from './diver';
+import type { DiveEntry, DiveFx, DivePlan } from './diveplan';
 
 /** De tegel waar gasten binnenkomen en weer weggaan: midden aan de voorkant. */
 export const ENTRANCE = tileIndex(Math.floor(W / 2), H - 1);
@@ -7367,6 +7369,15 @@ export interface WorkerWorld {
   guardDone(job: GuardJob, guard: Worker, force: boolean): boolean;
   /** Het lukt niet: het dier loopt weer los. `noGate`: er is geen poort om het verblijf in te komen. */
   guardLet(job: GuardJob, noGate: boolean): void;
+  /** Ligt deze tegel in het water van een bak van glas? Daar loopt het personeel niet: daar duikt het (zie diver.ts). */
+  inTank(tile: number): boolean;
+  /**
+   * Ligt deze klus in een aquarium? Dan duikt de werker erin (zie diver.ts): het plan zegt waar hij erin kan en waar
+   * hij aan het werk gaat. Null: de klus ligt niet in een aquarium; false: wel, maar het personeel kan er niet in.
+   */
+  divePlan?(job: { trough?: KeeperTrough; food?: FoodId; mess?: KeeperPoop; heal?: VetJob }): DivePlan | false | null;
+  /** De pof, de plons, de sterretjes en het geluid bij het duiken (zie DiveFx in diveplan.ts). */
+  diveFx?(kind: DiveFx, gx: number, gy: number, h: number): void;
 }
 
 // Al het personeel draagt hetzelfde groene pak; de rol zie je aan de streep, de pet en wat ze dragen.
@@ -7447,6 +7458,9 @@ export class Worker implements Leader {
   away = false;
   private homing = false;
   private homeIn = Math.random() * 10;
+  /** Duiken (zie diver.ts): op weg naar het glas waar hij erin gaat, en daarna de duiker zelf. */
+  private dive: { plan: DivePlan; entry: DiveEntry } | null = null;
+  private diver: Diver | null = null;
 
   constructor(gx: number, gy: number, readonly role: WorkerRole) {
     const person = makePerson(true, { shirt: 0x4fa35a, hat: ROLE_COLOR[role] });
@@ -7486,6 +7500,8 @@ export class Worker implements Leader {
   /** Het pak een andere kleur geven. */
   setSuit(index: number): void {
     this.suit = index;
+    // (in een duikpak blijft het pak donkerblauw: de nieuwe kleur komt na het duiken, zie diveStep)
+    if (this.diver) return;
     // (de handen en de broek houden hun eigen kleur)
     for (const mesh of this.shirts) dye(mesh, SUIT_COLORS[index] ?? SUIT_COLORS[0]);
   }
@@ -7509,7 +7525,8 @@ export class Worker implements Leader {
       this.cartMesh = cart;
       this.mesh.add(cart);
     }
-    if (this.cartMesh) this.cartMesh.visible = on;
+    // (onder water blijft het karretje buiten staan)
+    if (this.cartMesh) this.cartMesh.visible = on && !this.diver;
   }
 
   /** De fotograaf maakt een foto: camera omhoog. */
@@ -7532,6 +7549,119 @@ export class Worker implements Leader {
     this.working = 0;
     this.leading = false;
     this.dismiss();
+    this.endDive();
+  }
+
+  // ------------------------------------------------------------ duiken in het aquarium (zie diver.ts)
+  /** De duik stopt halverwege (de werker gaat weg of laat zijn klus los): het pak gaat uit en hij staat buiten het glas. */
+  private endDive(): void {
+    const was = this.diver;
+    was?.dispose();
+    this.diver = null;
+    this.dive = null;
+    if (was) this.dressed();
+  }
+
+  /** Weer in zijn gewone pak: met de kleur die hij nu heeft (ook als die onder water gekozen is) en zijn karretje. */
+  private dressed(): void {
+    this.setSuit(this.suit);
+    this.setCart(this.cart);
+  }
+
+  /** Water in een bak van glas (niet de glazen tunnel eronder): daar loopt het personeel niet, daar duikt het. */
+  private swimOnly(w: WorkerWorld, tile: number): boolean {
+    return w.inTank(tile) && w.grid.terrain[tile] !== w.grid.tube;
+  }
+
+  /**
+   * Ligt de klus in een aquarium? Dan loopt de werker naar een trapje (een poort in het glas) of anders naar een stuk
+   * glas om erin te duiken: 'go'. Kan hij er niet komen, dan zegt het spel waarom: 'stuck'. 'land': een gewone klus.
+   */
+  private planDive(w: WorkerWorld, job: { trough?: KeeperTrough; food?: FoodId; mess?: KeeperPoop; heal?: VetJob }, at: [number, number]): 'land' | 'stuck' | 'go' {
+    const plan = w.divePlan?.(job);
+    if (plan === null || plan === undefined) return 'land';
+    for (const group of plan ? plan.entries : []) {
+      const route = group.length ? this.routeTo(w, new Set(group.map(e => e.out))) : null;
+      if (!route) continue;
+      const end = route[route.length - 1];
+      this.dive = { plan: plan as DivePlan, entry: group.find(e => e.out === end)! };
+      this.route = route.slice(1);
+      return 'go';
+    }
+    w.noGate(at[0], at[1]);
+    return 'stuck';
+  }
+
+  /** Bij het glas aangekomen: de duik begint (omkleden, erin, de klus, en weer eruit). */
+  private startDive(w: WorkerWorld, claimed: Set<object>): void {
+    const { plan, entry } = this.dive!;
+    this.dive = null;
+    if (!this.jobAlive(w)) {
+      // onderweg al gedaan (de speler vulde de emmer zelf): dan hoeft hij er niet in
+      if (this.job) claimed.delete(this.job.key);
+      this.job = null;
+      this.timer = 0.3;
+      return;
+    }
+    const body = { mesh: this.mesh, limbs: this.limbs, head: this.head, shirts: this.shirts, role: this.role, cart: this.cartMesh };
+    this.diver = new Diver(body, this, plan, entry, {
+      alive: () => this.jobAlive(w),
+      done: () => this.jobDone(w, claimed),
+      next: () => this.nextDive(w, claimed),
+      fx: (kind, gx, gy, h) => w.diveFx?.(kind, gx, gy, h),
+    }, this.heading);
+  }
+
+  /** Een stapje van de duik. Is hij klaar, dan gaat de werker weer gewoon verder, vanaf de tegel buiten het glas. */
+  private diveStep(dt: number, w: WorkerWorld, claimed: Set<object>): void {
+    if (this.diver!.update(dt, w)) return;
+    this.heading = this.diver!.yaw;
+    this.diver = null;
+    this.dressed();
+    // (een klus die nog openstaat, bijvoorbeeld omdat de bak er niet meer is, laat hij los)
+    if (this.job) claimed.delete(this.job.key);
+    this.job = null;
+    this.route = [];
+    this.timer = 0.4;
+    this.place();
+  }
+
+  /** Is de klus er nog? Een voerbak die de speler zelf al vulde of een dier dat al beter is, hoeft niet meer. */
+  private jobAlive(w: WorkerWorld): boolean {
+    const job = this.job;
+    if (!job) return false;
+    if (job.trough) return w.feedJobs().some(j => j.trough === job.trough);
+    if (job.heal) return w.vetJobs().some(j => j.animal === job.heal!.animal);
+    return !!job.mess && w.cleanJobs().includes(job.mess);
+  }
+
+  /** De klus is gedaan, onder water: net als op het droge (zie het einde van `working` in update). */
+  private jobDone(w: WorkerWorld, claimed: Set<object>): void {
+    const job = this.job;
+    if (!job) return;
+    if (job.trough && job.food) w.workerFill(job.trough, job.food);
+    if (job.mess) w.workerClean(job.mess);
+    if (job.heal) w.workerHeal(job.heal);
+    claimed.delete(job.key);
+    this.job = null;
+  }
+
+  /** Nog een klus in dezelfde bak? Die neemt hij er meteen bij, zonder eerst eruit te klimmen. */
+  private nextDive(w: WorkerWorld, claimed: Set<object>): DivePlan | null {
+    const jobs: { key: object; trough?: KeeperTrough; food?: FoodId; mess?: KeeperPoop; heal?: VetJob }[] =
+      this.role === 'feed' ? w.feedJobs().map(j => ({ key: j.trough, trough: j.trough, food: j.food }))
+      : this.role === 'vet' ? w.vetJobs().map(j => ({ key: j.animal, heal: j }))
+      : this.role === 'clean' ? w.cleanJobs().map(mess => ({ key: mess, mess }))
+      : [];
+    for (const job of jobs) {
+      if (claimed.has(job.key)) continue;
+      const plan = w.divePlan?.(job);
+      if (!plan || !plan.pass.has(this.tile)) continue;
+      this.job = job;
+      claimed.add(job.key);
+      return plan;
+    }
+    return null;
   }
 
   /** Loopt de bewaker nu met dit dier naar huis? */
@@ -7642,7 +7772,8 @@ export class Worker implements Leader {
     for (let head = 0; head < queue.length; head++) {
       const i = queue[head];
       for (const j of w.grid.neighbors(i, true)) {
-        if (prev.has(j) || !(goals.has(j) || w.walkable(j))) continue;
+        // (door het water van een aquarium loopt hij niet: daar duikt hij, zie planDive)
+        if (prev.has(j) || !(goals.has(j) || (w.walkable(j) && !this.swimOnly(w, j)))) continue;
         prev.set(j, i);
         if (goals.has(j)) {
           const route = [j];
@@ -7704,11 +7835,21 @@ export class Worker implements Leader {
     // staat de werker in een verblijf zonder poort (het hek is om hem heen dichtgegaan), dan gaat hij er eerst uit:
     // anders kan hij bij geen enkele klus en roept hij overal ten onrechte dat er een poort moet komen
     if (this.walledIn(w)) return this.stepOut(w);
+    // (zo ook als hij nog in het water van een aquarium staat, bijvoorbeeld na het laden van een spel)
+    if (this.swimOnly(w, this.tile)) return this.stepOut(w);
     const near = <T extends { at: [number, number] }>(list: T[]): T[] =>
       list.sort((p, q) => Math.hypot(p.at[0] - this.gx, p.at[1] - this.gy) - Math.hypot(q.at[0] - this.gx, q.at[1] - this.gy)).slice(0, 6);
     if (this.role === 'feed') {
       const jobs = w.feedJobs().filter(j => !claimed.has(j.trough)).map(j => ({ ...j, at: [j.trough.x + 0.5, j.trough.y + 0.5] as [number, number] }));
       for (const j of near(jobs)) {
+        // in een aquarium duikt hij erin, naar de voeremmer (zie diver.ts)
+        const dive = this.planDive(w, { trough: j.trough, food: j.food }, j.at);
+        if (dive === 'stuck') continue;
+        if (dive === 'go') {
+          this.job = { key: j.trough, trough: j.trough, food: j.food };
+          claimed.add(j.trough);
+          return;
+        }
         // naast de voerbak gaan staan, in het verblijf; bij een voeremmer buiten, tegen het glas
         const beside = new Set(w.fillSpots(j.trough));
         const route = beside.size ? this.routeTo(w, beside) : null;
@@ -7738,6 +7879,14 @@ export class Worker implements Leader {
     } else if (this.role === 'vet') {
       const jobs = w.vetJobs().filter(j => !claimed.has(j.animal)).map(j => ({ heal: j, at: [j.gx, j.gy] as [number, number] }));
       for (const j of near(jobs)) {
+        // een ziek zeedier: de dierenarts duikt ernaartoe (zie diver.ts)
+        const dive = this.planDive(w, { heal: j.heal }, j.at);
+        if (dive === 'stuck') continue;
+        if (dive === 'go') {
+          this.job = { key: j.heal.animal, heal: j.heal };
+          claimed.add(j.heal.animal);
+          return;
+        }
         // naast het zieke dier gaan staan, in het verblijf
         const here = tileIndex(Math.floor(j.heal.gx), Math.floor(j.heal.gy));
         const beside = new Set([here, ...w.grid.neighbors(here)].filter(i => w.walkable(i)));
@@ -7767,6 +7916,14 @@ export class Worker implements Leader {
     } else {
       const jobs = w.cleanJobs().filter(p => !claimed.has(p)).map(p => ({ mess: p, at: [p.gx, p.gy] as [number, number] }));
       for (const j of near(jobs)) {
+        // troebel water of een poepje in een aquarium: de schoonmaker duikt erin (zie diver.ts)
+        const dive = this.planDive(w, { mess: j.mess }, j.at);
+        if (dive === 'stuck') continue;
+        if (dive === 'go') {
+          this.job = { key: j.mess, mess: j.mess };
+          claimed.add(j.mess);
+          return;
+        }
         const route = this.routeTo(w, new Set([tileIndex(Math.floor(j.mess.gx), Math.floor(j.mess.gy))]));
         if (!route) {
           w.noGate(j.at[0], j.at[1]);
@@ -7838,6 +7995,8 @@ export class Worker implements Leader {
       this.limbs[2].rotation.x = this.limbs[3].rotation.x = -2.5 * fall;
       return;
     }
+    // in het aquarium doet de duiker alles zelf, tot hij weer droog buiten het glas staat (zie diver.ts)
+    if (this.diver) return this.diveStep(dt, w, claimed);
     const home = w.staffHome();
     if (this.away) {
       // thuis; 's ochtends komt de werker na een poosje weer binnen door de poort
@@ -8009,6 +8168,9 @@ export class Worker implements Leader {
       }
       if (Math.hypot(job.gx - this.gx, job.gy - this.gy) > 0.05) this.heading = Math.atan2(job.gx - this.gx, job.gy - this.gy);
       this.working = 0.9;
+    } else if (this.job && this.dive) {
+      // bij het glas van het aquarium: omkleden en het water in
+      return this.startDive(w, claimed);
     } else if (this.job) {
       // aangekomen: naar het werk kijken en beginnen
       const [ax, ay] = this.job.trough ? [this.job.trough.x + 0.5, this.job.trough.y + 0.5] : this.job.fix ? [this.job.fix.gx, this.job.fix.gy] : this.job.heal ? [this.job.heal.gx, this.job.heal.gy] : [this.job.mess!.gx, this.job.mess!.gy];
