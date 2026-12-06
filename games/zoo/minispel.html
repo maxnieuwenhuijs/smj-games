@@ -14,7 +14,7 @@
 </style>
 </head>
 <body>
-<!-- Alleen voor het bouwen: de puzzeltjes, de spelletjes van de dokter en het hek maken los van het spel uitproberen (zie src/minispel.ts). Niet in het gepubliceerde spel. -->
+<!-- Alleen voor het bouwen: de puzzeltjes, de spelletjes van de dokter, het hek maken en het kraampoetsen los van het spel uitproberen (zie src/minispel.ts). Niet in het gepubliceerde spel. -->
 <div id="proef">
   <h2>Puzzeltjes</h2>
   <div class="rij" id="knoppen"></div>
@@ -36,6 +36,9 @@
     <label><input type="checkbox" id="bak" checked> glas van een bak met water</label>
     <label><input type="checkbox" id="kleur"> in een eigen kleur</label>
   </div>
+  <h2>Een kraam poetsen</h2>
+  <div class="rij" id="kraampoets"></div>
+  <div class="rij"><label>kraam <select id="kraam"></select></label></div>
   <pre id="uitslag"></pre>
 </div>
 <script type="module" src="/src/minispel.ts"></script>

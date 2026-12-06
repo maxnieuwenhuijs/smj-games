@@ -59,6 +59,48 @@
       "prompt": "Two quick broom sweeps on straw. Short and dry."
     },
     {
+      "id": "clean.wipe",
+      "seconds": 0.5,
+      "variants": 2,
+      "prompt": "A damp cloth wiping a wooden counter top: one short soft squeaky rub. Cute, cartoon, clean recording with no background noise."
+    },
+    {
+      "id": "clean.squeegee",
+      "seconds": 0.6,
+      "variants": 2,
+      "prompt": "A rubber window squeegee pulled down a wet glass window: one short bright rubbery squeak. Cute, cartoon, clean recording with no background noise."
+    },
+    {
+      "id": "clean.mop",
+      "seconds": 0.7,
+      "variants": 2,
+      "prompt": "A wet mop swished once across a tiled floor: a soft wet slosh and swish. Short, cute, cartoon, clean recording with no background noise."
+    },
+    {
+      "id": "clean.spray",
+      "seconds": 0.8,
+      "variants": 2,
+      "prompt": "A garden hose spray nozzle squirting a short burst of water onto a canvas awning: a soft hiss with droplets pattering. Friendly, clean recording with no background noise."
+    },
+    {
+      "id": "clean.buzz",
+      "seconds": 0.7,
+      "variants": 2,
+      "prompt": "A little cartoon fly startled and buzzing away fast: a short zippy rising bzzz that quickly fades into the distance. Cute and funny, not scary, clean recording with no background noise."
+    },
+    {
+      "id": "clean.scrape",
+      "seconds": 0.4,
+      "variants": 2,
+      "prompt": "A small plastic scraper pushing a bit of sticky chewing gum off a wooden board: one short scratchy scrape with a tiny sticky pop. Cute, cartoon, clean recording with no background noise."
+    },
+    {
+      "id": "clean.bag",
+      "seconds": 0.6,
+      "variants": 2,
+      "prompt": "A full plastic rubbish bag being tugged up out of a bin: one short crinkly rustle of plastic. Cute, cartoon, clean recording with no background noise."
+    },
+    {
       "id": "pour",
       "seconds": 1.0,
       "prompt": "Animal feed pellets pouring into a wooden trough. Short."

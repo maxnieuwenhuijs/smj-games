@@ -10,6 +10,9 @@ import { playVet } from './vetgame';
 import { skipFor } from './vetplan';
 import { vetBody } from './vetbody';
 import { playFix } from './fixgame';
+import { playClean } from './shopclean';
+import { DIRT_MOST, veryDirty } from './shopcleanplan';
+import { stallPicture } from './stallpic';
 import { MEND, MEND_ICON, MEND_SOUND, WEAR, needsGame, pushable, wearGap, wearStep, wears, type Mend } from './wear';
 import { ambience, animalSound, hasVoice, heard, isMuted, layer, listen, music, playTune, playVoice, preload, reshuffle, sfx } from './audio';
 import {
@@ -591,7 +594,7 @@ const TRAIN_VIEW = 0.28;
 const SHOW_GLEE = 20;
 interface ShopObj extends ShopSpot {
   mesh: THREE.Object3D;
-  /** Hoe vies de kraam is (0 tot 1); bij 1 koopt de helft van de gasten er niets meer. */
+  /** Hoe vies de kraam is (0 tot DIRT_MOST); vanaf 1 is hij vies en koopt een derde van de gasten er niets meer. */
   dirt?: number;
   dirtShown?: boolean;
   /** Tot dit moment is het hier feest: slingers en taart. */
@@ -1446,7 +1449,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         guest.fun = Math.min(1, guest.fun + 0.07);
         return false;
       }
-      stall.dirt = Math.min(1, (stall.dirt ?? 0) + DIRT_PER_USE);
+      // (een vieze kraam wordt nog viezer: heel vies is twee spelletjes poetsen, zie shopclean.ts)
+      stall.dirt = Math.min(DIRT_MOST, (stall.dirt ?? 0) + DIRT_PER_USE);
     }
     (shop as ShopObj).vendor?.sold();
     this.pulse((shop as ShopObj).mesh, 0.04);
@@ -7045,8 +7049,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (this.tool === 'action') {
       // wat je geprikt hebt gaat met een tik in de afvalbak
       if (item?.kind === 'bin' && this.carry) return this.dump(item);
-      // een vieze kraam veeg je schoon met de veger
-      if (grimy && (grimy.dirt ?? 0) >= 1) return this.option.action === 'broom' ? this.cleanShop(grimy, true) : this.pointTo('broom', x + 0.5, y + 0.5);
+      // een vieze kraam poets je met de veger: een spelletje (zie cleanGame)
+      if (grimy && (grimy.dirt ?? 0) >= 1) return this.option.action === 'broom' ? this.cleanGame(grimy) : this.pointTo('broom', x + 0.5, y + 0.5);
       // een bak met troebel water ook: een tik met de veger en het water is weer helder
       if (tank && g && !mess && tank.murk > 0.05) {
         if (this.option.action === 'broom') return this.cleanTank(tank, true);
@@ -10425,6 +10429,28 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (let k = 0; k < 4; k++) this.floatAt(icon('sparkle'), cx - 0.6 + Math.random() * 1.2, cy - 0.6 + Math.random() * 1.2, 0.3 + Math.random());
     this.pulse(shop.mesh, 0.06);
     if (mine) this.earn(1, cx, cy);
+  }
+
+  /**
+   * Een vieze kraam zelf poetsen (zie shopclean.ts): een spelletje, en bij een heel vieze kraam twee. Is het af, dan
+   * is de kraam schoon en krijg je een munt (zoals vroeger met één veeg); klik je de kaart weg, dan blijft hij vies.
+   * Bovenaan de kaart staat de kraam zelf (zie stallpic.ts). De gastvrouw leest de uitleg voor. De schoonmaker poetst
+   * gewoon zonder spelletje (zie workerClean).
+   */
+  private cleanGame(shop: ShopObj): void {
+    if (this.playing()) return;
+    this.hud.hush();
+    playClean({
+      kind: shop.kind,
+      picture: icon(shop.kind as IconId),
+      look: () => stallPicture(shop.kind),
+      goods: shop.sells.map(id => this.productIcon(id)),
+      very: veryDirty(shop.dirt ?? 0),
+      say: text => void playVoice(voiceId('host', text)),
+      onDone: clean => {
+        if (clean && this.shops.includes(shop)) this.cleanShop(shop, true);
+      },
+    });
   }
 
   /** De palen met vlaggetjes en lichtjes: het beeld hangt er slingers tussen. */
