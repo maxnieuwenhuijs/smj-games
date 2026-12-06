@@ -1293,6 +1293,20 @@
       "prompt": "A peacock spreading its tail and shaking it proudly: a soft rustle and shimmer of feathers. Clean recording with no background noise."
     },
     {
+      "id": "animal.flap",
+      "seconds": 1.0,
+      "influence": 0.4,
+      "variants": 2,
+      "prompt": "A bird taking off from the ground: a quick flurry of soft wing flaps, flap flap flap. Light and friendly, clean recording with no background noise."
+    },
+    {
+      "id": "animal.leaves",
+      "seconds": 1.2,
+      "influence": 0.4,
+      "variants": 2,
+      "prompt": "A small monkey climbing into a leafy tree: a soft, short rustle of leaves and twigs. Gentle and friendly, clean recording with no background noise."
+    },
+    {
       "id": "road.bell",
       "seconds": 0.8,
       "variants": 2,

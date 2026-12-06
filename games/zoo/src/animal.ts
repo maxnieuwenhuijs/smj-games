@@ -14,11 +14,17 @@ import { Grid, tileIndex, tileXY } from './grid';
 import { MODEL_SCALE, modelInfo, spawnModel, type ModelInfo, type Spawned } from './models';
 import { BonePose, Rig } from './rig';
 import { toWorldX, toWorldZ } from './view';
+import { newPose, poseAt, segAt, type AirPose, type AloftCue, type Body, type P3, type Plan } from './aloft';
+import { CLIMBERS, CLIMB_TREES, bedDown, bedPlan, bedSeat, pickMove, treePlan, treeSize, type BedAt, type BedSeat, type ClimbCtx, type Climber, type TreeAt } from './climb';
+import { FLYERS, YOUNG_FLIGHT, flightPlan, groundSpot, lineFree, type Flyer, type FlyTarget, type Sky } from './flight';
+import { FAN_TAIL, FLOURISH, GAZE, LIE, PADDLERS, RUN_WINGS, SIT, STAND, SWIM, coatOf, flourishPose, gazeTurn, newBody3, pickFlourish, sauceGap, sauceOf, sizeOf, type Flourish, type Posture } from './sauce';
 
 export interface Bed {
   x: number;
   y: number;
   kind: string;
+  /** Hoeveel kwartslagen de slaapplek gedraaid staat (de planken van de klimboom, zie climb.ts). */
+  rot?: number;
 }
 
 export interface Trough {
@@ -140,7 +146,14 @@ export interface AnimalWorld {
    * hek waar het dier overheen of doorheen gaat, (nx, ny): de kant naar buiten.
    */
   boltFx(animal: Animal, fx: BoltFx, gx: number, gy: number, height: number, ex: number, ey: number, nx: number, ny: number): void;
+  /** Vanwaar er gekeken wordt: in de loopstand de speler (`walk`), anders een punt ver weg in de richting van de camera. */
+  viewer(): { gx: number; gy: number; walk: boolean };
+  /** Iets om te zien en te horen als een dier klimt of vliegt (zie aloft.ts): blaadjes, veertjes, stof of een plons op (gx, gy), op hoogte `height`. */
+  liveFx(animal: Animal, fx: LiveFx, gx: number, gy: number, height: number): void;
 }
+
+/** Wat er te zien en te horen is bij klimmen en vliegen (de roep van het dier gaat via `cry`). */
+export type LiveFx = Exclude<AloftCue, 'cry'>;
 
 /**
  * Wat je ziet en hoort tijdens het ontsnappen: afzetten en landen (stof), het hek dat trilt als een dier erin klimt,
@@ -155,6 +168,8 @@ export interface WildSpot {
   gy: number;
   kind: WildKind;
   solid: boolean;
+  /** Wat voor ding het precies is (een boom, den of palm): daar klimt een aap in of strijkt een vogel op neer. */
+  prop?: PropKind;
 }
 
 /** De geluiden bij een kunstje: stampen, trappelen, klappen met de vinnen, op de buik glijden, pronken met de veren en de plons na een sprong. */
@@ -210,7 +225,9 @@ type Trick = Solo | 'nuzzle' | 'greet' | 'dance' | 'leap' | 'look' | 'tunnel' | 
   // ontsnappen: over, door of tegen het hek (zie `escape`)
   | 'bolt'
   // een snoepje vangen en opeten, en stil staan onder de tuinslang (zie care.ts)
-  | 'treat' | 'wash';
+  | 'treat' | 'wash'
+  // in een boom of de klimboom klimmen, hangen en slingeren, en vliegen (zie aloft.ts)
+  | 'aloft';
 const { up: CATCH_UP, munch: MUNCH } = CATCH;
 /** Hoe lang het ontsnappen zelf duurt (na het rondkijken en het rennen naar het hek). */
 const BOLT: Record<EscapeWay, number> = { jump: 1.6, climb: 2.9, fly: 2.3, push: 3.3, slip: 2.7 };
@@ -341,6 +358,14 @@ function tint(c: THREE.Color, kind: Rare, floor: number): void {
 
 /** Een tegel waar een dier niet overheen loopt: daar staat een voerbak, een boom of een rots. */
 const isTroughTile = (w: AnimalWorld, i: number): boolean => w.solidAt(i) || w.troughs.some(t => !t.hang && tileIndex(t.x, t.y) === i);
+/**
+ * Zo hoog `lift` staat zolang een dier klimt of vliegt: net niet nul, zodat het niet gaat zwemmen als het boven het
+ * water is. De echte hoogte komt dan uit het plan (zie aloft.ts).
+ */
+const AIR = 0.001;
+/** Kladblaadjes voor elk beeldje (zie sauceLayer): de stand van het hele dier, en wat een gebaartje daaraan verandert. */
+const LIVE = { y: 0, pitch: 0, roll: 0, sx: 1, sy: 1, sz: 1 };
+const FLOURISH_BODY = newBody3();
 
 export class Animal {
   readonly model: Spawned;
@@ -469,7 +494,7 @@ export class Animal {
    * Waar het dier naartoe loopt om te rollen ('roll') of om iemand te begroeten ('come'); en naar een gast bij het
    * hek om hem aan te kijken ('look'), zijn kunstje te laten zien ('show') of te bedelen ('beg').
    */
-  private goal: 'roll' | 'come' | 'look' | 'show' | 'beg' | 'rub' | 'nibble' | 'gaze' | 'play' | null = null;
+  private goal: 'roll' | 'come' | 'look' | 'show' | 'beg' | 'rub' | 'nibble' | 'gaze' | 'play' | 'lively' | null = null;
   /** Spelen met de speler (zie animalplay.ts): zolang dit aan staat, gaat het dier niet uit zichzelf iets anders doen. */
   playing = false;
   /** Touwtrekken: hoe ver de speler het touw al naar zich toe heeft (0 tot 1); zo leunt het dier minder achterover. */
@@ -1438,6 +1463,16 @@ export class Animal {
         pitch = this.flat * clamp(Math.min(p / 0.15, (1 - p) / 0.2), 0, 1);
         // het lijf ligt dan op de grond, niet erin
         y += Math.sin(pitch) * this.info.back * MODEL_SCALE * 0.5;
+      } else if (k.kind === 'aloft' && this.air) {
+        // in een boom of in de lucht: de plek, de stand en de botten komen uit het plan (zie aloft.ts)
+        const p = this.poseAloft(u, B);
+        yaw = p.face;
+        y += p.h;
+        pitch = p.pitch;
+        roll = p.roll;
+        sx = p.sx;
+        sy = p.sy;
+        sz = p.sz;
       }
       // voorover of achterover: iets optillen, anders zakt de neus of de staart door de grond (niet op de schommel of de wipplank: daar kantelt het dier mee)
       if (pitch && k.kind !== 'leap' && k.kind !== 'breach' && k.kind !== 'swing' && k.kind !== 'rock' && k.kind !== 'flip') y += Math.abs(Math.sin(pitch)) * (pitch > 0 ? this.info.length - this.info.back : this.info.back) * MODEL_SCALE * 0.5;
@@ -1459,6 +1494,9 @@ export class Animal {
       B.wag += Math.sin(this.bob * 13) * 0.35;
       B.tailUp += 0.25;
     }
+    // levendig: gebaartjes, rondkijken, ademen en een eigen maat (zie sauce.ts)
+    this.sauceLayer(B, k, y, pitch, roll, sx, sy, sz);
+    ({ y, pitch, roll, sx, sy, sz } = LIVE);
     let px = this.gx + this.nx, py = this.gy + this.ny;
     if (along || aside) {
       // ook een kunstje gaat nooit door het hek
@@ -1552,6 +1590,8 @@ export class Animal {
 
   /** Feest: het dier danst (als een level gehaald is). */
   cheer(): void {
+    // (wie in een boom of in de lucht is, gaat gewoon door: anders valt hij eruit)
+    if (this.aloft) return;
     if (this.sick || this.escaped || this.anim === 'Sleep' || this.scaredOf) return;
     this.doTrick('dance', 2.4 + Math.random(), 'Happy');
   }
@@ -1822,6 +1862,7 @@ export class Animal {
     // bang voor het roofdier: zit trillend in een hoekje (rennen, eten en lopen zie je gewoon)
     if (this.scaredOf && (k === 'tremble' || this.state === 'rest' || this.state === 'idle' || this.anim === 'Sad')) return 'scared';
     if (k) {
+      if (k === 'aloft') return this.air?.doing ?? 'play';
       if (k === 'hop' || k === 'jumpturn' || k === 'dance' || k === 'spin' || k === 'breach' || k === 'prance' || k === 'bob' || k === 'flip' || k === 'twirl' || k === 'shimmy') return 'jump';
       if (k === 'zoom') return 'run';
       if (k === 'playdead') return 'roll';
@@ -3010,6 +3051,8 @@ export class Animal {
       this.acting = acting;
       return;
     }
+    // hoog in de klimboom: blijven zitten of slapen, of weer naar beneden klimmen (zie climb.ts)
+    if (wasUp && this.roost && this.roostNext(w)) return;
     // midden in de nacht slaapt elk dier, ook wie honger heeft: het park is dicht
     if (w.deepNight() && !this.escaped) {
       // een bang dier slaapt niet rustig: het schrikt steeds even wakker en trilt
@@ -3119,6 +3162,8 @@ export class Animal {
         return this.startWalk(route);
       }
     }
+    // levendig: een boom in klimmen, opvliegen, pronken, of na de regen uitschudden (zie climb.ts en flight.ts)
+    if (this.goLively(w, region, isTrough)) return;
     // een speels dier doet van alles twee keer zo vaak, een slaperig dier wat minder
     const lively = nature === 'playful' ? 2 : nature === 'sleepy' ? 0.7 : 1;
     // een blij dier loopt graag naar zijn speelgoed, de heuvel of de drinkvijver en doet er iets mee; het liefst met zijn eigen ding
@@ -3378,6 +3423,8 @@ export class Animal {
         w.boltFx(this, fx, x, y, h, b.ex, b.ey, b.nx, b.ny);
       }
     }
+    // levendig: klimmen en vliegen (zie aloft.ts), en de gebaartjes en het rondkijken (zie sauce.ts)
+    this.liveStep(dt, w);
     if (this.dash && this.trick?.kind !== 'tunnel' && this.trick?.kind !== 'under' && this.trick?.kind !== 'swing' && this.trick?.kind !== 'slide' && this.trick?.kind !== 'climb') this.dash = null;
     // voor de gasten: het geluid bij een kunstje (even na het begin), het water van de olifant, en meedraven met een kind
     if (this.cryIn > 0) {
@@ -3440,6 +3487,10 @@ export class Animal {
           this.wet = false;
           w.splash(this.gx, this.gy);
           this.doTrick('shake', 0.9, 'Idle');
+        } else if (this.goal === 'lively') {
+          // bij de boom of de klimboom aangekomen: erin klimmen (zie climb.ts)
+          this.goal = null;
+          this.liveArrive(w);
         } else if (this.goal === 'roll') {
           // in de plas: rollen, en dat spat
           this.goal = null;
@@ -3495,6 +3546,8 @@ export class Animal {
           }
         } else if (this.playAt) {
           this.startPlay(w);
+        } else if (this.napFor && this.napBed && this.napClimb(w)) {
+          // een klimmer klimt in zijn klimboom en gaat op een plank zitten of slapen (zie climb.ts)
         } else if (this.napFor) {
           const seconds = this.napFor, clip = this.napClip;
           this.napFor = 0;
@@ -3579,5 +3632,481 @@ export class Animal {
     }
     this.keepInside(dt, w);
     this.place();
+  }
+
+  // ------------------------------------------------------------ levendig: klimmen, vliegen en gebaartjes
+  // (zie aloft.ts, climb.ts, flight.ts en sauce.ts)
+  /** Het plan als het dier klimt of vliegt, wat het er dit beeldje van doet, hoe hoog het is, en hoe ver het plan al is. */
+  private air: Plan | null = null;
+  private readonly airPose = newPose();
+  private airH = 0;
+  private airCue = 0;
+  private airSeg = -1;
+  /** De maten voor klimmen en hangen (één keer uitgerekend, zie airBody). */
+  private body: Body | null = null;
+  /** Het dier zit boven op een plank van de klimboom en blijft daar: welke klimboom, waar, en wat het daar doet. */
+  private roost: { bed: Bed; seat: BedSeat; clip: string; seconds: number } | null = null;
+  /** Waar het dier naartoe loopt om erin te klimmen: een boom of de klimboom. */
+  private liveTo: { tree?: WildSpot; bed?: Bed } | null = null;
+  /** Nat geregend: als het weer droog is, schudt het zich uit. */
+  private soaked = false;
+  /** Het gebaartje van nu (zie sauce.ts), en het rondkijken: naar welk punt, hoe lang nog, en hoe ver de kop al gedraaid is. */
+  private readonly sauce = { act: null as Flourish | null, t: 0, side: 1, next: 3 + Math.random() * 6, last: null as Flourish | null, lookIn: Math.random() * 3, left: 0, lx: 0, ly: 0, look: 0, up: false };
+  /** Het eigen tintje in de vacht en de eigen maat (zie coatOf en sizeOf), en bij welk eigen getal ze horen. */
+  private coats: { color: THREE.Color; base: THREE.Color }[] = [];
+  private coatSeed = -1;
+  private size = 1;
+
+  /** Is het dier nu in een boom of in de lucht (klimmen, hangen, vliegen)? */
+  get aloft(): boolean {
+    return !!this.air && this.trick?.kind === 'aloft';
+  }
+
+  /** Zo hoog is het dier nu boven de grond (in een boom, op een plank, in de lucht): het wolkje en een tik gaan mee omhoog. */
+  get rise(): number {
+    return Math.max(0, this.y) + (this.aloft ? this.airH : 0);
+  }
+
+  /** De maten van dit dier voor klimmen en hangen, in tegels. */
+  private airBody(): Body {
+    if (!this.body) {
+      const r = this.rig.info, len = this.info.length * MODEL_SCALE, back = this.info.back * MODEL_SCALE;
+      this.body = { tall: this.info.height * MODEL_SCALE, front: len - back, back, armY: r.shoulder * MODEL_SCALE, armZ: r.shoulderZ !== undefined ? r.shoulderZ * MODEL_SCALE : (len - back) * 0.5 };
+    }
+    return this.body;
+  }
+
+  /** Begint aan een plan: klimmen of vliegen. */
+  private startAloft(plan: Plan): void {
+    this.drop();
+    this.route = [];
+    this.air = plan;
+    this.airCue = 0;
+    this.airSeg = 0;
+    this.airH = 0;
+    // in een boom en in de lucht zwemt een dier niet en ligt het niet op een slaapplek: de hoogte komt helemaal uit het plan
+    this.lift = AIR;
+    this.y = Math.min(this.y, 0);
+    const first = plan.segs[0];
+    this.doTrick('aloft', plan.seconds + 1, first.clip);
+    this.playFast(first.clip, first.speed);
+  }
+
+  /** De houding van dit beeldje als het klimt of vliegt: zet de plek, de kijkrichting en de botten (zie poseAt). */
+  private poseAloft(u: number, B: BonePose): AirPose {
+    const p = this.airPose;
+    poseAt(this.air!, u, this.airBody(), p);
+    this.gx = p.x;
+    this.gy = p.y;
+    this.heading = p.face;
+    this.airH = p.h;
+    B.nod = p.nod;
+    B.turn = p.turn;
+    B.tilt = p.tilt;
+    B.wag = p.wag;
+    B.tailUp = p.tailUp;
+    B.fl = p.fl;
+    B.fr = p.fr;
+    B.hl = p.hl;
+    B.hr = p.hr;
+    B.spread = p.spread;
+    B.splay = p.splay;
+    B.shut = p.shut;
+    return p;
+  }
+
+  /** Elk beeldje: het klimmen of vliegen, het eigen tintje, nat worden van de regen, en de gebaartjes. */
+  private liveStep(dt: number, w: AnimalWorld): void {
+    if (this.coatSeed !== this.seed) this.paintCoat();
+    if (this.air) {
+      if (this.trick?.kind !== 'aloft') this.airGone(w);
+      else this.airStep(w);
+    }
+    // uit de klimboom gehaald (opgetild, geschrokken, ziek geworden): dan zit het er niet meer
+    if (this.roost && !this.perched && !this.air) this.roost = null;
+    if (!this.aquatic && !this.sink && w.raining()) this.soaked = true;
+    this.sauceStep(dt, w);
+  }
+
+  /** Wat er bij het plan hoort: de animatie uit het model per stukje, en blaadjes, veertjes, stof, een plons of een roep. */
+  private airStep(w: AnimalWorld): void {
+    const plan = this.air!, u = this.trick!.t;
+    while (this.airCue < plan.cues.length && plan.cues[this.airCue][0] <= u) {
+      const [, what, x, y, h] = plan.cues[this.airCue++];
+      if (what === 'cry') w.cry(this, false);
+      else w.liveFx(this, what, x, y, h);
+    }
+    const i = segAt(plan, u);
+    if (i !== this.airSeg) {
+      this.airSeg = i;
+      this.playFast(plan.segs[i].clip, plan.segs[i].speed);
+    }
+    if (u >= plan.seconds) this.airEnd();
+  }
+
+  /** Het plan is klaar: weer op de grond (dan kiest het dier iets nieuws), of boven op een plank van de klimboom blijven. */
+  private airEnd(): void {
+    const plan = this.air!, last = plan.segs[plan.segs.length - 1];
+    this.air = null;
+    this.airH = 0;
+    this.trick = null;
+    this.lift = 0;
+    this.gx = last.b[0];
+    this.gy = last.b[1];
+    if (plan.end === 'roost' && this.roost) {
+      // op de plank blijven zitten of slapen; pas als het opstaat, klimt het weer naar beneden (zie roostNext)
+      this.lift = this.y = last.b[2];
+      this.perched = true;
+      this.heading = last.face2;
+      this.rest(this.roost.clip, this.roost.seconds);
+      return;
+    }
+    this.state = 'idle';
+    this.timeLeft = 0;
+  }
+
+  /** Het plan stopte halverwege (opgetild, een snoepje, geschrokken, ziek): zacht naar beneden, en uit de boom. */
+  private airGone(w: AnimalWorld): void {
+    const plan = this.air!, p = this.airPose;
+    this.air = null;
+    // nog op dezelfde plek: dan zakt het zacht naar beneden in plaats van ineens (niet als het ergens anders is neergezet)
+    if (this.airH > 0.03 && Math.hypot(this.gx - p.x, this.gy - p.y) < 0.6) this.y = Math.max(this.y, this.airH);
+    this.airH = 0;
+    if (this.lift === AIR) this.lift = 0;
+    if (plan.end === 'roost') this.roost = null;
+    // zat het in een boom (een tegel waar je niet kunt staan), dan komt het op de tegel ernaast terecht: getekend schuift
+    // het er zacht naartoe (keepInside haalt het verschil langzaam weg), dus het lijkt eruit te springen
+    if (w.solidAt(this.tile)) {
+      this.nx += this.gx - plan.foot[0];
+      this.ny += this.gy - plan.foot[1];
+      this.gx = plan.foot[0];
+      this.gy = plan.foot[1];
+    }
+  }
+
+  /**
+   * Het eigen tintje in de vacht: een eigen kopie van het materiaal, iets lichter of donkerder en een tikje warmer of
+   * koeler (zie coatOf), en de eigen maat. Pas als het eigen getal vaststaat: bij het laden komt dat na het maken.
+   */
+  private paintCoat(): void {
+    this.coatSeed = this.seed;
+    this.size = sizeOf(this.seed);
+    if (!this.coats.length) {
+      const mats: THREE.Material[] = this.skins ? this.skins.map(s => s.mat) : [];
+      if (!this.skins)
+        this.model.root.traverse(o => {
+          const mesh = o as THREE.SkinnedMesh;
+          if (!mesh.isSkinnedMesh) return;
+          const many = Array.isArray(mesh.material);
+          const own = ((many ? mesh.material : [mesh.material]) as THREE.Material[]).map(m => m.clone());
+          mesh.material = many ? own : own[0];
+          mats.push(...own);
+        });
+      for (const m of mats) {
+        const color = (m as THREE.MeshStandardMaterial).color;
+        if (color) this.coats.push({ color, base: color.clone() });
+      }
+    }
+    const [r, g, b] = coatOf(this.seed);
+    for (const c of this.coats) c.color.setRGB(c.base.r * r, c.base.g * g, c.base.b * b);
+  }
+
+  /** De houding voor de gebaartjes: staan, zitten, liggen of zwemmen; 0 als het dier nu iets anders doet. */
+  private get posture(): Posture | 0 {
+    if (this.sick || this.playing || this.escaped || this.drugged || this.scaredOf || this.leash) return 0;
+    // hoog in een boom zitten (bovenop de kruin, of een vogel op zijn tak): dan mag het ook
+    if (this.aloft && this.airPose.calm && this.air!.segs[this.airSeg]?.kind === 'sit') return this.anim === 'Sit' ? SIT : this.anim === 'Lie' ? LIE : this.anim === 'Idle' ? STAND : 0;
+    if (this.trick) return 0;
+    if (this.state === 'idle') return this.sink > 0 ? SWIM : this.anim === 'Idle' ? STAND : 0;
+    if (this.state === 'rest') return this.anim === 'Sit' ? SIT : this.anim === 'Lie' ? LIE : 0;
+    return 0;
+  }
+
+  /** Elk beeldje: een gebaartje beginnen of afmaken, en kijken naar wie er kijkt (zie sauce.ts). */
+  private sauceStep(dt: number, w: AnimalWorld): void {
+    const S = this.sauce, pose = this.posture;
+    if (S.act) {
+      const len = FLOURISH[S.act].seconds;
+      S.t += dt;
+      // past het niet meer (het dier gaat iets anders doen), dan zacht ophouden in plaats van ineens
+      if (!(FLOURISH[S.act].fits & pose)) S.t = Math.max(S.t, len - Math.min(S.t, 0.3));
+      if (S.t >= len) S.act = null;
+    } else if (pose && (S.next -= dt) <= 0) {
+      S.next = sauceGap(this.nature === 'playful' ? 1.5 : this.nature === 'sleepy' ? 0.6 : 1);
+      const f = pickFlourish(sauceOf(this.species), pose, S.last);
+      if (f) {
+        S.act = S.last = f;
+        S.t = 0;
+        S.side = Math.random() < 0.5 ? -1 : 1;
+        // het dier blijft staan of zitten tot het gebaartje af is
+        this.timeLeft = Math.max(this.timeLeft, FLOURISH[f].seconds + 0.2);
+      }
+    }
+    if (S.left > 0) S.left -= dt;
+    if ((S.lookIn -= dt) <= 0) this.pickGaze(w);
+    const on = S.left > 0 && (pose || (this.aloft && this.airPose.calm)) ? 1 : 0;
+    S.look += (on - S.look) * Math.min(1, dt * GAZE.speed);
+  }
+
+  /** Kiest waar het dier straks naar kijkt: naar jou in de loopstand, naar een gast in de buurt, of van boven af en toe naar de camera. */
+  private pickGaze(w: AnimalWorld): void {
+    const S = this.sauce, [lo, hi] = GAZE.every;
+    S.lookIn = lo + Math.random() * (hi - lo);
+    if (this.aquatic || this.sick || this.sleeping) return;
+    const hold = GAZE.hold[0] + Math.random() * (GAZE.hold[1] - GAZE.hold[0]), v = w.viewer();
+    const look = (x: number, y: number, seconds: number, up: boolean): void => {
+      S.lx = x;
+      S.ly = y;
+      S.left = seconds;
+      S.up = up;
+    };
+    if (v.walk && Math.hypot(v.gx - this.gx, v.gy - this.gy) < 5 && Math.random() < 0.85) return look(v.gx, v.gy, hold, true);
+    const guest = w.guestNear(this.gx, this.gy);
+    if (guest && Math.random() < 0.6) return look(guest[0], guest[1], hold, false);
+    if (!v.walk && Math.random() < 0.12) look(v.gx, v.gy, hold * 0.8, false);
+  }
+
+  /**
+   * Wat de levendigheid aan dit beeldje verandert (in LIVE, vanaf de stand `y` ... `sz` die place() al had): de eigen
+   * maat, het gebaartje, de kop naar wie er kijkt, ademen, rennen met de vleugels uit, deinen in het water, en de
+   * pauw die zijn staart opzet.
+   */
+  private sauceLayer(B: BonePose, k: { kind: Trick; t: number } | null, y: number, pitch: number, roll: number, sx: number, sy: number, sz: number): void {
+    const S = this.sauce, L = LIVE, s = this.size;
+    L.y = y;
+    L.pitch = pitch;
+    L.roll = roll;
+    L.sx = sx * s;
+    L.sy = sy * s;
+    L.sz = sz * s;
+    if (S.act) {
+      const o = FLOURISH_BODY;
+      o.y = o.pitch = o.roll = 0;
+      o.sy = o.sxz = 1;
+      flourishPose(S.act, S.t, S.side, B, o, this.info.height * MODEL_SCALE);
+      L.y += o.y;
+      L.pitch += o.pitch;
+      L.roll += o.roll;
+      L.sy *= o.sy;
+      L.sx *= o.sxz;
+      L.sz *= o.sxz;
+    }
+    if (S.look > 0.01) {
+      B.turn += gazeTurn(Math.atan2(S.lx - this.gx, S.ly - this.gy) - this.heading, this.species === 'owl' ? GAZE.owl : GAZE.most) * S.look;
+      // naar jou in de loopstand: een klein dier kijkt omhoog
+      if (S.up) B.nod -= 0.1 * S.look;
+    }
+    if (!k && this.state === 'rest' && (this.anim === 'Sit' || this.anim === 'Lie')) L.sy *= 1 + Math.sin(this.bob * 1.9) * 0.012;
+    const run = RUN_WINGS[this.species];
+    if (run && this.state === 'walk' && this.fast && !this.sink) B.spread += run[0] + run[1] * Math.sin(this.bob * run[2]);
+    if (this.sink > 0 && !k && PADDLERS.includes(this.species)) {
+      L.roll += Math.sin(this.bob * 6.5) * 0.05;
+      B.wag += Math.sin(this.bob * 7) * 0.25;
+    }
+    if (k?.kind === 'fan' && FAN_TAIL.includes(this.species)) B.tailUp += 1.4 * swell(k.t, SHOW.fan[0], 0.4);
+  }
+
+  /** Iets levendigs beginnen (uit choose): een boom in klimmen, opvliegen, pronken, of na de regen uitschudden. Lukt dat? */
+  private goLively(w: AnimalWorld, region: { id: number; tiles: number[] }, isTrough: (i: number) => boolean): boolean {
+    if (this.aquatic) return false;
+    if (this.soaked && !w.raining()) {
+      // na de regen: de vacht (of de veren) uitschudden, met spatjes
+      this.soaked = false;
+      if (!this.sink && Math.random() < 0.85) {
+        w.splash(this.gx, this.gy);
+        this.show('shake');
+        return true;
+      }
+    }
+    // een dier dat iets mist, doet het minder vaak (maar nog wel: vaak mist het maar één ding)
+    const keen = (this.nature === 'playful' ? 1.5 : this.nature === 'sleepy' ? 0.6 : 1) * (this.happy ? 1 : 0.5);
+    const climber = CLIMBERS[this.species];
+    if (climber && Math.random() < climber.often * keen && this.goClimb(w, region, climber, isTrough)) return true;
+    const flyer = FLYERS[this.species];
+    if (flyer && Math.random() < flyer.often * keen && this.goFly(w, region, flyer)) return true;
+    // de pauw zet uit zichzelf ook af en toe zijn staart op
+    if (FAN_TAIL.includes(this.species) && this.happy && !this.young && Math.random() < 0.07) {
+      this.show('fan');
+      w.trickSound(this, 'fan');
+      return true;
+    }
+    return false;
+  }
+
+  /** Is er bij dit punt al een ander dier in een boom of in de lucht (dan zouden ze door elkaar heen zitten)? */
+  private crowded(w: AnimalWorld, x: number, y: number, r: number): boolean {
+    return w.animals.some(a => a !== this && (a.aloft || a.roost) && Math.hypot(a.gx - x, a.gy - y) < r);
+  }
+
+  /** Naar een boom of de klimboom in het eigen verblijf lopen, om erin te klimmen. Lukt dat (staat er iets vrij, en is er een weg)? */
+  private goClimb(w: AnimalWorld, region: { id: number; tiles: number[] }, style: Climber, isTrough: (i: number) => boolean): boolean {
+    const trees = w.wildSpots(region.id).filter(s => s.kind === 'tree' && s.solid && s.prop && (style.trees ?? CLIMB_TREES).includes(s.prop) && !this.crowded(w, s.gx, s.gy, 0.7));
+    const beds = this.young && style.low ? [] : w.beds.filter(b => b.kind === 'climb' && w.grid.regionOf[tileIndex(b.x, b.y)] === region.id);
+    const n = trees.length + beds.length;
+    if (!n) return false;
+    const blocked = (i: number): boolean => isTrough(i) || w.solidAt(i);
+    const k = Math.floor(Math.random() * n);
+    let goal = -1;
+    if (k < trees.length) {
+      // de tegel naast de boom die het dichtst bij is (zonder hek ertussen)
+      const tree = trees[k], tile = tileIndex(Math.floor(tree.gx), Math.floor(tree.gy));
+      let best = Infinity;
+      for (const i of w.grid.neighbors(tile)) {
+        if (w.grid.regionOf[i] !== region.id || blocked(i)) continue;
+        const [x, y] = tileXY(i), d = Math.hypot(x + 0.5 - this.gx, y + 0.5 - this.gy);
+        if (d < best) {
+          best = d;
+          goal = i;
+        }
+      }
+      this.liveTo = { tree };
+    } else {
+      const bed = beds[k - trees.length];
+      goal = tileIndex(bed.x, bed.y);
+      this.liveTo = { bed };
+    }
+    const route = goal < 0 ? null : w.grid.path(this.tile, goal, blocked);
+    if (!route) {
+      this.liveTo = null;
+      return false;
+    }
+    this.drop();
+    if (route.length < 2) {
+      this.liveArrive(w);
+      return true;
+    }
+    this.startWalk(route);
+    this.goal = 'lively';
+    return true;
+  }
+
+  /** Bij de boom of de klimboom aangekomen: het plan maken en beginnen met klimmen (gaat het niet, dan even rondkijken). */
+  private liveArrive(w: AnimalWorld): void {
+    const to = this.liveTo, style = CLIMBERS[this.species], [x, y] = tileXY(this.tile), region = w.grid.enclosureAt(x, y);
+    this.liveTo = null;
+    const v = w.viewer(), blocked = (i: number): boolean => isTroughTile(w, i) || this.dry(w, i);
+    // (is er intussen een ander dier in die boom geklommen, dan niet)
+    if (to?.tree?.prop && style && region && w.wildSpots(region.id).includes(to.tree) && !this.crowded(w, to.tree.gx, to.tree.gy, 0.7)) {
+      const tree: TreeAt = { x: to.tree.gx, y: to.tree.gy, prop: to.tree.prop }, feet = this.treeFeet(w, tree, region.id, blocked);
+      if (feet.length) {
+        const ctx: ClimbCtx = { body: this.airBody(), style, from: [this.gx, this.gy], view: Math.atan2(v.gx - tree.x, v.gy - tree.y), feet, next: style.across ? this.nearTree(w, tree, region.id, style, blocked) : null, rnd: Math.random };
+        return this.startAloft(treePlan(tree, pickMove(style, Math.random), ctx));
+      }
+    }
+    if (to?.bed && style && w.beds.includes(to.bed)) {
+      const bed = to.bed, at: BedAt = { x: bed.x, y: bed.y, rot: bed.rot ?? 0 }, seat = this.freeSeat(w, bed, at, style);
+      const ctx: ClimbCtx = { body: this.airBody(), style, from: [this.gx, this.gy], view: 0, feet: [this.bedFoot(bed)], rnd: Math.random };
+      const [lo, hi] = style.stay;
+      return this.startAloft(bedPlan(at, seat, ctx, Math.random() < 0.3 ? 'Lie' : 'Sit', lo + Math.random() * (hi - lo), false));
+    }
+    this.state = 'idle';
+    this.timeLeft = 1;
+    this.play('Idle');
+  }
+
+  /** De plekken om uit een boom op de grond te springen: op de vrije tegels ernaast, een eindje van de stam. */
+  private treeFeet(w: AnimalWorld, tree: TreeAt, regionId: number, blocked: (i: number) => boolean): [number, number][] {
+    const tx = Math.floor(tree.x), ty = Math.floor(tree.y), feet: [number, number][] = [];
+    for (const [dx, dy] of AROUND) {
+      if (!w.grid.canStep(tx, ty, dx, dy)) continue;
+      const i = tileIndex(tx + dx, ty + dy);
+      if (w.grid.regionOf[i] !== regionId || blocked(i)) continue;
+      feet.push([tree.x + dx * 0.72 + this.ox * 0.3, tree.y + dy * 0.72 + this.oy * 0.3]);
+    }
+    return feet;
+  }
+
+  /** Een boom vlakbij om naartoe te slingeren of te springen (tot ruim twee tegels ver, zonder hek ertussen), of null. */
+  private nearTree(w: AnimalWorld, tree: TreeAt, regionId: number, style: Climber, blocked: (i: number) => boolean): { tree: TreeAt; feet: [number, number][] } | null {
+    const options = w.wildSpots(regionId).filter(s => s.kind === 'tree' && s.solid && s.prop && (style.trees ?? CLIMB_TREES).includes(s.prop));
+    const start = Math.floor(Math.random() * options.length);
+    for (let n = 0; n < options.length; n++) {
+      const s = options[(start + n) % options.length], d = Math.hypot(s.gx - tree.x, s.gy - tree.y);
+      if (d < 0.9 || d > 2.3 || this.crowded(w, s.gx, s.gy, 0.7) || !lineFree(w.grid, regionId, tree.x, tree.y, s.gx, s.gy, () => false)) continue;
+      const next: TreeAt = { x: s.gx, y: s.gy, prop: s.prop! }, feet = this.treeFeet(w, next, regionId, blocked);
+      if (feet.length) return { tree: next, feet };
+    }
+    return null;
+  }
+
+  /** Waar een klimmer uit de klimboom op de grond springt: op de tegel van de klimboom zelf, een stukje opzij. */
+  private bedFoot(bed: Bed): [number, number] {
+    return [bed.x + 0.5 + this.ox, bed.y + 0.5 + this.oy];
+  }
+
+  /** Een plank van de klimboom waar nog niemand zit (een zwaar dier op de lage plank), naar de kant van de kijker. */
+  private freeSeat(w: AnimalWorld, bed: Bed, at: BedAt, style: Climber): BedSeat {
+    const taken = (p: number): boolean => w.animals.some(a => a !== this && a.roost?.bed === bed && a.roost.seat.plank === p);
+    let plank = style.low || this.info.height * MODEL_SCALE > 0.75 ? 0 : Math.random() < 0.5 ? 0 : 1;
+    if (taken(plank) && !style.low) plank = 1 - plank;
+    const v = w.viewer(), shift = taken(plank) ? (Math.random() < 0.5 ? -0.9 : 0.9) : (Math.random() - 0.5) * 0.8;
+    return bedSeat(at, plank, shift, Math.atan2(v.gx - bed.x - 0.5, v.gy - bed.y - 0.5));
+  }
+
+  /** Bij de klimboom aangekomen om te slapen of te schuilen: een klimmer klimt erin en gaat op een plank liggen. Lukt dat? */
+  private napClimb(w: AnimalWorld): boolean {
+    const bed = this.napBed!, style = CLIMBERS[this.species];
+    if (bed.kind !== 'climb' || !style || this.aquatic) return false;
+    const seconds = this.napFor, clip = this.napClip, at: BedAt = { x: bed.x, y: bed.y, rot: bed.rot ?? 0 }, seat = this.freeSeat(w, bed, at, style);
+    this.roost = { bed, seat, clip, seconds };
+    this.startAloft(bedPlan(at, seat, { body: this.airBody(), style, from: [this.gx, this.gy], view: 0, feet: [this.bedFoot(bed)], rnd: Math.random }, clip, seconds, true));
+    return true;
+  }
+
+  /** Opgestaan op een plank van de klimboom: 's nachts blijft het boven slapen, anders klimt het weer naar beneden. */
+  private roostNext(w: AnimalWorld): boolean {
+    const r = this.roost!, style = CLIMBERS[this.species];
+    if (!style || !w.beds.includes(r.bed)) {
+      this.roost = null;
+      return false;
+    }
+    if (w.deepNight() || (w.isNight() && this.hunger < HUNGRY && Math.random() < 0.7)) {
+      this.perched = true;
+      this.lift = r.seat.at[2];
+      this.rest(w.deepNight() ? 'Sleep' : 'Lie', 5 + Math.random() * 4);
+      return true;
+    }
+    this.roost = null;
+    const at: BedAt = { x: r.bed.x, y: r.bed.y, rot: r.bed.rot ?? 0 };
+    this.startAloft(bedDown(at, r.seat, { body: this.airBody(), style, from: [this.gx, this.gy], view: 0, feet: [this.bedFoot(r.bed)], rnd: Math.random }));
+    return true;
+  }
+
+  /** Opvliegen: naar een plek in het eigen verblijf, op het water, in het eigen nest of bovenop een boom. Lukt dat? */
+  private goFly(w: AnimalWorld, region: { id: number; tiles: number[] }, style: Flyer): boolean {
+    const young = this.young, reach = style.reach * (young ? YOUNG_FLIGHT : 1), rnd = Math.random;
+    const sky: Sky = { grid: w.grid, region, solid: i => w.solidAt(i), blocked: i => isTroughTile(w, i), wet: i => wet(w, i) };
+    const stayFor = (): number => style.stay[0] + rnd() * (style.stay[1] - style.stay[0]);
+    let to: FlyTarget | null = null, down: FlyTarget | null = null, stay = 0;
+    const r = rnd();
+    if (style.trees && !young && r < 0.45) {
+      // bovenop een boom in het verblijf neerstrijken, even rondkijken, en weer naar beneden
+      const trees = w.wildSpots(region.id).filter(s => s.kind === 'tree' && s.solid && s.prop);
+      const tree = trees[Math.floor(rnd() * trees.length)];
+      if (tree && !this.crowded(w, tree.gx, tree.gy, 0.5) && Math.hypot(tree.gx - this.gx, tree.gy - this.gy) <= reach + 1 && lineFree(w.grid, region.id, this.gx, this.gy, tree.gx, tree.gy, sky.solid)) {
+        to = { x: tree.gx, y: tree.gy, h: treeSize({ x: tree.gx, y: tree.gy, prop: tree.prop! }).top, on: 'tree' };
+        down = groundSpot(sky, tree.gx, tree.gy, reach, rnd, style.water);
+        stay = stayFor();
+      }
+    } else if (r < 0.65) {
+      // naar het eigen nest, en daar even zitten
+      const nest = w.beds.find(b => b.kind === 'nest' && w.grid.regionOf[tileIndex(b.x, b.y)] === region.id);
+      const nx = (nest?.x ?? 0) + 0.5, ny = (nest?.y ?? 0) + 0.5, d = Math.hypot(nx - this.gx, ny - this.gy);
+      if (nest && d >= 1.1 && d <= reach && !this.crowded(w, nx, ny, 0.4) && !w.animals.some(a => a !== this && Math.hypot(a.gx - nx, a.gy - ny) < 0.35) && lineFree(w.grid, region.id, this.gx, this.gy, nx, ny, sky.solid)) {
+        to = { x: nx, y: ny, h: BED_LIFT.nest, on: 'nest' };
+        down = groundSpot(sky, nx, ny, reach, rnd, style.water);
+        stay = stayFor();
+      }
+    }
+    if (!to || !down) {
+      to = groundSpot(sky, this.gx, this.gy, reach, rnd, style.water);
+      down = null;
+      stay = 0;
+    }
+    if (!to) return false;
+    const fly = young ? { ...style, top: style.top * YOUNG_FLIGHT } : style;
+    const from: P3 = [this.gx, this.gy, 0];
+    this.startAloft(flightPlan(to, { body: this.airBody(), style: fly, from, face: this.heading, wet: this.sink > 0, rnd }, down, stay));
+    return true;
   }
 }

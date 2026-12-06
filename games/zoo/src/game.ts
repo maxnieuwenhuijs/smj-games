@@ -2,7 +2,7 @@
 // zieke en ontsnapte dieren, figuren, geluid, levels en opslaan.
 import type * as THREE from 'three';
 import { saveSet, t } from '@smj/shared';
-import { Animal, type AnimalWorld, type BoltFx, type TrickSound, type Trough, type WildSpot } from './animal';
+import { Animal, type AnimalWorld, type BoltFx, type LiveFx, type TrickSound, type Trough, type WildSpot } from './animal';
 import { miniOpen, playMini, type MiniKind, type MiniOptions } from './minigame';
 import { pickSetup } from './miniask';
 import { cardOpen } from './playcard';
@@ -1586,6 +1586,40 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     } else if (fx === 'pop') {
       dust(4, 0.7);
       sfx('ride.boing', { volume: 0.25, rate: 1.8, every: 0.3, at });
+    }
+  }
+
+  /** Vanwaar er gekeken wordt (zie viewer in AnimalWorld): steeds hetzelfde lijstje, niet bewaren. */
+  private viewAt = { gx: 0, gy: 0, walk: false };
+
+  viewer(): { gx: number; gy: number; walk: boolean } {
+    const v = this.viewAt;
+    if (this.walk.on) {
+      [v.gx, v.gy] = this.walk.at;
+      v.walk = true;
+    } else {
+      // een punt ver weg in de richting van de camera: daar kijkt een dier naartoe als het 'naar jou' kijkt
+      const [cx, cy] = this.view.center(), back = this.view.viewYaw + Math.PI;
+      v.gx = cx + Math.sin(back) * 40;
+      v.gy = cy + Math.cos(back) * 40;
+      v.walk = false;
+    }
+    return v;
+  }
+
+  /** Klimmen en vliegen (zie aloft.ts): ritselende blaadjes in een boom, veertjes en vleugelslagen, wat stof bij het landen, een plons. */
+  liveFx(animal: Animal, fx: LiveFx, gx: number, gy: number, height: number): void {
+    const at: [number, number] = [gx, gy], size = Math.max(0.35, Math.min(1, animal.top / 1.3));
+    if (fx === 'leaves') {
+      this.view.burst(gx, gy, height, 0x6fb44c, 4);
+      sfx('animal.leaves', { volume: 0.3, every: 0.6, at });
+    } else if (fx === 'flap') {
+      this.view.feathers(gx, gy, height + animal.top * 0.4, FEATHER[animal.species] ?? 0xf5f1e8, 2);
+      sfx('animal.flap', { volume: 0.25 + size * 0.15, rate: animal.young ? 1.3 : 1.15 - size * 0.25, every: 0.5, at });
+    } else if (fx === 'land') this.view.dust(gx, gy, 3, size * 0.6);
+    else if (fx === 'splash') {
+      this.view.splash(gx, gy);
+      sfx('animal.splash', { volume: 0.2, rate: 1.4, every: 0.6, at });
     }
   }
 
@@ -4196,7 +4230,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         const wild = PROP[p.kind].wild;
         if (!wild || this.grid.regionOf[tileIndex(p.sx >> 1, p.sy >> 1)] !== regionId) continue;
         const [gx, gy] = this.propCenter(p);
-        list.push({ gx, gy, kind: wild, solid: PROP[p.kind].size === 2 });
+        list.push({ gx, gy, kind: wild, solid: PROP[p.kind].size === 2, prop: p.kind });
       }
       cache.set(regionId, list);
     }
@@ -4712,7 +4746,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         this.faces.delete(a);
         continue;
       }
-      const p = this.view.toScreen(a.px, a.py, a.top + 0.35);
+      const p = this.view.toScreen(a.px, a.py, a.top + 0.35 + a.rise);
       f.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
     }
   }
@@ -6046,7 +6080,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   private pickAnimal(cx: number, cy: number, radius = 0.6): Animal | undefined {
-    return this.pick(this.animals, cx, cy, a => a.top * 0.45, radius);
+    // (in een boom of in de lucht zit het dier hoger: daar tik je het ook aan)
+    return this.pick(this.animals, cx, cy, a => a.top * 0.45 + a.rise, radius);
   }
 
   /** De vorige tik op een dier (echte tijd), om met nog een tik op dezelfde plek het volgende dier van een stapeltje te kiezen. */
@@ -6062,7 +6097,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const px = this.pxPerTile(), reach = Math.max(34, 0.6 * px);
     const near = this.animals
       .map(a => {
-        const s = this.view.toScreen(a.gx, a.gy, a.top * 0.45);
+        const s = this.view.toScreen(a.gx, a.gy, a.top * 0.45 + a.rise);
         return { a, d: Math.hypot(s.x - cx, s.y - cy) };
       })
       .filter(n => n.d < reach)
@@ -6085,7 +6120,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   private pickLoose(cx: number, cy: number): Animal | undefined {
-    return this.pick(this.animals.filter(a => a.escaped), cx, cy, a => a.top * 0.45, 0.8);
+    return this.pick(this.animals.filter(a => a.escaped), cx, cy, a => a.top * 0.45 + a.rise, 0.8);
   }
 
   private pickPoop(cx: number, cy: number): PoopObj | undefined {
@@ -8066,7 +8101,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // een vies dier wil eerst gewassen worden: dan pak je de tuinslang
       const dirty = (): boolean => this.walkDirty(a);
       out.push({
-        gx: a.px, gy: a.py, h: a.top * 0.5, r: Math.max(0.25, Math.min(1, a.info.length * MODEL_SCALE * 0.5)), top: a.top + 0.1, id: a,
+        gx: a.px, gy: a.py, h: a.top * 0.5 + a.rise, r: Math.max(0.25, Math.min(1, a.info.length * MODEL_SCALE * 0.5)), top: a.top + 0.1 + a.rise, id: a,
         tag: () => {
           if (dirty()) return tagHtml(a.name || kind, icon('hose', 'tiny'), t('walk.wash'));
           // na een kunstje: 'Speel met mij!' met een balletje, zolang je met nog een tik een spelletje kunt beginnen
@@ -10026,8 +10061,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const sad = this.animals.find(x => !x.happy && !x.escaped && !x.sick && x.unmet && this.grid.enclosureAt(...tileXY(x.tile)));
       if (sad) {
         this.handAt = this.clock;
-        this.handOn = { gx: sad.gx, gy: sad.gy, h: sad.top * 0.5 };
-        const s = this.view.toScreen(sad.gx, sad.gy, sad.top * 0.5);
+        this.handOn = { gx: sad.gx, gy: sad.gy, h: sad.top * 0.5 + sad.rise };
+        const s = this.view.toScreen(sad.gx, sad.gy, sad.top * 0.5 + sad.rise);
         this.hud.pointAt(s.x, s.y);
         if (!this.said.has('say.tap.animal')) this.sayNow(this.lineAbout(say.tapAnimal(), sad));
         return;
@@ -10645,13 +10680,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.zzzIn -= dt;
     if (this.zzzIn <= 0) {
       this.zzzIn = 1.8;
-      for (const a of this.animals) if (a.sleeping) this.floatAt(icon('sleep', 'tiny'), a.gx, a.gy, a.top);
+      for (const a of this.animals) if (a.sleeping) this.floatAt(icon('sleep', 'tiny'), a.gx, a.gy, a.top + a.rise);
     }
     this.updateSnore(dt);
 
     for (const [a, bubble] of this.bubbles) {
       if (bubble.hidden) continue;
-      const s = this.view.toScreen(a.px, a.py, a.top);
+      // het wolkje gaat mee omhoog als het dier in een boom of in de lucht is
+      const s = this.view.toScreen(a.px, a.py, a.top + a.rise);
       bubble.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
     }
     this.placeFaces();

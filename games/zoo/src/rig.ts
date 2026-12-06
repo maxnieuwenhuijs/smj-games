@@ -19,6 +19,8 @@ export interface RigInfo {
   /** Zo hoog zit het draaipunt van de achterpoten en van de voorpoten (model-eenheden). */
   hip: number;
   shoulder: number;
+  /** Zo ver naar voren zit het draaipunt van de voorpoten (model-eenheden): om aan een tak te hangen (zie aloft.ts). */
+  shoulderZ?: number;
   /** De voorpoten staan op de grond (een viervoeter). Niet: het zijn armen, vleugels of vinnen. */
   frontLegs: boolean;
   /** Het model heeft achterpoten (een dolfijn, rog of zeehond niet). */
@@ -89,6 +91,7 @@ export function measureRig(scene: THREE.Object3D, clips: readonly THREE.Animatio
   const hip = pivot('leg_HL'), shoulder = pivot('leg_FL');
   if (hip) info.hip = hip.y;
   if (shoulder) info.shoulder = shoulder.y;
+  if (shoulder) info.shoulderZ = shoulder.z;
   info.hindLegs = (count.leg_HL ?? 0) > 0;
   // een voorpoot die tot (bijna) op de grond komt, is een poot om op te staan; anders een arm, vleugel of vin
   info.frontLegs = (count.leg_FL ?? 0) > 0 && info.hindLegs && (low.leg_FL ?? 1) < top * 0.12;
