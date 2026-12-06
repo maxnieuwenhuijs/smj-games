@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import en from './en.json';
 import { ICON_IDS } from './icons';
-import { VET_SAYS, allLines, fill, type Tr } from './lines';
+import { VET_SAYS, VITAMIN_SAYS, allLines, fill, type Tr } from './lines';
 import nl from './nl.json';
 import { SPECIES } from './data';
 import { CLAWED, FURRY, LEG_GAMES, NO_LEGS, NO_TEETH, VET, VET_GAMES, VISIT, breath, skipFor, castStrips, heartBeat, measured, near, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, topOf, vitaminCount, warmUp, wipe, type VetGame } from './vetplan';
+import { GUMMY_COLORS, LOOK_ALIKE, SAY_COLORS, VITAMIN_KINDS, makeVitamins, pickVitaminKind, vitaminColors, vitaminFits, vitaminSay, type GummyColor, type VitaminKind, type VitaminPlan } from './vetplan';
 
 /** Een vast rijtje toevalsgetallen, zodat een test elke keer hetzelfde doet. */
 function seeded(seed: number): () => number {
@@ -287,5 +288,200 @@ describe('elk spelletje past bij het dier', () => {
       if (NO_LEGS.includes(sp)) for (const game of LEG_GAMES) expect(skip, sp).toContain(game);
       expect(VET_GAMES.filter(g => !skip.includes(g)).length, sp).toBeGreaterThanOrEqual(12);
     }
+  });
+});
+
+describe('vitamientjes: tellen, een kleur of allebei (6 december 2026)', () => {
+  /** Hoe vaak elke kleur bij de snoepjes ligt. */
+  const tally = (gummies: readonly GummyColor[]): Map<GummyColor, number> => {
+    const n = new Map<GummyColor, number>();
+    for (const c of gummies) n.set(c, (n.get(c) ?? 0) + 1);
+    return n;
+  };
+  /** Liggen er twee kleuren samen die op elkaar lijken (zie LOOK_ALIKE)? */
+  const lookAlike = (colors: Iterable<GummyColor>): boolean => {
+    const set = new Set(colors);
+    return LOOK_ALIKE.some(([a, b]) => set.has(a) && set.has(b));
+  };
+  /** Door elkaar, met een vast rijtje toevalsgetallen. */
+  const mixed = <T>(list: readonly T[], rnd: () => number): T[] => {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  };
+
+  it('er zijn drie soorten; elke keer een, op goed geluk, maar nooit twee keer achter elkaar dezelfde', () => {
+    expect(VITAMIN_KINDS).toEqual(['count', 'color', 'both']);
+    const rnd = seeded(11), seen = new Set<VitaminKind>();
+    let last: VitaminKind | undefined;
+    for (let i = 0; i < 300; i++) {
+      const kind = pickVitaminKind(last, rnd);
+      expect(VITAMIN_KINDS).toContain(kind);
+      expect(kind).not.toBe(last);
+      seen.add(kind);
+      last = kind;
+    }
+    expect(seen.size).toBe(3);
+    // zonder vorige keer kan het elke soort zijn
+    expect(new Set(Array.from({ length: 60 }, () => pickVitaminKind(undefined, rnd))).size).toBe(3);
+  });
+
+  it('tellen: zes snoepjes in zes verschillende kleuren, er moeten er twee tot vier in, en elke kleur is goed', () => {
+    const rnd = seeded(12), wants = new Set<number>();
+    for (let i = 0; i < 200; i++) {
+      const plan = makeVitamins('count', rnd);
+      expect(plan.kind).toBe('count');
+      expect(plan.color).toBeNull();
+      expect(plan.gummies).toHaveLength(VET.vitamins.gummies);
+      expect(new Set(plan.gummies).size).toBe(VET.vitamins.gummies);
+      for (const c of plan.gummies) expect(Object.keys(GUMMY_COLORS)).toContain(c);
+      expect(plan.want).toBeGreaterThanOrEqual(VET.vitamins.min);
+      expect(plan.want).toBeLessThanOrEqual(VET.vitamins.max);
+      for (const c of plan.gummies) expect(vitaminFits(plan, c, 0)).toBe(true);
+      wants.add(plan.want);
+    }
+    expect([...wants].sort()).toEqual([2, 3, 4]);
+  });
+
+  it('een kleur: drie kleuren door elkaar, de goede twee tot vier keer, en die moeten er allemaal in', () => {
+    const rnd = seeded(13), wants = new Set<number>(), asked = new Set<GummyColor>();
+    for (let i = 0; i < 400; i++) {
+      const plan = makeVitamins('color', rnd);
+      const count = tally(plan.gummies);
+      expect(plan.gummies).toHaveLength(VET.vitamins.gummies);
+      expect(count.size).toBe(VET.vitamins.colors);
+      expect(SAY_COLORS).toContain(plan.color);
+      for (const c of count.keys()) expect(SAY_COLORS).toContain(c);
+      // er moeten er zoveel in als er van de goede kleur liggen: allemaal
+      expect(plan.want).toBe(count.get(plan.color!));
+      expect(plan.want).toBeGreaterThanOrEqual(2);
+      expect(plan.want).toBeLessThanOrEqual(4);
+      // van elke andere kleur ligt er minstens één, en nooit twee kleuren die op elkaar lijken
+      for (const [c, n] of count) expect(n, c).toBeGreaterThanOrEqual(1);
+      expect(lookAlike(count.keys())).toBe(false);
+      wants.add(plan.want);
+      asked.add(plan.color!);
+    }
+    expect([...wants].sort()).toEqual([2, 3, 4]);
+    // de dokter vraagt om elke kleur
+    expect([...asked].sort()).toEqual([...SAY_COLORS].sort());
+  });
+
+  it('allebei: twee of drie van de goede kleur, daar liggen er meer van dan nodig, en andere kleuren erbij', () => {
+    const rnd = seeded(14), wants = new Set<number>(), spare = new Set<number>();
+    for (let i = 0; i < 400; i++) {
+      const plan = makeVitamins('both', rnd);
+      const count = tally(plan.gummies), right = count.get(plan.color!) ?? 0;
+      expect(plan.gummies).toHaveLength(VET.vitamins.gummies);
+      expect(count.size).toBe(VET.vitamins.colors);
+      expect(SAY_COLORS).toContain(plan.color);
+      expect(plan.want).toBeGreaterThanOrEqual(2);
+      expect(plan.want).toBeLessThanOrEqual(3);
+      // één of twee meer van de goede kleur dan nodig, en toch van elke andere kleur minstens één
+      expect(right).toBeGreaterThan(plan.want);
+      expect(right - plan.want).toBeLessThanOrEqual(VET.vitamins.extra);
+      for (const [c, n] of count) expect(n, c).toBeGreaterThanOrEqual(1);
+      expect(lookAlike(count.keys())).toBe(false);
+      wants.add(plan.want);
+      spare.add(right - plan.want);
+    }
+    expect([...wants].sort()).toEqual([2, 3]);
+    expect([...spare].sort()).toEqual([1, 2]);
+  });
+
+  it('een tik is goed bij elke kleur (tellen) of alleen bij de goede kleur, en te veel kan nooit', () => {
+    const count: VitaminPlan = { kind: 'count', want: 2, color: null, gummies: ['pink', 'green', 'orange', 'blue', 'purple', 'yellow'] };
+    expect(vitaminFits(count, 'pink', 0)).toBe(true);
+    expect(vitaminFits(count, 'orange', 1)).toBe(true);
+    expect(vitaminFits(count, 'blue', 2)).toBe(false);
+    const color: VitaminPlan = { kind: 'color', want: 3, color: 'red', gummies: ['red', 'yellow', 'red', 'blue', 'red', 'yellow'] };
+    expect(vitaminFits(color, 'red', 0)).toBe(true);
+    expect(vitaminFits(color, 'red', 2)).toBe(true);
+    expect(vitaminFits(color, 'yellow', 0)).toBe(false);
+    expect(vitaminFits(color, 'blue', 1)).toBe(false);
+    expect(vitaminFits(color, 'red', 3)).toBe(false);
+    const both: VitaminPlan = { kind: 'both', want: 2, color: 'yellow', gummies: ['yellow', 'green', 'yellow', 'yellow', 'blue', 'green'] };
+    expect(vitaminFits(both, 'yellow', 1)).toBe(true);
+    expect(vitaminFits(both, 'green', 1)).toBe(false);
+    // er zijn er genoeg: een derde gele past er niet meer bij
+    expect(vitaminFits(both, 'yellow', 2)).toBe(false);
+  });
+
+  it('uitgespeeld: wie alle snoepjes aantikt, in welke volgorde ook, geeft er precies genoeg', () => {
+    const rnd = seeded(15);
+    for (const kind of VITAMIN_KINDS)
+      for (let i = 0; i < 150; i++) {
+        const plan = makeVitamins(kind, rnd);
+        let given = 0;
+        const taken: GummyColor[] = [];
+        for (const c of mixed(plan.gummies, rnd))
+          if (vitaminFits(plan, c, given)) {
+            given++;
+            taken.push(c);
+          }
+        expect(given, kind).toBe(plan.want);
+        // met een kleur gaan er alleen snoepjes van die kleur in
+        if (plan.color) for (const c of taken) expect(c).toBe(plan.color);
+      }
+  });
+
+  it('de kleuren die samen liggen lijken niet op elkaar, en om oranje of roze vraagt de dokter nooit', () => {
+    const rnd = seeded(16), first = new Set<GummyColor>();
+    for (let i = 0; i < 300; i++) {
+      const colors = vitaminColors(rnd);
+      expect(colors).toHaveLength(VET.vitamins.colors);
+      expect(new Set(colors).size).toBe(colors.length);
+      expect(lookAlike(colors)).toBe(false);
+      first.add(colors[0]);
+    }
+    expect([...first].sort()).toEqual([...SAY_COLORS].sort());
+    // oranje lijkt op geel en rood, roze op paars en rood; rood en groen, en blauw en paars, liggen nooit samen
+    expect(SAY_COLORS).not.toContain('orange');
+    expect(SAY_COLORS).not.toContain('pink');
+    expect(LOOK_ALIKE).toEqual(expect.arrayContaining([['red', 'green'], ['blue', 'purple']]));
+  });
+
+  it('de uitleg zegt de kleur, en bij allebei ook hoeveel; de verzorger leest hem voor', () => {
+    expect(vitaminSay('count')).toBe('vet.vitamins.how');
+    expect(vitaminSay('color', 'red')).toBe('vet.vitamins.red');
+    expect(vitaminSay('both', 'yellow', 3)).toBe('vet.vitamins.yellow.3');
+    // elke keer dat het spel vitamientjes maakt, is er een uitleg die ingesproken wordt
+    const rnd = seeded(17);
+    for (const kind of VITAMIN_KINDS)
+      for (let i = 0; i < 100; i++) {
+        const plan = makeVitamins(kind, rnd);
+        expect([...VET_SAYS, ...VITAMIN_SAYS]).toContain(vitaminSay(plan.kind, plan.color, plan.want));
+      }
+    expect(VITAMIN_SAYS).toHaveLength(SAY_COLORS.length * 3);
+    // de kleur (en het aantal) moet je horen: een kind dat niet kan lezen, weet dan toch welke
+    const words: Record<string, { color: Record<string, string>; n: Record<number, string> }> = {
+      nl: { color: { red: 'rode', yellow: 'gele', blue: 'blauwe', green: 'groene', purple: 'paarse' }, n: { 2: 'twee', 3: 'drie' } },
+      en: { color: { red: 'red', yellow: 'yellow', blue: 'blue', green: 'green', purple: 'purple' }, n: { 2: 'two', 3: 'three' } },
+    };
+    for (const [lang, table] of [['nl', nl], ['en', en]] as [string, Record<string, string>][]) {
+      const w = words[lang];
+      for (const color of SAY_COLORS) {
+        expect(table[vitaminSay('color', color)], `${lang} ${color}`).toContain(w.color[color]);
+        for (const n of [2, 3]) expect(table[vitaminSay('both', color, n)], `${lang} ${color} ${n}`).toContain(`${w.n[n]} ${w.color[color]}`);
+      }
+      const tr: Tr = (key, vars) => fill(table[key] ?? `?${key}?`, vars);
+      const spoken = allLines(tr).filter(l => l.who === 'keeper').map(l => l.text);
+      for (const key of VITAMIN_SAYS) expect(spoken, key).toContain(table[key]);
+    }
+  });
+
+  it('de nieuwe ingesproken zinnen zijn bescheiden: Nederlands en Engels samen minder dan 5000 tekens', () => {
+    let chars = 0;
+    for (const table of [nl, en] as Record<string, string>[])
+      for (const key of VITAMIN_SAYS) {
+        expect(table[key], key).toBeTruthy();
+        // geen lang streepje
+        expect(table[key]).not.toContain(String.fromCharCode(0x2014));
+        chars += table[key].length;
+      }
+    expect(chars).toBeLessThan(5000);
   });
 });

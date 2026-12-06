@@ -18,7 +18,7 @@ import nl from './nl.json';
 import { cardOpen } from './playcard';
 import './style.css';
 import { playVet } from './vetgame';
-import { VET_GAMES, skipFor, type VetGame } from './vetplan';
+import { VET_GAMES, VITAMIN_KINDS, skipFor, type VetGame, type VitaminKind } from './vetplan';
 import { MENDS, type Mend } from './wear';
 import { PRODUCTS, STALLS, type ShopKind } from './data';
 import { playClean } from './shopclean';
@@ -99,20 +99,27 @@ swap.addEventListener('click', () => {
 });
 $('knoppen').append(swap);
 
-// de dokter: een heel bezoek (twee of drie spelletjes, zoals in het spel), of één spelletje apart
+// de dokter: een heel bezoek (twee of drie spelletjes, zoals in het spel), of één spelletje apart; de vitamientjes
+// hebben een knop voor elke soort (tellen, een kleur of allebei)
 const VET_LABELS: Record<VetGame, string> = { thermo: 'Koorts', plaster: 'Pleisters', stetho: 'Hart', thorn: 'Doorn', syrup: 'Drankje', cotton: 'Watje', teeth: 'Tanden', shot: 'Prik', cast: 'Gips',
   drops: 'Oogdruppels', ice: 'IJszakje', xray: 'Röntgen', pill: 'Pilletje', brush: 'Borstelen', nails: 'Nagels', breathe: 'Ademhalen', vitamins: 'Vitamientjes', fleas: 'Vlooien', measure: 'Meten' };
-function vet(games?: VetGame[]): void {
+const VITAMIN_LABELS: Record<VitaminKind, string> = { count: 'Vitamientjes tellen', color: 'Vitamientjes kleur', both: 'Vitamientjes allebei' };
+function vet(games?: VetGame[], vitamins?: VitaminKind): void {
   const sp = ($('patient') as HTMLSelectElement).value || PARK[Math.floor(Math.random() * PARK.length)];
-  playVet({ picture: speciesIcon(sp), games, skip: skipFor(sp), food: icon(SPECIES[sp as SpeciesId].food), voice: () => animalSound(sp, false), onDone: cured => note(`dokter ${games?.join('+') ?? 'bezoek'} (${sp}): ${cured ? 'beter' : 'weggeklikt'}  (open: ${cardOpen()})`),
+  const what = (games?.join('+') ?? 'bezoek') + (vitamins ? ` ${vitamins}` : '');
+  playVet({ picture: speciesIcon(sp), games, skip: skipFor(sp), food: icon(SPECIES[sp as SpeciesId].food), vitamins, voice: () => animalSound(sp, false), onDone: cured => note(`dokter ${what} (${sp}): ${cured ? 'beter' : 'weggeklikt'}  (open: ${cardOpen()})`),
     // het hele dier voor het hart zoeken, net als in het spel (zie vetbody.ts)
     body: () => vetBody(`${sp}_male`) });
 }
-for (const [label, games] of [['Bezoek', undefined], ...VET_GAMES.map(g => [VET_LABELS[g], [g]])] as [string, VetGame[] | undefined][]) {
+const vetButtons: [string, VetGame[] | undefined, VitaminKind | undefined][] = [
+  ['Bezoek', undefined, undefined],
+  ...VET_GAMES.flatMap((g): [string, VetGame[], VitaminKind | undefined][] => (g === 'vitamins' ? VITAMIN_KINDS.map(k => [VITAMIN_LABELS[k], [g], k]) : [[VET_LABELS[g], [g], undefined]])),
+];
+for (const [label, games, vitamins] of vetButtons) {
   const b = document.createElement('button');
   b.textContent = label;
-  b.dataset.vet = games?.[0] ?? 'visit';
-  b.addEventListener('click', () => vet(games));
+  b.dataset.vet = (games?.[0] ?? 'visit') + (vitamins ? `.${vitamins}` : '');
+  b.addEventListener('click', () => vet(games, vitamins));
   $('dokter').append(b);
 }
 for (const sp of ['', ...Object.keys(SPECIES)]) {

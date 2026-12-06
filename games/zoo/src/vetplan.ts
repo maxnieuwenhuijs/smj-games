@@ -5,7 +5,8 @@
  * De spelletjes van de dokter: koorts meten, pleisters plakken, het hart zoeken, een doorn eruit, een drankje, een
  * wondje schoonmaken, tanden poetsen, een prik geven en gips om een zere poot doen. En sinds december 2026 ook:
  * oogdruppels, een ijszakje op een bult, een röntgenfoto, een pilletje in een koekje, de vacht borstelen, nagels
- * knippen, diep ademhalen, vitamientjes tellen, vlooien vangen en meten hoe groot het dier is.
+ * knippen, diep ademhalen, vitamientjes geven (tellen, een kleur of allebei), vlooien vangen en meten hoe groot het
+ * dier is.
  */
 export type VetGame = 'thermo' | 'plaster' | 'stetho' | 'thorn' | 'syrup' | 'cotton' | 'teeth' | 'shot' | 'cast'
   | 'drops' | 'ice' | 'xray' | 'pill' | 'brush' | 'nails' | 'breathe' | 'vitamins' | 'fleas' | 'measure';
@@ -88,8 +89,10 @@ export const VET = {
   nails: { claws: 4, reach: 0.12 },
   // diep ademhalen: zoveel keer; zo lang duurt één keer in en uit (in tellen); vanaf `big` is de adem groot genoeg
   breathe: { breaths: 3, period: 2.6, big: 0.6 },
-  // vitamientjes: zoveel moeten er in het bakje (tussen min en max); zoveel snoepjes om uit te kiezen
-  vitamins: { min: 2, max: 4, gummies: 6 },
+  // vitamientjes: zoveel moeten er in het bakje (tussen min en max); zoveel snoepjes om uit te kiezen. Gaat het om een
+  // kleur, dan liggen er zoveel kleuren door elkaar (`colors`). Bij allebei moeten er tussen min en `bothMax` in, en
+  // liggen er van de goede kleur één tot `extra` meer dan nodig (zie makeVitamins)
+  vitamins: { min: 2, max: 4, gummies: 6, colors: 3, bothMax: 3, extra: 2 },
   // vlooien: zoveel; om de zoveel tellen springt een vlo ergens anders heen; zo dichtbij vang je hem
   fleas: { fleas: 4, hop: 1.5, reach: 0.15 },
   // meten: zoveel losse tikjes trekken het meetlint ook helemaal omhoog
@@ -189,6 +192,103 @@ export const breath = (t: number): number => (1 - Math.cos((2 * Math.PI * t) / V
 
 /** Vitamientjes: hoeveel er in het bakje moeten, tussen min en max. */
 export const vitaminCount = (rnd: () => number = Math.random): number => VET.vitamins.min + Math.floor(rnd() * (VET.vitamins.max - VET.vitamins.min + 1));
+
+// ------------------------------------------------------------ vitamientjes: tellen, een kleur of allebei (6 december 2026)
+/**
+ * De vitamientjes zijn er in drie soorten; elke keer komt er een.
+ *   count: tellen. Geef zoveel vitamientjes als er stippen zijn; de kleur maakt niet uit.
+ *   color: een kleur. Geef alle vitamientjes van de goede kleur ("Geef alle rode vitamientjes").
+ *   both: allebei. Geef zoveel van de goede kleur als er stippen zijn ("Geef drie gele vitamientjes").
+ */
+export type VitaminKind = 'count' | 'color' | 'both';
+export const VITAMIN_KINDS: VitaminKind[] = ['count', 'color', 'both'];
+
+/** De kleuren van de snoepjes, met een donkerdere voor de rand. Bij tellen liggen er zes verschillende. */
+export type GummyColor = 'red' | 'yellow' | 'blue' | 'green' | 'purple' | 'orange' | 'pink';
+export const GUMMY_COLORS: Record<GummyColor, { color: string; shade: string }> = {
+  red: { color: '#e8574c', shade: '#b8423b' },
+  yellow: { color: '#ffd23f', shade: '#d9a520' },
+  blue: { color: '#4a90e2', shade: '#2f6fb8' },
+  green: { color: '#6cc04a', shade: '#4f9a35' },
+  purple: { color: '#9b6ad8', shade: '#7448b4' },
+  orange: { color: '#f59a3c', shade: '#c8681b' },
+  pink: { color: '#f06aa6', shade: '#c94f86' },
+};
+/**
+ * De kleuren waar de dokter om vraagt: rood, geel, blauw, groen en paars. Die kan een kind benoemen. Oranje en roze
+ * niet: oranje lijkt te veel op geel en rood, roze op paars en rood. Die liggen er alleen bij tellen.
+ */
+export const SAY_COLORS: GummyColor[] = ['red', 'yellow', 'blue', 'green', 'purple'];
+/**
+ * Deze kleuren liggen nooit samen bij de snoepjes als het om de kleur gaat: rood en groen zien sommige kinderen bijna
+ * hetzelfde (net als bij de kralen, zie beadColors in miniask.ts), en blauw en paars lijken ook op elkaar.
+ */
+export const LOOK_ALIKE: [GummyColor, GummyColor][] = [['red', 'green'], ['blue', 'purple']];
+
+/** Wat er bij de vitamientjes moet, en welke snoepjes er liggen. */
+export interface VitaminPlan {
+  kind: VitaminKind;
+  /** Zoveel moeten er in het bakje. */
+  want: number;
+  /** De goede kleur; bij tellen null, dan is elke kleur goed. */
+  color: GummyColor | null;
+  /** De snoepjes om uit te kiezen, van links naar rechts. */
+  gummies: GummyColor[];
+}
+
+/**
+ * De kleuren van de snoepjes als het om een kleur gaat: eerst de goede (een uit SAY_COLORS), dan andere die er niet op
+ * lijken en ook niet op elkaar (zie LOOK_ALIKE). Zo kan een kind ze altijd uit elkaar houden.
+ */
+export function vitaminColors(rnd: () => number = Math.random, n = VET.vitamins.colors): GummyColor[] {
+  const apart = (a: GummyColor, b: GummyColor): boolean => !LOOK_ALIKE.some(pair => pair.includes(a) && pair.includes(b));
+  const picked: GummyColor[] = [];
+  for (const c of shuffled(SAY_COLORS, rnd)) if (picked.length < n && picked.every(p => apart(p, c))) picked.push(c);
+  return picked;
+}
+
+/**
+ * Maakt de vitamientjes van deze soort.
+ *   count: twee tot vier, en zes snoepjes in zes verschillende kleuren (zo zie je dat de kleur er niet toe doet).
+ *   color: drie kleuren door elkaar, de goede twee tot vier keer; die moeten er allemaal in.
+ *   both: twee of drie van de goede kleur, en daar liggen er één of twee meer van dan nodig; plus andere kleuren.
+ * Van elke andere kleur ligt er minstens één.
+ */
+export function makeVitamins(kind: VitaminKind, rnd: () => number = Math.random): VitaminPlan {
+  const { min, max, gummies, bothMax, extra } = VET.vitamins;
+  const between = (lo: number, hi: number): number => lo + Math.floor(rnd() * (hi - lo + 1));
+  if (kind === 'count') {
+    const colors = shuffled(Object.keys(GUMMY_COLORS) as GummyColor[], rnd).slice(0, gummies);
+    return { kind, want: vitaminCount(rnd), color: null, gummies: colors };
+  }
+  const [color, ...others] = vitaminColors(rnd);
+  const room = gummies - others.length;
+  const want = kind === 'color' ? between(min, Math.min(max, room)) : between(min, Math.min(bothMax, room - 1));
+  const right = kind === 'color' ? want : Math.min(room, want + between(1, extra));
+  const rest = Array.from({ length: gummies - right }, (_, i) => others[i] ?? others[Math.floor(rnd() * others.length)] ?? color);
+  return { kind, want, color, gummies: shuffled([...Array<GummyColor>(right).fill(color), ...rest], rnd) };
+}
+
+/** Is een tik op een snoepje van kleur `c` goed, met al `given` in het bakje? Bij tellen is elke kleur goed; te veel kan nooit. */
+export const vitaminFits = (plan: VitaminPlan, c: GummyColor, given: number): boolean => given < plan.want && (plan.color === null || c === plan.color);
+
+/**
+ * Welke soort vitamientjes het deze keer is. De dokter weet niets van het level of de leeftijd (geen enkel spelletje
+ * wordt moeilijker), dus op goed geluk; maar nooit twee keer achter elkaar dezelfde (`last`: die van de vorige keer).
+ */
+export function pickVitaminKind(last?: VitaminKind, rnd: () => number = Math.random): VitaminKind {
+  const kinds = VITAMIN_KINDS.filter(k => k !== last);
+  return kinds[Math.floor(rnd() * kinds.length)];
+}
+
+/**
+ * De uitleg die de verzorger voorleest (een sleutel uit nl.json): bij tellen de gewone, anders met de kleur erin, en
+ * bij allebei ook hoeveel. Alle zinnen met een kleur staan in VITAMIN_SAYS (lines.ts), zodat ze ingesproken worden.
+ */
+export function vitaminSay(kind: VitaminKind, color: GummyColor | null = null, want = 0): string {
+  if (kind === 'count' || !color) return 'vet.vitamins.how';
+  return kind === 'color' ? `vet.vitamins.${color}` : `vet.vitamins.${color}.${want}`;
+}
 
 /** Meten: hoe ver het meetlint is (0 tot 1) als de vinger op hoogte `y` is; het begint op `from` en is klaar op `top`. */
 export const measured = (from: number, top: number, y: number): number => Math.max(0, Math.min(1, (from - y) / Math.max(0.05, from - top)));

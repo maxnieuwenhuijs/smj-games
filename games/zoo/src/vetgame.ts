@@ -1,7 +1,7 @@
 // De dokter: een ziek dier maak je beter met een paar kleine spelletjes. Er zijn er negentien (koorts meten, pleisters
 // plakken, het hart zoeken, een doorn eruit trekken, een drankje geven, een wondje schoonvegen, tanden poetsen, een
 // prik geven, gips om een zere poot, oogdruppels, een ijszakje, een röntgenfoto, een pilletje in een koekje, de vacht
-// borstelen, nagels knippen, diep ademhalen, vitamientjes tellen, vlooien vangen en meten); een bezoek krijgt er twee
+// borstelen, nagels knippen, diep ademhalen, vitamientjes geven, vlooien vangen en meten); een bezoek krijgt er twee
 // of drie, elke keer andere. De patiënt is het plaatje van het dier zelf: eerst grijs en sip, na
 // elk spelletje met wat meer kleur, en aan het eind springt het blij op tussen de hartjes.
 // Fout gaan kan niet: een verkeerde tik doet niets of schudt even. Wegklikken mag altijd; dan blijft het dier ziek.
@@ -11,8 +11,9 @@ import { t } from '@smj/shared';
 import { drum, sfx } from './audio';
 import { icon, type IconId } from './icons';
 import { burst, openCard, track, type PlayCard, type Point } from './playcard';
-import { VET, VET_GAMES, breath, castStrips, heartBeat, measured, near, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, topOf, vitaminCount, warmUp, wipe, type VetGame } from './vetplan';
+import { VET, VET_GAMES, breath, castStrips, heartBeat, measured, near, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, topOf, warmUp, wipe, type VetGame } from './vetplan';
 import { BODY_GAMES, type VetBody } from './vetplan';
+import { GUMMY_COLORS, makeVitamins, pickVitaminKind, vitaminFits, vitaminSay, type GummyColor, type VitaminKind, type VitaminPlan } from './vetplan';
 
 export interface VetOptions {
   /** Het plaatje van het zieke dier (HTML, van speciesIcon). */
@@ -23,6 +24,8 @@ export interface VetOptions {
   skip?: readonly VetGame[];
   /** Het eten van het dier (HTML), waar het pilletje in gaat; zonder: een koekje. */
   food?: string;
+  /** Welke soort vitamientjes: tellen, een kleur of allebei (zie VitaminKind). Zonder kiest de dokter zelf, elke keer een andere. */
+  vitamins?: VitaminKind;
   /** De uitleg van elk spelletje wordt hiermee voorgelezen (de tekst zelf staat er ook); mag ontbreken. */
   say?: (text: string) => void;
   /** Het dier laat zich horen, als het weer beter is; mag ontbreken. */
@@ -46,6 +49,8 @@ const TOOL: Record<VetGame, IconId> = {
 const SYRUPS = ['#f06aa6', '#6cc04a', '#f5a623', '#4a90e2', '#9b6bd6'];
 /** De spelletjes van het vorige bezoek, zodat het volgende anders is. */
 let lastVisit: VetGame[] = [];
+/** De soort vitamientjes van de vorige keer (tellen, een kleur of allebei), zodat het de volgende keer een andere is. */
+let lastVitamins: VitaminKind | undefined;
 
 /** Eén bezoek aan de dokter. */
 interface Visit {
@@ -68,6 +73,8 @@ interface Visit {
   look?: 'head' | 'body';
   body?: Promise<VetBody | null>;
   heart?: Point | null;
+  /** De vitamientjes van dit bezoek (als die erbij zijn): al bij het begin gekozen, want de uitleg hangt ervan af. */
+  vitamins?: VitaminPlan;
 }
 
 const rnd = (n: number): number => Math.floor(Math.random() * n);
@@ -125,9 +132,9 @@ function coatOf(img: HTMLImageElement | null): [string, string] {
   }
 }
 
-/** Het dier reageert even: `hop` (blij opveren) of `ouch` (schrikken). */
-function react(v: Visit, how: 'hop' | 'ouch'): void {
-  v.patient.classList.remove('hop', 'ouch');
+/** Het dier reageert even: `hop` (blij opveren), `ouch` (schrikken) of `nope` (nee schudden). */
+function react(v: Visit, how: 'hop' | 'ouch' | 'nope'): void {
+  v.patient.classList.remove('hop', 'ouch', 'nope');
   void v.patient.offsetWidth;
   v.patient.classList.add(how);
 }
@@ -142,8 +149,14 @@ function next(v: Visit): void {
   v.card.steps(v.games.map(g => icon(TOOL[g])), v.at);
   if (v.at >= v.games.length) return cured(v);
   const game = v.games[v.at];
-  v.card.title(t(`vet.${game}.how`));
+  v.card.title(t(howKey(v, game)));
   dress(v, game, () => GAMES[game](v, () => stepDone(v)));
+}
+
+/** De uitleg boven een spelletje. Bij de vitamientjes zegt hij ook welke kleur en hoeveel (zie vitaminSay). */
+function howKey(v: Visit, game: VetGame): string {
+  const p = game === 'vitamins' ? v.vitamins : undefined;
+  return p ? vitaminSay(p.kind, p.color, p.want) : `vet.${game}.how`;
 }
 
 /**
@@ -966,37 +979,68 @@ function breatheGame(v: Visit, done: () => void): void {
   v.card.hint(v.layer, 'tap', { x: 0.5, y: 0.5 });
 }
 
-// ------------------------------------------------------------ vitamientjes tellen
+// ------------------------------------------------------------ vitamientjes: tellen, een kleur of allebei
 /** Een vitamientje: een gummibeertje-achtig snoepje in een vrolijke kleur. */
 const gummy = (color: string): string =>
   `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 Q33 6 36 13 Q42 15 41 23 Q40 30 35 32 Q37 41 28 42 Q24 45 20 42 Q11 41 13 32 Q8 30 7 23 Q6 15 12 13 Q15 6 24 6Z" fill="${color}" stroke="rgba(0,0,0,.25)" stroke-width="2.4" stroke-linejoin="round"/>` +
   '<circle cx="18" cy="20" r="2.6" fill="#3a2a1a"/><circle cx="30" cy="20" r="2.6" fill="#3a2a1a"/><path d="M18 27 Q24 32 30 27" fill="none" stroke="#3a2a1a" stroke-width="2.6" stroke-linecap="round"/>' +
   '<ellipse cx="17" cy="13" rx="4" ry="2.4" fill="#fff" opacity=".5"/></svg>';
-const GUMMIES = ['#f06aa6', '#6cc04a', '#f5a623', '#4a90e2', '#9b6bd6', '#ffd23f'];
+
+/** De vitamientjes voor een bezoek: van de soort die gevraagd is, of zelf gekozen (een andere dan de vorige keer). */
+function planVitamins(kind?: VitaminKind): VitaminPlan {
+  if (!kind) kind = lastVitamins = pickVitaminKind(lastVitamins);
+  return makeVitamins(kind);
+}
 
 /**
- * Op een bordje staan stippen (en het getal erbij): zoveel vitamientjes moet het dier hebben. Tik ze één voor één in
- * het bakje; bij elk vitamientje kleurt er een stip. Te veel kan niet: als het er genoeg zijn, eet het dier ze op.
+ * Het bordje: wat het dier moet hebben. Tellen: het getal en evenveel stippen. Een kleur: een vitamientje in die kleur
+ * (in plaats van het getal). Allebei: het getal met een vitamientje in die kleur ernaast, en stippen in die kleur. Een
+ * stip vult zich met het vitamientje dat erin gaat; gaat het om een kleur, dan schemert die kleur er al doorheen.
+ */
+function vitaminBoard(plan: VitaminPlan): string {
+  const tint = plan.color ? GUMMY_COLORS[plan.color] : null;
+  const pic = tint ? `<i class="vg-wantgummy">${gummy(tint.color)}</i>` : '';
+  if (plan.kind === 'color') return `<span class="vg-count vg-bycolor">${pic}</span>`;
+  const dots = Array.from({ length: plan.want }, () => '<i></i>').join('');
+  return `<span class="vg-count"${tint ? ` style="--dot:${tint.shade};--fill:${tint.color}"` : ''}><span class="vg-want"><b>${plan.want}</b>${pic}</span><span class="vg-dots">${dots}</span></span>`;
+}
+
+/**
+ * Vitamientjes geven, in drie soorten (zie VitaminKind): tellen (zoveel als er stippen zijn, de kleur maakt niet uit),
+ * een kleur (alle rode) of allebei (drie gele). Tik ze één voor één in het bakje. Een verkeerde kleur telt niet mee:
+ * het snoepje wiebelt, het dier schudt nee en er klinkt een zacht nee, en dan probeer je het gewoon nog eens. Te veel
+ * kan niet: als het er genoeg zijn, eet het dier ze op.
  */
 function vitaminsGame(v: Visit, done: () => void): void {
-  const want = vitaminCount();
+  const plan = v.vitamins ?? planVitamins(v.opts.vitamins);
   v.layer.innerHTML =
-    `<span class="vg-count"><b>${want}</b><span>${Array.from({ length: want }, () => '<i></i>').join('')}</span></span>` +
+    vitaminBoard(plan) +
     '<span class="vg-tool vg-bowl"><span class="vg-inbowl"></span><svg viewBox="0 0 60 30" aria-hidden="true"><path d="M2 6 H58 Q56 28 30 28 Q4 28 2 6Z" fill="#fff" stroke="#8a8f98" stroke-width="2.5"/><path d="M8 13 H52" stroke="#4a90e2" stroke-width="3"/></svg></span>';
-  const colors = shuffle(GUMMIES).slice(0, VET.vitamins.gummies);
-  v.tray.innerHTML = colors.map(c => `<button class="vg-gummy" type="button" data-c="${c}">${gummy(c)}</button>`).join('');
-  const bowl = v.layer.querySelector<HTMLElement>('.vg-inbowl')!, dots = [...v.layer.querySelectorAll<HTMLElement>('.vg-count span i')];
+  v.tray.innerHTML = plan.gummies.map(c => `<button class="vg-gummy" type="button" data-c="${c}">${gummy(GUMMY_COLORS[c].color)}</button>`).join('');
+  const bowl = v.layer.querySelector<HTMLElement>('.vg-inbowl')!, dots = [...v.layer.querySelectorAll<HTMLElement>('.vg-dots i')];
   let count = 0;
   for (const b of v.tray.querySelectorAll<HTMLButtonElement>('.vg-gummy'))
     b.addEventListener('click', () => {
-      if (b.disabled || count >= want) return;
+      if (b.disabled || count >= plan.want) return;
+      const c = b.dataset.c as GummyColor;
+      if (!vitaminFits(plan, c, count)) {
+        // de verkeerde kleur: het snoepje wiebelt, het dier schudt nee, en een zacht nee; gewoon nog eens proberen
+        b.classList.remove('no');
+        void b.offsetWidth;
+        b.classList.add('no');
+        react(v, 'nope');
+        sfx('nope', { volume: 0.45, every: 0.2 });
+        return;
+      }
       b.disabled = true;
       b.classList.add('used');
       count++;
-      dots[count - 1]?.classList.add('on');
-      bowl.insertAdjacentHTML('beforeend', `<i>${gummy(b.dataset.c ?? GUMMIES[0])}</i>`);
+      const dot = dots[count - 1];
+      dot?.style.setProperty('--fill', GUMMY_COLORS[c].color);
+      dot?.classList.add('on');
+      bowl.insertAdjacentHTML('beforeend', `<i>${gummy(GUMMY_COLORS[c].color)}</i>`);
       sfx('place', { volume: 0.6, rate: 0.9 + count * 0.15 });
-      if (count < want) return;
+      if (count < plan.want) return;
       for (const other of v.tray.querySelectorAll<HTMLButtonElement>('.vg-gummy')) other.disabled = true;
       v.card.later(400, () => {
         bowl.classList.add('eaten');
@@ -1113,9 +1157,11 @@ export function playVet(opts: VetOptions): void {
     solid: () => true,
     coat: coatOf(null),
     stop: [],
+    // de vitamientjes: tellen, een kleur of allebei; nu al gekozen, want de uitleg bovenaan hangt ervan af
+    vitamins: games.includes('vitamins') ? planVitamins(opts.vitamins) : undefined,
   };
   patient.addEventListener('animationend', e => {
-    if (e.target === patient) patient.classList.remove('hop', 'ouch');
+    if (e.target === patient) patient.classList.remove('hop', 'ouch', 'nope');
   });
   // de plekken op het dier kiezen we op het plaatje zelf: dat moet er dus eerst zijn
   const img = patient.querySelector<HTMLImageElement>('.vg-pic img');

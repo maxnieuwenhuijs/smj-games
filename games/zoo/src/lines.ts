@@ -5,7 +5,7 @@ import { ALSO, AQUATIC, CLIMATE, GOAL_OWNER, LEVELS, PREY_OF, SEASONS, SPECIES, 
 import { ESCAPE_WAY } from './data';
 import { STAFF, TEACHERS, type FigureId, type Mood, type TeacherId } from './figures';
 import { STAR_FACTORS, type StarFactor } from './stars';
-import { VET_GAMES } from './vetplan';
+import { SAY_COLORS, VET, VET_GAMES, vitaminSay } from './vetplan';
 import { MENDS, type Mend } from './wear';
 import { CLEAN_GAMES } from './shopcleanplan';
 
@@ -398,6 +398,16 @@ export const say = {
 /** De uitleg bij elk spelletje van de dokter (vetgame.ts): de verzorger leest hem voor. */
 export const VET_SAYS = VET_GAMES.map(game => `vet.${game}.how`);
 
+/**
+ * De uitleg bij de vitamientjes met een kleur erin (zie vitaminSay): "Geef alle rode vitamientjes", en als het om de
+ * kleur en het aantal gaat "Geef drie gele vitamientjes". Een zin voor elke kleur, en voor elke kleur met elk aantal.
+ * Bij tellen is het de gewone uitleg uit VET_SAYS. De verzorger leest ze voor.
+ */
+export const VITAMIN_SAYS = SAY_COLORS.flatMap(color => [
+  vitaminSay('color', color),
+  ...Array.from({ length: VET.vitamins.bothMax - VET.vitamins.min + 1 }, (_, i) => vitaminSay('both', color, VET.vitamins.min + i)),
+]);
+
 /** De uitleg bij het maken van een hek (fixgame.ts): de bouwer leest hem voor. */
 export const FIX_SAYS = ['fix.wood.how', 'fix.stone.how', 'fix.stone.how2', 'fix.net.how', 'fix.net.how2', 'fix.glass.how', 'fix.glass.how2', 'fix.done'];
 
@@ -545,8 +555,8 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
   // de uitleg bij een puzzeltje, in de stem van wie om hulp vroeg
   for (const who of ['host', 'keeper', 'builder', 'cashier', 'director', 'teacher', 'master'] as const)
     for (const key of MINI_SAYS) add({ who, mood: 'happy', key });
-  // de uitleg bij de spelletjes van de dokter, in de stem van de verzorger
-  for (const key of VET_SAYS) add({ who: 'keeper', mood: 'happy', key });
+  // de uitleg bij de spelletjes van de dokter (en de vitamientjes met een kleur erin), in de stem van de verzorger
+  for (const key of [...VET_SAYS, ...VITAMIN_SAYS]) add({ who: 'keeper', mood: 'happy', key });
   // de uitleg bij het spelen met een dier in de loopstand, ook in de stem van de verzorger
   for (const key of PLAY_SAYS) add({ who: 'keeper', mood: 'happy', key });
   // de optocht, de schminktent, de weg wijzen, en de uitleg bij raden (in de stem van de gastvrouw)
