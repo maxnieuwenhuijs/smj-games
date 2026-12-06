@@ -2385,6 +2385,73 @@ Gevonden en opgelost tijdens het nakijken: een heel klein veegje (of een heel ko
 
 **Bij het samenvoegen:** de zinnen van de gastvrouw (`clean.*.how` en `clean.done`, Nederlands en Engels) en de zeven geluiden zijn gemaakt. `clean.scrape` stond op 0,4 seconde, maar ElevenLabs maakt geluiden van minstens 0,5 seconde; hij staat nu op 0,5. Nagekeken in een bestaand park (level 32): een ijskraam neergezet, vies gemaakt (1,6) en met de veger aangetikt. De kaart kwam met twee spelletjes (dweilen en de vuilniszak), bovenaan de vieze ijskraam met vliegjes, en na het tweede spelletje was de kraam in het park schoon. Op `minispel.html` de toonbank uitgespeeld tot 'Weer brandschoon!', en de vliegen en het bord bekeken.
 
+## Vitamientjes: tellen, een kleur of allebei (6 december 2026)
+
+Max: "en de vitaminetjes aantal moet ook op juiste kleur een variant zijn of dus de aantal variant of beide. nu hebben ze allemaal kleurtjes en is het alleen tellen hoeveel".
+
+Tot nu toe was het vitamientjes-spelletje bij de dokter altijd tellen: zoveel snoepjes in het bakje als er stippen op het bordje staan, en de kleur deed er niet toe. Nu zijn er drie soorten (`VitaminKind` in `vetplan.ts`), en elke keer komt er een.
+
+**De drie soorten:**
+
+- **Tellen** (`count`): zoals het was. Op het bordje het getal en evenveel stippen (2 tot 4), onderaan zes snoepjes in zes verschillende kleuren, en elke kleur is goed. De stippen waren oranje; nu het ook om een kleur kan gaan, leek dat op "geef de oranje". Ze zijn nu een neutraal rondje dat zich vult met de kleur van het snoepje dat erin gaat.
+- **Een kleur** (`color`): "Geef alle rode vitamientjes." Op het bordje staat een vitamientje in die kleur (in plaats van het getal), dat af en toe wiebelt. Onderaan zes snoepjes in drie kleuren door elkaar, de goede twee tot vier keer. Die moeten er allemaal in.
+- **Allebei** (`both`): "Geef drie gele vitamientjes." Op het bordje het getal (2 of 3) met een klein vitamientje in die kleur ernaast, en stippen in die kleur: de rand heeft die kleur en de kleur schemert er al doorheen. Van de goede kleur liggen er één of twee meer dan nodig (hooguit vier), plus de twee andere kleuren. Het kleine vitamientje naast het getal stond niet in de vraag: met alleen gekleurde stippen was de kleur op een tablet te klein om goed te zien.
+
+**Een verkeerde kleur** telt niet mee. Het snoepje wiebelt (net als de verkeerde lepel bij het drankje), het dier schudt nee (nieuw: `nope` in `react`, de animatie `vg-nope`) en er klinkt zacht het nee-geluidje dat er al was. Geen straf: gewoon nog eens proberen. Te veel kan nog steeds niet; zijn het er genoeg, dan eet het dier ze op.
+
+**De kleuren.** De dokter vraagt om rood, geel, blauw, groen of paars (`SAY_COLORS`): die kan een kind benoemen. Om oranje en roze vraagt hij nooit (oranje lijkt op geel en rood, roze op paars en rood); die liggen er alleen bij tellen. Twee paren liggen nooit samen (`LOOK_ALIKE`): rood en groen (net als bij de kralen in `miniask.ts`, want sommige kinderen zien die bijna hetzelfde) en blauw en paars. Nagerekend met nagebootste kleurenblindheid: van wat er nog samen kan liggen, lijken geel en groen het meest op elkaar, en ook die zijn goed uit elkaar te houden. Een gevolg van die regels: geel ligt er bij een kleur of allebei altijd bij, als goede of als andere kleur.
+
+**Welke soort er komt.** Geen enkel dokterspelletje wordt moeilijker met het level of de leeftijd (de dokter weet van geen van beide), dus ook hier op goed geluk, maar nooit twee keer achter elkaar dezelfde soort (`pickVitaminKind`), zoals een bezoek ook nooit hetzelfde is als het vorige. De soort wordt gekozen als het bezoek begint (`planVitamins` in `vetgame.ts`), want de uitleg bovenaan hangt ervan af (`howKey`).
+
+**De kleur moet je horen.** Er zijn 15 nieuwe zinnen per taal: `vet.vitamins.<kleur>` ("Geef alle rode vitamientjes.") en `vet.vitamins.<kleur>.2` en `.3` ("Geef twee rode vitamientjes."), voor red, yellow, blue, green en purple. Ze staan in `nl.json` en `en.json` vlak onder `vet.vitamins.how`, en in `VITAMIN_SAYS` in `lines.ts` (naast `VET_SAYS`, ook in `allLines`, in de stem van de verzorger). `vitaminSay` in `vetplan.ts` kiest de sleutel; tellen houdt zijn oude zin. Samen 825 tekens (Nederlands 438, Engels 387), geteld met `node tools/voice/build.mjs plan`.
+
+**Bestanden** (alles in `games/zoo/src`):
+
+- `vetplan.ts`: de soorten, de kleuren en de regels: `VitaminKind`, `VITAMIN_KINDS`, `GummyColor`, `GUMMY_COLORS`, `SAY_COLORS`, `LOOK_ALIKE`, `VitaminPlan`, `vitaminColors`, `makeVitamins`, `vitaminFits`, `pickVitaminKind` en `vitaminSay`. `VET.vitamins` kreeg `colors`, `bothMax` en `extra`.
+- `vetgame.ts`: `vitaminsGame` herschreven (met `vitaminBoard` en `planVitamins`), `VetOptions.vitamins` om een soort te kiezen (voor de testpagina), `Visit.vitamins`, `howKey` en `react(v, 'nope')`. De oude kleurenlijst `GUMMIES` is weg: de kleuren staan nu in `vetplan.ts`.
+- `vetgame.css`: het bordje (`vg-want`, `vg-dots`, `vg-wantgummy`, `vg-bycolor`), het wiebelende snoepje (`vg-gummy.no`) en het nee schudden (`vg-patient.nope`).
+- `lines.ts`: `VITAMIN_SAYS`, en die in `allLines`.
+- `nl.json` en `en.json`: de 15 zinnen.
+- `minispel.ts`: in plaats van één knop Vitamientjes nu drie: Vitamientjes tellen, Vitamientjes kleur en Vitamientjes allebei (`data-vet="vitamins.count"`, `vitamins.color`, `vitamins.both`). `minispel.html` hoefde niet te veranderen.
+- `vetplan.test.ts`: negen nieuwe tests.
+
+`game.ts` is niet veranderd: het spel roept `playVet` aan zoals altijd.
+
+**Tests** (`vetplan.test.ts`, de negen nieuwe):
+
+- drie soorten, op goed geluk, nooit twee keer achter elkaar dezelfde;
+- tellen: zes snoepjes in zes verschillende kleuren, twee tot vier erin, elke kleur is goed;
+- een kleur: drie kleuren, de goede twee tot vier keer, en zoveel moeten er ook in; van elke andere kleur minstens één; nooit kleuren samen die op elkaar lijken; de dokter vraagt om elke kleur;
+- allebei: twee of drie, één of twee meer van de goede kleur dan nodig, andere kleuren erbij;
+- een tik is goed of niet, met vaste voorbeelden (ook: een derde gele past er niet meer bij);
+- uitgespeeld: wie alle snoepjes aantikt, in welke volgorde ook, geeft er precies genoeg, en bij een kleur alleen die kleur;
+- de kleuren die samen liggen lijken niet op elkaar, en om oranje of roze wordt nooit gevraagd;
+- de uitleg: de juiste sleutels, het kleurwoord en het aantal zitten in de zin (Nederlands en Engels), en de verzorger spreekt elke zin uit (`allLines`);
+- bescheiden: alle nieuwe zinnen samen minder dan 5000 tekens, en geen lang streepje.
+
+In `games/zoo` zijn `npx tsc --noEmit` en `npx vitest run` (51 bestanden, 730 tests) groen; `npm run build` in de root lukt.
+
+**Nagekeken in het spel** (eigen server op poort 5197):
+
+- `minispel.html`, de drie knoppen. Kleur: "Geef alle gele vitamientjes." met twee gele, twee rode en twee blauwe. Een rode getikt: hij wiebelt, het dier schudt nee en er gaat niets in het bakje. Daarna de twee gele: het dier eet ze op, 'Weer helemaal beter!'. Allebei: "Geef twee rode vitamientjes." met vier rode, een paarse en een gele. Paars telt niet, na twee rode is het klaar en kan een derde rode er niet meer in. Tellen: het getal met lege stippen, die de kleur krijgen van elk snoepje dat erin gaat.
+- Op een tablet (768 bij 1024), een telefoon (375 bij 812: de zes snoepjes passen naast elkaar) en een telefoon op zijn kant (812 bij 375: de kaart past zonder schuiven). In het Engels (`?taal=en`) de uitleg van alle drie. Andere spelletjes (het drankje, een heel bezoek) hebben hun gewone uitleg. Geen fouten in de console.
+- In het park: een nieuw park op de tweede plek, met `__zoo` een leeuw neergezet en ziek gemaakt (het leeuwenmodel eerst geladen, dan `addAnimal` en `fallIll`), en dan echt op de zieke leeuw getikt: de dokter gaat open. Een bezoek met pleisters, vitamientjes (tellen) en het hart helemaal uitgespeeld: de leeuw was weer beter. Later een bezoek dat met de vitamientjes begon, van de soort kleur: "Geef alle paarse vitamientjes." met vier paarse, een groene en een gele. De groene wiebelde en telde niet, na de vier paarse ging het door naar het volgende spelletje. Nog een bezoek met oogdruppels en vitamientjes (tellen) uitgespeeld.
+
+**Niet nagekeken:**
+
+- Allebei in het park zelf: het toeval gaf het daar niet. Wel op `minispel.html`, met dezelfde code.
+- Geluid: ik kon niets horen. De nieuwe zinnen zijn nog niet ingesproken, dus bij een kleur en allebei zegt de verzorger nu nog niets (de tekst staat er wel). Het nee-geluidje is alleen nagekeken in de code (het bestaande `nope`).
+- Het nee schudden en het wiebelen alleen gecontroleerd aan de klassen en de animatie, niet als bewegend beeld beoordeeld.
+- Een echte vinger op een echte tablet, en kinderen die kleurenblind zijn (alleen nagerekend).
+
+**Bij het samenvoegen:**
+
+- De 15 nieuwe zinnen per taal inspreken met `node tools/voice/build.mjs voices` (`plan` zegt: Nederlands 15 zinnen, 438 tekens; Engels 15 zinnen, 387 tekens). Nieuwe geluiden zijn er niet.
+- Andere helpers kunnen ook in `lines.ts`, `nl.json` en `en.json` iets toevoegen. Van mij staat daar: `VITAMIN_SAYS` onder `VET_SAYS` met één regel in `allLines`, en in de twee json-bestanden één blok vlak onder `vet.vitamins.how`.
+- De launch.json: de preview leest de launch.json in de map boven de worktrees, niet die in de worktree. Daar heb ik tijdelijk `zoo-vitamientjes` (poort 5197) gezet en daarna weer weggehaald. In de worktree is aan launch.json niets veranderd.
+- Mijn testpark staat op localhost:5197 op de tweede plek (een leeuw buiten een verblijf); dat mag weg.
+- Deze sectie in `docs/BOUWPLAN.md` zetten, na "Een kraam poetsen is een spelletje, tien verschillende".
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
