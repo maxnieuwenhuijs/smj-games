@@ -1858,6 +1858,58 @@ Max: "doe dat je bankjes ook met de rugleuning naar het hok kan draaien, of gewo
 - **Bewaard:** de stand wordt bewaard met het spel (`turned`). Gasten gaan vanzelf met hun gezicht naar de zitkant zitten (`edgePose` in `people.ts`).
 - **Nagekeken in het spel:** twee bankjes tegen hetzelfde hek: het gewone kijkt naar het hok, het gedraaide staat met de rugleuning naar het hok.
 
+## Een plaatje naast het mikpunt, en de kabelbaan in de avond (6 december 2026)
+
+Max: "POV als je actie wilt doen toon dan een icoon van waar je op wilt klikken naast de mik cursor en ook dus als het niet kan of iets, het is wel verwarrend dat als de kabelbaan nog draait in de avond dat je er dan niet in kan in pov. dat moet duidelijker zijn pas als hij helemaal stilstaat."
+
+**Het plaatje naast het mikpunt.** In de loopstand staat nu rechts naast het stipje in het midden een rond wit plaatje van wat een tik (of Spatie) nu doet op wat je aankijkt (`walkaim.ts`; de regels staan in `walkact.ts`, met tests in `walkact.test.ts`). De loopstand vraagt het aan het spel (`act` in `WalkHost`, `walkAct` en `walkShopAct` in `game.ts`), en dat volgt precies wat de tik zelf doet (`walkPoke`, `walkGuest`, `walkShop`, `walkFeed`, `walkTidy`, `walkWork`):
+
+- **een dier:** een hand met een hartje (aaien); de bal als het net 'Speel met mij!' zei (dan begint er een spelletje); de tuinslang als het vies is;
+- **een gast:** een blauw praatwolkje;
+- **een kraam:** het plaatje van de kraam: een ijsje, een bekertje, een hamburger, een ballon, een suikerspin, een hoed, een knuffel, een geschminkt gezicht;
+- **een attractie, de treinhalte, het huisje van de kabelbaan, de tribune, de wc, een bankje:** het plaatje van dat ding (instappen, gaan zitten);
+- **een poepje of een gevallen ijsje:** de bezem; **afval:** de prikker; **een voerbak:** de voeremmer;
+- **bloemen:** de bloemen (ruiken); **de prullenbak** (als je iets vasthoudt): de prullenbak; **de fontein:** een muntje (een wens doen).
+
+Kan het niet, dan is het plaatje grijs en staat de reden er klein rechtsonder bij (`WHY_ICON`):
+
+- **een maantje op een stukje nachtlucht:** dicht voor de nacht (de kabelbaan die stilstaat, het treintje dat slaapt, geen show meer);
+- **zzz:** het dier slaapt;
+- **een klokje:** even wachten (het dier deed net iets voor je; na drie tellen, `WALK.again`, kan het weer);
+- **het deurtje met de pijl**, hetzelfde als op de knop om uit te stappen: je zit ergens in en moet eerst uitstappen (een andere attractie, de wc, of gereedschap pakken vanuit een attractie);
+- **een rood kruisje:** het kan hier niet (een voerbak waar geen dier woont, een kabelbaan of trein die niet rijdt, dieren die geen show willen).
+
+Niets te doen: geen plaatje. Ook geen plaatje tijdens een spelletje met een dier (dan zijn de tikken voor het spelletje), als het rijtje plaatjes bij een kraam openstaat, op de wc, en terwijl je met gereedschap bezig bent of er vanzelf naartoe loopt (het gebeurt dan al; eerst gaf dat een klokje bij het afval dat je net aantikte, en dat was verwarrend). Zit je op een bankje, dan zegt een bankje niets. Een ander plaatje komt er met een klein sprongetje in; komt alleen het klokje erbij of gaat het weg, dan niet (en wie liever weinig beweging ziet, krijgt geen sprongetje). Het plaatje wordt om de zes beeldjes opnieuw gevraagd, en meteen als je naar iets anders kijkt.
+
+**Met een muis** staat er ook een plaatje naast de muis als die op iets anders staat dan het mikpunt: een klik doet dan dat. Welk ding onder de muis staat, kiest de loopstand net als bij een tik (`under` in `walkmode.ts`, uit `tap` gehaald). Tijdens het rondkijken (slepen) niet, en een muis die vier tellen stil ligt telt niet mee. Met de toetsen (Spatie) en op een tablet geldt het plaatje bij het mikpunt.
+
+**Geen munt als reden.** Kopen in de loopstand lukt altijd, ook zonder munten (een kind mag niet vastzitten, zie `walkPrice`), en 'al een snoepje gehad' bestaat in de loopstand niet (snoepjes zitten alleen in het spelletje). Daar is dus geen reden voor nodig.
+
+**De kabelbaan in de avond.** Vanaf tien uur 's avonds (`goingHome`) stappen er geen gasten meer in, maar de stoeltjes draaiden door zolang er nog gasten in zaten. De loopstand vroeg of gasten mochten instappen (`serves`), dus kreeg je een kruisje terwijl de kabelbaan voor je neus draaide. Nu (`liftOpen` en `liftWhy` in `walkact.ts`, `walkLift` in `game.ts`, `linked`, `moving` en `update` van `CableCar` in `people.ts`):
+
+- zolang de stoeltjes draaien, ook als ze na de laatste gast nog uitrollen, mag je instappen. Sta je te wachten, dan draaien de stoeltjes voor jou door tot je erin zit, en je zweeft naar het andere huisje. Gaat de kabelbaan dicht terwijl je al wacht, dan word je niet meer van het perron gestuurd;
+- pas als hij dicht is en helemaal stilstaat, kan het niet meer: het plaatje is grijs met een maantje, boven het huisje komt een maantje, en de gastvrouw zegt "De kabelbaan is dicht, morgen weer!" (`say.walk.shut.cable`, hooguit eens per vijftien tellen);
+- ligt een huisje niet aan het pad, dan een kruisje, zoals eerst. Voor de gasten verandert er niets.
+
+**De andere attracties in de avond.** Nagekeken hoe die het doen:
+
+- **Het treintje** had bijna dezelfde regel (je kon mee zolang hij reed), maar een trein die 's nachts bij je eigen halte sliep, liet je instappen, en dan zat je tot zeven uur stil. Nu net als de kabelbaan: slaapt hij, dan het maantje en "Het treintje slaapt, morgen weer!" (`say.walk.shut.train`). Valt hij in slaap terwijl je op het perron wacht of erin zit, dan stap je uit bij de halte waar hij staat (net als de gasten) en zegt de gastvrouw het ook (`trainWhy`, `walkTrain`).
+- **Attracties en speeltoestellen** gaan voor jou altijd aan, ook 's avonds en 's nachts: daar kon je altijd in, dus daar is niets veranderd.
+- **Op de tribune** kun je altijd zitten; het plaatje laat het maantje zien als er 's avonds geen show meer komt, zzz als de dieren slapen en een kruisje als ze niet willen (`showWhy`, net als `showNow`).
+- **De safaritrein** kun je in de loopstand nog steeds niet in.
+
+**Nagekeken in de browser** (een testpark op level 40 met kramen, een draaimolen, schommel, wc, bankje, bloemen, prullenbak, fontein, varkens en geiten met voerbakken, een kabelbaan van 22 tegels met twee tussenpalen en een treinhalte met spoor; het spel stilgezet met `studio.js`):
+
+- de plaatjes bij een kraam (het ijsje), een dier (de hand met het hartje, het klokje vlak na een tik, de bal na 'Speel met mij!', de tuinslang bij een vies dier, zzz bij een slapend dier om half een 's nachts), een gast (het praatwolkje), een poepje (de bezem), afval (de prikker, en geen plaatje tijdens het oprapen), een voerbak, het bankje, de bloemen, de prullenbak met een ijsje in je hand, de fontein, de draaimolen en de wc; in de draaimolen het grijze plaatje met het deurtje bij een wipkip ernaast;
+- geen plaatje tijdens een spelletje met het varken, met het rijtje van de ijskraam open, en op de wc;
+- met een nagebootste muis boven de ijskraam terwijl het mikpunt op het bankje stond: een tweede plaatje naast de muis, en weg toen de muis van het beeld ging;
+- de kabelbaan om twee over tien met een gast erin: het plaatje zonder reden, instappen lukte, na drie tellen in een stoeltje en mee naar het andere huisje. Om zes over tien, toen de stoeltjes nog uitrolden, lukte instappen weer (ze kwamen weer op gang). Toen ze helemaal stilstonden: het grijze plaatje met het maantje, het maantje boven het huisje en de zin van de gastvrouw. Overdag instappen werkt zoals eerst;
+- het treintje om half een slapend bij de halte: het maantje en de zin. Om tien voor twaalf ingestapt; om middernacht viel hij in slaap en stapte je uit bij de halte, met de zin;
+- op een scherm van 800 bij 600 (in de avond, in de nacht, overdag) en van een telefoon (375 breed);
+- de tests in `walkact.test.ts`, en `tsc`, alle tests en de build.
+
+**Niet nagekeken:** met een echte vinger op een echte tablet en met een echte muis (de muis is nagebootst met een `pointermove`); de tribune met een echte show (de regel alleen met de test); een tussenstation met twee kabels (alleen met de test); het restaurant, de schminktent en de andere kramen in het spel zelf (alleen hun plaatjes op een rij); hoe het loopt in een heel vol park op een trage tablet. De twee nieuwe zinnen zijn nog niet ingesproken: tot ze gemaakt zijn, blijven ze stil (de tekst staat wel in beeld).
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
