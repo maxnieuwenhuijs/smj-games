@@ -10812,7 +10812,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     playClean({
       kind: shop.kind,
       picture: icon(shop.kind as IconId),
-      look: () => stallPicture(shop.kind),
+      look: () => stallPicture(shop.kind, shop.tier),
       goods: shop.sells.map(id => this.productIcon(id)),
       very: veryDirty(shop.dirt ?? 0),
       say: text => void playVoice(voiceId('host', text)),
