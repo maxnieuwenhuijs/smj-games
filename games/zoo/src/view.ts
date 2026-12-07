@@ -30,6 +30,7 @@ import { boneParts, cycadParts, eggsParts, electricFence, electricGhost, electri
 import { boxSide, isElectric, poweredEdges } from './electric';
 import { isRock, rockLook, rockLooks } from './rocks';
 import { dressRock, rockParts, varyRock } from './rockview';
+import { TIER, tierSpan, type Tier } from './restaurantplan';
 
 /**
  * Het licht: tone mapping laat felle plekken zacht aflopen in plaats van hard wit af te kappen. Neutral houdt de
@@ -5396,11 +5397,15 @@ function shapePond(group: THREE.Object3D, mask: number, x: number, y: number, ro
  * Een winkel met alles erop en eraan. In `userData`: `bob` (wat zachtjes wiegt), `door` (de wc-deuren), `lid` (de
  * deksel van de afvalbak) en `seat` (het bankje); en bij een attractie of speeltoestel de losse stukken die
  * `poseRide` beweegt (zie RIDE_BUILD). Ook gebruikt voor het plaatje van een kraam bij het poetsen (stallpic.ts).
+ * `tier`: het niveau van het restaurant (zie restaurantplan.ts); andere gebouwen hebben er geen.
  */
-export function buildShop(kind: ShopKind, mat?: THREE.Material): THREE.Group {
+export function buildShop(kind: ShopKind, mat?: THREE.Material, tier: Tier = 1): THREE.Group {
   const group = build(SHOP_PARTS[kind], mat);
   const kids = [...group.children];
   group.userData.kind = kind;
+  group.userData.tier = kind === 'restaurant' ? tier : undefined;
+  // (voorlopig: een groter restaurant krijgt alleen een grotere vloer onder het eethuisje)
+  if (kind === 'restaurant' && tier > 1) group.add(build([floorOf(0xe9d9b8, TIER[tier].w, TIER[tier].d)], mat));
   if (kind === 'bin') {
     kids[1].position.set(0, 0.42, -0.19);
     group.userData.lid = kids[1];
@@ -8735,11 +8740,11 @@ export class View {
   }
 
   /** Een winkel met zijn linkerbovenhoek op tegel (x, y); hoeveel tegels hij beslaat, hangt af van het soort (zie shopSpan). */
-  makeShop(x: number, y: number, kind: ShopKind, edge?: EdgePose, rot = 0): THREE.Group {
-    const group = buildShop(kind);
+  makeShop(x: number, y: number, kind: ShopKind, edge?: EdgePose, rot = 0, tier: Tier = 1): THREE.Group {
+    const group = buildShop(kind, undefined, tier);
     // elke wipkip is een ander dier: welk dier, hangt af van de plek waar hij staat
     if (kind === 'springer') (group.userData.rocker as THREE.Mesh).geometry = SPRINGER_GEOS[Math.floor(hash(x, y, 31) * SPRINGER_GEOS.length)];
-    this.poseShop(group, x, y, kind, edge, rot);
+    this.poseShop(group, x, y, kind, edge, rot, tier);
     this.scene.add(group);
     return group;
   }
@@ -8747,11 +8752,12 @@ export class View {
   /**
    * Zet een winkel op zijn plek. Een bankje, bloembak of afvalbak staat op een rand: langs die rand, een
    * stukje van het pad af en met het gezicht naar het pad (`face`: 1 = het pad ligt aan de zuid- of oostkant).
+   * `tier`: het niveau van een restaurant: een groter restaurant beslaat meer tegels (zie restaurantplan.ts).
    */
-  poseShop(group: THREE.Object3D, x: number, y: number, kind: ShopKind, edge?: EdgePose, rot = 0): void {
+  poseShop(group: THREE.Object3D, x: number, y: number, kind: ShopKind, edge?: EdgePose, rot = 0, tier: Tier = 1): void {
     if (!edge) {
       // een gebouw draait in kwartslagen: 0 = voorkant naar het zuiden, 1 = oosten, 2 = noorden, 3 = westen
-      const [w, h] = shopSpan(kind, rot);
+      const [w, h] = kind === 'restaurant' ? tierSpan(tier, rot) : shopSpan(kind, rot);
       group.position.set(toWorldX(x + w / 2), 0, toWorldZ(y + h / 2));
       group.rotation.y = (rot * Math.PI) / 2;
       // het huisje van de kabelbaan: de kabels draaien niet mee, dus de palen en het bord opnieuw passen

@@ -10,6 +10,7 @@ import { CLIMB_DO, FOUNTAIN, PIRATE, ZIP_START, RIDE_KINDS, RIDE_SEATS, isRide, 
 import { CABLE, cableAt, cablePassed, cableStop, type CablePath, type CableSeat } from './cable';
 import { isRail } from './data';
 import { railAt, railClaim, railNear, railNext, railSpeed, type RailRoute, type RailStop } from './rails';
+import type { Tier } from './restaurantplan';
 import { toWorldX, toWorldZ } from './view';
 import { arrivalPath, busPath, exitPath, pavementY } from './road';
 import { FaceCrowd, beardColor, faceFor, giveFace, setFace } from './faces';
@@ -67,6 +68,9 @@ export interface ShopSpot {
   rot?: number;
   /** De speler heeft het gebouw zelf gedraaid: dan draait het niet meer vanzelf naar het pad. */
   manual?: boolean;
+  /** Het restaurant: op welk niveau het is (zie restaurantplan.ts; zonder: 1) en hoeveel maaltijden het heeft opgediend. */
+  tier?: Tier;
+  served?: number;
   /** Hoeveel gasten er nu geholpen worden en hoeveel er in de rij staan (het spel houdt dit elk beeldje bij). */
   busyNow?: number;
   line?: number;

@@ -13,6 +13,8 @@ import { playFix } from './fixgame';
 import { playClean } from './shopclean';
 import { DIRT_MOST, veryDirty } from './shopcleanplan';
 import { stallPicture } from './stallpic';
+import { RestaurantCrew } from './restaurantcrew';
+import { tierSpan, type Tier } from './restaurantplan';
 import { MEND, MEND_ICON, MEND_SOUND, WEAR, needsGame, pushable, wearGap, wearStep, wears, type Mend } from './wear';
 import { ambience, animalSound, hasVoice, heard, isMuted, layer, listen, music, playTune, playVoice, preload, reshuffle, sfx } from './audio';
 import {
@@ -610,6 +612,8 @@ interface ShopObj extends ShopSpot {
   railWarn?: HTMLElement;
   /** Het poppetje dat in de kraam werkt, als er een is. */
   vendor: Vendor | null;
+  /** Het personeel van het restaurant: de kok, de ober en de muzikant (zie restaurantcrew.ts). */
+  crew?: RestaurantCrew;
   /** De trainer op het podium van de tribune (zie showtime.ts). */
   trainer?: Trainer;
   /**
@@ -3301,7 +3305,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (const s of this.shops) {
       if (!s.edge) {
         if (!s.manual) s.rot = this.autoRot(s.x, s.y, s.kind, s.rot ?? 0);
-        this.view.poseShop(s.mesh, s.x, s.y, s.kind, undefined, s.rot ?? 0);
+        this.view.poseShop(s.mesh, s.x, s.y, s.kind, undefined, s.rot ?? 0, s.tier);
         continue;
       }
       s.face = this.faceOf(s);
@@ -4634,18 +4638,27 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return bed;
   }
 
-  /** `set`: de kant waar een bankje of bak naartoe kijkt, zoals de speler die bij het neerzetten koos. */
-  private addShop(x: number, y: number, kind: ShopKind, sells?: string[], edge?: 'h' | 'v', turned?: boolean, rot?: number, manual?: boolean, set?: number): ShopObj {
+  /**
+   * `set`: de kant waar een bankje of bak naartoe kijkt, zoals de speler die bij het neerzetten koos. `tier`: het
+   * niveau van een restaurant (zie restaurantplan.ts): een groter restaurant beslaat meer tegels.
+   */
+  private addShop(x: number, y: number, kind: ShopKind, sells?: string[], edge?: 'h' | 'v', turned?: boolean, rot?: number, manual?: boolean, set?: number, tier: Tier = 1): ShopObj {
     const face = edge ? this.faceOf({ x, y, edge, turned, set }) : undefined;
     const away = (edge && this.edgeAway(kind, { o: edge, x, y }, turned)) || undefined;
     // een gebouw kijkt vanzelf naar het pad, tenzij de speler het zelf heeft gedraaid
     const turn = edge ? undefined : rot ?? this.autoRot(x, y, kind);
-    const [w, h] = edge ? [1, 1] : shopSpan(kind, turn ?? 0);
+    const big = kind === 'restaurant' ? tier : 1;
+    const [w, h] = edge ? [1, 1] : kind === 'restaurant' ? tierSpan(big, turn ?? 0) : shopSpan(kind, turn ?? 0);
     const shop: ShopObj = {
       x, y, kind, size: SHOP_SIZE[kind], w, h, sells: sells?.length ? [...sells] : this.startSells(kind), ride: isRide(kind) ? newRide(kind) : undefined,
-      mesh: this.view.makeShop(x, y, kind, edge && { o: edge, face: face!, away }, turn), vendor: Vendor.of(kind), edge, face, away, turned: turned || undefined, set: edge ? set : undefined, rot: turn, manual: manual || undefined,
+      mesh: this.view.makeShop(x, y, kind, edge && { o: edge, face: face!, away }, turn, big), vendor: Vendor.of(kind), edge, face, away, turned: turned || undefined, set: edge ? set : undefined, rot: turn, manual: manual || undefined,
+      tier: big > 1 ? big : undefined,
     };
     if (shop.vendor) shop.mesh.add(shop.vendor.mesh);
+    if (kind === 'restaurant') {
+      shop.crew = new RestaurantCrew(big);
+      shop.mesh.add(shop.crew.mesh);
+    }
     if (kind === 'show') {
       shop.trainer = new Trainer();
       shop.mesh.add(shop.trainer.mesh);
@@ -5586,7 +5599,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         // hij is niet vierkant en moet op zijn eigen tegels blijven staan.
         shop.rot = ((shop.rot ?? 0) + (SHOP_DEEP[shop.kind] ? 2 : 1)) % 4;
         shop.manual = true;
-        this.view.poseShop(shop.mesh, shop.x, shop.y, shop.kind, undefined, shop.rot);
+        this.view.poseShop(shop.mesh, shop.x, shop.y, shop.kind, undefined, shop.rot, shop.tier);
         sfx('place');
         return this.shopMenu(shop);
       }
@@ -11313,6 +11326,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const vendorsHome = this.vendorsHome();
     for (const shop of this.shops) {
       shop.vendor?.update(dt, (shop.busyNow ?? 0) > 0, vendorsHome);
+      shop.crew?.update(dt, shop.aboard ?? 0, vendorsHome);
       if (!shop.edge || shop.kind !== 'bench') this.view.animateShop(shop.mesh, shop.kind, this.clock, shop.busyNow ?? 0, shop.x * 3 + shop.y);
       // feest voorbij: de slingers gaan weer weg; een vieze kraam krijgt vlekken en vliegjes
       if (shop.partyUntil && this.clock > shop.partyUntil) {
