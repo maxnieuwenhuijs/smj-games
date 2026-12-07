@@ -2497,6 +2497,95 @@ Gevonden en opgelost tijdens het nakijken: papa of mama stond soms vlak naast he
 - Eén keer in een zichtbaar venster kijken naar het wiebelen, het slingeren en het oplichten van het verblijf, en het liefst op een tablet slepen.
 - Ter info: `preview_start` leest de launch.json van de hoofdmap van de sessie (de map van de vitamientjes), niet die van deze worktree. Daarom heb ik vite zelf gestart op poort 5196 en is `.claude/launch.json` hier ongewijzigd. In de werkkopie staan `game.ts` en `people.ts` nu met LF in plaats van CRLF; git maakt daar bij het committen toch LF van, dus er verandert niets.
 
+## Het restaurant groeit in vijf niveaus: het spel (7 december 2026)
+
+Max: "maak het restaurant mooier en animeer ook dat d ekok weg is als het nacht is en geef opties om het restaurant meer uit te breiden dat het echt iets van 5 levels heeft aan restaurant, dat het ook het MAIN eet ding kan worden door te unlocken allemaal progressie dingen maaak ook groter dan meer vakjes meer geanimeerd meer tafel met dan ook de optie om alles te verkopen etc".
+
+Dit deel gaat over het spel: uitbreiden, zitten, de kaart, de gasten en bewaren. Het beeld (mooiere modellen, de kok die 's nachts naar huis gaat, de ober en de muzikant) komt van een andere tak. In deze tak is een restaurant van niveau 2 tot 5 nog het eethuisje op een grotere vloer, en zitten de gasten al op de krukken van hun niveau: daar komen straks de tafels van het nieuwe model.
+
+**Wat er voor de speler veranderd is:**
+
+- Tik op het restaurant: in de kop van het menu staan nu vijf sterren, zoveel goud als het niveau. Naast Draaien staat de knop **Groter**, met de prijs van het volgende niveau en een staand groen balkje dat volloopt met de maaltijden die er nog bij moeten. Kan het nu (genoeg maaltijden en genoeg munten), dan staat er een sterretje op de knop; anders is de prijs grijs. Op het hoogste niveau is de knop weg.
+- Tik je op Groter:
+  - nog niet genoeg maaltijden: de gastvrouw zegt "Nog even! Eerst moeten er meer gasten eten." en boven het restaurant komt een wolkje met het restaurant en het balkje;
+  - geen plek om te groeien: de bouwer zegt "Hier is geen plek om groter te worden. Haal weg wat in de weg staat." en de tegels die in de weg staan lichten op, met een kruisje erboven;
+  - te weinig munten: de kassier zegt het, zoals overal in het spel (`pay`);
+  - anders: betalen, en het restaurant wordt opnieuw opgebouwd op zijn nieuwe plek. Een wolk met sterretjes, confetti, de nieuwe sterren zweven omhoog, fanfare, de gasten in de buurt juichen en de directeur vertelt wat er nieuw is.
+- De voorkant blijft aan het pad: het restaurant groeit naar achteren en opzij, eerst naar rechts (gezien vanaf het pad) en anders naar links (`growSpots`).
+- Wie aan tafel zat, zit meteen aan een tafel in het nieuwe restaurant en eet even lang verder. Wie in de rij stond of erheen liep, gaat gewoon door bij het nieuwe.
+- Zijn er voor het eerst genoeg maaltijden en munten voor het volgende niveau, dan zegt de gastvrouw één keer per niveau "Je restaurant kan groter worden! Tik erop." en zweeft er een pijltje boven het restaurant.
+- De kaart groeit mee: 4, 5, 6 en 8 dingen, en op niveau 5 alles. Vanaf niveau 3 mogen er ijsjes op, vanaf niveau 4 suikerspinnen (als het level ze al kent). Bij het groeien komt het eerste van het nieuwe soort lekkers er meteen bij als er plek is: zo klopt "Nu met ijsjes als toetje" ook echt. Op niveau 5 is er een knop **Alles op de kaart** die alles in één keer aanzet.
+- Aan tafel krijgt een gast eten en drinken, en als er een ijsje of een suikerspin op de kaart staat ook een toetje (een munt extra). Dat neemt hij mee in zijn hand en likt het op onder het lopen. Op niveau 5 geeft wie betaald heeft ook een munt fooi.
+- Wie een ijsje of een suikerspin wil, mag ook naar een restaurant dat het op de kaart heeft.
+- Vanaf niveau 3 gaan gasten met honger of dorst liever naar het restaurant dan naar een kraam, als ze het kunnen bereiken en de rij er niet te lang is. Vanaf niveau 4 is het restaurant beroemd: gasten vinden het ook van ver, zonder wegwijzer in de buurt. Zo wordt het vanzelf de grootste eetplek van het park.
+- Weghalen geeft nu ook de helft terug van wat het uitbreiden kostte (een sterrenrestaurant: 122 munten).
+
+**De getallen** (`TIER` in `restaurantplan.ts`; ik heb ze niet veranderd):
+
+| Niveau | Maat | Krukken | Groter maken | Maaltijden nodig | Kaart | Nieuw |
+|---|---|---|---|---|---|---|
+| 1 | 3 bij 2 | 8 | (het restaurant zelf: 30) | | 4 | eten en drinken |
+| 2 | 4 bij 2 | 12 | 25 | 8 | 5 | meer tafels |
+| 3 | 4 bij 3 | 16 | 40 | 20 | 6 | ijsjes; gasten eten hier liever |
+| 4 | 5 bij 3 | 20 | 60 | 35 | 8 | suikerspinnen; beroemd |
+| 5 | 6 bij 3 | 24 | 90 | 55 | alles | Alles op de kaart; fooi |
+
+De maaltijden tellen op (55 in totaal voor niveau 5); het balkje loopt per niveau van leeg tot vol. Ik heb de getallen zo gelaten: elke prijs past in de kas van 99 (het restaurant komt in level 24), en in het spel liep het vlot.
+
+**Hoe het werkt** (alles in `games/zoo/src`):
+
+- `restaurantplan.ts`: `growPlan` (de eerste plek uit growSpots die helemaal vrij is, of anders de tegels die in de weg staan bij de plek die het makkelijkst vrij te maken is; grond die nog niet van het park is telt zwaar), `tierWorth`, `mealProgress`, `farFound`, `preferred` en het type `GrowPlan`. Het bestand heeft nog steeds geen gewone imports: rides.ts en data.ts halen er hun getallen, en zo blijft dat zonder kringetje.
+- `rides.ts`: `RideState.tier` (gezet door `newRide(kind, tier)`); `restaurantSeat`, `restaurantWay`, `restaurantPlan` en `restaurantPose` rekenen met `seatSpot`, `tierFront`, `STAND`, `STAY` en de maat uit `TIER`. `RIDE_SEATS.restaurant` is nu `MAX_SEATS` (24); een restaurant laat er `tierSeats(tier)` tegelijk zitten. Nieuw: `rideSeats(kind, state)`, hoeveel er nu in dit toestel passen. `RESTAURANT` en `RESTAURANT_TABLES` blijven bestaan.
+- `data.ts`: `productsFor(kind, done, tier)` (het restaurant: de producten van `menuKinds(tier)`; zonder niveau zoals altijd), `menuDessert` en het type `Dessert`. data.ts importeert nu `menuKinds` uit restaurantplan.ts.
+- `people.ts`: `sameUse` (ijsje en suikerspin ook in het restaurant), `spotBeside` (beroemd: ook van ver; met honger of dorst liever het restaurant), het eten aan tafel in `finish` (toetje, betalen, `w.meal`, het toetje in de hand met `carryTreat`), `Guest.moveShop` en `GuestManager.moveShop` (doorgaan in het nieuwe restaurant), en `GuestWorld.meal`.
+- `game.ts`: `spanOf`, `tierStars` en `mealBar`; in het menu `growOption`, `growRestaurant`, `growPlanFor`, `rebuildRestaurant` en `grownMenu`; `meal` (maaltijden tellen, fooi, de zin dat het groter kan); `blockTile` (de controle per tegel uit `shopFits`, met een gebouw dat niet meetelt via `taken(x, y, skip)`); `autoRot`, `shopFits` en `resettle` kennen het niveau; bewaren en laden van `tier` en `served`; `removeShop` geeft ook de helft van `tierWorth` terug; in de loopstand kan aan tafel alles van de kaart komen.
+- `held.ts`: `walkOffer(kind, sells, level, most)`: hoeveel dingen (de plaatjes blijven er vier; aan tafel de hele kaart).
+- `lines.ts`, `nl.json` en `en.json`: zeven zinnen per taal (`say.restaurant.ready`, `say.restaurant.meals`, `say.restaurant.room` en `say.restaurant.tier.2` tot en met `.5`), in `allLines`; en de knoppen `shop.grow`, `shop.everything` en `shop.menu.all`. `shop.menu` zegt nu hoeveel (`{n}`) in plaats van altijd vier.
+- `style.css`: de sterren in de kop (`#menu .header .tier`), het balkje op de knop (`.tool .meals`), het wolkje boven het restaurant (`.float.talk.meals`) en de zwevende sterren (`.float.stars`).
+
+**Bewaren:** `tier` en `served` staan bij het restaurant in het opslagbestand, alleen als ze er zijn (een niveau boven 1, minstens één maaltijd). Een ouder spel zonder `tier` is niveau 1. Het versienummer van het opslagbestand is niet veranderd: er is alleen iets bijgekomen.
+
+**Een groter restaurant houdt zijn stand.** Overal waar het spel rekent aan een gebouw dat er al staat (`autoRot` bij het laden en in `faceEdgeItems`, `resettle` bij het verplaatsen uit een ouder spel, `shopFits` en `addShop`), rekent een restaurant van niveau 2 tot 5 met `tierSpan` (via `spanOf`). Een nieuw gebouw neerzetten (`shopPose`, `placeShop`) is altijd niveau 1 en is niet veranderd.
+
+**Tests.** `restaurantgame.test.ts` (nieuw, 17 tests): zitten op elk niveau (elke gast een eigen kruk tot het vol is; `seatPose`; een heel bezoek vloeiend op elke kruk van elk niveau en weer terug op het pad; nooit door de keuken, ook als het pad opzij of achter ligt), de kaart per niveau en per level, het toetje, `growPlan`, `tierWorth` en `mealProgress`, `preferred` en `farFound`, en de zinnen (Nederlands en Engels, kort, zonder lang streepje, in `allLines`). In `rides.test.ts` lazen twee tests `RIDE_SEATS.restaurant` als "de krukken van een restaurant van niveau 1"; die tellen nu met `rideSeats` en kijken verder precies hetzelfde na (8 krukken op dezelfde plekken). Andere bestaande tests zijn niet veranderd.
+
+In `games/zoo` zijn `npx tsc --noEmit` en `npx vitest run` (54 bestanden, 784 tests) groen; `npm run build` in de root lukt.
+
+**Nagekeken in het spel** (eigen server op poort 5200, een leeg park in level 40 via het opslagbestand, paden gelegd met `__zoo`; het venster stond verborgen, dus de tijd heb ik met de hand vooruitgezet):
+
+- Een restaurant aan het pad: gasten kwamen eten en de maaltijden telden op. Na 8 maaltijden zei de gastvrouw "Je restaurant kan groter worden! Tik erop."
+- Echt op het restaurant getikt (met een nagemaakte aanwijzer): het menu met één gouden ster, "Kies er 4.", en de knop Groter met 25 en een sterretje. Groter echt aangeklikt: 25 munten eraf, het restaurant werd 4 bij 2, de kaart en de maaltijden bleven, de 9 gasten aan tafel en de 10 in de rij gingen door bij het nieuwe, en de directeur zei "Je restaurant is groter! Nu met meer tafels."
+- Te weinig maaltijden (12 van de 20): een grijze prijs en het balkje op een derde. Aangeklikt: "Nog even! ..." met het wolkje boven het restaurant, en geen munten eraf.
+- Geen plek: een boom en een beeld achter het restaurant. Precies die twee tegels lichtten op met een kruisje, de bouwer zei het, geen munten eraf. Na het weghalen naar niveau 3 (4 bij 3, een rij naar achteren): er kwam schepijs op de kaart, "Nog groter! Nu met ijsjes als toetje.", en de sterren zweefden omhoog met confetti.
+- Niveau 3: alle 16 krukken gebruikt (15 tegelijk), en 12 gasten liepen weg met een ijsje.
+- Niveau 4 (5 bij 3, de roze suikerspin erbij, "Je restaurant is beroemd! ...") en niveau 5 (6 bij 3, "Een sterrenrestaurant! ..."): geen knop Groter meer, "Kies wat je wilt.", en Alles op de kaart zette alle negen dingen aan. Fooi: in 30 tellen 21 maaltijden, 28 verkochte dingen en 14 keer fooi (42 munten). Dat niet iedereen betaalde, kwam doordat het restaurant heel vies was: het vuil ging bij elke keer groeien mee.
+- Liever het restaurant: met een eetkraam erbij koos de gast (`spotBeside`, 225 keer gevraagd) altijd het restaurant van niveau 5; als het niveau 1 was, half om half; met een volle rij bij het restaurant altijd de kraam. Beroemd: in een groot park (73 padtegels), ver van elk bord, vond een gast het restaurant van niveau 5 altijd en datzelfde restaurant als niveau 3 nooit.
+- Opslaan en herladen: hetzelfde restaurant terug (niveau 5, 6 bij 3, 121 maaltijden, 9 dingen op de kaart, dezelfde stand), en daarna weer alle 24 krukken gebruikt. Met twee padtegels achter het restaurant zou het met de maat van niveau 1 omdraaien; met zijn eigen maat bleef het goed staan, ook na het laden. Een ouder spel zonder `tier` laadt als niveau 1.
+- Een restaurant met de voorkant naar het westen groeide van 2 bij 3 naar 2 bij 4, 3 bij 4, 3 bij 5 en 3 bij 6, met de voorkant aan het pad, en alle 24 krukken werden gebruikt. Hetzelfde restaurant naar het zuiden, tussen de rand van het park en het pad: geen plek, het bleef niveau 1.
+- Groeien terwijl er 8 gasten aan tafel zaten: ze bleven zitten en aten precies even lang verder in het nieuwe restaurant, en hun 8 maaltijden telden bij het nieuwe.
+- Weghalen: niveau 5 gaf 122 munten terug, niveau 2 gaf 27. Groen onder de nieuwe tegels ging weg (met de munten terug), groen ernaast bleef staan.
+- Geen fouten in de console (alleen de bekende waarschuwingen van three.js over toNonIndexed).
+
+**Niet nagekeken:**
+
+- Het browservenster stond verborgen: het wolkje, de zwevende sterren en de kruisjes heb ik stilgezet bekeken, en de wolk met confetti op een stilstaand beeld, niet als beweging. Het oplichten van de tegels alleen in de code en aan het aantal.
+- Geluid: ik kon niets horen. De zinnen zijn nog niet ingesproken (de tekst staat er); fanfare en juichen zijn geluiden die er al waren.
+- De loopstand: zelf aan tafel in een groot restaurant (dezelfde code als voor de gasten; alleen `walkOffer` geeft aan tafel nu de hele kaart).
+- Een echte vinger op een tablet, en een heel spel van level 24 tot een sterrenrestaurant zonder hulp: hoe lang het sparen en de maaltijden echt duren.
+- Samen met het model van de andere tak: in deze tak staan de tafels van niveau 2 tot 5 nog niet in beeld, en de feest- en vuilplekken van het grotere restaurant ook niet.
+
+**Bij het samenvoegen:**
+
+- De nieuwe zinnen inspreken: 7 per taal, Nederlands 371 tekens en Engels 388.
+- `RIDE_SEATS.restaurant` is nu 24. Wie het las als "de krukken van een restaurant", gebruikt `rideSeats` of `tierSeats`. `modelsheet.ts` gebruikt `2 ** RIDE_SEATS[kind] - 1` voor een vol restaurant: dat zijn nu 24 bits (daar ben ik niet aangekomen).
+- Mogelijke botsingen met de andere tak: `addShop`, `faceEdgeItems` en `shopMenu` in `game.ts`, en `people.ts`. `RestaurantCrew.update` krijgt zoals afgesproken `shop.aboard` (nu tot 24 bits).
+- Deze sectie overnemen in `docs/BOUWPLAN.md`.
+
+**Open vragen:**
+
+- Moet het restaurant vanaf niveau 3 echt alle hongerige en dorstige gasten trekken? Zolang er plek is, staan de eet- en drinkkramen dan bijna stil (zo was `prefer` afgesproken).
+- Zeggen dat het restaurant groter kan als er wel genoeg maaltijden zijn maar nog te weinig munten? Nu komt de zin pas als allebei kan, zodat "Tik erop" ook echt lukt.
+
 ## Bekende zwakke punten van de modellen
 
 De modellen zijn op stilstaande beelden bekeken en doorgemeten (niets zakt meer dan een centimeter door de grond), maar geen enkele animatie is in beweging beoordeeld. Wat de modelbouwers zelf als zwak aanmerkten:
