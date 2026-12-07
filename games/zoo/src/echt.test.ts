@@ -3,6 +3,8 @@ import { SPECIES } from './data';
 import type { RealAnimal } from './echt';
 
 // De lijst met echte foto's en filmpjes (gemaakt door tools/echt/maak.py) en de bestanden die erbij horen.
+// het spel zelf heeft geen Node-typen (tsc kent node:fs dan niet), de test draait wel in Node
+// @ts-ignore
 const fs = (await import('node:fs')) as { readFileSync: (url: URL, enc: string) => string; existsSync: (url: URL) => boolean };
 const dir = new URL('../public/echt/', import.meta.url);
 const list = JSON.parse(fs.readFileSync(new URL('echt.json', dir), 'utf8')) as Record<string, RealAnimal>;
