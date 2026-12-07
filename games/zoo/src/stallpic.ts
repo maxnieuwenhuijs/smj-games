@@ -6,6 +6,7 @@
 // Elke soort kraam wordt één keer getekend en daarna onthouden.
 import * as THREE from 'three';
 import type { ShopKind } from './data';
+import type { Tier } from './restaurantplan';
 import { buildShop } from './view';
 
 /** Zo groot wordt het plaatje (pixels in het vierkant): scherp genoeg om groot op de kaart te staan, ook met dubbele pixels. */
@@ -18,25 +19,27 @@ const MARGIN = 0.04;
 const SUN = new THREE.Vector3(0.7, 1.5, 1.2);
 
 let painter: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.OrthographicCamera } | null = null;
-const made = new Map<ShopKind, Promise<string | null>>();
+const made = new Map<string, Promise<string | null>>();
 
 /**
  * Het plaatje van deze soort kraam (een data-URL). Het wordt een tikje later getekend, zodat de kaart eerst al
  * openspringt; daarna is het meteen klaar. Null als het niet lukt (geen WebGL): dan blijft het plaatje uit icons.ts.
+ * `tier`: het niveau van een restaurant (zie restaurantplan.ts): dan zie je je eigen, uitgebreide restaurant.
  */
-export function stallPicture(kind: ShopKind): Promise<string | null> {
-  let job = made.get(kind);
+export function stallPicture(kind: ShopKind, tier: Tier = 1): Promise<string | null> {
+  const key = kind === 'restaurant' ? `${kind}${tier}` : kind;
+  let job = made.get(key);
   if (!job) {
     job = new Promise<string | null>(resolve =>
       setTimeout(() => {
         try {
-          resolve(paint(kind));
+          resolve(paint(kind, tier));
         } catch {
           resolve(null);
         }
       }, 40),
     );
-    made.set(kind, job);
+    made.set(key, job);
   }
   return job;
 }
@@ -70,11 +73,11 @@ function setup(): typeof painter {
 }
 
 /** Tekent de kraam, precies passend in het vierkant, en geeft het plaatje als data-URL. */
-function paint(kind: ShopKind): string | null {
+function paint(kind: ShopKind, tier: Tier = 1): string | null {
   const P = setup();
   if (!P) return null;
   const { renderer, scene, camera } = P;
-  const model = buildShop(kind);
+  const model = buildShop(kind, undefined, tier);
   model.updateMatrixWorld(true);
   // hoe ver de kraam naar elke kant op het plaatje reikt
   const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);

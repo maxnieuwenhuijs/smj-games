@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   SAFARI, FENCE_COLORS, FLAG_COLORS, BUNTING_COLORS, colorIndex, BEDS, SHOPS, SHOP_SIZE, SHOP_DEEP, onEdge, shopSpan, TERRAINS, type BedKind, type FoodId, type ShopKind, type WorldId, TOYS, type ToyKind, DECORS, type DecorKind, type TroughKind,
-  RESTAURANT_TABLES, SHOW_ROWS, STALLS, STRING_HEIGHT, TOY_LIFT, TOY_PIVOT, SWING, TRAIN, isPath, type Season, type Sky, PROP, PROPS, type PropKind,
+  SHOW_ROWS, STALLS, STRING_HEIGHT, TOY_LIFT, TOY_PIVOT, SWING, TRAIN, isPath, type Season, type Sky, PROP, PROPS, type PropKind,
   CROSSING, isRail,
 } from './data';
 import {
@@ -31,6 +31,7 @@ import { boxSide, isElectric, poweredEdges } from './electric';
 import { isRock, rockLook, rockLooks } from './rocks';
 import { dressRock, rockParts, varyRock } from './rockview';
 import { TIER, tierSpan, type Tier } from './restaurantplan';
+import { CANDY_SIZE, COUNTER, ICECREAM_SIZE, KITCHEN_FLOOR, LOOK, STAGE_SIZE, STOVE_SIDE, STOVE_Z, WALL, musicianSeat, type Box } from './restaurantlook';
 
 /**
  * Het licht: tone mapping laat felle plekken zacht aflopen in plaats van hard wit af te kappen. Neutral houdt de
@@ -964,6 +965,7 @@ const SHOP_PARTS: Record<ShopKind, Part[]> = {
   ballpit: [],
   crawlhill: [],
   // en de nieuwere gebouwen: uitkijktoren, restaurant, reuzenrad, botsauto's, schuilhut, treinhalte, paraplu's
+  // (het restaurant heeft per niveau een eigen gebouw: zie makeRestaurant)
   tower: [],
   restaurant: [],
   ferris: [],
@@ -1477,80 +1479,444 @@ const P_GREEN = std(0x6cc04a);
 /** Een lantaarn op een paal van `h` hoog: [de paal, het lampje]. */
 const lampPost = (x: number, z: number, h: number): [THREE.BufferGeometry, THREE.BufferGeometry] =>
   [merge([tube(0.022, 0.03, h, x, h / 2, z), tube(0.06, 0.045, 0.05, x, 0.025, z), tube(0.05, 0.03, 0.04, x, h + 0.01, z)]), ball(0.075, x, h + 0.09, z)];
-// Restaurant (3 bij 2 tegels): linksachter de keuken, met een doorgeefluik, een toonbank, een gestreepte rand
-// erboven en de kok achter het luik. (Geen luifel die uitsteekt: van schuin boven zou die de kok verstoppen.) Op het
-// terras ervoor en ernaast staan vier ronde tafels met elk twee krukken en een parasol (de tafels staan in
-// rides.ts: daar zitten de gasten). Op het dak staat een bord met een bord, een vork en een mes; op de hoeken van
-// het terras staan lantaarns en achteraan een bloembak.
-const KITCHEN = { x0: -1.4, x1: 0.26, z0: -0.92, z1: -0.16, h: 1.3 };
-const KX = (KITCHEN.x0 + KITCHEN.x1) / 2, KZ = (KITCHEN.z0 + KITCHEN.z1) / 2, KW = KITCHEN.x1 - KITCHEN.x0;
-/** Het luik in de voorgevel: van x tot x, en van hoog tot hoog. */
-const HATCH = [-1.12, -0.08, 0.5, 1.1];
-/** Waar de kok staat (x, z): links achter het luik, vlak bij de toonbank. Daar zie je hem tussen de parasols door. */
-const CHEF: [number, number] = [-0.94, KITCHEN.z1 - 0.13];
-const RESTAURANT_LAMPS: [number, number][] = [[-1.4, 0.92], [1.4, 0.92], [1.4, -0.9]];
-const PARASOLS = [0xe0584f, 0xffd23f, 0x4a90e2, 0x6cc04a];
-/** Eén baan van de gestreepte rand boven het luik, `i` banen van links (er zijn er acht). */
-const fasciaStripe = (i: number): THREE.BufferGeometry =>
-  boxAt(KW / 8, KITCHEN.h - HATCH[3], 0.014, KITCHEN.x0 + (i + 0.5) * (KW / 8), (KITCHEN.h + HATCH[3]) / 2, KITCHEN.z1 + 0.006);
-SHOP_PARTS.restaurant = [
-  floorOf(0xe9d9b8, 3, 2),
-  // de parasols: los, zodat ze kunnen wiegen (zie SHOP_BOB)
-  ...RESTAURANT_TABLES.map(([x, z], i): Part => [striped(new THREE.ConeGeometry(0.36, 0.2, 8), [PARASOLS[i % PARASOLS.length], 0xf7f4ec], 8).translate(x, 1.42, z), PAINT_MAT]),
-  // de kok achter het luik, met zijn armen op de toonbank: ook los, hij wiebelt een beetje (zie SHOP_BOB)
-  [painted(
-    [0xf7f4ec, boxAt(0.22, 0.3, 0.14, CHEF[0], 0.64, CHEF[1]), boxAt(0.17, 0.06, 0.15, CHEF[0], 0.96, CHEF[1]), boxAt(0.21, 0.07, 0.19, CHEF[0], 1.02, CHEF[1]),
-      boxAt(0.06, 0.06, 0.2, CHEF[0] - 0.14, 0.72, CHEF[1] + 0.08), boxAt(0.06, 0.06, 0.2, CHEF[0] + 0.14, 0.72, CHEF[1] + 0.08)],
-    [0xe8b48a, boxAt(0.15, 0.14, 0.14, CHEF[0], 0.86, CHEF[1])],
-    [0x22201c, dot(0.014, CHEF[0] - 0.035, 0.875, CHEF[1] + 0.07), dot(0.014, CHEF[0] + 0.035, 0.875, CHEF[1] + 0.07)],
-    [0xe0584f, boxAt(0.1, 0.03, 0.02, CHEF[0], 0.78, CHEF[1] + 0.071)],
-  ), PAINT_MAT],
-  // de keuken: de muren om het luik heen, de rode onderkant, het dak en binnen een donkere wand
-  [painted(
-    [0xf3ead6, boxAt(KW, KITCHEN.h, 0.07, KX, KITCHEN.h / 2, KITCHEN.z0 + 0.035), boxAt(0.07, KITCHEN.h, KITCHEN.z1 - KITCHEN.z0, KITCHEN.x0 + 0.035, KITCHEN.h / 2, KZ),
-      boxAt(0.07, KITCHEN.h, KITCHEN.z1 - KITCHEN.z0, KITCHEN.x1 - 0.035, KITCHEN.h / 2, KZ), boxAt(KW, KITCHEN.h - HATCH[3], 0.07, KX, (KITCHEN.h + HATCH[3]) / 2, KITCHEN.z1 - 0.035),
-      boxAt(HATCH[0] - KITCHEN.x0, HATCH[3] - HATCH[2], 0.07, (HATCH[0] + KITCHEN.x0) / 2, (HATCH[2] + HATCH[3]) / 2, KITCHEN.z1 - 0.035),
-      boxAt(KITCHEN.x1 - HATCH[1], HATCH[3] - HATCH[2], 0.07, (HATCH[1] + KITCHEN.x1) / 2, (HATCH[2] + HATCH[3]) / 2, KITCHEN.z1 - 0.035)],
-    [0xc9553f, boxAt(KW + 0.02, HATCH[2], 0.08, KX, HATCH[2] / 2, KITCHEN.z1 - 0.035), boxAt(KW + 0.14, 0.07, KITCHEN.z1 - KITCHEN.z0 + 0.12, KX, KITCHEN.h + 0.035, KZ)],
-    [0xa8432f, boxAt(KW + 0.18, 0.04, KITCHEN.z1 - KITCHEN.z0 + 0.16, KX, KITCHEN.h + 0.005, KZ),
-      // de achterdeur
-      boxAt(0.3, 0.72, 0.012, KX + 0.3, 0.36, KITCHEN.z0 - 0.003)],
-    [0x3a332e, boxAt(KW - 0.14, KITCHEN.h - 0.1, 0.03, KX, KITCHEN.h / 2, KITCHEN.z1 - 0.42)],
-    // een raampje rechts van het luik, en een in de zijmuur en de achtermuur
-    [0x9fd8f5, boxAt(0.2, 0.26, 0.012, (HATCH[1] + KITCHEN.x1) / 2, 0.82, KITCHEN.z1 + 0.003), boxAt(0.012, 0.26, 0.3, KITCHEN.x0 - 0.003, 0.82, KZ), boxAt(0.34, 0.26, 0.012, KX - 0.42, 0.82, KITCHEN.z0 - 0.003)],
-  ), MATTE_MAT],
-  // de toonbank, de witte banen van de rand boven het luik, de tafels en de bloembak
-  [painted(
-    [0xf7f4ec, boxAt(HATCH[1] - HATCH[0] + 0.1, 0.04, 0.22, (HATCH[0] + HATCH[1]) / 2, HATCH[2], KITCHEN.z1 + 0.03), ...[1, 3, 5, 7].map(fasciaStripe),
-      ...RESTAURANT_TABLES.flatMap(([x, z]) => [tube(0.2, 0.2, 0.04, x, 0.4, z), tube(0.03, 0.07, 0.38, x, 0.19, z)])],
-    [0xe0584f, ...[0, 2, 4, 6].map(fasciaStripe), ...RESTAURANT_TABLES.flatMap(([x, z]) => [-0.27, 0.27].flatMap(d => [tube(0.085, 0.085, 0.05, x + d, 0.215, z), tube(0.025, 0.05, 0.19, x + d, 0.095, z)]))],
-    // op elke tafel een bord eten, een beker en een bakje sla
-    [0xf08a24, ...RESTAURANT_TABLES.map(([x, z]) => tube(0.055, 0.055, 0.016, x - 0.07, 0.428, z + 0.03))],
-    [0xffd23f, ...RESTAURANT_TABLES.map(([x, z]) => tube(0.026, 0.02, 0.05, x + 0.08, 0.445, z - 0.05))],
-    [0x6cc04a, ...RESTAURANT_TABLES.map(([x, z]) => blob(0.04, 1, 0.6, 1, x + 0.04, 0.44, z + 0.09, 0)),
-      // de struikjes in de bloembak
-      ...[0.5, 0.74, 0.98, 1.22].map((x, i) => blob(0.1, 1, 0.8 + (i % 2) * 0.2, 0.8, x, 0.27, -0.9))],
-    [0xa8743f, boxAt(1, 0.16, 0.16, 0.86, 0.13, -0.9)],
-    // het bord op het dak: een bord met een vork en een mes
-    [0x4a90e2, boxAt(0.74, 0.34, 0.05, KX, KITCHEN.h + 0.3, KITCHEN.z1 - 0.12), boxAt(0.05, 0.14, 0.05, KX - 0.28, KITCHEN.h + 0.11, KITCHEN.z1 - 0.12), boxAt(0.05, 0.14, 0.05, KX + 0.28, KITCHEN.h + 0.11, KITCHEN.z1 - 0.12)],
-    [0xf7f4ec, new THREE.CylinderGeometry(0.1, 0.1, 0.02, 12).rotateX(Math.PI / 2).translate(KX, KITCHEN.h + 0.3, KITCHEN.z1 - 0.09),
-      boxAt(0.022, 0.22, 0.02, KX - 0.2, KITCHEN.h + 0.3, KITCHEN.z1 - 0.09), boxAt(0.07, 0.022, 0.02, KX - 0.2, KITCHEN.h + 0.36, KITCHEN.z1 - 0.09),
-      ...[-0.03, 0.03].map(d => boxAt(0.016, 0.06, 0.02, KX - 0.2 + d, KITCHEN.h + 0.39, KITCHEN.z1 - 0.09)),
-      boxAt(0.022, 0.12, 0.02, KX + 0.2, KITCHEN.h + 0.25, KITCHEN.z1 - 0.09), boxAt(0.04, 0.12, 0.02, KX + 0.205, KITCHEN.h + 0.36, KITCHEN.z1 - 0.09)],
-    [0xe9d9b8, new THREE.CylinderGeometry(0.065, 0.065, 0.024, 12).rotateX(Math.PI / 2).translate(KX, KITCHEN.h + 0.3, KITCHEN.z1 - 0.085)],
-    // het menubord, tegen de gevel naast het luik
-    [0x3d4f5a, new THREE.BoxGeometry(0.24, 0.4, 0.02).rotateX(-0.2).translate((HATCH[1] + KITCHEN.x1) / 2, 0.2, KITCHEN.z1 + 0.09)],
-    [0xf7f4ec, ...[0.1, 0.02, -0.06].map((y, i) => new THREE.BoxGeometry(0.16 - i * 0.03, 0.022, 0.024).translate(-i * 0.015, y, 0).rotateX(-0.2).translate((HATCH[1] + KITCHEN.x1) / 2, 0.2, KITCHEN.z1 + 0.09))],
-  ), PAINT_MAT],
-  // de schoorsteen, een pan op de toonbank, de stokken van de parasols en de palen van de lantaarns
-  [merge([
-    boxAt(0.14, 0.3, 0.14, KITCHEN.x0 + 0.3, KITCHEN.h + 0.2, KITCHEN.z0 + 0.22), boxAt(0.2, 0.03, 0.2, KITCHEN.x0 + 0.3, KITCHEN.h + 0.38, KITCHEN.z0 + 0.22),
-    tube(0.09, 0.08, 0.07, HATCH[1] - 0.3, HATCH[2] + 0.055, KITCHEN.z1 + 0.04), boxAt(0.14, 0.02, 0.03, HATCH[1] - 0.16, HATCH[2] + 0.06, KITCHEN.z1 + 0.04),
-    ...RESTAURANT_TABLES.map(([x, z]) => tube(0.014, 0.014, 0.92, x, 0.88, z)),
-    ...RESTAURANT_LAMPS.map(([x, z]) => lampPost(x, z, 1.4)[0]),
-  ]), METAL],
-  [merge(RESTAURANT_LAMPS.map(([x, z]) => lampPost(x, z, 1.4)[1])), LAMP_MAT, false],
-];
+// ------------------------------------------------------------ het restaurant in vijf niveaus
+// Het restaurant groeit in vijf niveaus (zie restaurantplan.ts), en op elk niveau is het een eigen gebouw: een stenen
+// terras met ronde tafels en krukken (daar zitten de gasten, zie rides.ts), linksachter de keuken met een luik, een
+// toonbank en een gestreepte rand erboven, een deur in de rechtermuur, lantaarns en bloembakken. Geen luifel die
+// uitsteekt boven het luik, en geen parasol er recht voor: van schuin boven zouden die de koks verstoppen. Wat
+// beweegt (de koks, de ober, de muzikant, de borden op tafel, het rolluik, de deur, het licht in de keuken, de stoom,
+// de rook en de suikerspin) zit in restaurantcrew.ts; waar alles staat, in restaurantlook.ts. Per niveau komt er bij:
+//   1 Eethuisje: de keuken met het luik, een menubord, bloembakjes onder de ramen, drie parasols en drie lantaarns.
+//   2 Restaurant: een tegel breder, een lichtsnoer boven het terras dat 's avonds gloeit, een plantenbak, een vaasje
+//     op elke tafel en een groter bord met lampjes.
+//   3 Groot restaurant: een groter keukengebouw met een puntdak, ramen en een schoorsteen (die rookt), geruite
+//     tafelkleden, een ijsjestoonbank in de hoek rechtsachter en een laag haagje langs de zijkanten.
+//   4 Feestrestaurant: vlaggetjes boven het terras, bonte tafelkleden, een suikerspinmachine en een groot rond bord
+//     met lampjes eromheen.
+//   5 Sterrenrestaurant: een gouden sterrenbord op het dak, een podium met een vleugel voor de muzikant, een rode
+//     loper bij de ingang, sierlijke lantaarns, lampionnen, en witte tafelkleden met een gouden rand en een kaarsje.
+/** De kleuren van het restaurant. */
+const R = {
+  cream: 0xf3ead6, red: 0xe0584f, brick: 0xc9553f, darkRed: 0xa8432f, white: 0xf7f4ec, blue: 0x4a90e2, inside: 0x3a332e, wood: 0xa8743f, darkWood: 0x80552c,
+  gold: 0xf2b632, steel: 0x9aa3ad, dark: 0x3d4148, glass: 0x9fd8f5, leaf: 0x6cc04a, leafDark: 0x4f9e45, soil: 0x5a3d22, navy: 0x2f3a6b, velvet: 0xb8323a,
+};
+const PARASOLS = [0xe0584f, 0xffd23f, 0x4a90e2, 0x6cc04a, 0xf48fb1, 0xf08a24];
+/**
+ * Op welke tafels een parasol staat. Nooit voor het luik: daar zou hij de kok verstoppen. Op een diep terras alleen op
+ * de voorste rij, en lager (de onderkant op 1,15): dan zie je de gasten aan de achterste rij er nog overheen.
+ */
+const PARASOL_TABLES: Record<Tier, number[]> = { 1: [0, 2, 3], 2: [0, 2, 3, 4, 5], 3: [0, 2], 4: [0, 2, 4], 5: [1, 3, 5] };
+/** De kleur van de krukken, om de beurt. */
+const STOOL_COLORS: Record<Tier, number[]> = { 1: [R.red], 2: [R.red], 3: [0xe0584f, 0xffd23f, 0x4a90e2], 4: [0xe0584f, 0xffd23f, 0x4a90e2, 0x6cc04a, 0xf48fb1], 5: [R.velvet] };
+/** Bonte tafelkleden voor het feestrestaurant. */
+const PARTY_CLOTHS = [0xffd23f, 0x4fc3d9, 0xf48fb1, 0x8fd86a, 0xf0a04b];
+
+/** Vormen per kleur, om er op het eind één geverfd onderdeel van te maken (zie `painted`). */
+class Tints {
+  private map = new Map<number, THREE.BufferGeometry[]>();
+  add(hex: number, ...geos: THREE.BufferGeometry[]): void {
+    const list = this.map.get(hex);
+    if (list) list.push(...geos);
+    else this.map.set(hex, [...geos]);
+  }
+  /** Vormen die hun kleuren al hebben (bloemetjes, strepen). */
+  private own: THREE.BufferGeometry[] = [];
+  keep(...geos: THREE.BufferGeometry[]): void {
+    this.own.push(...geos);
+  }
+  part(mat: THREE.Material, shadow = true): Part[] {
+    const geos = [...this.own];
+    if (this.map.size) geos.push(painted(...[...this.map].map(([hex, list]): [number, ...THREE.BufferGeometry[]] => [hex, ...list])));
+    return geos.length ? [[merge(geos), mat, shadow]] : [];
+  }
+}
+
+/** Een vijfpuntige ster van `r` groot en `t` dik, rechtop met zijn voorkant naar +z, het midden op (x, y, z). */
+function starGeo(r: number, t: number, x: number, y: number, z: number): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI / 2 + (i * Math.PI) / 5, k = i % 2 ? 0.45 : 1;
+    if (i) shape.lineTo(Math.cos(a) * r * k, Math.sin(a) * r * k);
+    else shape.moveTo(Math.cos(a) * r * k, Math.sin(a) * r * k);
+  }
+  return new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false }).translate(x, y, z - t / 2);
+}
+
+/** Het bord met een bord, een vork en een mes erop, zoals op het dak van het eethuisje: het midden op (x, y, z), `k` keer zo groot. */
+function plateSign(p: Tints, x: number, y: number, z: number, k: number, board: number): void {
+  p.add(board, boxAt(0.74 * k, 0.34 * k, 0.05, x, y, z));
+  p.add(R.white,
+    new THREE.CylinderGeometry(0.1 * k, 0.1 * k, 0.02, 14).rotateX(Math.PI / 2).translate(x, y, z + 0.03),
+    // de vork: een steel, een dwarsstuk en twee tanden; het mes: een steel en een breder lemmet
+    boxAt(0.022 * k, 0.22 * k, 0.02, x - 0.2 * k, y, z + 0.03), boxAt(0.07 * k, 0.022 * k, 0.02, x - 0.2 * k, y + 0.06 * k, z + 0.03),
+    ...[-0.03, 0.03].map(d => boxAt(0.016 * k, 0.06 * k, 0.02, x + (d - 0.2) * k, y + 0.09 * k, z + 0.03)),
+    boxAt(0.022 * k, 0.12 * k, 0.02, x + 0.2 * k, y - 0.05 * k, z + 0.03), boxAt(0.04 * k, 0.12 * k, 0.02, x + 0.205 * k, y + 0.06 * k, z + 0.03),
+  );
+  p.add(0xe9d9b8, new THREE.CylinderGeometry(0.065 * k, 0.065 * k, 0.024, 14).rotateX(Math.PI / 2).translate(x, y, z + 0.035));
+}
+
+/** Een bloembak van hout met struikjes en bloemetjes erin (`b`: waar hij staat). */
+function planterParts(p: Tints, b: Box, seed: number): void {
+  const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0;
+  p.add(R.wood, boxAt(w, 0.16, d, cx, 0.13, cz));
+  p.add(R.darkWood, boxAt(w + 0.02, 0.025, d + 0.02, cx, 0.215, cz), boxAt(w + 0.01, 0.03, d + 0.01, cx, 0.065, cz));
+  p.add(R.soil, boxAt(w - 0.03, 0.01, d - 0.03, cx, 0.21, cz));
+  const n = Math.max(2, Math.round(w / 0.2));
+  for (let i = 0; i < n; i++) {
+    const x = b.x0 + (i + 0.5) * (w / n), big = 0.075 + hash(i, seed) * 0.03;
+    p.add(i % 2 ? R.leafDark : R.leaf, blob(big, 1, 0.85, Math.min(1, d / 0.17), x, 0.27, cz, 1));
+  }
+  for (let i = 0; i < n - 1; i++) {
+    const x = b.x0 + (i + 1) * (w / n);
+    p.keep(...bloom(x, 0.31 + hash(i, seed, 2) * 0.03, cz + (hash(i, seed, 3) - 0.5) * d * 0.4, [0xe0584f, 0xffd23f, 0xf06aa6, 0xf7f4ec][(i + seed) % 4], 0.045));
+  }
+}
+
+/**
+ * Het restaurant op niveau `tier`, met alles erop en eraan: de onderdelen, en welke daarvan zachtjes wiegen (de
+ * parasols, zie Bob). Eén keer gemaakt per niveau en door alle restaurants van dat niveau gedeeld.
+ */
+function makeRestaurant(tier: Tier): { parts: Part[]; bobs: Bob[] } {
+  const plan = TIER[tier], look = LOOK[tier], k = plan.kitchen, { w, d } = plan;
+  const [h0, h1, y0, y1] = look.hatch, H = look.wall, KW = k.x1 - k.x0, KD = k.z1 - k.z0, KX = (k.x0 + k.x1) / 2, KZ = (k.z0 + k.z1) / 2, HX = (h0 + h1) / 2;
+  const peaked = tier >= 3, fancy = tier === 5;
+  // het sterrenrestaurant is donkerblauw met goud, de andere rood met wit
+  const roofC = fancy ? 0x34407a : R.brick, roofD = fancy ? 0x283363 : R.darkRed, stripe = fancy ? R.navy : R.red, base = fancy ? R.navy : R.brick;
+  const parts: Part[] = [], bobs: Bob[] = [];
+  // geverfde vormen: wat glimt een beetje (PAINT_MAT) en wat dof is (MATTE_MAT: muren, hout, steen)
+  const p = new Tints(), m = new Tints();
+  const metal: THREE.BufferGeometry[] = [], lamps: THREE.BufferGeometry[] = [], leaves: THREE.BufferGeometry[] = [], leaves2: THREE.BufferGeometry[] = [];
+  const gold: THREE.BufferGeometry[] = [], rope: THREE.BufferGeometry[] = [], flags: THREE.BufferGeometry[] = [];
+
+  // ---- het terras
+  parts.push(floorOf(fancy ? 0xeee2c8 : peaked ? 0xe2cfae : 0xe9d9b8, w, d));
+  if (fancy) {
+    // de rode loper: van de ingang tot de gang tussen de rijen, met een gouden zoom
+    const len = d / 2 - 0.02 - 0.6, z = 0.6 + len / 2;
+    p.add(0xc0303a, boxAt(0.26, 0.008, len, 0, 0.056, z), boxAt(0.8, 0.008, 0.2, 0, 0.056, d / 2 - 0.12));
+    p.add(R.gold, boxAt(0.016, 0.01, len - 0.22, -0.125, 0.057, z - 0.11), boxAt(0.016, 0.01, len - 0.22, 0.125, 0.057, z - 0.11),
+      boxAt(0.8, 0.01, 0.016, 0, 0.057, d / 2 - 0.02), boxAt(0.016, 0.01, 0.2, -0.4, 0.057, d / 2 - 0.12), boxAt(0.016, 0.01, 0.2, 0.4, 0.057, d / 2 - 0.12));
+  }
+
+  // ---- de tafels en de krukken (op de krukken zitten de gasten: dezelfde plekken als in rides.ts)
+  plan.tables.forEach((t, i) => {
+    const stool = STOOL_COLORS[tier][i % STOOL_COLORS[tier].length];
+    p.add(tier === 5 ? R.gold : R.white, tube(0.03, 0.07, 0.38, t.x, 0.19, t.z), tube(0.1, 0.11, 0.02, t.x, 0.06, t.z));
+    if (tier <= 2) p.add(R.white, tube(0.2, 0.2, 0.04, t.x, 0.4, t.z));
+    else if (tier === 3) p.keep(striped(new THREE.CylinderGeometry(0.212, 0.222, 0.075, 16), [R.red, R.white], 16).translate(t.x, 0.385, t.z));
+    else if (tier === 4) p.keep(striped(new THREE.CylinderGeometry(0.212, 0.222, 0.075, 12), [PARTY_CLOTHS[i % PARTY_CLOTHS.length], R.white], 12).translate(t.x, 0.385, t.z));
+    else {
+      p.add(R.white, tube(0.212, 0.222, 0.075, t.x, 0.385, t.z));
+      p.add(R.gold, tube(0.224, 0.226, 0.016, t.x, 0.352, t.z));
+    }
+    for (const side of [-1, 1]) {
+      const x = t.x + side * 0.27;
+      p.add(stool, tube(0.085, 0.085, 0.05, x, 0.215, t.z));
+      p.add(tier === 5 ? R.gold : stool === R.white ? R.red : shade(stool, 0.8), tube(0.025, 0.05, 0.19, x, 0.095, t.z));
+      if (tier === 5) p.add(R.gold, tube(0.088, 0.088, 0.012, x, 0.19, t.z));
+    }
+    // op tafel: vanaf niveau 2 een vaasje met een bloem, op het sterrenrestaurant een kaarsje ernaast
+    if (tier >= 2) {
+      p.add([R.blue, R.white, 0xf48fb1, 0xffd23f][i % 4], tube(0.016, 0.022, 0.06, t.x, 0.452, t.z + 0.12));
+      p.keep(...bloom(t.x, 0.5, t.z + 0.12, [0xe0584f, 0xffd23f, 0xf06aa6, 0xf7f4ec][(i + 1) % 4], 0.03));
+    }
+    if (tier === 5) {
+      p.add(R.white, tube(0.011, 0.011, 0.07, t.x - 0.06, 0.457, t.z + 0.12));
+      lamps.push(blob(0.012, 1, 1.6, 1, t.x - 0.06, 0.505, t.z + 0.12, 0));
+    }
+  });
+  // de parasols: los, zodat ze kunnen wiegen
+  for (const i of PARASOL_TABLES[tier]) {
+    const t = plan.tables[i], top = peaked ? 1.25 : 1.42, r = peaked ? 0.33 : 0.36;
+    const colors = fancy ? [0xf3e6c4, R.gold] : [PARASOLS[i % PARASOLS.length], 0xf7f4ec];
+    bobs.push({ parts: [parts.length], at: [t.x, top - 0.1, t.z], amp: 0.012, sway: 0.05 });
+    parts.push([merge([striped(new THREE.ConeGeometry(r, 0.2, 8), colors, 8).translate(t.x, top, t.z), paint(ball(0.025, t.x, top + 0.11, t.z), colors[1])]), PAINT_MAT]);
+    metal.push(tube(0.014, 0.014, top - 0.5, t.x, 0.42 + (top - 0.5) / 2, t.z));
+  }
+
+  // ---- de keuken: de muren om het luik en de deur heen, met onderaan een rode rand
+  const T = WALL, door = look.door, d0 = door.z - door.w / 2, d1 = door.z + door.w / 2;
+  m.add(R.cream,
+    // voor: links en rechts van het luik, eronder en erboven
+    boxAt(h0 - k.x0, H, T, (k.x0 + h0) / 2, H / 2, k.z1 - T / 2), boxAt(k.x1 - h1, H, T, (h1 + k.x1) / 2, H / 2, k.z1 - T / 2),
+    boxAt(h1 - h0, H - y1, T, HX, (H + y1) / 2, k.z1 - T / 2),
+    // achter en links helemaal dicht
+    boxAt(KW, H, T, KX, H / 2, k.z0 + T / 2), boxAt(T, H, KD - 2 * T, k.x0 + T / 2, H / 2, KZ),
+    // rechts: om de deur heen
+    boxAt(T, H, d0 - k.z0 - T, k.x1 - T / 2, H / 2, (k.z0 + T + d0) / 2), boxAt(T, H, k.z1 - T - d1, k.x1 - T / 2, H / 2, (d1 + k.z1 - T) / 2),
+    boxAt(T, H - door.h, door.w, k.x1 - T / 2, (H + door.h) / 2, door.z),
+  );
+  // de rode rand: voor tot aan de toonbank, en rondom een plint
+  m.add(base,
+    boxAt(h1 - h0, y0, T + 0.01, HX, y0 / 2, k.z1 - T / 2),
+    boxAt(h0 - k.x0 + 0.01, 0.12, 0.012, (k.x0 + h0) / 2, 0.06, k.z1 + 0.006), boxAt(k.x1 - h1 + 0.01, 0.12, 0.012, (h1 + k.x1) / 2, 0.06, k.z1 + 0.006),
+    boxAt(KW + 0.012, 0.12, 0.012, KX, 0.06, k.z0 - 0.006), boxAt(0.012, 0.12, KD, k.x0 - 0.006, 0.06, KZ),
+    boxAt(0.012, 0.12, d0 - k.z0, k.x1 + 0.006, 0.06, (k.z0 + d0) / 2), boxAt(0.012, 0.12, k.z1 - d1, k.x1 + 0.006, 0.06, (d1 + k.z1) / 2),
+  );
+  // binnen: de vloer (een verhoging, zodat de koks boven de toonbank uitkomen), en de binnenmuur achter het luik
+  // (donker; het licht erop zit in restaurantcrew.ts)
+  m.add(0x8a7a66, boxAt(KW - 2 * T, KITCHEN_FLOOR, KD - 2 * T, KX, KITCHEN_FLOOR / 2, KZ));
+  m.add(R.inside, boxAt(k.x1 - 0.3 - (k.x0 + T), H - 0.1, 0.03, (k.x0 + T + k.x1 - 0.3) / 2, (H - 0.1) / 2, k.z1 - look.back));
+  // tegen de binnenmuur: een plank met potjes en twee pannen aan haakjes (die zie je door het luik)
+  const shelfZ = k.z1 - look.back + 0.05;
+  p.add(R.wood, boxAt(h1 - h0 - 0.1, 0.025, 0.07, HX, 0.6, shelfZ));
+  [0xe0584f, 0xffd23f, 0x6cc04a, 0xf08a24, 0x4a90e2].forEach((c, i) => {
+    const x = h0 + 0.1 + i * ((h1 - h0 - 0.2) / 4);
+    p.add(c, tube(0.022, 0.022, 0.06, x, 0.643, shelfZ));
+    p.add(R.white, tube(0.024, 0.024, 0.012, x, 0.678, shelfZ));
+  });
+  p.add(R.dark, ...[0.3, 0.62].map(f => new THREE.CylinderGeometry(0.05, 0.045, 0.012, 12).rotateX(Math.PI / 2).translate(h0 + f * (h1 - h0), 0.86, shelfZ - 0.02)),
+    ...[0.3, 0.62].map(f => boxAt(0.012, 0.07, 0.01, h0 + f * (h1 - h0), 0.93, shelfZ - 0.02)));
+  // de toonbank onder het luik, en voor elke kok een kookplaat met twee pitten (daar staan zijn pan en zijn koekenpan)
+  p.add(R.white, boxAt(h1 - h0 + 0.1, 0.04, COUNTER + 0.08, HX, y0, k.z1 + (COUNTER - 0.08) / 2));
+  p.add(0xe8dcc4, boxAt(h1 - h0 + 0.1, 0.012, 0.03, HX, y0 - 0.026, k.z1 + COUNTER - 0.015));
+  for (const x of look.cooks) {
+    p.add(R.dark, boxAt(2 * STOVE_SIDE + 0.12, 0.012, 0.11, x, y0 + 0.026, k.z1 + STOVE_Z));
+    p.add(0x6b6f76, ...[-1, 1].map(s => tube(0.04, 0.04, 0.006, x + s * STOVE_SIDE, y0 + 0.034, k.z1 + STOVE_Z)));
+  }
+  // links op de toonbank een potje met kruiden
+  p.add(0xc8643c, tube(0.03, 0.024, 0.05, h0 + 0.055, y0 + 0.045, k.z1 + 0.07));
+  p.add(R.leaf, blob(0.034, 1, 0.9, 1, h0 + 0.055, y0 + 0.09, k.z1 + 0.07, 1), blob(0.022, 1, 1.2, 1, h0 + 0.07, y0 + 0.115, k.z1 + 0.06, 0));
+  // de gestreepte rand boven het luik: banen rood en wit over de hele voorgevel
+  const fascia = Math.min(0.2, H - y1 - 0.04), bands = Math.round(KW / 0.21);
+  for (let i = 0; i < bands; i++) p.add(i % 2 ? R.white : stripe, boxAt(KW / bands, fascia, 0.014, k.x0 + (i + 0.5) * (KW / bands), y1 + fascia / 2, k.z1 + 0.006));
+  // een smalle rand eronder, waar het rolluik in zit (zie restaurantcrew.ts)
+  p.add(R.steel, boxAt(h1 - h0 + 0.04, 0.03, 0.03, HX, y1 + 0.005, k.z1 + 0.01));
+  // de ramen: een witte lijst met een raamkruis en een vensterbank; het glas (dat 's avonds brandt) zit in restaurantcrew.ts
+  for (const pane of look.panes) {
+    const geos: THREE.BufferGeometry[] = [], { y, w: pw, h: ph } = pane;
+    const frame = (gw: number, gh: number, gx: number, gy: number, t = 0.03): THREE.BufferGeometry => (pane.wall === 'front' ? boxAt(gw, gh, t, pane.at + gx, gy, k.z1 + 0.012) : boxAt(t, gh, gw, k.x1 + 0.012, gy, pane.at - gx));
+    geos.push(frame(pw + 0.05, 0.025, 0, y + ph / 2 + 0.012), frame(pw + 0.05, 0.025, 0, y - ph / 2 - 0.012), frame(0.025, ph, -pw / 2 - 0.012, y), frame(0.025, ph, pw / 2 + 0.012, y), frame(0.016, ph, 0, y, 0.02), frame(pw, 0.016, 0, y, 0.02));
+    p.add(R.white, ...geos);
+    p.add(R.glass, pane.wall === 'front' ? boxAt(pw, ph, 0.01, pane.at, y, k.z1 + 0.004) : boxAt(0.01, ph, pw, k.x1 + 0.004, y, pane.at));
+    // een bloembakje onder het raam
+    const bx = pane.wall === 'front' ? pane.at : k.x1 + 0.038, bz = pane.wall === 'front' ? k.z1 + 0.05 : pane.at;
+    const bw = pane.wall === 'front' ? pw + 0.06 : 0.07, bd = pane.wall === 'front' ? 0.09 : pw;
+    p.add(R.darkWood, boxAt(bw, 0.07, bd, bx, y - ph / 2 - 0.07, bz));
+    const n = Math.max(2, Math.round(pw / 0.07));
+    for (let i = 0; i < n; i++) {
+      const f = (i + 0.5) / n - 0.5, fx = pane.wall === 'front' ? bx + f * pw : bx, fz = pane.wall === 'front' ? bz : bz - f * pw;
+      p.add(R.leaf, blob(0.032, 1, 0.8, 1, fx, y - ph / 2 - 0.02, fz, 0));
+      p.keep(...bloom(fx, y - ph / 2 + 0.012, fz, [0xe0584f, 0xf7f4ec, 0xf06aa6, 0xffd23f][(i + tier) % 4], 0.026));
+    }
+  }
+  // de deur: een lijst om de deuropening, een stoep en een lampje erboven (de deur zelf draait, zie restaurantcrew.ts)
+  p.add(R.white, boxAt(0.024, door.h + 0.03, 0.03, k.x1 + 0.01, (door.h + 0.03) / 2, d0 - 0.012), boxAt(0.024, door.h + 0.03, 0.03, k.x1 + 0.01, (door.h + 0.03) / 2, d1 + 0.012),
+    boxAt(0.024, 0.03, door.w + 0.054, k.x1 + 0.01, door.h + 0.015, door.z));
+  m.add(0xb9ad9a, boxAt(0.12, 0.03, door.w + 0.06, k.x1 + 0.06, 0.065, door.z));
+  metal.push(boxAt(0.07, 0.016, 0.016, k.x1 + 0.035, door.h + 0.13, door.z), tube(0.03, 0.045, 0.03, k.x1 + 0.07, door.h + 0.12, door.z));
+  lamps.push(ball(0.032, k.x1 + 0.07, door.h + 0.08, door.z));
+  // het menubord, plat tegen de voorgevel rechts van het luik: een krijtbord met een houten lijst en drie regels
+  {
+    const x = look.panes[0].at, y = 0.27, z = k.z1 + 0.014;
+    p.add(R.wood, boxAt(0.24, 0.3, 0.02, x, y, z));
+    p.add(0x3d4f5a, boxAt(0.2, 0.26, 0.02, x, y, z + 0.004));
+    p.add(R.white, ...[0.07, 0.02, -0.03, -0.08].map((dy, i) => boxAt(0.15 - (i % 2) * 0.04, 0.016, 0.01, x - (i % 2) * 0.02, y + dy, z + 0.016)));
+    p.add(0xffd23f, dot(0.014, x + 0.06, y - 0.08, z + 0.017));
+  }
+
+  // ---- het dak
+  if (!peaked) {
+    // plat, met een rode rand
+    p.add(R.brick, boxAt(KW + 0.14, 0.07, KD + 0.12, KX, H + 0.035, KZ));
+    p.add(R.darkRed, boxAt(KW + 0.18, 0.04, KD + 0.16, KX, H + 0.005, KZ));
+    // de schoorsteen
+    metal.push(boxAt(0.14, 0.3, 0.14, k.x0 + 0.3, H + 0.2, k.z0 + 0.22), boxAt(0.2, 0.03, 0.2, k.x0 + 0.3, H + 0.38, k.z0 + 0.22));
+  } else {
+    // een puntdak met de nok langs de voorgevel: dakpannen in rijen, een donkere nok en witte gevels aan de zijkanten
+    const ridge = H + 0.5, over = 0.08, run = KD / 2 + over, rise = ridge - (H - 0.03), len = Math.hypot(run, rise), slope = Math.atan2(rise, run);
+    const roof = (side: number, rw: number, t: number, lift: number, from = 0, to = 1): THREE.BufferGeometry =>
+      new THREE.BoxGeometry(rw, t, (to - from) * len).translate(0, lift + t / 2, (side * (from + to) * len) / 2).rotateX(side * slope).translate(KX, ridge, KZ);
+    m.add(roofC, roof(1, KW + 0.16, 0.05, 0), roof(-1, KW + 0.16, 0.05, 0));
+    m.add(roofD, ...[1, -1].flatMap(side => [0.2, 0.4, 0.6, 0.8].map(f => roof(side, KW + 0.17, 0.02, 0.05, f - 0.04, f))));
+    if (fancy) gold.push(boxAt(KW + 0.2, 0.07, 0.12, KX, ridge + 0.03, KZ));
+    else m.add(roofD, boxAt(KW + 0.2, 0.07, 0.12, KX, ridge + 0.03, KZ));
+    m.add(R.white, ...[1, -1].map(side => roof(side, KW + 0.2, 0.03, -0.02, 0.97, 1.0)));
+    const gable = new THREE.Shape([new THREE.Vector2(-KD / 2, 0), new THREE.Vector2(KD / 2, 0), new THREE.Vector2(0, rise - 0.03)]);
+    const gableGeo = (x: number): THREE.BufferGeometry => new THREE.ExtrudeGeometry(gable, { depth: T, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(x, H, KZ);
+    m.add(R.cream, gableGeo(k.x1), gableGeo(k.x0 + T));
+    // een rond raampje in de rechtergevel
+    p.add(R.white, new THREE.TorusGeometry(0.07, 0.014, 6, 16).rotateY(Math.PI / 2).translate(k.x1 + 0.008, H + 0.17, KZ));
+    p.add(R.glass, new THREE.CylinderGeometry(0.062, 0.062, 0.01, 16).rotateZ(Math.PI / 2).translate(k.x1 + 0.004, H + 0.17, KZ));
+    // witte hoeklijsten op de muren
+    p.add(R.white, ...[k.x0, k.x1].map(x => boxAt(0.05, H, 0.05, x + (x < KX ? 0.015 : -0.015), H / 2, k.z1 - 0.015)), boxAt(0.05, H, 0.05, k.x1 - 0.015, H / 2, k.z0 + 0.015));
+    // de schoorsteen op het achterste dakvlak: bakstenen met een rand, de rook komt eruit (zie restaurantcrew.ts)
+    const [cx, top, cz] = look.chimney!;
+    m.add(0x9c4a3a, boxAt(0.18, top - (H + 0.3), 0.18, cx, (top + H + 0.3) / 2 - 0.04, cz));
+    m.add(0x7d3a2e, boxAt(0.24, 0.05, 0.24, cx, top - 0.05, cz), ...[0.25, 0.55].map(f => boxAt(0.185, 0.012, 0.185, cx, H + 0.3 + f * (top - H - 0.3), cz)));
+  }
+
+  // ---- het bord op het dak
+  if (tier <= 2) {
+    const big = tier === 2 ? 1.25 : 1, y = H + 0.3 * big, z = k.z1 - 0.12;
+    plateSign(p, KX, y, z, big, R.blue);
+    p.add(R.blue, ...[-1, 1].map(s => boxAt(0.05, 0.14 * big, 0.05, KX + s * 0.28 * big, H + 0.07 * big, z)));
+    if (tier === 2) {
+      // een rode lijst met lampjes erop
+      p.add(R.red, boxAt(0.98, 0.04, 0.06, KX, y + 0.23, z), boxAt(0.98, 0.04, 0.06, KX, y - 0.23, z), boxAt(0.04, 0.5, 0.06, KX - 0.47, y, z), boxAt(0.04, 0.5, 0.06, KX + 0.47, y, z));
+      for (let i = 0; i < 7; i++) lamps.push(ball(0.026, KX - 0.42 + i * 0.14, y + 0.27, z));
+    }
+  } else {
+    const ridge = H + 0.5, z = KZ + 0.1;
+    if (tier === 3) {
+      // een bord op de nok met een koksmuts en een bord erop
+      p.add(R.white, boxAt(0.96, 0.36, 0.05, KX, ridge + 0.26, z));
+      p.add(R.red, boxAt(1.0, 0.04, 0.06, KX, ridge + 0.45, z), boxAt(1.0, 0.04, 0.06, KX, ridge + 0.07, z), boxAt(0.04, 0.4, 0.06, KX - 0.5, ridge + 0.26, z), boxAt(0.04, 0.4, 0.06, KX + 0.5, ridge + 0.26, z));
+      p.add(R.cream, tube(0.06, 0.06, 0.1, KX - 0.22, ridge + 0.22, z + 0.04), blob(0.09, 1, 0.6, 0.4, KX - 0.22, ridge + 0.31, z + 0.04));
+      p.add(R.blue, new THREE.CylinderGeometry(0.11, 0.11, 0.02, 14).rotateX(Math.PI / 2).translate(KX + 0.2, ridge + 0.26, z + 0.035));
+      p.add(R.white, new THREE.CylinderGeometry(0.075, 0.075, 0.024, 14).rotateX(Math.PI / 2).translate(KX + 0.2, ridge + 0.26, z + 0.04));
+      p.add(R.darkWood, ...[-0.3, 0.3].map(s => boxAt(0.05, 0.14, 0.05, KX + s, ridge, z)));
+    } else if (tier === 4) {
+      // een groot rond bord met een rand van lampjes, op twee palen boven de nok
+      const y = ridge + 0.42;
+      p.add(R.red, new THREE.CylinderGeometry(0.38, 0.38, 0.06, 28).rotateX(Math.PI / 2).translate(KX, y, z));
+      p.add(R.gold, new THREE.TorusGeometry(0.38, 0.03, 6, 28).translate(KX, y, z));
+      for (let i = 0; i < 16; i++) lamps.push(ball(0.028, KX + Math.cos((i / 16) * Math.PI * 2) * 0.38, y + Math.sin((i / 16) * Math.PI * 2) * 0.38, z + 0.03));
+      plateSign(p, KX, y, z + 0.045, 0.85, R.red);
+      p.add(R.darkWood, ...[-0.22, 0.22].map(s => boxAt(0.05, 0.12, 0.05, KX + s, ridge + 0.01, z)));
+    } else {
+      // het sterrenbord: een donkerblauw bord met een gouden lijst en een bord erop, en drie gouden sterren erboven
+      const y = ridge + 0.28;
+      p.add(R.navy, boxAt(1.16, 0.4, 0.05, KX, y, z));
+      gold.push(boxAt(1.2, 0.04, 0.06, KX, y + 0.21, z), boxAt(1.2, 0.04, 0.06, KX, y - 0.21, z), boxAt(0.04, 0.46, 0.06, KX - 0.6, y, z), boxAt(0.04, 0.46, 0.06, KX + 0.6, y, z));
+      plateSign(p, KX, y, z + 0.035, 0.85, R.navy);
+      gold.push(starGeo(0.16, 0.06, KX - 0.4, y + 0.42, z), starGeo(0.22, 0.06, KX, y + 0.5, z), starGeo(0.16, 0.06, KX + 0.4, y + 0.42, z));
+      p.add(R.darkWood, ...[-0.36, 0.36].map(s => boxAt(0.05, 0.12, 0.05, KX + s, ridge + 0.02, z)));
+    }
+  }
+
+  // ---- de lantaarns
+  for (const [x, z] of look.lamps) {
+    if (fancy) {
+      // sierlijk: een zwarte paal met gouden ringen en een lantaarn met een puntdakje
+      const hgt = look.lampH;
+      metal.push(tube(0.024, 0.032, hgt - 0.12, x, (hgt - 0.12) / 2, z), tube(0.07, 0.05, 0.06, x, 0.03, z));
+      gold.push(tube(0.04, 0.04, 0.025, x, 0.35, z), tube(0.036, 0.036, 0.02, x, hgt - 0.3, z), cone(0.075, 0.08, x, hgt + 0.1, z, 4), ball(0.02, x, hgt + 0.16, z), tube(0.06, 0.06, 0.02, x, hgt - 0.11, z));
+      lamps.push(boxAt(0.08, 0.16, 0.08, x, hgt - 0.02, z));
+      continue;
+    }
+    const [post, bulb] = lampPost(x, z, look.lampH);
+    metal.push(post);
+    lamps.push(bulb);
+  }
+
+  // ---- de lichtsnoeren, vlaggetjes en lampionnen boven het terras: van de lantaarns voor naar de keuken
+  if (tier >= 2) {
+    const lampAt = (i: number, drop = 0.05): THREE.Vector3 => new THREE.Vector3(look.lamps[i][0], look.lampH - drop, look.lamps[i][1]);
+    const roofY = peaked ? H - 0.02 : H + 0.04, kr = new THREE.Vector3(k.x1 + 0.02, roofY, k.z1 + 0.06), kl = new THREE.Vector3(k.x0 + 0.03, roofY, k.z1 + 0.06);
+    const lights: THREE.BufferGeometry[] = [];
+    const string = (a: THREE.Vector3, b: THREE.Vector3, kind: 'lights' | 'flags'): void => garland(a, b, kind === 'flags' ? 'bunting' : 'lightstring', rope, kind === 'flags' ? flags : lights, BUNTING_COLORS[0]);
+    // langs de voorkant en de zijkanten, van lantaarn tot lantaarn en naar de hoek van de keuken
+    string(lampAt(0), lampAt(1), 'lights');
+    string(lampAt(1), lampAt(2), 'lights');
+    string(lampAt(0), kl, 'lights');
+    if (tier === 4) {
+      // het feestrestaurant: daaronder ook nog slingers met vlaggetjes, en een van de keuken naar de lantaarn achter
+      string(lampAt(0, 0.22), lampAt(1, 0.22), 'flags');
+      string(lampAt(1, 0.22), lampAt(2, 0.22), 'flags');
+      string(lampAt(0, 0.22), kl.clone().setY(roofY - 0.12), 'flags');
+      string(kr.clone().setY(roofY - 0.05), lampAt(2, 0.3), 'flags');
+    }
+    // (de lampjes gloeien zoals de lantaarns: overdag zacht, 's avonds fel; op het sterrenrestaurant zijn het lampionnen)
+    // (de lampjes krijgen de kleur van de lantaarns: hun eigen kleurtjes gaan eraf; ze zijn kleiner dan in een
+    // losse slinger, en op het sterrenrestaurant zijn het ronde lampionnen)
+    const at = new THREE.Vector3(), [sx, sy] = fancy ? [0.7, 0.85] : [0.5, 0.5];
+    for (const g of lights) {
+      g.deleteAttribute('color');
+      g.computeBoundingBox();
+      g.boundingBox!.getCenter(at);
+      lamps.push(g.translate(-at.x, -at.y, -at.z).scale(sx, sy, sx).translate(at.x, at.y + (fancy ? 0 : 0.03), at.z));
+    }
+  }
+
+  // ---- bloembakken en haagjes
+  look.planters.forEach((b, i) => planterParts(p, b, i + tier));
+  for (const b of look.hedges) {
+    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, hw = b.x1 - b.x0, hd = b.z1 - b.z0;
+    leaves.push(roundBox(hw, 0.22, hd, 0.03, cx, 0.16, cz, 0.03));
+    const n = Math.round(hd / 0.12);
+    for (let i = 0; i < n; i++) (i % 2 ? leaves2 : leaves).push(blob(0.055, 0.8, 0.75, 1.15, cx, 0.27, b.z0 + (i + 0.5) * (hd / n), 1));
+  }
+
+  // ---- de ijsjestoonbank (vanaf niveau 3): roze met een witte rand, een glazen bak met ijs, en een gestreept dakje
+  if (look.icecream) {
+    const [cx, cz] = look.icecream, [iw, idp] = ICECREAM_SIZE;
+    p.add(0xf9c0d6, roundBox(iw - 0.02, 0.42, idp - 0.04, 0.04, cx, 0.26, cz));
+    p.add(R.white, boxAt(iw, 0.04, idp, cx, 0.49, cz), boxAt(iw - 0.01, 0.05, 0.012, cx, 0.3, cz + idp / 2 - 0.014));
+    p.add(0xd9f1fb, boxAt(iw - 0.2, 0.1, 0.18, cx, 0.56, cz - 0.02));
+    [0xffc1d6, 0x8a5a3c, 0xfff0c9, 0x9be0a8, 0xffd23f].forEach((c, i) => p.add(c, blob(0.045, 1, 0.6, 1, cx - 0.28 + i * 0.14, 0.62, cz - 0.02, 1)));
+    // twee paaltjes achter met een gestreept dakje dat iets naar voren afloopt
+    metal.push(...[-1, 1].map(s => tube(0.014, 0.014, 0.6, cx + s * (iw / 2 - 0.04), 0.8, cz - idp / 2 + 0.03)));
+    for (let i = 0; i < 9; i++) {
+      const x = cx - (iw + 0.04) / 2 + (i + 0.5) * ((iw + 0.04) / 9), c = i % 2 ? R.white : 0xf48fb1;
+      p.add(c, new THREE.BoxGeometry((iw + 0.04) / 9, 0.03, 0.36).rotateX(0.32).translate(x, 1.08, cz - 0.05));
+      p.add(c, drum(0.05, 0.016, x, 1.012, cz + 0.12, 10));
+    }
+    // en een groot ijsje op het dakje
+    p.add(0xe3b778, cone(0.06, 0.16, cx, 1.18, cz - 0.04, 8, true));
+    p.add(0xffc1d6, ball(0.07, cx, 1.29, cz - 0.04));
+    p.add(0xe0453a, ball(0.022, cx, 1.37, cz - 0.04));
+  }
+
+  // ---- de suikerspinmachine (vanaf niveau 4): een karretje met wielen en een ketel; de suikerspin draait (zie restaurantcrew.ts)
+  if (look.candy) {
+    const [cx, cz] = look.candy, [cw, cd] = CANDY_SIZE;
+    p.add(0x9fd8f5, roundBox(cw - 0.04, 0.32, cd - 0.08, 0.03, cx, 0.24, cz));
+    p.add(R.white, ...[-0.12, 0, 0.12].map(dx => boxAt(0.04, 0.3, 0.012, cx + dx, 0.24, cz + (cd - 0.08) / 2 + 0.002)), boxAt(cw, 0.03, cd - 0.04, cx, 0.415, cz));
+    p.add(R.dark, ...[-1, 1].map(s => new THREE.CylinderGeometry(0.075, 0.075, 0.03, 14).rotateZ(Math.PI / 2).translate(cx + s * (cw / 2 - 0.01), 0.1, cz)));
+    p.add(R.steel, turned([[0.07, 0.43], [0.15, 0.45], [0.17, 0.52], [0.16, 0.53], [0.14, 0.47]], cx, cz, 18));
+    // een paal met een grote suikerspin als uithangbord
+    metal.push(tube(0.014, 0.014, 0.9, cx + cw / 2 - 0.05, 0.85, cz - cd / 2 + 0.06));
+    p.add(0xf3e7cf, tube(0.01, 0.01, 0.2, cx + cw / 2 - 0.05, 1.37, cz - cd / 2 + 0.06));
+    p.add(0xf9a8c9, ball(0.1, cx + cw / 2 - 0.05, 1.52, cz - cd / 2 + 0.06), ball(0.075, cx + cw / 2 - 0.12, 1.47, cz - cd / 2 + 0.06));
+    p.add(0x9fd8f5, ball(0.07, cx + cw / 2 + 0.02, 1.47, cz - cd / 2 + 0.06));
+  }
+
+  // ---- het podium (niveau 5): planken met een gouden rand, een rood gordijn achter en een vleugel voor de muzikant
+  if (look.stage) {
+    const [cx, cz] = look.stage, [sw, sd] = STAGE_SIZE, top = 0.12;
+    p.add(0xb07a4a, roundBox(sw, top - 0.04, sd, 0.03, cx, (top + 0.04) / 2, cz));
+    gold.push(boxAt(sw + 0.01, 0.02, 0.02, cx, top - 0.01, cz + sd / 2), boxAt(0.02, 0.02, sd, cx - sw / 2, top - 0.01, cz), boxAt(0.02, 0.02, sd, cx + sw / 2, top - 0.01, cz));
+    // het gordijn: een rij plooien aan een gouden roe, met aan de zijkanten een kwastje
+    for (let i = 0; i < 11; i++) p.add(i % 2 ? R.velvet : 0x9c2830, tube(0.05, 0.055, 0.86, cx - sw / 2 + 0.07 + i * ((sw - 0.14) / 10), top + 0.43, cz - sd / 2 + 0.06));
+    gold.push(new THREE.CylinderGeometry(0.016, 0.016, sw, 8).rotateZ(Math.PI / 2).translate(cx, top + 0.88, cz - sd / 2 + 0.06), ...[-1, 1].map(s => ball(0.03, cx + s * (sw / 2 - 0.02), top + 0.88, cz - sd / 2 + 0.06)));
+    gold.push(...[-1, 1].map(s => cone(0.03, 0.08, cx + s * (sw / 2 - 0.08), top + 0.45, cz - sd / 2 + 0.12, 6, true)));
+    // de vleugel: de muzikant zit links en kijkt naar rechts; de toetsen voor hem, de kast met een ronde staart erachter, de klep open
+    const seat = musicianSeat(tier)!, kx = seat.x + 0.17, pz = seat.z, ph = top + 0.33;
+    p.add(0x22201c,
+      boxAt(0.42, 0.11, 0.36, kx + 0.27, ph, pz), new THREE.CylinderGeometry(0.18, 0.18, 0.11, 18, 1, false, 0, Math.PI).translate(kx + 0.48, ph, pz),
+      ...[[kx + 0.1, pz - 0.14], [kx + 0.1, pz + 0.14], [kx + 0.56, pz]].map(([x, z]) => tube(0.018, 0.014, ph - top - 0.05, x, (ph + top) / 2 - 0.03, z)),
+      boxAt(0.08, 0.03, 0.38, kx, ph - 0.02, pz),
+    );
+    p.add(R.white, boxAt(0.07, 0.016, 0.33, kx, ph + 0.003, pz));
+    p.add(0x22201c, ...Array.from({ length: 7 }, (_, i) => boxAt(0.04, 0.012, 0.018, kx + 0.012, ph + 0.014, pz - 0.14 + i * 0.047)));
+    // de klep staat schuin open, met zijn scharnier aan de achterkant
+    p.add(0x2e2b27, new THREE.BoxGeometry(0.5, 0.012, 0.34).translate(0, 0, 0.17).rotateX(-0.55).translate(kx + 0.3, ph + 0.06, pz - 0.17));
+    gold.push(boxAt(0.01, 0.16, 0.01, kx + 0.3, ph + 0.1, pz + 0.08));
+    // het bankje
+    p.add(0x22201c, boxAt(0.16, 0.04, 0.22, seat.x, top + 0.2, pz));
+    p.add(R.velvet, boxAt(0.15, 0.025, 0.2, seat.x, top + 0.232, pz));
+    p.add(0x22201c, ...CORNERS.map(([sx, sz]) => tube(0.012, 0.012, 0.18, seat.x + sx * 0.06, top + 0.09, pz + sz * 0.08)));
+  }
+
+  // alles samen: per materiaal één onderdeel
+  parts.push(...m.part(MATTE_MAT), ...p.part(PAINT_MAT));
+  if (metal.length) parts.push([merge(metal), METAL]);
+  if (lamps.length) parts.push([merge(lamps), LAMP_MAT, false]);
+  if (gold.length) parts.push([merge(gold), STAR_GOLD_MAT]);
+  if (leaves.length) parts.push([merge(leaves), LEAF_MAT]);
+  if (leaves2.length) parts.push([merge(leaves2), LEAF2]);
+  if (rope.length) parts.push([merge(rope), ROPE_MAT, false]);
+  if (flags.length) parts.push([merge(flags), PAINT_MAT]);
+  return { parts, bobs };
+}
+const restaurantModels = new Map<Tier, { parts: Part[]; bobs: Bob[] }>();
+/** Het restaurant op dit niveau (zie makeRestaurant): de eerste keer gemaakt, daarna gedeeld. */
+function restaurantModel(tier: Tier): { parts: Part[]; bobs: Bob[] } {
+  let made = restaurantModels.get(tier);
+  if (!made) restaurantModels.set(tier, (made = makeRestaurant(tier)));
+  return made;
+}
 // ------------------------------------------------------------ attracties in allerlei maten (de getallen staan in rides.ts)
 /**
  * Wat aan een attractie los beweegt en niet met één draaiing te vangen is (de bakjes van het reuzenrad, de paarden
@@ -3982,8 +4348,7 @@ const SHOP_BOB: Partial<Record<ShopKind, Bob[]>> = {
   facepaint: [{ parts: [7, 8], at: [0, 1.55, -0.05] }],
   flowers: [0, 1, 2].map((i): Bob => ({ parts: [2 + i * 2, 3 + i * 2], at: [-0.22 + i * 0.22, 0.22, 0], amp: 0, sway: 0.1 })),
   tower: [{ parts: [4], at: [0, TOWER_ROOF + 1.06, 0], amp: 0, sway: 0, yaw: 0.5 }],
-  // de parasols en de kok
-  restaurant: [...RESTAURANT_TABLES.map(([x, z], i): Bob => ({ parts: [1 + i], at: [x, 1.32, z], amp: 0.012, sway: 0.05 })), { parts: [1 + RESTAURANT_TABLES.length], at: [CHEF[0], 0.5, CHEF[1]], amp: 0.012, sway: 0.03 }],
+  // (wat aan het restaurant wiegt, hangt af van zijn niveau: zie makeRestaurant)
   station: [{ parts: [8, 9], at: [SIGN_AT[0], 1.3, SIGN_AT[2]], amp: 0, sway: 0.07 }],
   umbrellas: [{ parts: [2, 3, 4, 5], at: [0, 0.3, 0], amp: 0, sway: 0.06 }],
   show: [{ parts: [6, 7], at: [SHOW_SIGN[0], 1.05, SHOW_SIGN[2]], amp: 0, sway: 0.07 }],
@@ -5400,12 +5765,12 @@ function shapePond(group: THREE.Object3D, mask: number, x: number, y: number, ro
  * `tier`: het niveau van het restaurant (zie restaurantplan.ts); andere gebouwen hebben er geen.
  */
 export function buildShop(kind: ShopKind, mat?: THREE.Material, tier: Tier = 1): THREE.Group {
-  const group = build(SHOP_PARTS[kind], mat);
+  // het restaurant is op elk niveau een ander gebouw (zie makeRestaurant)
+  const restaurant = kind === 'restaurant' ? restaurantModel(tier) : null;
+  const group = build(restaurant ? restaurant.parts : SHOP_PARTS[kind], mat);
   const kids = [...group.children];
   group.userData.kind = kind;
   group.userData.tier = kind === 'restaurant' ? tier : undefined;
-  // (voorlopig: een groter restaurant krijgt alleen een grotere vloer onder het eethuisje)
-  if (kind === 'restaurant' && tier > 1) group.add(build([floorOf(0xe9d9b8, TIER[tier].w, TIER[tier].d)], mat));
   if (kind === 'bin') {
     kids[1].position.set(0, 0.42, -0.19);
     group.userData.lid = kids[1];
@@ -5420,7 +5785,7 @@ export function buildShop(kind: ShopKind, mat?: THREE.Material, tier: Tier = 1):
       group.add(door);
       return door;
     });
-  const bobs = SHOP_BOB[kind];
+  const bobs = restaurant ? restaurant.bobs : SHOP_BOB[kind];
   if (bobs)
     group.userData.bob = bobs.map(b => {
       const pivot = new THREE.Group();
@@ -9119,8 +9484,9 @@ export class View {
     let party: THREE.Group | undefined = group.userData.party;
     if (!party) {
       if (!on) return;
-      const kind: ShopKind = group.userData.kind;
-      const geos = partyParts(SHOP_SIZE[kind], SHOP_DEEP[kind] ?? SHOP_SIZE[kind], PARTY_CAKE[kind]);
+      const kind: ShopKind = group.userData.kind, tier: Tier | undefined = group.userData.tier;
+      // (het restaurant is op elk niveau groter, en de taart staat waar niemand loopt: zie restaurantlook.ts)
+      const geos = tier ? partyParts(TIER[tier].w, TIER[tier].d, LOOK[tier].cake) : partyParts(SHOP_SIZE[kind], SHOP_DEEP[kind] ?? SHOP_SIZE[kind], PARTY_CAKE[kind]);
       party = new THREE.Group();
       const balloons = new THREE.Mesh(geos.balloons, PAINT_MAT);
       balloons.position.set(...geos.at);
@@ -9142,13 +9508,14 @@ export class View {
     if (!dirt) {
       if (!dirty) return;
       const made = new THREE.Group();
-      const kind: ShopKind = group.userData.kind;
+      const kind: ShopKind = group.userData.kind, tier: Tier | undefined = group.userData.tier;
       const floor = new THREE.Mesh(GRIME_FLOOR_GEO, GRIME_MAT);
       if (STALLS.includes(kind)) {
         // een marktkraam is maar één tegel diep en heeft een dun matje
         floor.scale.z = 0.42;
         floor.position.y = -0.024;
-      } else floor.scale.set(SHOP_SIZE[kind] / 2, 1, (SHOP_DEEP[kind] ?? SHOP_SIZE[kind]) / 2); // de vlekken liggen over de hele vloer
+      } else if (tier) floor.scale.set(TIER[tier].w / 2, 1, TIER[tier].d / 2); // het restaurant is op elk niveau groter
+      else floor.scale.set(SHOP_SIZE[kind] / 2, 1, (SHOP_DEEP[kind] ?? SHOP_SIZE[kind]) / 2); // de vlekken liggen over de hele vloer
       made.add(floor);
       if (STALLS.includes(kind)) made.add(new THREE.Mesh(GRIME_FRONT_GEO, GRIME_MAT));
       group.userData.flies = [[0.25, 0.8, 0.55], [-0.3, 1, 0.2]].map(([x, y, z]) => {

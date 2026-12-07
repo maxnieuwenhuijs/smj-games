@@ -3156,11 +3156,26 @@ export class Guest implements Leader {
         }
         break;
       }
-      case 'restaurant':
-        // aan tafel op een kruk: af en toe een hap of een slok
+      case 'restaurant': {
+        // aan tafel op een kruk: om de beurt een hap (de ene hand van het bord naar de mond, het hoofd een beetje
+        // naar voren) en een slok (de andere hand met de beker, het hoofd een beetje achterover); en af en toe gaat
+        // de beker de lucht in: proost!
         this.legs(-1.4 * k);
-        if (p.on) limbs[3].rotation.x = -1.75 + Math.sin(this.phase * 0.45 + this.seat) * 0.5;
+        if (!p.on) break;
+        const t = this.phase * 0.12 + this.seat * 1.7, beat = t % 6;
+        const bite = beat < 1.4 ? Math.sin((beat / 1.4) * Math.PI) : 0, sip = beat > 3 && beat < 4.4 ? Math.sin(((beat - 3) / 1.4) * Math.PI) : 0;
+        limbs[2].rotation.x = -1.15 - 1.1 * bite;
+        limbs[2].rotation.z = -0.25 * bite;
+        if (Math.sin(t * 0.21 + this.seat) > 0.93) {
+          limbs[3].rotation.x = -2.85;
+          limbs[3].rotation.z = 0.15 + Math.sin(this.phase * 0.9) * 0.1;
+        } else {
+          limbs[3].rotation.x = -1.1 - 1.15 * sip;
+          limbs[3].rotation.z = 0.25 * sip;
+        }
+        head.rotation.x = 0.12 * bite - 0.15 * sip;
         break;
+      }
       case 'swinger': {
         // in het stoeltje van de zweefmolen: de benen bungelen en zwaaien op snelheid naar voren; de handen aan de
         // kettingen, en wie durft steekt ze op volle snelheid allebei de lucht in
@@ -8774,6 +8789,16 @@ export function makeFigure(outfit: { shirt: number; hat: number }): { group: THR
   // het schort van een verkoper is het laatste onderdeel
   person.group.remove(person.group.children[person.group.children.length - 1]);
   return { group: person.group, limbs: person.limbs, head: person.head };
+}
+
+/**
+ * Hetzelfde poppetje zonder pet, voor wie een eigen hoofddeksel krijgt: de kok van het restaurant met zijn koksmuts
+ * en de muzikant met zijn hoge hoed (zie restaurantcrew.ts). Bovenop het hoofd zit dan geen haar.
+ */
+export function makeBareFigure(outfit: { shirt: number; hat: number }): { group: THREE.Group; limbs: THREE.Mesh[]; head: THREE.Mesh } {
+  const figure = makeFigure(outfit);
+  for (const part of [...figure.group.children]) if ((part as THREE.Mesh).geometry === CAP_GEO) figure.group.remove(part);
+  return figure;
 }
 
 // ------------------------------------------------------------ voor de modellenpagina

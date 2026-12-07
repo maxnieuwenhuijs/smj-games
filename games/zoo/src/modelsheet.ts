@@ -4,6 +4,9 @@
 // In de adresbalk: ?groep=bedden (zie GROUPS), &alleen=nest,grot (alleen die modellen, groot in beeld),
 // &bos=1 (de bomen rond het park), &seizoen=winter, &nacht=1, &spook=1 (het doorzichtige voorbeeld), &draai=1 (kwartslagen), &druk=1 (alsof er
 // gasten zijn), &t=2.5 (het moment van de foto), &zoom=6 (tegels in beeld).
+// Bij de restaurants (groep 'gebouwen'): het personeel werkt en er komen gasten aan tafel zitten (&druk=1: alle
+// krukken vol, &leeg=1: niemand). Met de knop 'nacht' bovenaan wordt het nacht: dan zie je de kok het rolluik
+// dichtdoen en naar huis lopen, en met de knop 'dag' weer terugkomen (&nacht=1: het begint 's nachts).
 import * as THREE from 'three';
 import { BEDS, DECORS, EDGE_DECOR, FOODS, PARK_PROPS, WILD_PROPS, SHOPS, TERRAINS, TOYS, TROUGHS, CROSSING, RAILS, TRAIN, onEdge, shopSpan, type BedKind, type DecorKind, type FoodId, type PropKind, type Season, type ShopKind, type Terrain, type ToyKind, type TroughKind } from './data';
 import { BASE_LAND, FULL_LAND, Grid, edgeKey, tileIndex, type Edge, type EdgeKind } from './grid';
@@ -13,6 +16,8 @@ import { FACES, sampleHead, showSample } from './faces';
 import { SAMPLE_PEOPLE, SAMPLE_THINGS, samplePerson, sampleThing } from './people';
 import { sampleTruck } from './road';
 import { RIDE_SEATS, isRide, newRide, rideStep } from './rides';
+import { RestaurantCrew } from './restaurantcrew';
+import { TIERS, tierSeats, tierSpan, type Tier } from './restaurantplan';
 import { ROCK_LOOKS, rockTurnFor, type RockKind } from './rocks';
 
 const query = new URLSearchParams(location.search);
@@ -99,6 +104,30 @@ const shop = (kind: ShopKind): Item => ({
       if (!ride) return;
       while (ride.clock < t - 1e-6) rideStep(kind, ride, Math.min(1 / 30, t - ride.clock), riders);
       view.animateRide(group, kind, ride);
+    });
+  },
+});
+/**
+ * Het restaurant op niveau `tier` (zie restaurantplan.ts), met het personeel dat werkt (zie restaurantcrew.ts). Er
+ * komen steeds gasten zitten en weer opstaan (op de plaat zie je alleen hun borden), zodat de ober wat te doen heeft.
+ */
+const restaurant = (tier: Tier): Item => ({
+  name: tier === 1 ? 'restaurant' : `restaurant ${tier}`, size: tierSpan(tier, rot)[0], deep: tierSpan(tier, rot)[1],
+  put: (x, y) => {
+    if (ghost) return view.ghostShop(x, y, 'restaurant', true, undefined, rot);
+    const group = view.makeShop(x, y, 'restaurant', undefined, rot, tier), crew = new RestaurantCrew(tier), seed = x * 1.3 + y * 0.7;
+    group.add(crew.mesh);
+    let last = -1;
+    live.push(t => {
+      // elke kruk om de beurt bezet: zo'n negen tellen zitten en dan weer even leeg
+      let seated = 0;
+      for (let s = 0; s < tierSeats(tier); s++) {
+        const cycle = busy ? 10 : 14 + (s % 5) * 2, u = (t + s * 3.7 + tier) % cycle;
+        if (!query.has('leeg') && u < 9) seated |= 1 << s;
+      }
+      view.animateShop(group, 'restaurant', t, seated ? 1 : 0, seed);
+      crew.update(last < 0 ? 0 : t - last, seated, nightOn);
+      last = t;
     });
   },
 });
@@ -340,6 +369,9 @@ const listed = new Set([...Object.values(DECOR_SETS).flat(), ...Object.values(SH
 const rest = [...DECORS.filter(k => !listed.has(k)).map(decor), ...SHOPS.filter(k => !listed.has(k)).map(shop)];
 if (rest.length) GROUPS.rest = rest;
 
+// het restaurant in al zijn vijf niveaus, in plaats van alleen het eerste
+GROUPS.gebouwen = SHOP_SETS.gebouwen.flatMap(kind => (kind === 'restaurant' ? TIERS.map(restaurant) : [shop(kind)]));
+
 const groupName = query.get('groep') ?? 'bedden';
 const items = (GROUPS[groupName] ?? []).filter(item => !only || only.includes(item.name));
 
@@ -348,7 +380,7 @@ const items = (GROUPS[groupName] ?? []).filter(item => !only || only.includes(it
 // reuzenrad van acht tegels) niet naast een hele rij andere dingen. `rowGap`: zoveel ruimte tussen twee rijen (iets
 // hoogs op de voorste rij staat anders voor de rij erachter).
 const LOOK: Record<string, { tall?: number; gap?: number; row?: number; wide?: number; rowGap?: number }> = {
-  kramen: { tall: 3.2 }, gebouwen: { tall: 3, gap: 2, wide: 9 }, speeltuin: { tall: 3.6, gap: 2, wide: 8 }, speeltuin2: { tall: 3.4, gap: 2, wide: 9 }, attracties: { tall: 8.6, gap: 2, wide: 14, rowGap: 4 }, afval: { tall: 0.5 }, klein: { tall: 1.2 },
+  kramen: { tall: 3.2 }, gebouwen: { tall: 3.4, gap: 2, wide: 14 }, speeltuin: { tall: 3.6, gap: 2, wide: 8 }, speeltuin2: { tall: 3.4, gap: 2, wide: 9 }, attracties: { tall: 8.6, gap: 2, wide: 14, rowGap: 4 }, afval: { tall: 0.5 }, klein: { tall: 1.2 },
   voer: { tall: 1.4 }, hekken: { tall: 1.4 }, slijtage: { tall: 1.4, row: 3 }, trein: { tall: 1.2, row: 1 }, spoor: { tall: 1.2 }, kabelbaan: { tall: 3.4 }, parkjes: { tall: 0.7, gap: 0, row: 5 }, grond: { tall: 0.4, gap: 0, row: 7 }, gezichten: { tall: 0.8, gap: 0, row: 8 },
   poppetjes: { tall: 1.2, gap: 0, row: 8 }, spullen: { tall: 1.6, gap: 0, row: 7 },
   rotsen: { tall: 1.1, row: 4 },
@@ -397,31 +429,37 @@ view.setNight(night ? 1 : 0);
 
 let clock = num('t', 1.3);
 const frozen = query.has('t');
-function frame(t: number): void {
+/** Is het nu nacht (met de knop te wisselen), en hoe donker het al is: dat schuift rustig mee. */
+let nightOn = night, dark = night ? 1 : 0;
+function frame(t: number, dt = 0.016): void {
   for (const move of live) move(t);
-  view.update(0.016);
-  view.drawNight(night ? 1 : 0, lights);
+  const was = dark;
+  dark = Math.max(0, Math.min(1, dark + (nightOn ? dt : -dt) * 0.6));
+  if (dark !== was) view.setNight(dark);
+  view.update(dt);
+  view.drawNight(dark, lights);
   view.render();
 }
 let last = performance.now();
 function loop(now: number): void {
-  if (!frozen) clock += Math.min(0.1, (now - last) / 1000);
+  const dt = frozen ? 0 : Math.min(0.1, (now - last) / 1000);
+  clock += dt;
   last = now;
-  frame(clock);
+  frame(clock, dt || 0.016);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 
 /** Het beeld van nu, met de namen erbij, als plaatje. */
 function picture(): HTMLCanvasElement {
-  frame(clock);
+  frame(clock, 0);
   const gl = view.renderer.domElement, out = document.createElement('canvas');
   out.width = gl.width;
   out.height = gl.height;
   const ctx = out.getContext('2d')!;
   ctx.drawImage(gl, 0, 0);
-  const dark = document.getElementById('night') as HTMLCanvasElement | null;
-  if (night && dark) ctx.drawImage(dark, 0, 0, out.width, out.height);
+  const shadow = document.getElementById('night') as HTMLCanvasElement | null;
+  if (dark > 0 && shadow) ctx.drawImage(shadow, 0, 0, out.width, out.height);
   ctx.font = '600 15px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.lineWidth = 4;
@@ -445,7 +483,20 @@ async function foto(name: string): Promise<string> {
   const res = await fetch(`http://127.0.0.1:5198/${name}.jpg`, { method: 'POST', body: new Blob([blob!]) });
   return res.text();
 }
-Object.assign(window, { foto, modellen: { view, groepen: Object.keys(GROUPS), items: items.map(i => i.name) } });
+/** Een paar tellen vooruit, ook als de pagina verborgen is en er geen beeldjes komen (om na te kijken). */
+function skip(seconds: number, dt = 1 / 30): void {
+  for (let t = 0; t < seconds; t += dt) {
+    clock += dt;
+    frame(clock, dt);
+  }
+}
+/** Dag of nacht (zie de knop bovenaan). */
+function setNightOn(on: boolean): void {
+  nightOn = on;
+  const button = document.getElementById('dagnacht');
+  if (button) button.textContent = on ? 'dag' : 'nacht';
+}
+Object.assign(window, { foto, modellen: { view, groepen: Object.keys(GROUPS), items: items.map(i => i.name), skip, nacht: setNightOn } });
 
 // ?reeks=voor: maakt van elke groep een foto (voor/bedden, voor/voer, ...) en gaat vanzelf naar de volgende.
 const series = query.get('reeks');
@@ -469,5 +520,17 @@ for (const name of Object.keys(GROUPS)) {
   a.href = `?${next}`;
   a.textContent = name;
   if (name === groupName) a.className = 'aan';
+  bar.append(a);
+}
+// en een knop om het nacht (en weer dag) te laten worden: dan gaat het personeel van het restaurant naar huis
+{
+  const a = document.createElement('a');
+  a.id = 'dagnacht';
+  a.href = '#';
+  a.textContent = night ? 'dag' : 'nacht';
+  a.addEventListener('click', e => {
+    e.preventDefault();
+    setNightOn(!nightOn);
+  });
   bar.append(a);
 }
