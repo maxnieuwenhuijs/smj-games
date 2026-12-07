@@ -11,6 +11,8 @@ import nl from './nl.json';
 import { FRIGHT, type FrightKind } from './panic';
 import { PLAY_OF } from './playplan';
 
+// het spel zelf heeft geen Node-typen (tsc kent node:fs dan niet), de test draait wel in Node
+// @ts-ignore
 const fs = (await import('node:fs')) as { readFileSync: (url: URL, enc: string) => string };
 const SOUNDS = (JSON.parse(fs.readFileSync(new URL('../../../tools/voice/sounds.json', import.meta.url), 'utf8')) as { sounds: { id: string }[] }).sounds.map(s => s.id);
 
