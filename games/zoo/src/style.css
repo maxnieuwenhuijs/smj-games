@@ -429,6 +429,8 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
   font-size: 16px; font-weight: 800; background: #fff; border-radius: 12px; padding: 3px 10px; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.15);
 }
 .float.coin { font-size: 30px; }
+/* het restaurant: zijn nieuwe sterren zweven omhoog als het groter wordt */
+.float.stars { display: flex; gap: 3px; font-size: 34px; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.2)); }
 /* het praatwolkje van een gast die kletst (loopstand): een plaatje van waar hij het over heeft, met het zinnetje eronder */
 .float.talk {
   display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 16px; font-weight: 800; background: #fff;
@@ -457,6 +459,10 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 }
 .float.word.boy { background: var(--boy); color: #fff; }
 .float.word.girl { background: var(--girl); color: #fff; }
+/* nog niet genoeg maaltijden om het restaurant groter te maken: het plaatje met het balkje ernaast, zoals op de knop */
+.float.talk.meals { flex-direction: row; gap: 8px; padding: 9px 12px; }
+.float.talk.meals .meals { position: relative; display: block; width: 12px; height: 54px; border-radius: 6px; background: rgba(0, 0, 0, 0.13); overflow: hidden; }
+.float.talk.meals .meals b { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 6px; background: #3fa52a; }
 @keyframes rise {
   from { opacity: 1; margin-top: 0; }
   70% { opacity: 1; }
@@ -475,6 +481,11 @@ img.ic { object-fit: contain; -webkit-user-drag: none; }
 #menu .portrait3d { width: 120px; height: 120px; border-radius: 22px; background: #dff0d0; box-shadow: inset 0 0 0 3px #fff, 0 2px 0 var(--shade); }
 #menu .doing { font-size: 15px; font-weight: 800; color: #5a4636; min-height: 18px; }
 #menu .header .ask { font-size: 13px; font-weight: 700; opacity: 0.7; }
+/* het restaurant: zijn sterren (het niveau) op een eigen regel in de kop van het menu */
+#menu .header .tier { flex-basis: 100%; display: flex; justify-content: center; gap: 2px; font-size: 26px; }
+/* de knop Groter van het restaurant: een staand balkje dat volloopt met de maaltijden voor het volgende niveau */
+.tool .meals { position: absolute; left: 7px; top: 12px; bottom: 12px; width: 7px; border-radius: 4px; background: rgba(0, 0, 0, 0.13); overflow: hidden; }
+.tool .meals b { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 4px; background: #3fa52a; }
 #menu .row { flex-wrap: wrap; }
 /* meer dan zes knoppen: zes naast elkaar, de rest op een volgende regel (met kleurvlakjes erbij is de rij al smal) */
 #menu .row:has(.tool:nth-child(7)):not(:has(.swatch)) { max-width: calc(6 * min(70px, 13vw) + 5 * min(10px, 1vw) + 2px); }

@@ -14,7 +14,7 @@ import { playClean } from './shopclean';
 import { DIRT_MOST, veryDirty } from './shopcleanplan';
 import { stallPicture } from './stallpic';
 import { RestaurantCrew } from './restaurantcrew';
-import { tierSpan, type Tier } from './restaurantplan';
+import { TIER, TIERS, growPlan, mealProgress, menuKinds, menuSlots, nextTier, tierOf, tierSpan, tierWorth, upgradeState, type GrowPlan, type Tier } from './restaurantplan';
 import { MEND, MEND_ICON, MEND_SOUND, WEAR, needsGame, pushable, wearGap, wearStep, wears, type Mend } from './wear';
 import { ambience, animalSound, hasVoice, heard, isMuted, layer, listen, music, playTune, playVoice, preload, reshuffle, sfx } from './audio';
 import {
@@ -337,6 +337,16 @@ const edgeOf = (key: string): Edge => {
 };
 /** Het midden van het blok tegels waar een winkel op staat (bij iets op een rand: het midden van zijn tegel). */
 const blockCenter = (shop: ShopSpot): [number, number] => [shop.x + shopTiles(shop)[0] / 2, shop.y + shopTiles(shop)[1] / 2];
+/**
+ * Hoeveel tegels een gebouw beslaat, [van west naar oost, van noord naar zuid], zoals shopSpan in data.ts, maar een
+ * restaurant op een hoger niveau is groter (zie tierSpan in restaurantplan.ts). Rekent het spel aan een gebouw dat er
+ * al staat, dan dit: anders verschuift of draait een groot restaurant alsof het het kleine was.
+ */
+const spanOf = (kind: ShopKind, rot = 0, tier: Tier = 1): [number, number] => (kind === 'restaurant' ? tierSpan(tier, rot) : shopSpan(kind, rot));
+/** De sterren van het restaurant: zoveel goud als zijn niveau, de rest grijs (voor de kop van zijn menu en bij het groeien). */
+const tierStars = (tier: Tier): string => TIERS.map(n => icon(n <= tier ? 'star' : 'star_empty')).join('');
+/** Het staande balkje op de knop Groter en in het wolkje boven het restaurant: hoe ver het is met maaltijden voor het volgende niveau. */
+const mealBar = (part: number): string => `<i class="meals"><b style="height:${Math.round(Math.max(0, Math.min(1, part)) * 100)}%"></b></i>`;
 /** Zoveel dieren in nood staan er hooguit in het lijstje links; daaronder komt de knop voor gasten die de weg kwijt zijn. */
 const NEEDS_SHOWN = 20;
 /** Bij welke winkel hoort een wens van een gast? */
@@ -404,8 +414,11 @@ export interface SaveData {
   decor?: { x: number; y: number; kind: DecorKind; edge?: 'h' | 'v' | 'c'; rot?: number; q?: number; color?: number }[];
   /** Natuur op een kwart tegel: `x`, `y` in vakjes (twee per tegel), `r` de draaiing in kwartslagen. */
   props?: { k: PropKind; x: number; y: number; r?: number }[];
-  /** `link`, `link2`, `via`, `via2`: de kabelbaan (zie CableEnd in cable.ts): de maatjes van een huisje en de tussenpalen op weg daarheen. */
-  shops?: { x: number; y: number; kind: ShopKind; sells?: string[]; edge?: 'h' | 'v'; turned?: boolean; face?: number; rot?: number; manual?: boolean; dirt?: number; link?: [number, number]; link2?: [number, number]; via?: [number, number][]; via2?: [number, number][] }[];
+  /**
+   * `link`, `link2`, `via`, `via2`: de kabelbaan (zie CableEnd in cable.ts): de maatjes van een huisje en de tussenpalen op weg daarheen.
+   * `tier` en `served`: het restaurant, op welk niveau het is (zonder: 1) en hoeveel maaltijden het heeft opgediend (zie restaurantplan.ts).
+   */
+  shops?: { x: number; y: number; kind: ShopKind; sells?: string[]; edge?: 'h' | 'v'; turned?: boolean; face?: number; rot?: number; manual?: boolean; dirt?: number; link?: [number, number]; link2?: [number, number]; via?: [number, number][]; via2?: [number, number][]; tier?: number; served?: number }[];
   sold?: Record<string, number>;
   soldAt?: Record<string, number>;
   soldAll?: number;
@@ -1124,11 +1137,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         continue;
       }
       let rot = sh.manual ? sh.rot : undefined;
+      // het restaurant: op welk niveau het is (een ouder spel kent dat niet: dan niveau 1). Een groter restaurant
+      // rekent overal met zijn eigen maat (zie spanOf)
+      const tier = sh.kind === 'restaurant' ? tierOf(sh.tier) : 1;
       if (moves(sh.kind)) {
         // het gebouw was eerst kleiner (of juist groter): de dichtstbijzijnde plek waar het nu past, het liefst aan
         // het pad. Is er in de buurt geen plek, dan krijg je de munten terug
         const old = version < 3 ? 1 : 2;
-        const spot = this.resettle(sh.kind, x + old / 2, y + old / 2, sh.rot ?? 0, !!sh.manual);
+        const spot = this.resettle(sh.kind, x + old / 2, y + old / 2, sh.rot ?? 0, !!sh.manual, tier);
         if (!spot) {
           // de volle prijs terug. Wat niet meer in de kas past, verdient het park snel terug: de gasten kopen dan
           // een poos wat vaker (zie demand)
@@ -1140,7 +1156,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         }
         moved = true;
         [x, y] = spot;
-        if (SHOP_DEEP[sh.kind]) rot = sh.manual ? spot[2] : this.autoRot(x, y, sh.kind, spot[2]);
+        if (SHOP_DEEP[sh.kind]) rot = sh.manual ? spot[2] : this.autoRot(x, y, sh.kind, spot[2], tier);
       } else if (SHOP_DEEP[sh.kind]) {
         const was = sh.rot ?? 0;
         if (version === 3 && STALLS.includes(sh.kind)) {
@@ -1149,10 +1165,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
           else if (was === 1) x += 1;
         }
         // een kraam draait uit zichzelf alleen een halve slag: zo blijft hij op zijn eigen tegels staan
-        rot = sh.manual ? was : this.autoRot(x, y, sh.kind, was);
+        rot = sh.manual ? was : this.autoRot(x, y, sh.kind, was, tier);
       }
-      const made = this.addShop(x, y, sh.kind, sh.sells, undefined, undefined, rot, sh.manual);
+      const made = this.addShop(x, y, sh.kind, sh.sells, undefined, undefined, rot, sh.manual, undefined, tier);
       made.dirt = sh.dirt;
+      if (sh.kind === 'restaurant' && typeof sh.served === 'number' && sh.served > 0) made.served = Math.floor(sh.served);
       // de kabelbaan: welk huisje bij welk hoort (een ouder spel heeft dit niet: dan staat er nog geen kabelbaan)
       if (sh.kind === 'cablecar' && Array.isArray(sh.link) && sh.link.length === 2) made.link = [Number(sh.link[0]), Number(sh.link[1])];
       if (sh.kind === 'cablecar' && Array.isArray(sh.link2) && sh.link2.length === 2) made.link2 = [Number(sh.link2[0]), Number(sh.link2[1])];
@@ -1229,7 +1246,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       toys: this.toys.map(({ x, y, kind, rot }) => ({ x, y, kind, rot: rot || undefined })),
       decor: this.decors.map(({ x, y, kind, edge, rot, q, color }) => ({ x, y, kind, edge, rot: rot || undefined, q, color: color || undefined })),
       props: this.props.map(p => ({ k: p.kind, x: p.sx, y: p.sy, r: p.rot || undefined })),
-      shops: this.shops.map(({ x, y, kind, sells, edge, turned, set, rot, manual, dirt, link, link2, via, via2 }) => ({ x, y, kind, sells, edge, turned, face: set, rot, manual, dirt: dirt ? Math.round(dirt * 100) / 100 : undefined, link, link2, via, via2 })),
+      shops: this.shops.map(({ x, y, kind, sells, edge, turned, set, rot, manual, dirt, link, link2, via, via2, tier, served }) => ({
+        x, y, kind, sells, edge, turned, face: set, rot, manual, dirt: dirt ? Math.round(dirt * 100) / 100 : undefined, link, link2, via, via2,
+        // het restaurant: zijn niveau (alleen boven 1) en hoeveel maaltijden het heeft opgediend
+        tier: tier && tier > 1 ? tier : undefined, served: served || undefined,
+      })),
       gw: W,
       gh: H,
       land: SIDES.filter(side => this.grid.owns(side)),
@@ -1470,6 +1491,24 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (shop.kind === 'foodstall' || shop.kind === 'icecream' || shop.kind === 'candy') sfx('guest.yum', { volume: 0.5, every: 6, at: [cx, cy] });
     this.earn(1, cx, cy);
     return true;
+  }
+
+  /**
+   * Een gast heeft in het restaurant aan tafel gegeten: een maaltijd erbij (daarmee kan het groeien, zie
+   * restaurantplan.ts). Op het hoogste niveau geeft wie betaald heeft ook fooi. Zijn er net genoeg maaltijden en munten
+   * om groter te worden, dan zegt de gastvrouw dat één keer per niveau, en zweeft er een pijltje boven het restaurant.
+   */
+  meal(shop: ShopSpot, _guest: Guest, paid: boolean): void {
+    const tier = tierOf(shop.tier), [cx, cy] = blockCenter(shop);
+    shop.served = (shop.served ?? 0) + 1;
+    if (paid && TIER[tier].tip) this.earn(TIER[tier].tip, cx + 0.5, cy - 0.3);
+    const next = nextTier(tier), key = `restaurant.ready.${next}`;
+    if (!next || this.told.has(key)) return;
+    const st = upgradeState(tier, shop.served, this.coins);
+    if (st.meals || st.coins) return;
+    this.told.add(key);
+    this.floatAt(icon('grow'), cx, cy, 2, '', 1800);
+    this.mention(this.lineAbout(say.restaurantReady(), { gx: cx, gy: cy }), 0);
   }
 
   cheer(guest: Guest): void {
@@ -1732,9 +1771,12 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return this.litter.some(on) || this.poops.some(on);
   }
 
-  /** Waar gasten bij dit soort kraam om kunnen vragen. Knuffels zijn er van de dieren die in het park wonen. */
-  products(kind: ShopKind): string[] {
-    return kind === 'souvenir' ? this.parkSpecies().map(sp => PLUSH + sp) : productsFor(kind, this.level);
+  /**
+   * Waar gasten bij dit soort kraam om kunnen vragen. Knuffels zijn er van de dieren die in het park wonen. Het
+   * restaurant: wat er op dit niveau (`tier`) op de kaart mag, zie productsFor.
+   */
+  products(kind: ShopKind, tier: Tier = 1): string[] {
+    return kind === 'souvenir' ? this.parkSpecies().map(sp => PLUSH + sp) : productsFor(kind, this.level, tier);
   }
 
   /** Waar een nieuwe kraam mee begint: de eerste dingen die hij kan verkopen. Het restaurant: wat eten en wat drinken. */
@@ -3254,16 +3296,17 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    * Naar welke kant een gebouw het best kan kijken: de kant waar het meeste pad tegenaan ligt. Bij gelijk
    * spel het liefst naar het zuiden of oosten, want dan zie je de voorkant. 0 = zuid, 1 = oost, 2 = noord, 3 = west.
    * Een marktkraam is niet vierkant: die kijkt alleen over een lange kant, dus hij draait uit zichzelf hooguit
-   * een halve slag. `like`: zo staat hij nu (of zo komt hij te staan).
+   * een halve slag. `like`: zo staat hij nu (of zo komt hij te staan). `tier`: het niveau van een restaurant (een groter
+   * restaurant beslaat meer tegels; ook dat draait hooguit een halve slag, dus het blijft op zijn eigen tegels).
    */
-  private autoRot(x: number, y: number, kind: ShopKind, like = 0): number {
+  private autoRot(x: number, y: number, kind: ShopKind, like = 0, tier: Tier = 1): number {
     // de tribune kijkt naar het water: haar rug (waar de bankjes naartoe kijken) tegen de bak van glas
     const pool = kind === 'show' ? this.showPool(x, y, ...shopSpan(kind, like)) : null;
     if (pool) return (pool.side + 2) % 4;
     // de treinhalte kijkt met zijn perron naar het spoor; ligt er nog geen spoor, dan naar het pad
     const rails = kind === 'station' ? this.railSides(x, y, ...shopSpan(kind, like)) : null;
     if (rails?.some(n => n > 0)) return rails.reduce((best, n, r) => (n > rails[best] ? r : best), 0);
-    const sides = this.pathSides(x, y, ...shopSpan(kind, like));
+    const sides = this.pathSides(x, y, ...spanOf(kind, like, tier));
     const turns = SHOP_DEEP[kind] ? [like % 2, (like % 2) + 2] : [0, 1, 2, 3];
     return turns.reduce((best, r) => (sides[r] > sides[best] ? r : best), turns[0]);
   }
@@ -3304,7 +3347,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private faceEdgeItems(): void {
     for (const s of this.shops) {
       if (!s.edge) {
-        if (!s.manual) s.rot = this.autoRot(s.x, s.y, s.kind, s.rot ?? 0);
+        if (!s.manual) s.rot = this.autoRot(s.x, s.y, s.kind, s.rot ?? 0, tierOf(s.tier));
         this.view.poseShop(s.mesh, s.x, s.y, s.kind, undefined, s.rot ?? 0, s.tier);
         continue;
       }
@@ -3319,8 +3362,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return (e.o === 'h' ? gy >= e.y : gx >= e.x) ? 1 : -1;
   }
 
-  private taken(x: number, y: number): boolean {
-    return !!(this.troughAt(x, y) || this.bedAt(x, y) || this.toyAt(x, y) || this.decorAt(x, y) || this.shopAt(x, y) || this.pylonAt(x, y));
+  /** Staat er iets op deze tegel? `skip`: dit gebouw telt niet mee (het restaurant dat groter wordt, zie blockTile). */
+  private taken(x: number, y: number, skip?: ShopObj): boolean {
+    const shop = this.shopAt(x, y);
+    return !!(this.troughAt(x, y) || this.bedAt(x, y) || this.toyAt(x, y) || this.decorAt(x, y) || (shop && shop !== skip) || this.pylonAt(x, y));
   }
 
   private addTrough(x: number, y: number, food: FoodId | null, amount: number, kind: TroughKind = 'wood', rot = 0): TroughObj {
@@ -4646,11 +4691,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const face = edge ? this.faceOf({ x, y, edge, turned, set }) : undefined;
     const away = (edge && this.edgeAway(kind, { o: edge, x, y }, turned)) || undefined;
     // een gebouw kijkt vanzelf naar het pad, tenzij de speler het zelf heeft gedraaid
-    const turn = edge ? undefined : rot ?? this.autoRot(x, y, kind);
     const big = kind === 'restaurant' ? tier : 1;
-    const [w, h] = edge ? [1, 1] : kind === 'restaurant' ? tierSpan(big, turn ?? 0) : shopSpan(kind, turn ?? 0);
+    const turn = edge ? undefined : rot ?? this.autoRot(x, y, kind, 0, big);
+    const [w, h] = edge ? [1, 1] : spanOf(kind, turn ?? 0, big);
     const shop: ShopObj = {
-      x, y, kind, size: SHOP_SIZE[kind], w, h, sells: sells?.length ? [...sells] : this.startSells(kind), ride: isRide(kind) ? newRide(kind) : undefined,
+      x, y, kind, size: SHOP_SIZE[kind], w, h, sells: sells?.length ? [...sells] : this.startSells(kind), ride: isRide(kind) ? newRide(kind, big) : undefined,
       mesh: this.view.makeShop(x, y, kind, edge && { o: edge, face: face!, away }, turn, big), vendor: Vendor.of(kind), edge, face, away, turned: turned || undefined, set: edge ? set : undefined, rot: turn, manual: manual || undefined,
       tier: big > 1 ? big : undefined,
     };
@@ -5022,19 +5067,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    * nodig heeft, hangt af van het soort en van hoe het gedraaid staat (`rot`, zie shopSpan): een marktkraam 2 bij 1,
    * het reuzenrad 8 bij 2. Er mag ook niets op een rand binnen het blok staan: geen los hek, bankje, paal of heg.
    */
-  private shopFits(x: number, y: number, kind: ShopKind, rot = 0): boolean {
-    const [w, h] = shopSpan(kind, rot);
-    for (let ty = y; ty < y + h; ty++)
-      for (let tx = x; tx < x + w; tx++) {
-        if (!this.grid.inBounds(tx, ty) || this.grid.enclosureAt(tx, ty) || this.taken(tx, ty)) return false;
-        const terrain = this.grid.terrain[tileIndex(tx, ty)];
-        if (isPath(terrain) || terrain === WATER || isRail(terrain)) return false;
-        // de randen binnen het blok: de westrand van elke tegel behalve de eerste kolom, en de noordrand behalve de eerste rij
-        if (tx > x && this.edgeUsed({ o: 'v', x: tx, y: ty })) return false;
-        if (ty > y && this.edgeUsed({ o: 'h', x: tx, y: ty })) return false;
-        // en de hoekpunten binnen het blok: daar kan een lamp of vlag staan
-        if (tx > x && ty > y && this.spotDecorAt({ o: 'c', x: tx, y: ty })) return false;
-      }
+  private shopFits(x: number, y: number, kind: ShopKind, rot = 0, tier: Tier = 1): boolean {
+    const [w, h] = spanOf(kind, rot, tier);
+    for (let ty = y; ty < y + h; ty++) for (let tx = x; tx < x + w; tx++) if (!this.blockTile(tx, ty, x, y)) return false;
     // de tribune moet met haar rug tegen de glazen bak van de dolfijnen of orka's staan
     if (kind === 'show' && !this.showPool(x, y, w, h)) return false;
     // het station van de safaritrein moet tegen een verblijf aan staan: daar rijdt de jeep doorheen
@@ -5048,23 +5083,38 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   /**
+   * Mag tegel (tx, ty) bij een gebouw horen dat met zijn linkerbovenhoek op (x, y) staat? Eigen grond, geen verblijf,
+   * pad, water of spoor, en er staat niets op (`skip`: behalve dit gebouw zelf, zie growRestaurant). Er mag ook niets
+   * op de randen binnen het blok staan (de westrand van elke tegel behalve de eerste kolom, en de noordrand behalve de
+   * eerste rij): geen los hek, bankje, paal of heg; en op de hoekpunten binnen het blok geen lamp of vlag.
+   */
+  private blockTile(tx: number, ty: number, x: number, y: number, skip?: ShopObj): boolean {
+    if (!this.grid.inBounds(tx, ty) || this.grid.enclosureAt(tx, ty) || this.taken(tx, ty, skip)) return false;
+    const terrain = this.grid.terrain[tileIndex(tx, ty)];
+    if (isPath(terrain) || terrain === WATER || isRail(terrain)) return false;
+    if (tx > x && this.edgeUsed({ o: 'v', x: tx, y: ty })) return false;
+    if (ty > y && this.edgeUsed({ o: 'h', x: tx, y: ty })) return false;
+    return !(tx > x && ty > y && this.spotDecorAt({ o: 'c', x: tx, y: ty }));
+  }
+
+  /**
    * Een gebouw uit een ouder spel heeft een andere maat gekregen. Geeft de plek het dichtst bij waar het stond (het
    * midden van zijn oude blok: `cx`, `cy`) waar het nu past: [linkerbovenhoek x, y, draaiing]. Een plek aan het pad
    * wint het van een plek die iets dichterbij is maar los staat, en het liefst kijkt de voorkant naar het pad. Wat
    * niet vierkant is, mag daarvoor ook een kwartslag draaien, tenzij de speler het zelf gedraaid had (`fixed`).
-   * Is er binnen RESETTLE.reach tegels niets vrij, dan null.
+   * Is er binnen RESETTLE.reach tegels niets vrij, dan null. `tier`: het niveau van een restaurant (zie spanOf).
    */
-  private resettle(kind: ShopKind, cx: number, cy: number, rot: number, fixed: boolean): [number, number, number] | null {
+  private resettle(kind: ShopKind, cx: number, cy: number, rot: number, fixed: boolean, tier: Tier = 1): [number, number, number] | null {
     const turns = fixed || !SHOP_DEEP[kind] ? [rot] : [rot, (rot + 2) % 4, (rot + 1) % 4, (rot + 3) % 4];
     const reach = RESETTLE.reach;
     let best: [number, number, number] | null = null, least = Infinity;
     for (const turn of turns) {
-      const [w, h] = shopSpan(kind, turn);
+      const [w, h] = spanOf(kind, turn, tier);
       const x0 = Math.round(cx - w / 2), y0 = Math.round(cy - h / 2);
       for (let dy = -reach; dy <= reach; dy++)
         for (let dx = -reach; dx <= reach; dx++) {
           const x = x0 + dx, y = y0 + dy, far = Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
-          if (far > reach || far >= least || !this.shopFits(x, y, kind, turn)) continue;
+          if (far > reach || far >= least || !this.shopFits(x, y, kind, turn, tier)) continue;
           const sides = this.pathSides(x, y, w, h);
           const cost = far + (sides.some(n => n > 0) ? 0 : RESETTLE.loose) + (sides[turn] > 0 ? 0 : RESETTLE.back);
           // (een plek los van het pad mag alleen als hij vlakbij is: anders staat het gebouw straks ergens achteraf)
@@ -5581,18 +5631,28 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /**
    * Tik op een kraam: kies wat hij verkoopt. Er passen maar een paar dingen tegelijk in; een keuze te veel vervangt de
-   * oudste. Het restaurant heeft zo een kaart: vier dingen uit al het eten en drinken.
+   * oudste. Het restaurant heeft zo een kaart, die groeit met zijn niveau (zie restaurantplan.ts): eerst vier dingen uit
+   * al het eten en drinken, later meer en ook ijsjes en suikerspinnen, en op het hoogste niveau alles (met een knop die
+   * alles in één keer aanzet). In de kop staan zijn sterren, en de knop Groter breidt het uit (zie growRestaurant).
    */
   private shopMenu(shop: ShopObj): void {
     if (shop.kind === 'facepaint') return this.paintMenu(shop);
-    const options = [...new Set([...this.products(shop.kind), ...shop.sells])];
+    const eat = shop.kind === 'restaurant', tier = tierOf(shop.tier);
+    const options = [...new Set([...this.products(shop.kind, tier), ...shop.sells])];
+    const slots = eat ? menuSlots(tier) : slotsOf(shop.kind), all = eat && TIER[tier].everything && options.length > 1;
     const s = this.view.toScreen(...blockCenter(shop), 1.5);
     const items: ToolOption[] = [
       { id: '__turn', icon: icon('turn'), label: t('shop.turn') },
+      // het restaurant: groter worden, met de prijs en een balkje voor de maaltijden die er nog bij moeten
+      ...(eat ? this.growOption(shop) : []),
       // de tribune: tik voor een show, en hoe lang het nog duurt tot de volgende
       ...(shop.kind === 'show' ? [{ id: '__show', icon: icon('show'), label: t('show.now') }] : []),
+      // het sterrenrestaurant: alles in één keer op de kaart
+      ...(all ? [{ id: '__all', icon: icon('check'), label: t('shop.everything'), on: options.every(id => shop.sells.includes(id)) }] : []),
       ...options.map(id => ({ id, icon: this.productIcon(id), label: this.productName(id), on: shop.sells.includes(id) })),
     ];
+    const ask = eat ? t(TIER[tier].everything ? 'shop.menu.all' : 'shop.menu', { n: slots }) : t('shop.sells');
+    const head = (eat ? `<span class="tier">${tierStars(tier)}</span>` : '') + (options.length ? `<b class="ask">${ask}</b>` : shop.kind === 'show' ? this.showCountdown(shop) : '');
     this.hud.showMenu(s.x, s.y, t(`shop.${shop.kind}`), items, id => {
       if (id === '__turn') {
         // een kwartslag draaien; daarna draait het gebouw niet meer vanzelf. Een marktkraam draait een halve slag:
@@ -5604,12 +5664,110 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         return this.shopMenu(shop);
       }
       if (id === '__show') return this.showNow(shop);
-      if (!shop.sells.includes(id)) shop.sells = [...shop.sells, id].slice(-slotsOf(shop.kind));
+      if (id === '__grow') return this.growRestaurant(shop);
+      if (id === '__all') shop.sells = [...options];
+      else if (!shop.sells.includes(id)) shop.sells = [...shop.sells, id].slice(-slots);
       else if (shop.sells.length > 1) shop.sells = shop.sells.filter(k => k !== id);
       shop.vendor?.sold();
       sfx('place');
       this.shopMenu(shop);
-    }, options.length ? `<b class="ask">${t(shop.kind === 'restaurant' ? 'shop.menu' : 'shop.sells')}</b>` : shop.kind === 'show' ? this.showCountdown(shop) : '');
+    }, head);
+  }
+
+  /**
+   * De knop Groter in het menu van het restaurant: de prijs van het volgende niveau (grijs zolang het nog niet kan), een
+   * staand balkje dat volloopt met de maaltijden die er nog bij moeten, en een sterretje als het nu kan. Op het hoogste
+   * niveau is er geen knop meer.
+   */
+  private growOption(shop: ShopObj): ToolOption[] {
+    const tier = tierOf(shop.tier), next = nextTier(tier);
+    if (!next) return [];
+    const served = shop.served ?? 0, st = upgradeState(tier, served, this.coins);
+    return [{
+      id: '__grow', icon: icon('grow') + mealBar(mealProgress(tier, served)), label: t('shop.grow'), price: TIER[next].price,
+      cant: st.meals > 0 || st.coins > 0, fresh: (!st.meals && !st.coins) || undefined,
+    }];
+  }
+
+  /**
+   * Het restaurant een niveau groter maken (de knop Groter). Zijn er nog niet genoeg gasten geholpen, dan zegt de
+   * gastvrouw dat en zweeft er een balkje boven het restaurant. Is er geen plek om te groeien, dan lichten de tegels op
+   * die in de weg zitten en zegt de bouwer het. Zijn er te weinig munten, dan zegt de kassier het (zie pay). Anders:
+   * betalen, en het restaurant wordt opnieuw opgebouwd op zijn nieuwe plek, met feest.
+   */
+  private growRestaurant(shop: ShopObj): void {
+    const tier = tierOf(shop.tier), next = nextTier(tier);
+    if (!next || !this.shops.includes(shop)) return;
+    const [cx, cy] = blockCenter(shop), served = shop.served ?? 0;
+    if (upgradeState(tier, served, this.coins).meals > 0) {
+      this.floatAt(icon('restaurant') + mealBar(mealProgress(tier, served)), cx, cy, 1.9, 'talk meals', 2600);
+      sfx('nope', { every: 0.3 });
+      this.sayNow(say.restaurantMeals());
+      return;
+    }
+    const plan = this.growPlanFor(shop, next);
+    if (!plan.spot) {
+      // de tegels die in de weg staan, lichten even op, met een kruisje erboven (wat buiten het raster valt, niet)
+      const tiles = plan.blocked.filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H);
+      this.view.flash(tiles.map(([x, y]) => tileIndex(x, y)));
+      for (const [x, y] of tiles) this.floatAt(icon('cross'), x + 0.5, y + 0.5, 0.4);
+      sfx('nope', { every: 0.3 });
+      this.sayNow(say.restaurantRoom());
+      return;
+    }
+    if (!this.pay(TIER[next].price, cx, cy)) return;
+    this.rebuildRestaurant(shop, next, plan.spot);
+  }
+
+  /**
+   * Waar het restaurant op niveau `to` kan staan (zie growPlan in restaurantplan.ts). Een tegel is vrij als je er nu ook
+   * een gebouw zou mogen neerzetten (zie blockTile), waarbij het restaurant zelf niet meetelt. Grond die nog niet van
+   * het park is, telt zwaar: wat je kunt weghalen (een boom, een bankje, een kraam) laat het spel liever zien.
+   */
+  private growPlanFor(shop: ShopObj, to: Tier): GrowPlan {
+    return growPlan(shop.x, shop.y, shop.rot ?? 0, tierOf(shop.tier), to, (tx, ty, [sx, sy]) =>
+      this.blockTile(tx, ty, sx, sy, shop) ? 0 : this.grid.inBounds(tx, ty) ? 1 : 20);
+  }
+
+  /**
+   * Het restaurant is gegroeid: het oude gaat weg en het nieuwe komt op zijn plek, met dezelfde kaart, maaltijden,
+   * vuil en stand. Wie erheen liep, in de rij stond of aan tafel zat, gaat door in het nieuwe. Het groen onder de nieuwe
+   * tegels gaat weg (net als bij het neerzetten), en er is feest: een wolk met sterretjes, confetti, juichende gasten,
+   * en de directeur vertelt wat er nieuw is.
+   */
+  private rebuildRestaurant(old: ShopObj, tier: Tier, [x, y]: [number, number]): void {
+    this.view.scene.remove(old.mesh);
+    old.warn?.remove();
+    this.shops = this.shops.filter(k => k !== old);
+    const was = tierOf(old.tier), made = this.addShop(x, y, 'restaurant', this.grownMenu(old.sells, was, tier), undefined, undefined, old.rot ?? 0, old.manual, undefined, tier);
+    made.served = old.served;
+    made.dirt = old.dirt;
+    this.guests.moveShop(old, made);
+    this.sweepProps();
+    const [cx, cy] = blockCenter(made), [w, h] = shopTiles(made);
+    this.view.poof(cx, cy, 0.9, 1.9);
+    for (let k = 0; k < 6; k++)
+      setTimeout(() => this.view.burst(cx + (Math.random() - 0.5) * w, cy + (Math.random() - 0.5) * h, 1.3 + Math.random() * 0.5, PARTY.colors[k % PARTY.colors.length], 7), k * 220);
+    this.floatAt(tierStars(tier), cx, cy, 2.4, 'stars', 2200);
+    sfx('fanfare', { volume: 0.6 });
+    sfx('cheer', { volume: 0.4 });
+    this.guests.cheerNear(cx, cy, 4.5);
+    this.sayNow(say.restaurantGrown(tier));
+  }
+
+  /**
+   * De kaart van een restaurant dat net gegroeid is: alles wat erop stond blijft staan, en komt er een nieuw soort
+   * lekkers bij (vanaf niveau 3 ijsjes, vanaf niveau 4 suikerspinnen), dan staat het eerste daarvan er meteen op als er
+   * plek is. Zo zie je meteen wat er nieuw is.
+   */
+  private grownMenu(sells: string[], from: Tier, to: Tier): string[] {
+    const menu = [...sells];
+    for (const kind of menuKinds(to)) {
+      if (menuKinds(from).includes(kind) || menu.length >= menuSlots(to)) continue;
+      const first = productsFor(kind, this.level)[0];
+      if (first && !menu.includes(first)) menu.push(first);
+    }
+    return menu;
   }
 
   private placeAnimal(x: number, y: number): void {
@@ -6898,14 +7056,17 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.earn(refund(DECOR[decor.kind].price), ...this.decorPos(decor));
   }
 
-  /** Een winkel, attractie, bankje of bak weghalen: je krijgt de helft van de prijs terug. */
+  /**
+   * Een winkel, attractie, bankje of bak weghalen: je krijgt de helft van de prijs terug. Bij een groter restaurant
+   * ook de helft van wat het uitbreiden kostte (zie tierWorth).
+   */
   private removeShop(shop: ShopObj): void {
     this.view.scene.remove(shop.mesh);
     shop.warn?.remove();
     shop.railWarn?.remove();
     shop.show?.badge?.remove();
     this.shops = this.shops.filter(k => k !== shop);
-    this.earn(refund(SHOP_PRICE[shop.kind]), ...shopCenter(shop));
+    this.earn(refund(SHOP_PRICE[shop.kind] + (shop.kind === 'restaurant' ? tierWorth(tierOf(shop.tier)) : 0)), ...shopCenter(shop));
     // een huisje van de kabelbaan weg: de kabel gaat ook weg met zijn tussenpalen, en wie erin zat, stapt uit
     if (shop.kind === 'cablecar') this.cableGone(shop);
     // een treinhalte weg: de trein zoekt een nieuwe route, of rijdt niet meer
@@ -9304,10 +9465,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         const p = visitPose(pose, visit, ride);
         if (p.done) return null;
         me.on = p.on;
-        // in het restaurant krijg je aan tafel iets te eten of te drinken (één munt, net als bij een kraam)
+        // in het restaurant krijg je aan tafel iets van de kaart (één munt, net als bij een kraam): ook van een lange kaart
         if (kind === 'restaurant' && p.on && !served) {
           served = true;
-          const menu = walkOffer(kind, shop.sells, this.level);
+          const menu = walkOffer(kind, shop.sells, this.level, Infinity);
           if (menu.length) this.walkBuy(shop, menu[Math.floor(Math.random() * menu.length)]);
         }
         const [gx, gy] = rideWorld(p.x, p.z, cx, cy, rot);

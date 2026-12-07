@@ -14,6 +14,7 @@
 // bezoek uit; `visitPose` zegt waar je op elk moment van dat bezoek bent, van het pad tot en met weer op het pad.
 // `seatPose` geeft alleen het zitje zelf (zonder het lopen), en `rideRunning` of het ritje nu bezig is.
 import type { ShopKind } from './data';
+import { MAX_SEATS, SEAT_H, STAND, STAY, TIER, seatSpot, tierFront, tierSeats, type Tier } from './restaurantplan';
 
 const TAU = Math.PI * 2;
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -108,6 +109,11 @@ export interface RideState {
    * kinderen zetten het (people.ts), het beeld laat het zitje daar hangen.
    */
   at?: number[];
+  /**
+   * Bij het restaurant: op welk niveau het is (zie restaurantplan.ts; zonder: 1). Daar hangen de tafels, de krukken en
+   * hoeveel gasten er tegelijk eten van. Het verandert niet: groeit het restaurant, dan komt er een nieuw (zie newRide).
+   */
+  tier?: Tier;
 }
 
 /** Wat het lijf van een gast op een toestel doet. Armen, benen en hoofd maakt people.ts erbij. */
@@ -1900,46 +1906,50 @@ function playsPose(out: RidePose, v: Visit, s: RideState, e: number): RidePose {
   return out;
 }
 
-// ------------------------------------------------------------ het restaurant (3 bij 2)
+// ------------------------------------------------------------ het restaurant (3 bij 2, en groter: zie restaurantplan.ts)
 /**
- * Het restaurant: de keuken staat linksachter, de tafels op het terras. `tables`: de tafels (x, z), met aan
- * weerszijden (`stool` naar links en naar rechts) een kruk van `seat` hoog. `front` (z): daar stap je het terras
+ * Het restaurant van niveau 1: de keuken staat linksachter, de tafels op het terras. `tables`: de tafels (x, z), met
+ * aan weerszijden (`stool` naar links en naar rechts) een kruk van `seat` hoog. `front` (z): daar stap je het terras
  * op. `aisle` (x): het gangpad tussen de voorste tafels door naar de tafel achteraan. `stay`: zo lang zit een gast
- * te eten.
+ * te eten. Een groter restaurant heeft meer tafels: die staan per niveau in TIER (restaurantplan.ts), en daar rekent
+ * het zitten hieronder mee; niveau 1 is daar precies dit.
  */
 export const RESTAURANT = { tables: [[-1.04, 0.45], [-0.08, 0.45], [0.95, 0.45], [0.95, -0.5]] as [number, number][], stool: 0.27, seat: 0.25, front: 0.92, aisle: 0.42, stay: 9 };
 export const RESTAURANT_TABLES = RESTAURANT.tables;
 
-/** Waar een gast op kruk `seat` zit: twee krukken per tafel, met het gezicht naar de tafel. */
-export function restaurantSeat(out: RidePose, seat: number): RidePose {
-  const [tx, tz] = RESTAURANT.tables[Math.floor(seat / 2) % RESTAURANT.tables.length], side = seat % 2 ? 1 : -1;
-  put(out, tx + side * RESTAURANT.stool, RESTAURANT.seat, tz, -side * (Math.PI / 2), 'sit');
+/** Waar een gast op kruk `seat` zit in een restaurant van niveau `tier`: twee krukken per tafel, met het gezicht naar de tafel. */
+export function restaurantSeat(out: RidePose, seat: number, tier: Tier = 1): RidePose {
+  const s = seatSpot(tier, seat);
+  put(out, s.x, SEAT_H, s.z, s.face, 'sit');
   out.on = true;
   return out;
 }
 
-/** De route van het pad naar kruk `seat`: het terras op en om de tafel heen naar de kruk. */
-function restaurantWay(v: Visit): void {
-  const p = restaurantSeat(SCRATCH, v.seat), back = p.z < 0;
-  wayIn(v, RIDE_SPAN.restaurant[0], RIDE_SPAN.restaurant[1], back ? RESTAURANT.aisle : p.x, RESTAURANT.front);
-  // de tafel achteraan: tussen de voorste tafels door
-  if (back) wayTo(RESTAURANT.aisle, 0, p.z + 0.3);
-  wayTo(p.x, 0, p.z + 0.3);
+/**
+ * De route van het pad naar kruk `seat`: het terras op en om de tafel heen naar de kruk. Een tafel die niet vooraan
+ * staat, heeft een gangpad (`lane`): daarlangs loop je tussen de voorste tafels door, en vlak voor je tafel opzij.
+ */
+function restaurantWay(v: Visit, tier: Tier): void {
+  const s = seatSpot(tier, v.seat), front = tierFront(tier);
+  wayIn(v, TIER[tier].w, TIER[tier].d, s.lane ?? s.x, front);
+  if (s.lane !== undefined) wayTo(s.lane, 0, s.z + STAND);
+  wayTo(s.x, 0, s.z + STAND);
 }
 
-function restaurantPlan(v: Visit, used: number): boolean {
-  if (!freeSeat(v, used, RESTAURANT.tables.length * 2)) return false;
-  restaurantWay(v);
+/** Een gast komt eten: de eerste vrije kruk. Een restaurant laat er zoveel tegelijk zitten als het krukken heeft (tierSeats). */
+function restaurantPlan(v: Visit, used: number, tier: Tier): boolean {
+  if (!freeSeat(v, used, tierSeats(tier))) return false;
+  restaurantWay(v, tier);
   v.walk = v.back = wayLength() / RIDE_WALK + SIT_TIME;
   v.wait = 0;
-  v.ride = RESTAURANT.stay;
+  v.ride = STAY;
   return true;
 }
 
-function restaurantPose(out: RidePose, v: Visit, e: number): RidePose {
+function restaurantPose(out: RidePose, v: Visit, e: number, tier: Tier): RidePose {
   const leave = v.walk + v.ride;
-  if (e >= v.walk && e < leave) return restaurantSeat(out, v.seat);
-  restaurantWay(v);
+  if (e >= v.walk && e < leave) return restaurantSeat(out, v.seat, tier);
+  restaurantWay(v, tier);
   if (e < v.walk - SIT_TIME) {
     wayAt(out, e * RIDE_WALK);
     return out;
@@ -1948,7 +1958,7 @@ function restaurantPose(out: RidePose, v: Visit, e: number): RidePose {
     // gaan zitten of opstaan: van naast de kruk erop, of andersom
     wayAt(out, 99);
     const sx = out.x, sz = out.z, sf = out.face;
-    restaurantSeat(out, v.seat);
+    restaurantSeat(out, v.seat, tier);
     hopOn(out, sx, 0, sz, sf, e < v.walk ? (e - (v.walk - SIT_TIME)) / SIT_TIME : 1 - (e - leave) / SIT_TIME);
     out.on = false;
     return out;
@@ -2361,14 +2371,19 @@ function lapPose(out: RidePose, v: Visit, s: RideState, e: number): RidePose {
 }
 
 // ------------------------------------------------------------ alles bij elkaar
-/** Hoeveel gasten er tegelijk op of in kunnen. */
+/**
+ * Hoeveel gasten er tegelijk op of in kunnen (de bits van `used` en de rij bij de deur rekenen hiermee). Bij het
+ * restaurant is dat het grootste restaurant (MAX_SEATS); hoeveel er in dit restaurant passen, zegt rideSeats.
+ */
 export const RIDE_SEATS: Record<RideKind, number> = {
   slide: SLIDE.slots, swing: SWINGSET.seats, seesaw: SEESAW.seats, springer: SPRINGER.seats, trampoline: TRAMPOLINE.seats, climber: CLIMBER.seats, fountain: FOUNTAIN.spread.length,
   sandbox: SANDBOX_KIT.seats, splash: SPLASH_KIT.seats, zipline: ZIPLINE_KIT.seats, bouncy: BOUNCY_KIT.seats, pirate: PIRATE_KIT.seats,
   roundabout: ROUNDABOUT_KIT.seats, nestswing: NEST_KIT.seats, ballpit: BALLPIT_KIT.seats, crawlhill: HILL_KIT.seats,
-  tower: TOWER.spots.length, carousel: CAROUSEL_SEATS, bumper: BUMPER.cars, ferris: FERRIS.cabins * FERRIS.per, restaurant: RESTAURANT.tables.length * 2,
+  tower: TOWER.spots.length, carousel: CAROUSEL_SEATS, bumper: BUMPER.cars, ferris: FERRIS.cabins * FERRIS.per, restaurant: MAX_SEATS,
   ...LAP_SEATS,
 };
+/** Hoeveel gasten er nu tegelijk op of in dit toestel kunnen: bij het restaurant hangt dat af van zijn niveau. */
+export const rideSeats = (kind: RideKind, s?: RideState): number => (kind === 'restaurant' ? tierSeats(s?.tier ?? 1) : RIDE_SEATS[kind]);
 
 const SCRATCH = newPose();
 /** Het kladje waarop planVisit een bezoek uitrekent. */
@@ -2407,7 +2422,7 @@ export function planVisit(kind: RideKind, s: RideState, used: number, fx: number
     : kind === 'fountain' ? fountainPlan(v, used)
     : kind === 'tower' ? towerPlan(v, used)
     : kind === 'slide' ? slidePlan(v, s, used)
-    : kind === 'restaurant' ? restaurantPlan(v, used)
+    : kind === 'restaurant' ? restaurantPlan(v, used, s.tier ?? 1)
     : kind === 'trampoline' ? trampolinePlan(v, used)
     : kind === 'climber' ? climberPlan(v, s, used)
     : PLAYS[kind] ? playsPlan(v, s, used)
@@ -2428,7 +2443,7 @@ export function visitPose(out: RidePose, v: Visit, s: RideState): RidePose {
   else if (kind === 'fountain') fountainPose(out, v, e);
   else if (kind === 'tower') towerPose(out, v, e);
   else if (kind === 'slide') slidePose(out, v, e);
-  else if (kind === 'restaurant') restaurantPose(out, v, e);
+  else if (kind === 'restaurant') restaurantPose(out, v, e, s.tier ?? 1);
   else if (kind === 'trampoline') trampolinePose(out, v, s, e);
   else if (kind === 'climber') climberPose(out, v, e);
   else if (PLAYS[kind]) playsPose(out, v, s, e);
@@ -2451,15 +2466,17 @@ export function seatPose(out: RidePose, kind: RideKind, seat: number, s: RideSta
     return out;
   }
   if (kind === 'slide') return slideLap(out, slidePhase(seat, s.clock));
-  if (kind === 'restaurant') return restaurantSeat(out, seat);
+  if (kind === 'restaurant') return restaurantSeat(out, seat, s.tier ?? 1);
   if (kind === 'climber') return climberSpot(out, seat);
   if (PLAYS[kind]) return PLAYS[kind]!.spot(out, seat, s);
   return playSeat(out, kind, seat, s);
 }
 
-/** Een nieuw toestel: de klok op nul, alles in rust. */
-export function newRide(kind: ShopKind): RideState {
-  return { clock: 0, spin: 0, amp: 0, amps: [], cars: kind === 'bumper' ? newCars() : [], wake: 1, zero: 0 };
+/** Een nieuw toestel: de klok op nul, alles in rust. `tier`: het niveau van een restaurant (zie restaurantplan.ts). */
+export function newRide(kind: ShopKind, tier: Tier = 1): RideState {
+  const s: RideState = { clock: 0, spin: 0, amp: 0, amps: [], cars: kind === 'bumper' ? newCars() : [], wake: 1, zero: 0 };
+  if (kind === 'restaurant' && tier > 1) s.tier = tier;
+  return s;
 }
 
 /** Zoveel tellen duurt het voor een toestel 's nachts stil valt, of 's ochtends weer helemaal op gang is. */

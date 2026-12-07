@@ -1,4 +1,7 @@
 // Alle spelinhoud als gegevens: soorten, voer, ondergrond, slaapplekken, winkels, prijzen en levels.
+// (restaurantplan.ts heeft zelf geen imports: zo kan het hier zonder kringetje gebruikt worden)
+import { menuKinds, type Tier } from './restaurantplan';
+
 export type Terrain = 'grass' | 'mud' | 'sand' | 'water' | 'path' | 'snow' | 'forest' | 'stones' | 'ice' | 'swamp' | 'meadow' | 'steppe'
   // soorten pad: gasten lopen over allemaal; de brug leg je over water
   | 'gravel' | 'planks' | 'flowerpath' | 'bridge'
@@ -686,10 +689,12 @@ export const slotsOf = (kind: ShopKind): number => SHOP_SLOTS[kind] ?? 2;
 export const PLUSH = 'plush_';
 /**
  * Wat gasten bij dit soort kraam kunnen vragen als je `done` levels hebt gehaald (knuffels: zie het spel). Het
- * restaurant heeft alles van de eetkraam en de drinkkraam: daaruit kies je wat er op de kaart staat.
+ * restaurant heeft alles van de kramen die bij zijn niveau horen (`tier`, zie menuKinds in restaurantplan.ts): eerst
+ * de eetkraam en de drinkkraam, vanaf niveau 3 ook de ijskraam en vanaf niveau 4 de suikerspin. Daaruit kies je wat
+ * er op de kaart staat.
  */
-export function productsFor(kind: ShopKind, done: number): string[] {
-  if (kind === 'restaurant') return [...productsFor('foodstall', done), ...productsFor('drinkstall', done)];
+export function productsFor(kind: ShopKind, done: number, tier: Tier = 1): string[] {
+  if (kind === 'restaurant') return menuKinds(tier).flatMap(k => productsFor(k, done));
   return PRODUCTS.filter(p => p.shop === kind && p.from <= done).map(p => p.id);
 }
 /** Bij welke kraam dit ding hoort ('fries' bij de eetkraam); iets wat geen kraam verkoopt: undefined. */
@@ -714,6 +719,24 @@ export function menuServe(menu: readonly string[], asked: { food?: string; drink
     return { id: list[Math.floor(rnd() * list.length) % list.length], exact: !want };
   };
   return { food: one('foodstall', asked.food), drink: one('drinkstall', asked.drink) };
+}
+/** Een toetje: van de ijskraam of van de suikerspin. */
+export type Dessert = 'icecream' | 'candy';
+/**
+ * Het toetje dat een gast aan tafel krijgt (een groter restaurant kan ijsjes en suikerspinnen op de kaart hebben):
+ * het liefst van de soort waar hij zin in heeft (`like`) en dan precies wat hij vroeg (`asked`); staat dat er niet
+ * op, dan iets anders van die soort, en anders een ander toetje van de kaart. Geen toetje op de kaart: niets. `exact`
+ * zegt net als bij menuServe of het telt als precies wat hij vroeg.
+ */
+export function menuDessert(menu: readonly string[], asked: Partial<Record<Dessert, string>>, like?: Dessert, rnd: () => number = Math.random): { id: string; kind: Dessert; exact: boolean } | undefined {
+  const of = (kind: Dessert): string[] => menu.filter(id => productShop(id) === kind);
+  const have = (['icecream', 'candy'] as Dessert[]).filter(k => of(k).length);
+  if (!have.length) return undefined;
+  // de soort waar de gast zin in heeft, als die op de kaart staat; anders wat er is (staan ze er allebei op: een gok)
+  const pick = like && have.includes(like) ? like : have[Math.floor(rnd() * have.length) % have.length];
+  const list = of(pick), want = asked[pick];
+  if (want && list.includes(want)) return { id: want, kind: pick, exact: true };
+  return { id: list[Math.floor(rnd() * list.length) % list.length], kind: pick, exact: !want };
 }
 export const WORLDS: WorldId[] = ['farm', 'savanna', 'jungle', 'ice', 'far', 'dino'];
 

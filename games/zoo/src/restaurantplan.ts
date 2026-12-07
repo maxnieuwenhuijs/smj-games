@@ -4,8 +4,9 @@
 // je kunt eten en drinken op de kaart, en komen de gasten uit het hele park er eten.
 //
 // Hier staan alleen de getallen en de rekensommen, zonder beeld en zonder spel: de maat, de tafels (waar de gasten
-// zitten, zie rides.ts), de keuken (waar de kok staat, zie restaurantcrew.ts en view.ts) en waar het gebouw heen
-// groeit als je het uitbreidt.
+// zitten, zie rides.ts), de keuken (waar de kok staat, zie restaurantcrew.ts en view.ts), waar het gebouw heen
+// groeit als je het uitbreidt en of dat kan (growPlan), en welke gasten er liever eten dan bij een kraam.
+// (Geen gewone imports in dit bestand: rides.ts en data.ts halen hier hun getallen, en zo blijft dat zonder kringetje.)
 //
 // De maat binnen het restaurant, in tegels vanuit het midden: `x` loopt langs de voorkant (rechts is +x, gezien
 // vanaf het pad), `z` naar voren. De voorkant ligt op z = d / 2, aan het pad; de keuken staat achteraan links.
@@ -199,3 +200,56 @@ export function addedTiles(x: number, y: number, rot: number, from: Tier, to: Ti
   const old = new Set(tierTiles(x, y, rot, from).map(([a, b]) => `${a},${b}`));
   return tierTiles(spot[0], spot[1], rot, to).filter(([a, b]) => !old.has(`${a},${b}`));
 }
+
+// ------------------------------------------------------------ uitbreiden in het spel
+/** Waar het restaurant heen groeit (`spot`, de nieuwe linkerbovenhoek), of null als er nergens plek is; dan staan in `blocked` de tegels die in de weg zitten. */
+export interface GrowPlan {
+  spot: [number, number] | null;
+  blocked: [number, number][];
+}
+
+/**
+ * Kan het restaurant met zijn linkerbovenhoek op (x, y) van niveau `from` naar `to` groeien? Het spel zegt per tegel van
+ * het nieuwe gebouw wat er in de weg staat (`cost`): 0 is vrij, meer is bezet (iets wat je weg kunt halen, zoals een
+ * boom of een bankje, kost weinig; grond die nog niet van het park is veel). De eerste plek uit growSpots die helemaal
+ * vrij is, wint. Is er geen, dan de tegels die in de weg zitten bij de plek die het makkelijkst vrij te maken is.
+ */
+export function growPlan(x: number, y: number, rot: number, from: Tier, to: Tier, cost: (tx: number, ty: number, spot: [number, number]) => number): GrowPlan {
+  let blocked: [number, number][] = [], least = Infinity;
+  for (const spot of growSpots(x, y, rot, from, to)) {
+    let sum = 0;
+    const bad: [number, number][] = [];
+    for (const [tx, ty] of tierTiles(spot[0], spot[1], rot, to)) {
+      const c = cost(tx, ty, spot);
+      if (c <= 0) continue;
+      sum += c;
+      bad.push([tx, ty]);
+    }
+    if (!bad.length) return { spot, blocked: [] };
+    if (sum < least) [blocked, least] = [bad, sum];
+  }
+  return { spot: null, blocked };
+}
+
+/** Zoveel munten zitten er in het uitbreiden tot dit niveau (zonder de prijs van het restaurant zelf): bij het weghalen krijg je daar de helft van terug. */
+export const tierWorth = (tier: Tier): number => TIERS.filter(n => n > 1 && n <= tier).reduce((sum, n) => sum + TIER[n].price, 0);
+
+/**
+ * Hoe ver het balkje van de maaltijden voor het volgende niveau is, van 0 tot 1: vanaf het aantal waarmee dit niveau
+ * vrijkwam tot het aantal voor het volgende. Op het hoogste niveau is het vol.
+ */
+export function mealProgress(tier: Tier, served: number): number {
+  const next = nextTier(tier);
+  if (!next) return 1;
+  const from = TIER[tier].meals, to = TIER[next].meals;
+  return Math.max(0, Math.min(1, (served - from) / (to - from)));
+}
+
+/** Vindt een gast dit restaurant ook van ver, zonder wegwijzer in de buurt? Vanaf niveau 4 (`famous`). */
+export const farFound = (tier: unknown): boolean => TIER[tierOf(tier)].famous;
+
+/**
+ * Gaat een gast met honger (`foodstall`) of dorst (`drinkstall`) liever naar dit restaurant dan naar een kraam? Vanaf
+ * niveau 3 (`prefer`). Voor een ijsje of een suikerspin kiest hij gewoon waar het het minst druk is.
+ */
+export const preferred = (need: ShopKind, tier: unknown): boolean => (need === 'foodstall' || need === 'drinkstall') && TIER[tierOf(tier)].prefer;

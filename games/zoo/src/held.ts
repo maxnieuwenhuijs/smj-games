@@ -36,15 +36,16 @@ export type HeldKind = 'food' | 'drink' | 'ice' | 'floss' | 'balloon' | 'hat' | 
 const SELLING: ShopKind[] = ['foodstall', 'drinkstall', 'icecream', 'candy', 'balloon', 'hats', 'souvenir'];
 
 /**
- * Wat je bij deze kraam kunt kiezen: hooguit HELD.most dingen. De kraam verkoopt wat hij aan de gasten verkoopt; de
- * schminktent heeft alle gezichten, het restaurant wat er op zijn kaart staat (zonder kaart: wat eten en drinken). Leeg: hier
- * kun je niets kopen (een bankje, de wc, een prullenbak).
+ * Wat je bij deze kraam kunt kiezen: hooguit `most` dingen (de plaatjes in het rijtje: HELD.most). De kraam verkoopt
+ * wat hij aan de gasten verkoopt; de schminktent heeft alle gezichten, het restaurant wat er op zijn kaart staat
+ * (zonder kaart: wat eten en drinken; een groot restaurant heeft een lange kaart, en aan tafel kan alles daarvan komen).
+ * Leeg: hier kun je niets kopen (een bankje, de wc, een prullenbak).
  */
-export function walkOffer(kind: ShopKind, sells: readonly string[], level: number): string[] {
+export function walkOffer(kind: ShopKind, sells: readonly string[], level: number, most = HELD.most): string[] {
   if (kind === 'facepaint') return FACE_PAINTS.map(paintId);
-  if (kind === 'restaurant') return sells.length ? [...new Set(sells)].slice(0, HELD.most) : menuStart(level);
+  if (kind === 'restaurant') return sells.length ? [...new Set(sells)].slice(0, most) : menuStart(level);
   if (!SELLING.includes(kind)) return [];
-  return [...new Set(sells)].slice(0, HELD.most);
+  return [...new Set(sells)].slice(0, most);
 }
 
 /** Het gezicht, als dit schmink is ('paint_tiger' wordt 'tiger'). */

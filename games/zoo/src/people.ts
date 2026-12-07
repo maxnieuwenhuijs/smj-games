@@ -2,7 +2,7 @@
 // kopen iets als ze het naar hun zin hebben en laten met een wolkje zien wat ze willen.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PLUSH, PRODUCTS, SEEK_REACH, STALLS, menuHas, menuServe, type FoodId, type ShopKind } from './data';
+import { PLUSH, PRODUCTS, SEEK_REACH, STALLS, menuDessert, menuHas, menuServe, type Dessert, type FoodId, type ShopKind } from './data';
 import { Grid, H, W, tileIndex, tileXY } from './grid';
 import { DARK_FUN, LOOKS, PETTING_GUESTS, PLAY, RIDES, SAFARI, SUIT_COLORS, TRAIN, isPath } from './data';
 import { SHOW_ROWS, SHOW_TIME } from './data';
@@ -10,7 +10,7 @@ import { CLIMB_DO, FOUNTAIN, PIRATE, ZIP_START, RIDE_KINDS, RIDE_SEATS, isRide, 
 import { CABLE, cableAt, cablePassed, cableStop, type CablePath, type CableSeat } from './cable';
 import { isRail } from './data';
 import { railAt, railClaim, railNear, railNext, railSpeed, type RailRoute, type RailStop } from './rails';
-import type { Tier } from './restaurantplan';
+import { farFound, preferred, type Tier } from './restaurantplan';
 import { toWorldX, toWorldZ } from './view';
 import { arrivalPath, busPath, exitPath, pavementY } from './road';
 import { FaceCrowd, beardColor, faceFor, giveFace, setFace } from './faces';
@@ -184,6 +184,11 @@ export interface GuestWorld {
   viewScore(tile: number): { score: number; x: number; y: number; species: string[] } | null;
   /** Een gast staat bij de kraam. Geeft terug of hij iets koopt. `exact`: het is precies waar hij om vroeg. */
   buy(shop: ShopSpot, guest: Guest, product: string | undefined, exact: boolean): boolean;
+  /**
+   * Een gast heeft in het restaurant aan tafel iets gekregen: het restaurant telt een maaltijd (zie `served` en
+   * restaurantplan.ts). `paid`: hij heeft ervoor betaald; op het hoogste niveau geeft hij dan ook fooi.
+   */
+  meal(shop: ShopSpot, guest: Guest, paid: boolean): void;
   /** Waar gasten bij dit soort kraam nu om kunnen vragen. Leeg: er valt niets te kiezen. */
   products(kind: ShopKind): string[];
   /** Een gast kon het niet meer ophouden en deed het op het pad. */
@@ -911,11 +916,12 @@ const LOOK_THEN_PLAY = 3;
 const SEATED: ShopKind[] = ['bench', ...PLAY, ...LOOKS, ...RIDES, 'restaurant', 'shelter', 'show'];
 /**
  * Wie wil spelen, vindt elk speeltoestel goed; wie een ritje wil, elke attractie; wie iets moois wil zien de
- * fontein of de uitkijktoren; en in het restaurant kun je eten én drinken.
+ * fontein of de uitkijktoren; en in het restaurant kun je eten én drinken, en in een groter restaurant ook een ijsje
+ * of een suikerspin krijgen als toetje (als het op de kaart staat, zie spotBeside).
  */
 const sameUse = (have: ShopKind, want: ShopKind): boolean =>
   have === want || (want === 'playground' && PLAY.includes(have)) || (want === 'carousel' && RIDES.includes(have)) || (want === 'fountain' && LOOKS.includes(have)) ||
-  ((want === 'foodstall' || want === 'drinkstall') && have === 'restaurant');
+  ((want === 'foodstall' || want === 'drinkstall' || want === 'icecream' || want === 'candy') && have === 'restaurant');
 /** Langer is de rij nooit; wie er dan bij wil, loopt mopperend door. Zo lang wacht een gast hooguit. */
 const MAX_QUEUE = 6;
 const PATIENCE = 32;
@@ -3342,16 +3348,24 @@ export class Guest implements Leader {
       if (door !== null) options.push({ shop, tile: door });
     }
     // zonder wegwijzer of plattegrond in de buurt kijkt een gast niet verder dan een stuk om zich heen: wat verder weg
-    // staat, vindt hij niet (dan vraagt hij erom met een wolkje, wordt minder blij en gaat op den duur naar huis)
+    // staat, vindt hij niet (dan vraagt hij erom met een wolkje, wordt minder blij en gaat op den duur naar huis).
+    // Een beroemd restaurant (vanaf niveau 4) kent iedereen: dat vindt hij ook van ver
     if (options.length && !w.signed(this.tile)) {
       const [gx, gy] = tileXY(this.tile);
-      const near = options.filter(o => Math.hypot(tileXY(o.tile)[0] - gx, tileXY(o.tile)[1] - gy) <= SEEK_REACH);
+      const near = options.filter(o => Math.hypot(tileXY(o.tile)[0] - gx, tileXY(o.tile)[1] - gy) <= SEEK_REACH || (o.shop.kind === 'restaurant' && farFound(o.shop.tier)));
       if (near.length !== options.length) {
         options.length = 0;
         options.push(...near);
       }
     }
     if (!options.length) return null;
+    // met honger of dorst gaat een gast liever naar een restaurant van niveau 3 of hoger dan naar een kraam, als hij
+    // het kan bereiken en de rij er niet te lang is
+    const best = options.filter(o => o.shop.kind === 'restaurant' && preferred(kind, o.shop.tier) && (o.shop.line ?? 0) < MAX_QUEUE);
+    if (best.length && best.length !== options.length) {
+      options.length = 0;
+      options.push(...best);
+    }
     // vraagt het level om ritjes in één attractie, dan gaan de meeste gasten daarheen
     const asked = kind === 'carousel' ? w.askedRide() : null;
     if (asked && Math.random() < 0.85) {
@@ -4572,6 +4586,37 @@ export class Guest implements Leader {
     return true;
   }
 
+  /**
+   * Het gebouw waar de gast naartoe loopt, voor in de rij staat of in zit, is vervangen door een nieuw: het restaurant
+   * is een niveau gegroeid (zie growRestaurant in game.ts). De gast gaat gewoon door bij het nieuwe. Wie aan tafel zat,
+   * zit meteen aan een tafel in het nieuwe restaurant en eet even lang verder; wie al was opgestaan, loopt daar verder
+   * naar buiten; wie nog naar binnen liep, begint opnieuw vanaf het pad. `used`: de krukken in het nieuwe restaurant
+   * die al vergeven zijn; geeft dat terug, met zijn eigen kruk erbij.
+   */
+  moveShop(from: ShopSpot, to: ShopSpot, used: number): number {
+    if (this.shop !== from) return used;
+    this.shop = to;
+    const v = this.onRide, old = from.ride, ride = to.ride;
+    if (this.state !== 'sit' || !v || !old || !ride || to.kind !== from.kind) return used;
+    const [fx, fz] = rideLocal(this.gx, this.gy, to.x + (to.w ?? to.size) / 2, to.y + (to.h ?? to.size) / 2, to.rot ?? 0);
+    const next = planVisit(v.kind, ride, used, fx, fz);
+    if (!next) {
+      // (geen kruk meer vrij: dan is hij nu klaar, en krijgt hij zijn eten van het nieuwe restaurant)
+      this.onRide = null;
+      this.timer = 0;
+      return used;
+    }
+    const e = visitAge(v, old), leave = v.walk + v.ride;
+    // aan tafel: even ver met eten; opgestaan: even ver op weg naar buiten; nog op weg naar binnen: opnieuw
+    const at = e >= leave ? next.walk + next.ride + (e - leave) : e >= v.walk ? next.walk + (e - v.walk) : 0;
+    next.t0 = ride.clock - at;
+    this.onRide = next;
+    this.seat = next.seat;
+    this.rideOver = false;
+    this.timer = visitTime(next) - at;
+    return used | (1 << next.seat);
+  }
+
   /** Te lang gewacht of nergens plek: de gast moppert, wordt minder blij en laat zien waar het te druk is. */
   private grumble(w: GuestWorld): void {
     this.fun = Math.max(0, this.fun - 0.06);
@@ -4679,7 +4724,11 @@ export class Guest implements Leader {
     } else if (this.state === 'sit' && kind === 'restaurant' && this.shop && w.shops.includes(this.shop)) {
       // samen eten aan tafel: iets te eten en iets te drinken van de kaart, elk een munt. Staat er geen eten of geen
       // drinken op de kaart, dan krijgt de gast dat niet (en houdt hij er honger of dorst van over)
-      const { food, drink } = menuServe(this.shop.sells, { food: this.wanted.food, drink: this.wanted.drink });
+      const shop = this.shop, { food, drink } = menuServe(shop.sells, { food: this.wanted.food, drink: this.wanted.drink });
+      // en in een groter restaurant een toetje, als er een ijsje of suikerspin op de kaart staat (nog een munt): het
+      // liefst waar de gast voor kwam, en anders waar hij de meeste zin in heeft
+      const like: Dessert = this.errand === 'candy' || (this.errand !== 'icecream' && this.sweet > this.treat) ? 'candy' : 'icecream';
+      const sweet = menuDessert(shop.sells, { icecream: this.wanted.icecream, candy: this.wanted.candy }, like);
       if (food) {
         this.hunger = 0;
         this.bought.foodstall = 1;
@@ -4690,10 +4739,26 @@ export class Guest implements Leader {
         this.bought.drinkstall = 1;
         if (drink.exact) delete this.wanted.drink;
       }
+      if (sweet) {
+        if (sweet.kind === 'icecream') this.treat = 0;
+        else this.sweet = 0;
+        this.bought[sweet.kind] = 1;
+        if (sweet.exact) delete this.wanted[sweet.kind];
+        if (this.errand === sweet.kind) this.settled.delete(sweet.kind);
+      }
       this.tired = Math.max(0, this.tired - 0.4);
-      const first = food ?? drink, second = food ? drink : undefined;
-      if (first && w.buy(this.shop, this, first.id, first.exact) && second) w.buy(this.shop, this, second.id, second.exact);
-      this.fun = Math.min(1, this.fun + 0.2);
+      // elk ding een munt; wie het eerste niet koopt (te weinig plezier, of het is er vies), koopt de rest ook niet
+      let paid = 0;
+      for (const got of [food, drink, sweet]) {
+        if (!got) continue;
+        if (!w.buy(shop, this, got.id, got.exact)) break;
+        paid++;
+      }
+      // een maaltijd voor het restaurant (daarmee groeit het, zie restaurantplan.ts), en het toetje gaat mee in de hand
+      if (food || drink || sweet) w.meal(shop, this, paid > 0);
+      if (sweet) this.carryTreat(sweet.kind, sweet.id);
+      this.fun = Math.min(1, this.fun + (sweet ? 0.25 : 0.2));
+      if (this.child && sweet) this.joy = 0.9;
       this.fire('rub'); // dat was lekker
     } else if (this.state === 'sit' && kind === 'shelter') {
       this.fun = Math.min(1, this.fun + 0.05);
@@ -4780,6 +4845,20 @@ export class Guest implements Leader {
     this.wish = null;
     this.errand = null;
     return false;
+  }
+
+  /**
+   * Het toetje uit het restaurant gaat mee in de hand: een hoorntje of een suikerspin, net als bij de kraam (zie de
+   * koop aan de toonbank). De gast likt of eet er nog even van terwijl hij verder loopt.
+   */
+  private carryTreat(kind: ShopKind, got?: string): void {
+    if (this.snack) this.limbs[3].remove(this.snack);
+    this.snack = makeTreat(kind, got);
+    this.bite = kind === 'icecream' ? 'lick' : 'bite';
+    this.full = true;
+    this.limbs[3].add(this.snack);
+    // (een suikerspin is groot: daar doe je langer over)
+    this.eating = kind === 'candy' ? 11 : 7;
   }
 
   /** De gast loopt verder met de ballon die hij kocht. */
@@ -7643,6 +7722,15 @@ export class GuestManager {
   /** De gasten in de buurt van dit punt juichen (bij het feest, of als het verdwaalde kind terug is). */
   cheerNear(gx: number, gy: number, r: number): void {
     for (const g of this.guests) if (Math.hypot(g.gx - gx, g.gy - gy) < r) g.joy = Math.max(g.joy, 1 + Math.random());
+  }
+
+  /**
+   * Een gebouw is vervangen door een nieuw op bijna dezelfde plek: het restaurant is een niveau gegroeid. Wie erheen
+   * liep, in de rij stond of erin zat, gaat door bij het nieuwe (zie Guest.moveShop).
+   */
+  moveShop(from: ShopSpot, to: ShopSpot): void {
+    let used = 0;
+    for (const g of this.guests) used = g.moveShop(from, to, used);
   }
 
   /**

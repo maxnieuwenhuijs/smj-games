@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BUMPER, CAROUSEL, CAROUSEL_SEATS, CLIMBER, CLIMB_DO, climberBridge, climberChute, FERRIS, FOUNTAIN, RESTAURANT, RIDE_KINDS, RIDE_SEATS, RIDE_SPAN, SEESAW, SLIDE, SLIDE_LAP, SPRINGER, SWINGSET, TOWER, TRAMPOLINE,
   bumperSeat, carouselAt, carouselLift, carouselSeat, chuteHeight, ferrisAngle, ferrisSeat, ferrisSway, fountainJet, fountainSpot, newCars, newPose, newRide,
-  planVisit, restaurantSeat, rideLocal, rideRunning, rideStep, rideWorld, seatPose, seesawSeat, slideLap, springerSeat, stepCars, swingSeat, trampolineSeat,
+  planVisit, restaurantSeat, rideLocal, rideRunning, rideSeats, rideStep, rideWorld, seatPose, seesawSeat, slideLap, springerSeat, stepCars, swingSeat, trampolineSeat,
   visitPose, visitTime, type RideKind, type RideState, type Visit,
   BALLPIT, BOUNCY, HILL, SANDBOX, SLIDE_MILL, ballBob, bouncyLean, hillBloom, hillH, sandToss, slideGliding,
   CLIMB_MOVE, TRAMPOLINE_BOWL, climberDoing, climberMoves, trampolineDip,
@@ -78,7 +78,8 @@ describe('attracties', () => {
       const s = newRide(kind);
       let used = 0;
       const seats = new Set<number>();
-      for (let i = 0; i < RIDE_SEATS[kind]; i++) {
+      // (het restaurant: zoveel als dit restaurant krukken heeft, zie rideSeats; RIDE_SEATS is het grootste restaurant)
+      for (let i = 0; i < rideSeats(kind, s); i++) {
         const v = planVisit(kind, s, used, 0.3, span(kind)[1] / 2 + 0.5);
         expect(v, `${kind} plek ${i}`).not.toBeNull();
         expect(seats.has(v!.seat), `${kind} dubbel ${v!.seat}`).toBe(false);
@@ -591,9 +592,10 @@ describe('de speeltoestellen', () => {
 describe('het restaurant', () => {
   it('heeft een terras met tafels voor twee, elk op een eigen kruk', () => {
     expect(RIDE_SPAN.restaurant).toEqual([3, 2]);
-    expect(RIDE_SEATS.restaurant).toBe(RESTAURANT.tables.length * 2);
+    // (een nieuw restaurant is niveau 1; RIDE_SEATS.restaurant is het grootste, zie restaurantgame.test.ts)
+    expect(rideSeats('restaurant', newRide('restaurant'))).toBe(RESTAURANT.tables.length * 2);
     const p = newPose(), spots: [number, number][] = [];
-    for (let i = 0; i < RIDE_SEATS.restaurant; i++) {
+    for (let i = 0; i < rideSeats('restaurant'); i++) {
       restaurantSeat(p, i);
       const [tx, tz] = RESTAURANT.tables[Math.floor(i / 2)];
       // aan zijn eigen tafel, met het gezicht ernaartoe

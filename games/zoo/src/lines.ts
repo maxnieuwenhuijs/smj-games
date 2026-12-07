@@ -8,6 +8,7 @@ import { STAR_FACTORS, type StarFactor } from './stars';
 import { SAY_COLORS, VET, VET_GAMES, vitaminSay } from './vetplan';
 import { MENDS, type Mend } from './wear';
 import { CLEAN_GAMES } from './shopcleanplan';
+import { TOP_TIER } from './restaurantplan';
 
 export type Vars = Record<string, string | number>;
 export type Tr = (key: string, vars?: Vars) => string;
@@ -312,6 +313,14 @@ export const say = {
   trainCrossing: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.train.crossing' }),
   /** Een ouder spel: een attractie is groter geworden en paste niet meer op zijn plek. Je hebt de munten terug. */
   ridesBigger: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.rides.bigger' }),
+  /**
+   * Het restaurant in vijf niveaus (zie restaurantplan.ts): het kan groter worden (tik erop), het is net een niveau
+   * gegroeid (wat er nieuw is: niveau 2 tot 5), er hebben nog niet genoeg gasten gegeten, of er is geen plek om te groeien.
+   */
+  restaurantReady: (): Line => ({ who: 'host', mood: 'happy', key: 'say.restaurant.ready' }),
+  restaurantGrown: (tier: number): Line => ({ who: 'director', mood: 'happy', key: `say.restaurant.tier.${tier}` }),
+  restaurantMeals: (): Line => ({ who: 'host', mood: 'happy', key: 'say.restaurant.meals' }),
+  restaurantRoom: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.restaurant.room' }),
   /** De tribune past hier niet: die moet tegen de bak van de dolfijnen staan. En de eerste show begint. */
   showWhere: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.show.where' }),
   showFirst: (): Line => ({ who: 'host', mood: 'happy', key: 'say.show.first' }),
@@ -556,6 +565,9 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
     say.dirty(), say.pettingNew(), say.pettingOpen(), say.pettingSmall(), say.pettingGate(), say.murky(), say.dusty(), say.filterTip(), say.bucketGlass(), say.bucketNew(), say.showWhere(), say.showFirst(),
     say.cableOne(), say.cableWhere(), say.cableNeedPole(), say.cablePath(), say.cablePole(), say.tunnelWhere(), say.tunnelNew(), say.safariWhere(), say.fireworkWorld(), say.fireworkFinale(), say.cableFirst(), say.partyToday(), say.partyGong(), say.partyStart(), say.partyEnd(), say.treatNew(), say.treatFull(), say.treatSick(), say.hoseNew(), say.hoseMud(), say.leavesNew(), say.leavesJump(), say.snowNew(), say.snowman(), say.lampsNew(), say.lampsWave()]) add(line);
   for (const key of ['balloon', 'icecream', 'coin', 'thanks'] as const) add(say.kid(key));
+  // het restaurant: het kan groter, wat er op elk niveau nieuw is, nog niet genoeg maaltijden, en geen plek
+  for (const line of [say.restaurantReady(), say.restaurantMeals(), say.restaurantRoom()]) add(line);
+  for (let tier = 2; tier <= TOP_TIER; tier++) add(say.restaurantGrown(tier));
   // het verdwaalde kind: goed losgelaten, of nog niet
   add(say.lostGood());
   for (let n = 0; n < LOST_BAD; n++) add(say.lostBad(n));
