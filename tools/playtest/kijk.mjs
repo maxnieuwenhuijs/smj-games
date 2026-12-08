@@ -27,7 +27,7 @@ function playwright() {
 export const emptyPark = (level = 0, coins = 99, extra = {}) => ({
   v: 5, level, fed: 0, cleaned: 0, terrain: [], h: [], vv: [], troughs: [], animals: [], poops: [], coins, gw: 52, gh: 40,
   // alle uitleg is al gegeven: dan praat er niemand door je foto heen
-  told: ['guests', 'vet', 'walk', 'walkbuy', 'walkride', 'cable.first', 'cable.pole', 'rails', 'train.go', 'crossing', 'stars', 'event', 'staff', 'petting', 'night', 'hose', 'treat', 'keys'],
+  told: ['guests', 'vet', 'walk', 'walkbuy', 'walkride', 'cable.first', 'cable.pole', 'rails', 'train.go', 'crossing', 'stars', 'event', 'staff', 'petting', 'night', 'hose', 'treat', 'keys', 'safari', 'trail'],
   ...extra,
 });
 

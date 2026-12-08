@@ -232,6 +232,11 @@ const ICONS = {
     '<rect x="14" y="13" width="20" height="9" rx="2" fill="#ffd23f"/><path d="M18 14.5 l3 6 M24 14.5 l3 6 M30 14.5 l2 4" stroke="#2c2f36" stroke-width="2.4" stroke-linecap="round"/>' +
     '<path d="M10 44 L20 40 V24 L10 28Z M38 44 L28 40 V24 L38 28Z" fill="#a8743f" stroke="#8a5a34" stroke-width="1.5" stroke-linejoin="round"/>' +
     '<circle cx="8" cy="5" r="4" fill="#ff9a1f"/><circle cx="40" cy="5" r="4" fill="#ff9a1f"/><path d="M2 2 l-1 -1 M14 2 l1 -1 M34 2 l-1 -1 M46 2 l1 -1" stroke="#ffb347" stroke-width="1.6" stroke-linecap="round"/>',
+  // het safarispoor: een stuk gras met twee gestippelde bandensporen van klei erover
+  trail:
+    tile(GRASS) +
+    '<path d="M9.9 29 L30.9 14 M17.1 34 L38.1 19" stroke="#b5673a" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="5 4.6"/>' +
+    '<path d="M9.9 29 L30.9 14 M17.1 34 L38.1 19" stroke="#d98a52" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="5 4.6"/>',
   // de safaritrein: een open jeep met een zonnedak
   safari:
     '<rect x="5" y="22" width="38" height="12" rx="3.5" fill="#7a9a4a"/><path d="M12 22 V12 M34 22 V12" stroke="#5a7a34" stroke-width="3" stroke-linecap="round"/><rect x="7" y="8.5" width="32" height="4.5" rx="2.2" fill="#e9d05a"/>' +

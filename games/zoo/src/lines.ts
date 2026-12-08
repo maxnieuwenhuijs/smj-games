@@ -340,6 +340,8 @@ export const say = {
   fireworkFinale: (): Line => ({ who: 'director', mood: 'happy', key: 'say.firework.finale' }),
   /** De safaritrein: het station staat niet tegen een verblijf aan (of het verblijf is te klein of te vol voor een rondje). */
   safariWhere: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.safari.where' }),
+  /** Het safarispoor: bij het eerste station legt de bouwer uit dat je een spoor voor de jeep kunt vegen. */
+  trailHow: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.trail.how' }),
   /** De glazen tunnel: hij past daar niet (hij hoort in een bak van glas), en de eerste keer dat hij vrijkomt. */
   tunnelWhere: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.tunnel.where' }),
   tunnelNew: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.tunnel.new' }),
@@ -563,7 +565,7 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
   add(say.favsNew());
   for (const line of [say.climateNew(), say.wildNew(), say.rare(), say.pals(), say.rain(), say.rainbow(), say.celebHappy(), say.lost(), say.found(), say.trainOne(), say.trainGo(), say.trainOld(), say.trainCrossing(), say.ridesBigger(),
     say.dirty(), say.pettingNew(), say.pettingOpen(), say.pettingSmall(), say.pettingGate(), say.murky(), say.dusty(), say.filterTip(), say.bucketGlass(), say.bucketNew(), say.showWhere(), say.showFirst(),
-    say.cableOne(), say.cableWhere(), say.cableNeedPole(), say.cablePath(), say.cablePole(), say.tunnelWhere(), say.tunnelNew(), say.safariWhere(), say.fireworkWorld(), say.fireworkFinale(), say.cableFirst(), say.partyToday(), say.partyGong(), say.partyStart(), say.partyEnd(), say.treatNew(), say.treatFull(), say.treatSick(), say.hoseNew(), say.hoseMud(), say.leavesNew(), say.leavesJump(), say.snowNew(), say.snowman(), say.lampsNew(), say.lampsWave()]) add(line);
+    say.cableOne(), say.cableWhere(), say.cableNeedPole(), say.cablePath(), say.cablePole(), say.tunnelWhere(), say.tunnelNew(), say.safariWhere(), say.trailHow(), say.fireworkWorld(), say.fireworkFinale(), say.cableFirst(), say.partyToday(), say.partyGong(), say.partyStart(), say.partyEnd(), say.treatNew(), say.treatFull(), say.treatSick(), say.hoseNew(), say.hoseMud(), say.leavesNew(), say.leavesJump(), say.snowNew(), say.snowman(), say.lampsNew(), say.lampsWave()]) add(line);
   for (const key of ['balloon', 'icecream', 'coin', 'thanks'] as const) add(say.kid(key));
   // het restaurant: het kan groter, wat er op elk niveau nieuw is, nog niet genoeg maaltijden, en geen plek
   for (const line of [say.restaurantReady(), say.restaurantMeals(), say.restaurantRoom()]) add(line);

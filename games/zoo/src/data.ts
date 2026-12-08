@@ -542,8 +542,12 @@ export const RIDES: ShopKind[] = ['carousel', 'ferris', 'bumper', 'station', 'ca
  * rustig trekt hij op en remt hij af. `wait`: zo lang wacht hij na de eerste gast nog op meer gasten. `bench`: zo
  * hoog is de zitting. `least`: zoveel vrije tegels moet het verblijf minstens hebben voor een rondje. `patience`: zo
  * lang wacht een gast hooguit op het perron. `near`: binnen zoveel tegels kijkt een dier op als de jeep langskomt.
+ * Het safarispoor (zie trail.ts): vanaf `trail` tegels spoor rijdt de jeep over het spoor in plaats van zijn eigen
+ * rondje. Een lang spoor rijdt hij sneller af, zodat een rit ongeveer `ride` tellen duurt, tot hooguit `fast` tegels
+ * per tel. `claim`: zo ver voor zich houdt hij de tegels bezet (daar wachten gasten en personeel tot hij voorbij is),
+ * en `yield`: zo ver voor zich kijkt hij of er een trein aankomt op het spoor dat hij kruist.
  */
-export const SAFARI = { seats: 3, speed: 1.05, accel: 0.8, wait: 5, bench: 0.31, least: 6, patience: 90, near: 1.7 };
+export const SAFARI = { seats: 3, speed: 1.05, accel: 0.8, wait: 5, bench: 0.31, least: 6, patience: 90, near: 1.7, trail: 4, ride: 70, fast: 1.9, claim: 1.3, yield: 1.1 };
 /**
  * Maten van de grote attracties; het beeld en de gasten gebruiken dezelfde getallen. Alles ten opzichte van het midden
  * van het gebouw. De maten en rekensommen van de attracties en speeltoestellen staan in rides.ts; wat hier nog

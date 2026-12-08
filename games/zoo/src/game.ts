@@ -32,6 +32,7 @@ import { SHOW_FENCES, SHOW_ROUTINE, SHOW_ROWS, SHOW_STARS, SHOW_TIME, newShow, s
 import { TOSS_AFTER, TRAINER_AT, TRAINER_HAND, Trainer } from './showtime';
 import { CROSSING, FIREWORK, RAILS, SAFARI, TRAIN, TUBE, isRail } from './data';
 import { planRails, railLinks } from './rails';
+import { TRAIL_HERE, trailGates, trailLinks, trailTour } from './trail';
 import { ESCAPE_WAY, escapeChance, escapeWay, pickEscaper, type EscapeWay } from './data';
 import { Grid, H, SIDES, W, edgeAlong, edgeKey, nearestEdge, nearestSpot, spotEdges, spotPos, spotTiles, tileIndex, tileXY, type Edge, type EdgeKind, type Region, type Side, type Spot } from './grid';
 import { bucketSides, glassSides, hangAt, pullInside } from './grid';
@@ -116,6 +117,15 @@ interface ReachProblem {
 const REACH_ICON: Record<ReachWhy, IconId> = { nogate: 'gate', blocked: 'cross', inner: 'gate', far: 'gate', trough: 'trough', bucket: 'trough_bucket', tank: 'diver' };
 /** De rails voor het treintje: die staan bij Attracties naast de treinhalte, en je legt ze zoals grond (met vegen). */
 const RAILS_PICK = 'rails';
+/**
+ * Het safarispoor voor de jeep: dat staat bij Attracties naast het station van de safaritrein, en je veegt het over
+ * de grond zoals rails. Het is geen grond maar een laag eroverheen (zie trail.ts).
+ */
+const TRAIL_PICK = 'trail';
+/** Zo lang licht het safarispoor op als je er iets op wilt zetten (dat kan niet): zo zie je waarom. */
+const TRAIL_FLASH = 2.5;
+/** Een park zonder safarispoor (nooit in geschreven). */
+const NO_TRAIL = new Uint8Array(W * H);
 /**
  * Een gebouw uit een ouder spel dat een andere maat heeft gekregen, zoekt een nieuwe plek: hooguit `reach` tegels
  * van waar het stond. Een plek die niet aan het pad ligt telt als `loose` tegels verder weg (los van het pad mag
@@ -384,6 +394,7 @@ const CUR: Record<string, string> = {
 for (const id of [...TERRAINS, ...BEDS, ...SHOPS, ...TOYS, ...DECORS]) CUR[id] = cursor(id);
 for (const id of ['window', 'picket', 'petgate', 'safarigate', 'electric', 'powerbox'] as const) CUR[id] = cursor(id);
 CUR[PYLON] = cursor(PYLON);
+CUR[TRAIL_PICK] = cursor(TRAIL_PICK);
 CUR.rake = cursor('rake', 6, 40);
 CUR.snowball = cursor('snowball', 24, 27);
 
@@ -458,6 +469,10 @@ export interface SaveData {
   snowmen?: SnowSave[];
   /** De overwegen: per tegel welk soort pad eronder ligt (het nummer in TERRAINS). Zonder dit is het het gewone pad. */
   cross?: [number, number][];
+  /** Het safarispoor: de tegels waar het ligt (zie trail.ts). */
+  trail?: number[];
+  /** De safaripoorten die het safarispoor zelf maakte: per rand (de sleutel van edgeKey) welk hek er stond. */
+  trailWas?: [string, number][];
 }
 
 export const slotKey = (slot: number): string => `zoo-slot-${slot}`;
@@ -902,6 +917,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private crossLook = new Map<number, number>();
   private railsKey = '';
   private railsIn = 0;
+  /**
+   * Het safarispoor (zie trail.ts). `trailWas`: per safaripoort die het spoor zelf maakte, welk hek er stond (dat
+   * komt terug als het spoor weg is). `trailFlash`: zo lang licht het spoor nog op. `trailErasing`: de gum is op het
+   * spoor neergezet (op deze tegel, of -1), en een veeg van daaraf haalt alleen spoor weg.
+   */
+  private trailWas = new Map<string, number>();
+  private trailFlash = 0;
+  private trailErasing = -1;
   private crossings: number[] = [];
   private crossShut = new Set<number>();
   private bellIn = 0;
@@ -1081,6 +1104,15 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     for (const [tile, look] of d.cross ?? []) {
       const at = tileIndex((tile % ow) + ox, Math.floor(tile / ow) + oy);
       if (this.grid.terrain[at] === CROSSING && PATH_KINDS.includes(TERRAINS[look])) this.crossLook.set(at, look);
+    }
+    // het safarispoor, en per safaripoort die het spoor zelf maakte het hek dat er stond
+    for (const tile of d.trail ?? []) {
+      const tx = (tile % ow) + ox, ty = Math.floor(tile / ow) + oy;
+      if (tx >= 0 && ty >= 0 && tx < W && ty < H) this.grid.trail[tileIndex(tx, ty)] = 1;
+    }
+    for (const [key, kind] of d.trailWas ?? []) {
+      const e = edgeOf(key), moved: Edge = { o: e.o, x: e.x + ox, y: e.y + oy };
+      if (this.grid.getEdge(moved) === 9) this.trailWas.set(edgeKey(moved), kind);
     }
     this.grid.recompute();
     this.syncLand();
@@ -1263,6 +1295,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       parties: this.partiesDone.length ? this.partiesDone : undefined,
       snowmen: this.park.save(),
       cross: this.crossLook.size ? [...this.crossLook].filter(([tile]) => this.grid.terrain[tile] === CROSSING) : undefined,
+      trail: this.grid.trail.some(v => v) ? Array.from(this.grid.trail.keys()).filter(tile => this.grid.trail[tile]) : undefined,
+      trailWas: this.trailWas.size ? [...this.trailWas] : undefined,
     };
   }
 
@@ -1360,7 +1394,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     // de attracties hebben een eigen knop, maar je zet ze neer zoals een winkel; de tussenpaal van de kabelbaan
     // staat er als keuze tussen, maar is geen gebouw
     // de rails staan ook bij Attracties, naast de treinhalte, maar die leg je zoals grond
-    if (this.tool === 'rides') return this.option.ride === PYLON ? 'pylon' : this.option.ride === RAILS_PICK ? 'terrain' : 'shop';
+    // (en het safarispoor ook: dat veeg je, net als de rails)
+    if (this.tool === 'rides') return this.option.ride === PYLON ? 'pylon' : this.option.ride === RAILS_PICK || this.option.ride === TRAIL_PICK ? 'terrain' : 'shop';
     if (this.tool !== 'decor') return this.tool;
     const id = this.option.decor;
     return id in PROP ? 'prop' : (SHOPS as string[]).includes(id) ? 'shop' : 'decor';
@@ -2008,7 +2043,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const rails = rideRow.includes('station');
     // staat de knop Trein aan (de halte of de rails gekozen)?
     const train = this.tool === 'rides' && rails && (this.option.ride === 'station' || this.option.ride === RAILS_PICK);
-    if (!(pylon && this.option.ride === PYLON) && !(rails && this.option.ride === RAILS_PICK)) pickFrom('ride', rideRow);
+    // en met het station van de safaritrein in de rij: het safarispoor ernaast, onder de knop Safari
+    const trail = rideRow.includes('safari');
+    const safari = this.tool === 'rides' && trail && (this.option.ride === 'safari' || this.option.ride === TRAIL_PICK);
+    if (!(pylon && this.option.ride === PYLON) && !(rails && this.option.ride === RAILS_PICK) && !(trail && this.option.ride === TRAIL_PICK)) pickFrom('ride', rideRow);
     pickFrom('shop', stalls);
     pickFrom('fence', this.fenceOptions());
     // speelgoed onder Speelgoed; de warmtelamp, het ijsblok en het waterfilter onder Verzorging
@@ -2139,13 +2177,24 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
               { ...opt(RAILS_PICK, 'rails', t('terrain.rails')), fresh: this.fresh.has(RAILS_PICK) },
             ],
           }] : []),
+          // de knop Safari gekozen: daarboven het station (met de jeep) en het safarispoor
+          ...(safari ? [{
+            key: 'ride', active: this.option.ride,
+            options: [
+              { ...opt('safari', 'safari', t('shop.safari'), SHOP_PRICE.safari), fresh: this.fresh.has('safari') },
+              { ...opt(TRAIL_PICK, 'trail', t('shop.trail')), fresh: this.fresh.has(TRAIL_PICK) },
+            ],
+          }] : []),
           {
-            key: 'ride', active: train ? 'station' : this.option.ride,
+            key: 'ride', active: train ? 'station' : safari ? 'safari' : this.option.ride,
             options: rideRow.flatMap(k => [
               // het treintje is één knop: Trein (de halte en de rails staan erboven zodra je hem kiest)
               k === 'station'
                 ? { ...opt(k, 'train', t('shop.group.train')), fresh: this.fresh.has(k) || this.fresh.has(RAILS_PICK) }
-                : { ...opt(k, k, t(`shop.${k}`), SHOP_PRICE[k]), fresh: this.fresh.has(k) },
+                // de safaritrein ook: Safari (het station en het spoor staan erboven)
+                : k === 'safari'
+                  ? { ...opt(k, 'safari', t('shop.group.safari')), fresh: this.fresh.has(k) || this.fresh.has(TRAIL_PICK) }
+                  : { ...opt(k, k, t(`shop.${k}`), SHOP_PRICE[k]), fresh: this.fresh.has(k) },
               ...(pylon && k === 'cablecar' ? [{ ...opt(PYLON, PYLON, t('shop.cablepole'), CABLE.pylon), fresh: this.fresh.has(PYLON) }] : []),
             ]),
           },
@@ -2701,7 +2750,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private penProblem(region: Region, reach = this.staffReach()): ReachProblem | null {
     if (region.tiles.some(i => reach.has(i))) return null;
     const inside = new Set(region.tiles);
-    const gates = this.grid.borderEdges(region).filter(e => [2, 8].includes(this.grid.getEdge(e)));
+    // (door een safaripoort loopt het personeel ook)
+    const gates = this.grid.borderEdges(region).filter(e => [2, 8, 9].includes(this.grid.getEdge(e)));
     if (!gates.length) {
       const pen = this.pens.find(p => p.region.id === region.id);
       return { why: 'nogate', gx: pen?.cx ?? tileXY(region.tiles[0])[0] + 0.5, gy: pen?.cy ?? tileXY(region.tiles[0])[1] + 0.5, tiles: [] };
@@ -2952,11 +3002,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   }
 
   private gridChanged(): void {
+    // waar het safarispoor door een hek gaat, staat een safaripoort (en waar het weg is, staat het oude hek weer)
+    trailGates(this.grid, this.trailWas);
     // de verblijven krijgen nieuwe nummers: wat per verblijf onthouden was, klopt niet meer
     this.wildSpotCache = null;
     this.syncPens(true);
     this.syncWear();
     this.poseEdgeDecors();
+    this.view.paintTrail(this.trailMap());
   }
 
   /** Tekent de hekken opnieuw met hun slijtage en houdt bij welke verblijven een kapot hek hebben. */
@@ -3596,7 +3649,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private decorFits(x: number, y: number, q?: number): boolean {
     if (!this.grid.inBounds(x, y) || this.grid.enclosureAt(x, y)) return false;
     const terrain = this.grid.terrain[tileIndex(x, y)];
-    if (isPath(terrain) || terrain === WATER || isRail(terrain)) return false;
+    // (ook niet op het safarispoor: daar rijdt de jeep)
+    if (isPath(terrain) || terrain === WATER || isRail(terrain) || this.grid.trail[tileIndex(x, y)]) return false;
     if (q === undefined) return !this.taken(x, y);
     const cx = x * 2 + (q & 1), cy = y * 2 + (q >> 1);
     return !this.cellTaken(cx, cy) && !this.propCells.has(this.cellKey(cx, cy));
@@ -3740,6 +3794,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         const terrain = this.grid.terrain[tileIndex(x, y)];
         // klein spul voor het park (een bloempot, een kabouter) mag ook op het pad staan, in een hoekje van de tegel
         if ((isPath(terrain) && !park) || terrain === WATER || isRail(terrain)) return false;
+        // een boom of een rots (een hele tegel) staat niet op het safarispoor: daar rijdt de jeep
+        if (n === 2 && this.grid.trail[tileIndex(x, y)]) return false;
       }
     return true;
   }
@@ -4852,6 +4908,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private nope(gx: number, gy: number, height = 0.4): void {
     this.floatAt(icon('cross'), gx, gy, height);
     sfx('nope', { every: 0.3 });
+    // ligt hier safarispoor (daar zet je niets op), dan licht het even op: het is anders bijna niet te zien
+    const x = Math.floor(gx), y = Math.floor(gy);
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) if (this.grid.inBounds(x + dx, y + dy) && this.grid.trail[tileIndex(x + dx, y + dy)]) this.trailFlash = TRAIL_FLASH;
   }
 
   /** Het dier laat met een smiley zien wat het ervan vindt: groen, oranje of rood. */
@@ -4871,7 +4931,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   private placeTrough(x: number, y: number): void {
     const region = this.grid.enclosureAt(x, y);
-    if (!region) return this.nope(x + 0.5, y + 0.5);
+    // (niet buiten een verblijf, en niet op het safarispoor: daar rijdt de jeep)
+    if (!region || this.grid.trail[tileIndex(x, y)]) return this.nope(x + 0.5, y + 0.5);
     // in het water van een aquarium wordt het een voeremmer aan het glas: een bak zou zinken, en de voerder kan er
     // dan niet bij. Midden in het water, waar geen glas is, kan dat niet.
     const wet = this.tankTiles.has(tileIndex(x, y));
@@ -4910,7 +4971,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   private placeBed(x: number, y: number): void {
     const region = this.grid.enclosureAt(x, y);
-    if (!region) return this.nope(x + 0.5, y + 0.5);
+    if (!region || this.grid.trail[tileIndex(x, y)]) return this.nope(x + 0.5, y + 0.5);
     if (this.taken(x, y) || !this.pay(PRICE.bed, x + 0.5, y + 0.5)) return;
     const kind = this.option.bed as BedKind;
     // (wat elk dier ervan vindt, voordat de slaapplek er staat: groen als het een plekje tekortkwam)
@@ -4933,7 +4994,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   private placeToy(x: number, y: number): void {
     const region = this.grid.enclosureAt(x, y);
-    if (!region) return this.nope(x + 0.5, y + 0.5);
+    if (!region || this.grid.trail[tileIndex(x, y)]) return this.nope(x + 0.5, y + 0.5);
     const kind = this.toyChoice();
     // het waterfilter hoort in een bak van glas, in het water
     if (kind === 'filter' && !this.tankTiles.has(tileIndex(x, y))) return this.nope(x + 0.5, y + 0.5);
@@ -5095,7 +5156,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private blockTile(tx: number, ty: number, x: number, y: number, skip?: ShopObj): boolean {
     if (!this.grid.inBounds(tx, ty) || this.grid.enclosureAt(tx, ty) || this.taken(tx, ty, skip)) return false;
     const terrain = this.grid.terrain[tileIndex(tx, ty)];
-    if (isPath(terrain) || terrain === WATER || isRail(terrain)) return false;
+    // (ook niet op het safarispoor: daar rijdt de jeep)
+    if (isPath(terrain) || terrain === WATER || isRail(terrain) || this.grid.trail[tileIndex(tx, ty)]) return false;
     if (tx > x && this.edgeUsed({ o: 'v', x: tx, y: ty })) return false;
     if (ty > y && this.edgeUsed({ o: 'h', x: tx, y: ty })) return false;
     return !(tx > x && ty > y && this.spotDecorAt({ o: 'c', x: tx, y: ty }));
@@ -5191,7 +5253,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private pylonFits(x: number, y: number): boolean {
     if (!this.grid.inBounds(x, y) || this.taken(x, y)) return false;
     const tile = tileIndex(x, y);
-    return this.grid.terrain[tile] !== WATER && !this.tankTiles.has(tile) && !this.solid.has(tile) && tile !== ENTRANCE && this.pylonByPath(x, y);
+    return this.grid.terrain[tile] !== WATER && !this.tankTiles.has(tile) && !this.solid.has(tile) && !this.grid.trail[tile] && tile !== ENTRANCE && this.pylonByPath(x, y);
   }
 
   /** Ligt deze tegel langs een pad (ernaast of schuin ernaast), zonder zelf pad, spoor of verblijf te zijn? */
@@ -5387,6 +5449,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const kind = TERRAINS.indexOf(terrain);
     if (!this.grid.inBounds(x, y)) return [kind, -1];
     const i = tileIndex(x, y), now = this.grid.terrain[i];
+    // over het safarispoor komt geen water en geen tunnel: daar rijdt de jeep
+    if (this.grid.trail[i] && (terrain === 'water' || terrain === 'seatunnel')) return null;
     if (terrain === 'seatunnel') {
       // de glazen tunnel ligt alleen in een bak van glas (onder het water), niet waar een voerbak, koraal of speelgoed staat
       const pen = this.grid.enclosureAt(x, y);
@@ -5629,6 +5693,15 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         this.option.ride = RAILS_PICK;
         return this.refreshTools(true);
       }
+    }
+    // het eerste station van de safaritrein: de bouwer legt uit dat je een spoor voor de jeep kunt vegen, en het
+    // spoor staat meteen klaar in de hand (naast het station bij Attracties)
+    if (kind === 'safari' && !this.told.has('trail')) {
+      this.told.add('trail');
+      this.sayNow(say.trailHow());
+      this.option.ride = TRAIL_PICK;
+      this.fresh.delete(TRAIL_PICK);
+      return this.refreshTools(true);
     }
     this.backToHand();
   }
@@ -6709,6 +6782,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     }
     switch (this.mode()) {
       case 'terrain': {
+        if (this.option.ride === TRAIL_PICK && this.tool === 'rides') {
+          // (rood waar het niet kan: in het water, in een bak van glas of waar iets staat)
+          if (inside) this.view.ghostTile(x, y, this.grid.trail[tileIndex(x, y)] || this.trailFits(x, y) ? 0xc9793f : 0xe0584f);
+          return this.hud.setCursor(CUR[TRAIL_PICK]);
+        }
         const terrain = this.groundKind();
         // (rood waar het niet kan: rails in een verblijf, in het water of onder een gebouw)
         if (inside) this.view.ghostTile(x, y, this.groundFor(x, y, terrain) ? TERRAIN_INFO[terrain].colors[0] : 0xe0584f);
@@ -6731,14 +6809,14 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
           // in het water van een aquarium: het voorbeeld is de voeremmer, aan het glas waar hij komt te hangen
           const rot = this.bucketRot(x, y, this.quarter);
           this.view.ghostTrough(x, y, rot !== null, rot ?? this.quarter, true);
-        } else if (free) this.view.ghostTrough(x, y, !!this.grid.enclosureAt(x, y), this.quarter);
+        } else if (free) this.view.ghostTrough(x, y, !!this.grid.enclosureAt(x, y) && !this.grid.trail[tileIndex(x, y)], this.quarter);
         return this.hud.setCursor(inside && this.troughAt(x, y) ? CUR.feed : CUR.trough);
       case 'bed':
-        if (free) this.view.ghostBed(x, y, this.option.bed as BedKind, !!this.grid.enclosureAt(x, y), this.quarter);
+        if (free) this.view.ghostBed(x, y, this.option.bed as BedKind, !!this.grid.enclosureAt(x, y) && !this.grid.trail[tileIndex(x, y)], this.quarter);
         return this.hud.setCursor(CUR[this.option.bed]);
       case 'toy':
       case 'care':
-        if (free) this.view.ghostToy(x, y, this.toyChoice(), !!this.grid.enclosureAt(x, y), this.quarter);
+        if (free) this.view.ghostToy(x, y, this.toyChoice(), !!this.grid.enclosureAt(x, y) && !this.grid.trail[tileIndex(x, y)], this.quarter);
         return this.hud.setCursor(CUR[this.toyChoice()]);
       case 'decor':
         if (POLE_DECOR.includes(this.option.decor as DecorKind)) {
@@ -6841,8 +6919,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         else {
           const p = this.propUnder(g.gx, g.gy);
           if (p) this.view.ghostProp(p.kind, ...this.propCenter(p), p.rot, false);
-          // anders het spoor op deze tegel
-          else if (inside && isRail(this.grid.terrain[tileIndex(x, y)])) this.view.ghostTile(x, y, 0xe0584f);
+          // anders het spoor op deze tegel (van het treintje of van de jeep)
+          else if (inside && (isRail(this.grid.terrain[tileIndex(x, y)]) || this.grid.trail[tileIndex(x, y)])) this.view.ghostTile(x, y, 0xe0584f);
         }
         return this.hud.setCursor(CUR.erase);
       }
@@ -6921,6 +6999,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       return;
     }
     if (this.mode() === 'terrain') {
+      // het safarispoor is geen grond maar een laag eroverheen
+      if (this.option.ride === TRAIL_PICK && this.tool === 'rides') return this.layTrail(x, y, first);
       const terrain = this.groundKind();
       // geen pad door een kraam heen
       if (PATH_KINDS.includes(terrain) && this.grid.inBounds(x, y) && this.shopAt(x, y)) return;
@@ -6972,6 +7052,23 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         this.gridChanged();
       }
     } else if (this.tool === 'erase') {
+      // een veeg die op het safarispoor begon, haalt alleen spoor weg (geen hek waar je toevallig langs komt); een
+      // vinger die alleen wat trilt, is nog geen veeg
+      if (!first && this.trailErasing >= 0) {
+        if (!this.drag?.moved) return;
+        const here = this.grid.inBounds(x, y) ? tileIndex(x, y) : -1;
+        let gone = false;
+        for (const tile of [this.trailErasing, here]) {
+          if (tile < 0 || !this.grid.trail[tile] || this.taken(...tileXY(tile))) continue;
+          this.grid.trail[tile] = 0;
+          gone = true;
+        }
+        if (gone) {
+          sfx('erase', { every: 0.08 });
+          this.trailChanged();
+        }
+        return;
+      }
       // een tik op een tussenpaal van de kabelbaan: alleen die paal gaat weg (als de kabel dan nog klopt)
       const pylon = first ? this.pylonUnder(cx, cy) : undefined;
       if (pylon) return this.erasePylon(pylon);
@@ -6985,6 +7082,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       }
       const e = along ? edgeAlong(g.gx, g.gy, along, 0.3) : nearestEdge(g.gx, g.gy, 0.3);
       if (e && this.grid.getEdge(e) !== 0 && (!along || this.covered(e, g.gx, g.gy))) {
+        // (de gum op een safaripoort die het spoor zelf maakte: het spoor erdoorheen gaat weg en het hek staat er weer)
+        if (this.grid.getEdge(e) === 9 && this.trailWas.has(edgeKey(e))) {
+          sfx('erase', { every: 0.08 });
+          return this.eraseTrailGate(e);
+        }
         // (de gum op een stroomkast haalt alleen de kast weg: het stroomhek blijft staan)
         this.grid.setEdge(e, this.grid.getEdge(e) === ELECTRIC.box ? ELECTRIC.fence : 0);
         sfx('erase', { every: 0.08 });
@@ -7004,6 +7106,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         if (p) {
           sfx('erase');
           this.removeProp(p);
+        } else if (this.grid.trail[tileIndex(x, y)]) {
+          // het safarispoor (met een veeg haal je er een heel stuk van weg: zie hierboven)
+          sfx('erase');
+          this.grid.trail[tileIndex(x, y)] = 0;
+          this.trailChanged();
         } else if (isRail(this.grid.terrain[tileIndex(x, y)])) {
           // en anders het spoor: er blijft gras liggen, of op een overweg het pad dat eronder lag
           sfx('erase');
@@ -7375,6 +7482,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // je met deze veeg de weg (zie wayStart)
       if (!pan && !this.lostStart(e.clientX, e.clientY)) this.wayStart(e.clientX, e.clientY);
       this.stroke.clear();
+      this.trailErasing = paint && this.tool === 'erase' ? this.trailUnder(e.clientX, e.clientY) : -1;
       const start = paint && this.tool === 'fence' ? this.aim(e.clientX, e.clientY) : null;
       this.line = start ? { gx0: start.gx, gy0: start.gy, e0: nearestEdge(start.gx, start.gy), axis: null, fixed: 0, from: 0 } : null;
       // grond kleurt meteen; hek en weghalen wachten tot duidelijk is of het een tik of een veeg wordt
@@ -9931,12 +10039,16 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   // ------------------------------------------------------------ de safaritrein
   /** Het verblijf naast dit station waar de jeep doorheen rijdt, en de tegel in dat verblijf waar hij staat te wachten. */
   private safariPen(x: number, y: number, w: number, h: number): { region: Region; start: number } | null {
-    let best: { region: Region; start: number } | null = null;
+    let best: { region: Region; start: number } | null = null, onTrail = false;
     const look = (tx: number, ty: number): void => {
       const region = this.grid.enclosureAt(tx, ty);
       // (niet in een bak van glas: daar zwemmen de dieren)
       if (!region || this.grid.penKind(region) === 5 || this.jeepBlocked(tileIndex(tx, ty))) return;
-      if (!best || region.tiles.length > best.region.tiles.length) best = { region, start: tileIndex(tx, ty) };
+      // ligt er safarispoor tot aan het station, dan staat de jeep daar klaar; anders in het grootste verblijf
+      const trail = !!this.grid.trail[tileIndex(tx, ty)];
+      if (best && (onTrail || !trail) && (onTrail !== trail || region.tiles.length <= best.region.tiles.length)) return;
+      best = { region, start: tileIndex(tx, ty) };
+      onTrail = trail;
     };
     for (let tx = x; tx < x + w; tx++) {
       look(tx, y - 1);
@@ -9955,12 +10067,82 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return this.taken(x, y) || this.solid.has(tile) || this.grid.terrain[tile] === WATER || this.grid.terrain[tile] === TUBE;
   }
 
+  // ------------------------------------------------------------ het safarispoor
+  /** Het safarispoor zoals de jeep het ziet (zie trailLinks): per tegel waar het ligt en aan welke kanten het doorloopt. */
+  private trailMap(): Uint8Array {
+    if (!this.grid.trail.some(v => v)) return NO_TRAIL;
+    const glass = new Map<number, boolean>();
+    return trailLinks(this.grid, tile => {
+      if (this.jeepBlocked(tile)) return false;
+      // (niet door een bak van glas: daar staat water in)
+      const region = this.grid.enclosureAt(...tileXY(tile));
+      if (!region) return true;
+      if (!glass.has(region.id)) glass.set(region.id, this.grid.penKind(region) === 5);
+      return !glass.get(region.id);
+    });
+  }
+
+  /** Kan hier safarispoor liggen? Niet in het water, in een bak van glas of in de glazen tunnel, en niet waar iets staat (ook geen boom of rots). */
+  private trailFits(x: number, y: number): boolean {
+    if (!this.grid.inBounds(x, y)) return false;
+    const i = tileIndex(x, y), terrain = this.grid.terrain[i];
+    if (terrain === WATER || terrain === TUBE || this.tankTiles.has(i) || this.taken(x, y) || this.solid.has(i)) return false;
+    const region = this.grid.enclosureAt(x, y);
+    return !region || this.grid.penKind(region) !== 5;
+  }
+
+  /** Eén tegel safarispoor erbij (met een tik of een veeg). Waar het door een hek gaat, komt vanzelf een safaripoort. */
+  private layTrail(x: number, y: number, first: boolean): void {
+    if (!this.grid.inBounds(x, y) || this.grid.trail[tileIndex(x, y)]) return;
+    if (!this.trailFits(x, y)) {
+      if (first) this.nope(x + 0.5, y + 0.5);
+      return;
+    }
+    this.grid.trail[tileIndex(x, y)] = 1;
+    sfx('paint', { volume: 0.5, every: 0.09 });
+    this.trailChanged();
+  }
+
+  /** Het safarispoor is veranderd: de safaripoorten, het beeld, en de jeep kijkt meteen waar hij nu langs rijdt. */
+  private trailChanged(): void {
+    if (trailGates(this.grid, this.trailWas)) {
+      sfx('fence', { every: 0.08 });
+      this.gridChanged();
+    } else this.view.paintTrail(this.trailMap());
+    this.jeepCheck = 0;
+    for (const jeep of this.guests.jeeps) jeep.recheck();
+  }
+
   /**
-   * Het rondje van de jeep bij dit station: van de tegel naast het station naar de verste hoek, dan naar een tweede
-   * hoek ver van allebei, en terug. Zit er een safaripoort in het hek, dan rijdt hij daar doorheen het volgende
-   * verblijf in (bijvoorbeeld van de zebra's naar de leeuwen): alle verblijven die zo aan elkaar zitten doen mee. Hij
-   * rijdt om voerbakken, slaapplekken, speelgoed, bomen en water heen. De hoeken zijn afgerond. Null: er ligt geen
-   * verblijf naast, of het is te klein.
+   * De tegel safarispoor onder de gum op dit punt van het scherm, of -1: er ligt geen spoor, er staat iets op, of je
+   * zit vlak bij een hek (dan gaat het om het hek).
+   */
+  private trailUnder(cx: number, cy: number): number {
+    const g = this.aim(cx, cy);
+    if (!g) return -1;
+    const x = Math.floor(g.gx), y = Math.floor(g.gy);
+    if (!this.grid.inBounds(x, y) || !this.grid.trail[tileIndex(x, y)] || this.taken(x, y)) return -1;
+    const e = nearestEdge(g.gx, g.gy, 0.3);
+    return e && this.grid.getEdge(e) !== 0 ? -1 : tileIndex(x, y);
+  }
+
+  /**
+   * Een safaripoort die het spoor zelf gemaakt heeft, onder de gum: het spoor aan weerskanten gaat weg en het oude
+   * hek staat er weer. (Zo haalt de gum nooit per ongeluk een gat in het hek van een verblijf.)
+   */
+  private eraseTrailGate(e: Edge): void {
+    for (const [x, y] of e.o === 'h' ? [[e.x, e.y - 1], [e.x, e.y]] : [[e.x - 1, e.y], [e.x, e.y]]) if (this.grid.inBounds(x, y)) this.grid.trail[tileIndex(x, y)] = 0;
+    this.trailChanged();
+  }
+
+  /**
+   * Het rondje van de jeep bij dit station. Ligt er safarispoor waar hij bij kan, dan rijdt hij dat helemaal af (zie
+   * trailTour): door alle verblijven waar het doorheen loopt, door de safaripoorten en dwars over het pad, en weer
+   * terug. Ligt er geen spoor: van de tegel naast het station naar de verste hoek, dan naar een tweede hoek ver van
+   * allebei, en terug. Zit er een safaripoort in het hek, dan rijdt hij daar doorheen het volgende verblijf in
+   * (bijvoorbeeld van de zebra's naar de leeuwen): alle verblijven die zo aan elkaar zitten doen mee. Hij rijdt om
+   * voerbakken, slaapplekken, speelgoed, bomen en water heen. De hoeken zijn afgerond. Null: er ligt geen verblijf
+   * naast, of het is te klein.
    */
   jeepRoute(shop: ShopSpot): JeepRoute | null {
     const pen = this.safariPen(shop.x, shop.y, shop.w ?? shop.size, shop.h ?? shop.size);
@@ -10001,16 +10183,37 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       return out.reverse();
     };
     const fromStart = spread(start);
-    if (fromStart.dist.size < SAFARI.least) return null;
-    let a = start;
-    for (const [tile, d] of fromStart.dist) if (d > fromStart.dist.get(a)!) a = tile;
-    const fromA = spread(a);
-    let b = a, far = -1;
-    for (const [tile, d] of fromA.dist) {
-      const least = Math.min(d, fromStart.dist.get(tile) ?? 0);
-      if (least > far) [b, far] = [tile, least];
+    // het safarispoor: van zijn plek naar het dichtstbijzijnde stuk spoor, het hele spoor af, en dezelfde weg terug
+    let tiles: number[] = [];
+    const links = this.trailMap();
+    if (links !== NO_TRAIL) {
+      // (de tegels staan op volgorde van afstand: het eerste stuk spoor dat lang genoeg is, is het dichtstbijzijnde;
+      // een los eindje spoor van een paar tegels slaat hij over)
+      const short = new Set<number>();
+      for (const first of fromStart.dist.keys()) {
+        if (!(links[first] & TRAIL_HERE) || short.has(first)) continue;
+        const tour = trailTour(links, first);
+        if (new Set(tour).size < SAFARI.trail) {
+          for (const tile of tour) short.add(tile);
+          continue;
+        }
+        const there = walk(fromStart, start, first);
+        tiles = [...there, ...tour.slice(1), ...there.reverse().slice(1)];
+        break;
+      }
     }
-    const tiles = [...walk(fromStart, start, a), ...walk(fromA, a, b).slice(1), ...walk(fromStart, start, b).reverse().slice(1)];
+    if (!tiles.length) {
+      if (fromStart.dist.size < SAFARI.least) return null;
+      let a = start;
+      for (const [tile, d] of fromStart.dist) if (d > fromStart.dist.get(a)!) a = tile;
+      const fromA = spread(a);
+      let b = a, far = -1;
+      for (const [tile, d] of fromA.dist) {
+        const least = Math.min(d, fromStart.dist.get(tile) ?? 0);
+        if (least > far) [b, far] = [tile, least];
+      }
+      tiles = [...walk(fromStart, start, a), ...walk(fromA, a, b).slice(1), ...walk(fromStart, start, b).reverse().slice(1)];
+    }
     if (tiles.length < 5) return null;
     // de middens van de tegels, met elke hoek twee keer afgesneden: zo rijdt de jeep in ronde bochten
     let pts: [number, number][] = tiles.map(i => [tileXY(i)[0] + 0.5, tileXY(i)[1] + 0.5]);
@@ -10023,13 +10226,18 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       round.push(pts[pts.length - 1]);
       pts = round;
     }
-    // hoeveel dieren de gasten onderweg zien: in alle verblijven waar de jeep doorheen komt
-    const regions = new Set(tiles.map(i => this.grid.regionOf[i]));
+    // hoeveel dieren de gasten onderweg zien: in alle verblijven waar de jeep doorheen komt (het spoor loopt ook
+    // buiten de verblijven: dat stuk telt niet mee)
+    const regions = new Set(tiles.filter(i => this.grid.enclosureAt(...tileXY(i))).map(i => this.grid.regionOf[i]));
     return { key: tiles.join(','), pts: pts.flat(), animals: [...regions].reduce((n, id) => n + this.animalsIn(id).length, 0) };
   }
 
   jeepRuns(shop: ShopSpot): boolean {
     return !this.closed() && !this.goingHome() && this.guests.jeeps.some(jeep => jeep.shop === shop && jeep.runs);
+  }
+
+  jeepLap(shop: ShopSpot): number {
+    return this.guests.jeeps.find(jeep => jeep.shop === shop)?.lap ?? 0;
   }
 
   /** De jeep rijdt hier langs: de dieren in de buurt kijken op. */
@@ -10044,6 +10252,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (this.jeepCheck <= 0) {
       this.jeepCheck = 1;
       const stations = this.shops.filter(s => s.kind === 'safari');
+      // (het safarispoor in beeld: ook als er iets veranderd is waar het spoor zelf niet van weet)
+      this.view.paintTrail(this.trailMap());
       for (const jeep of this.guests.jeeps)
         if (!stations.includes(jeep.shop as ShopObj)) {
           jeep.empty(this, this.guests.reached);
@@ -10058,6 +10268,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         this.lines.push(say.safariWhere());
       }
     }
+    // het safarispoor is bijna niet te zien; het licht op zolang je ermee bezig bent (het station of het spoor in de
+    // hand, het hek of de gum) en even als je er iets op wilt zetten
+    this.trailFlash = Math.max(0, this.trailFlash - dt);
+    const ride = this.tool === 'rides' && (this.option.ride === 'safari' || this.option.ride === TRAIL_PICK);
+    this.view.stepTrail(ride || this.tool === 'erase' || this.tool === 'fence' || this.trailFlash > 0, dt);
     // de safaripoort zwaait open als de jeep eraan komt, met zwaailichten en een piepje
     for (const at of this.view.liftSafariGates(this.guests.jeeps.filter(jeep => jeep.driving).flatMap(jeep => [jeep.gx, jeep.gy]), dt)) sfx('gate.open', { volume: 0.6, at });
     for (const jeep of this.guests.jeeps) {
@@ -11252,7 +11467,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       const done = this.praise();
       // wat er naast het dier nog vrijkomt: iets voor het park of een nieuw speeltoestel
       const soon: string[] = [...TROUGHS.filter(k => TROUGH[k].from === this.level + 1), ...DECORS.filter(k => DECOR[k].from === this.level + 1), ...SHOPS.filter(k => FEATURE[k] === this.level + 1),
-        ...TOYS.filter(k => TOY_FROM[k] === this.level + 1 && TOY_FROM[k] > FEATURE.fun), ...PATH_KINDS.filter(k => k !== 'path' && PATH_FROM[k] === this.level + 1), ...(FEATURE.station === this.level + 1 ? ['rails'] : []),
+        ...TOYS.filter(k => TOY_FROM[k] === this.level + 1 && TOY_FROM[k] > FEATURE.fun), ...PATH_KINDS.filter(k => k !== 'path' && PATH_FROM[k] === this.level + 1), ...(FEATURE.station === this.level + 1 ? ['rails'] : []), ...(FEATURE.safari === this.level + 1 ? [TRAIL_PICK] : []),
         ...PROPS.filter(k => PROP[k].from === this.level + 1), ...CARE_ACTIONS.filter(k => FEATURE[k] === this.level + 1)];
       sfx('fanfare');
       this.hud.showLevelDone(this.level + 1, speciesIcon(level.reward), t(`species.${level.reward}`), textOf(t, done), () => {

@@ -6170,6 +6170,31 @@ const RAIL_XING_GEO = painted(
   [0x97744a, boxAt(0.145, 0.036, 1, 0.076, 0.022, 0), boxAt(0.14, 0.036, 1, -0.262, 0.022, 0)],
   [STEEL, ...railPair(1, 0, TRAIN.top - 0.02)],
 );
+// ---- Het safarispoor (zie trail.ts): twee gestippelde bandensporen van klei, plat op de grond. Na het leggen zie je
+// ze bijna niet (TRAIL_FAINT); ze lichten op zolang je ermee bezig bent (zie View.stepTrail). De stukken zijn dezelfde
+// als bij de rails (railPieces): recht van noord naar zuid, een bocht van noord naar oost, een eindje dat van het
+// noorden komt, en een los stukje van west naar oost.
+/** Zo ver ligt elk bandenspoor uit het midden, en zo hoog boven de grond (net erboven, zodat het niet flikkert). */
+const TRAIL_GAUGE = 0.13, TRAIL_Y = 0.021;
+/** Eén streepje van een bandenspoor op (x, z), `turn` gedraaid (0: langs z), `len` lang. */
+const trailDash = (x: number, z: number, turn = 0, len = 0.14): THREE.BufferGeometry =>
+  new THREE.PlaneGeometry(0.06, len).rotateX(-Math.PI / 2).rotateY(turn).translate(x, TRAIL_Y, z);
+const TRAIL_STRAIGHT_GEO = mergeGeometries([-TRAIL_GAUGE, TRAIL_GAUGE].flatMap(x => [-0.375, -0.125, 0.125, 0.375].map(z => trailDash(x, z))))!;
+const TRAIL_CURVE_GEO = (() => {
+  // een kwart cirkel om de hoek rechtsboven: het binnenste spoor is korter en krijgt minder streepjes
+  const cx = 0.5, cz = -0.5, dashes: THREE.BufferGeometry[] = [];
+  for (const [r, n] of [[0.5 - TRAIL_GAUGE, 2], [0.5 + TRAIL_GAUGE, 4]])
+    for (let k = 0; k < n; k++) {
+      const a = Math.PI - ((k + 0.5) / n) * (Math.PI / 2);
+      dashes.push(trailDash(0, 0, Math.atan2(-Math.sin(a), Math.cos(a))).translate(cx + r * Math.cos(a), 0, cz + r * Math.sin(a)));
+    }
+  return mergeGeometries(dashes)!;
+})();
+// (een eindje houdt midden op de tegel op, met een dwarsstreepje: daar keert de jeep om)
+const TRAIL_END_GEO = mergeGeometries([...[-TRAIL_GAUGE, TRAIL_GAUGE].flatMap(x => [-0.375, -0.125].map(z => trailDash(x, z))), trailDash(0, 0.04, Math.PI / 2, 0.2)])!;
+const TRAIL_STUB_GEO = mergeGeometries([-TRAIL_GAUGE, TRAIL_GAUGE].flatMap(x => [-0.125, 0.125].map(z => trailDash(x, z))))!.rotateY(Math.PI / 2);
+/** Bijna niet te zien (`faint`: de kleur en hoe doorzichtig) en opgelicht (`bright`). */
+const TRAIL_FAINT = new THREE.Color(0x8a5a36), TRAIL_BRIGHT = new THREE.Color(0xf2873a), TRAIL_DIM = 0.3;
 /**
  * De spoorboom aan de noordkant van een overweg (waar het pad de tegel op komt), gezien vanuit het midden van de
  * tegel: een paal rechts van wie aan komt lopen, met een andreaskruis en een kastje voor twee rode lampen. De boom
@@ -6719,6 +6744,11 @@ export class View {
   private pathExtras: THREE.InstancedMesh[] = [];
   // het spoor en de overwegen (zie paintRails): alleen opnieuw gebouwd als het spoor verandert
   private railKey = '';
+  // het safarispoor (zie paintTrail): alleen opnieuw gebouwd als het verandert; `trailGlow`: 0 = bijna niet te zien, 1 = opgelicht
+  private trailMeshes: THREE.InstancedMesh[] = [];
+  private trailKey = '';
+  private trailGlow = 0;
+  private trailMat = new THREE.MeshStandardMaterial({ color: TRAIL_FAINT, roughness: 1, transparent: true, opacity: TRAIL_DIM, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   private railMeshes: THREE.InstancedMesh[] = [];
   /**
    * De spoorbomen: bij welke tegel en aan welke kant (`code`: tegel * 4 + kant), waar het draaipunt staat, hoe ver de
@@ -8409,6 +8439,59 @@ export class View {
     this.gateArms = arms;
     this.gateLamps = lamps;
     for (let i = 0; i < this.gates.length; i++) this.poseGate(i);
+  }
+
+  /**
+   * Het safarispoor: op elke tegel met spoor de goede stukken (recht, een bocht, een splitsing, een kruising of een
+   * eindje), als gestippelde bandensporen. `links`: per tegel waar het spoor ligt en aan welke kanten het doorloopt
+   * (zie trailLinks). Er wordt alleen opnieuw gebouwd als het spoor verandert of anders aansluit.
+   */
+  paintTrail(links: Uint8Array): void {
+    let key = '';
+    const found: number[] = [];
+    for (let i = 0; i < links.length; i++) {
+      if (!links[i]) continue;
+      found.push(i, links[i] & 15);
+      key += `${i}.${links[i] & 15},`;
+    }
+    if (key === this.trailKey) return;
+    this.trailKey = key;
+    for (const mesh of this.trailMeshes) {
+      this.scene.remove(mesh);
+      mesh.dispose();
+    }
+    this.trailMeshes = [];
+    const spots: Record<RailPiece['kind'], number[]> = { straight: [], curve: [], end: [], stub: [] };
+    for (let k = 0; k < found.length; k += 2) for (const piece of railPieces(found[k + 1])) spots[piece.kind].push(found[k] * 4 + piece.turn);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), at = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+    const lay = (geo: THREE.BufferGeometry, codes: number[]): void => {
+      if (!codes.length) return;
+      const mesh = new THREE.InstancedMesh(geo, this.trailMat, codes.length);
+      codes.forEach((code, i) => {
+        const [x, y] = tileXY(code >> 2);
+        mesh.setMatrixAt(i, m.compose(at.set(toWorldX(x + 0.5), 0, toWorldZ(y + 0.5)), q.setFromAxisAngle(UP, (-(code & 3) * Math.PI) / 2), one));
+      });
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 2;
+      this.scene.add(mesh);
+      this.trailMeshes.push(mesh);
+    };
+    lay(TRAIL_STRAIGHT_GEO, spots.straight);
+    lay(TRAIL_CURVE_GEO, spots.curve);
+    lay(TRAIL_END_GEO, spots.end);
+    lay(TRAIL_STUB_GEO, spots.stub);
+  }
+
+  /**
+   * Elk beeldje: het safarispoor licht op zolang de speler ermee bezig is (`bright`), met een rustig kloppend licht,
+   * en zakt daarna weer weg tot je het bijna niet meer ziet.
+   */
+  stepTrail(bright: boolean, dt: number): void {
+    const glow = (this.trailGlow += ((bright ? 1 : 0) - this.trailGlow) * Math.min(1, dt * 5));
+    if (!this.trailMeshes.length) return;
+    this.trailMat.color.lerpColors(TRAIL_FAINT, TRAIL_BRIGHT, glow);
+    this.trailMat.opacity = TRAIL_DIM + (1 - TRAIL_DIM) * glow * (0.86 + 0.14 * Math.sin(this.speckTime * 5));
   }
 
   /** Zet één spoorboom in zijn stand: omhoog (0) of plat over het pad (1), met een rustig begin en eind. */

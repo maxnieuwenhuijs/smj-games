@@ -290,6 +290,8 @@ export interface GuestWorld {
   liftRuns(shop: ShopSpot): boolean;
   /** Rijdt er bij dit station een jeep (ligt er een verblijf naast waar hij een rondje door kan)? */
   jeepRuns(shop: ShopSpot): boolean;
+  /** Zo lang duurt een rondje van de jeep bij dit station ongeveer (in tellen): zo lang wachten de gasten op het perron er wel op. */
+  jeepLap(shop: ShopSpot): number;
   /** Het rondje van de jeep bij dit station; null als het niet kan. */
   jeepRoute(shop: ShopSpot): JeepRoute | null;
   /** De jeep rijdt hier: de dieren in de buurt kijken op. */
@@ -3296,7 +3298,8 @@ export class Guest implements Leader {
    * Wie al op de overweg loopt, loopt gewoon door (dan -1: niets aan de hand). `tile`: de tegel waar hij naartoe stapt.
    */
   private barred(w: GuestWorld, tile: number): number {
-    if (!w.railShut(tile) || isRail(w.grid.terrain[this.tile])) return -1;
+    // (ook wie al op een tegel staat die de jeep van de safaritrein voor zich bezet houdt, loopt gewoon door)
+    if (!w.railShut(tile) || isRail(w.grid.terrain[this.tile]) || w.railShut(this.tile)) return -1;
     const [tx, ty] = tileXY(tile);
     return Math.max(0, Math.max(Math.abs(tx + 0.5 - this.gx), Math.abs(ty + 0.5 - this.gy)) - BARRIER_HOLD - Math.abs(this.ox) * 0.6);
   }
@@ -5516,7 +5519,8 @@ export class Guest implements Leader {
         } else if (this.shop.kind === 'safari' && !this.rode) {
           // op het perron van de safaritrein: wachten tot de jeep terug is
           this.waitT += dt;
-          this.timer = this.waitT > SAFARI.patience || !w.jeepRuns(this.shop) ? Math.min(this.timer, 0.2) : Math.max(this.timer, 1);
+          // (over een lang safarispoor is de jeep lang weg: dan hebben de gasten meer geduld)
+          this.timer = this.waitT > Math.max(SAFARI.patience, w.jeepLap(this.shop) * 1.5 + 30) || !w.jeepRuns(this.shop) ? Math.min(this.timer, 0.2) : Math.max(this.timer, 1);
         } else if (this.shop.kind === 'cablecar' && !this.rode) {
           // op het perron van de kabelbaan: wachten tot er een stoeltje langs het wiel komt
           this.waitT += dt;
@@ -7242,6 +7246,8 @@ export class Jeep {
   private idle = 0;
   private check = 0;
   private notice = 0;
+  /** Het stuk van het rondje waar hij nu rijdt (het nummer van het punt ervoor), zodat het zoeken daar begint. */
+  private at = 0;
 
   constructor(readonly shop: ShopSpot, readonly model: THREE.Object3D) {
     [this.gx, this.gy] = shopCenter(shop);
@@ -7254,7 +7260,34 @@ export class Jeep {
 
   /** Hoe hard hij nu rijdt, van 0 tot 1. */
   get pace(): number {
-    return this.v / SAFARI.speed;
+    return Math.min(1, this.v / SAFARI.speed);
+  }
+
+  /** Zo hard rijdt hij op dit rondje: gewoon rustig, maar een lang safarispoor rijdt hij sneller af (zie SAFARI.ride). */
+  private get top(): number {
+    return Math.min(SAFARI.fast, Math.max(SAFARI.speed, (this.far[this.far.length - 1] ?? 0) / SAFARI.ride));
+  }
+
+  /** Zo lang duurt een rondje ongeveer, in tellen (0: hij rijdt niet). */
+  get lap(): number {
+    return this.route ? (this.far[this.far.length - 1] ?? 0) / this.top + SAFARI.wait : 0;
+  }
+
+  /** Het safarispoor of een hek is veranderd: meteen kijken of het rondje nog klopt (anders om de tel). */
+  recheck(): void {
+    this.check = 0;
+  }
+
+  /** De tegel waar het rondje op afstand `d` vanaf het begin is, of -1 voorbij het eind. */
+  private tileAt(d: number): number {
+    const pts = this.route!.pts, far = this.far;
+    if (d < 0 || d > far[far.length - 1]) return -1;
+    let i = Math.max(0, Math.min(this.at, far.length - 2));
+    while (i > 0 && far[i] > d) i--;
+    while (i + 2 < far.length && far[i + 1] <= d) i++;
+    const seg = far[i + 1] - far[i] || 1, t = Math.max(0, Math.min(1, (d - far[i]) / seg));
+    const ax = pts[i * 2], ay = pts[i * 2 + 1], bx = pts[i * 2 + 2] ?? ax, by = pts[i * 2 + 3] ?? ay;
+    return tileIndex(Math.floor(ax + (bx - ax) * t), Math.floor(ay + (by - ay) * t));
   }
 
   /** Iedereen stapt uit (het station of het verblijf is weg): op het pad voor het station, of anders bij de ingang. */
@@ -7268,7 +7301,12 @@ export class Jeep {
     this.d = this.v = this.idle = 0;
   }
 
-  update(dt: number, w: GuestWorld, reach: Set<number>, guests: Guest[]): void {
+  /**
+   * Eén beeldje. `shut` zegt per tegel of er een trein aankomt (zie GuestManager.shut): voor het spoor van het
+   * treintje wacht de jeep. Zelf houdt hij de tegels vlak voor zich bezet (ze komen ook in `marked`): daar wachten
+   * gasten en personeel tot hij voorbij is, bijvoorbeeld waar het safarispoor het pad oversteekt.
+   */
+  update(dt: number, w: GuestWorld, reach: Set<number>, guests: Guest[], shut?: Uint8Array, marked?: number[]): void {
     this.check -= dt;
     if (this.check <= 0) {
       // om de tel: klopt het rondje nog (is er iets neergezet, of is het verblijf veranderd)?
@@ -7305,7 +7343,24 @@ export class Jeep {
       }
     } else {
       // rijden: rustig optrekken, en op tijd remmen voor het station
-      const want = Math.min(SAFARI.speed, Math.sqrt(0.02 + 2 * SAFARI.accel * Math.max(0, total - this.d)));
+      let want = Math.min(this.top, Math.sqrt(0.02 + 2 * SAFARI.accel * Math.max(0, total - this.d)));
+      const terrain = w.grid.terrain, here = tileIndex(Math.floor(this.gx), Math.floor(this.gy));
+      if (shut && marked) {
+        // er komt een trein aan op het spoor dat hij kruist: wachten (staat hij er al op, dan rijdt hij door)
+        if (!isRail(terrain[here]))
+          for (let k = 1; k <= 4; k++) {
+            const tile = this.tileAt(this.d + (SAFARI.yield * k) / 4);
+            if (tile >= 0 && tile !== here && isRail(terrain[tile]) && shut[tile]) want = 0;
+          }
+        // de tegels onder en vlak voor hem zijn van de jeep (niet het spoor van het treintje: daar gaan de spoorbomen over)
+        const ahead = SAFARI.claim * Math.max(0.5, this.v / SAFARI.speed);
+        for (let k = -1; k <= 4; k++) {
+          const tile = this.tileAt(this.d + (ahead * k) / 4);
+          if (tile < 0 || shut[tile] || isRail(terrain[tile])) continue;
+          shut[tile] = 1;
+          marked.push(tile);
+        }
+      }
       this.v += Math.max(-SAFARI.accel * 2 * dt, Math.min(SAFARI.accel * dt, want - this.v));
       this.d += this.v * dt;
       this.notice -= dt;
@@ -7332,6 +7387,7 @@ export class Jeep {
     const pts = this.route!.pts, far = this.far;
     let i = 0;
     while (i + 2 < far.length && far[i + 1] <= this.d) i++;
+    this.at = i;
     const seg = far[i + 1] - far[i] || 1, t = Math.max(0, Math.min(1, (this.d - far[i]) / seg));
     const ax = pts[i * 2], ay = pts[i * 2 + 1], bx = pts[i * 2 + 2] ?? ax, by = pts[i * 2 + 3] ?? ay;
     this.gx = ax + (bx - ax) * t;
@@ -7617,7 +7673,7 @@ export class GuestManager {
       if (train.running) TRAINS_AT.push(train.headX, train.headY);
     }
     for (const lift of this.lifts) lift.update(dt, this.world, this.reach, this.guests, this.lifts);
-    for (const jeep of this.jeeps) jeep.update(dt, this.world, this.reach, this.guests);
+    for (const jeep of this.jeeps) jeep.update(dt, this.world, this.reach, this.guests, this.shut, this.shutList);
     for (const g of this.guests) g.update(dt, this.world, this.list, this.reach);
     for (const g of this.guests) g.showFace();
     if (this.guests.some(g => g.gone)) this.guests = this.guests.filter(g => !g.gone);

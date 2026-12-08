@@ -47,7 +47,9 @@ export const MIN_ENCLOSURE = 4;
 /**
  * 0 = niets, 1 = houten hek, 2 = poort, 3 = stenen muur, 4 = hoog net, 5 = glas (aquarium), 6 = kijkvenster (past in
  * elk hek), 7 = het witte hekje van de kinderboerderij, 8 = het poortje waar gasten door naar binnen gaan,
- * 9 = de safaripoort: een dubbele poort tussen twee verblijven waar alleen de jeep van de safaritrein doorheen kan.
+ * 9 = de safaripoort: een dubbele poort waar de jeep van de safaritrein doorheen rijdt (en het personeel loopt
+ * erdoor); voor dieren en gasten is hij dicht. Hij staat tussen twee verblijven of in het hek aan het park, en komt
+ * er vanzelf waar het safarispoor door een hek gaat (zie trail.ts).
  * 10 = het extra grote stroomhek van Dinoland, 11 = een stuk stroomhek met de stroomkast eraan (zie electric.ts): voor
  * het verblijf telt dat als stroomhek, en pas met zo'n kast staat er stroom op het hek.
  */
@@ -85,6 +87,11 @@ const DIRS: [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 export class Grid {
   terrain = new Uint8Array(W * H);
+  /**
+   * Het safarispoor (zie trail.ts): 1 waar het spoor van de jeep ligt. Het is een laag over de grond heen: de grond
+   * eronder blijft wat hij was, dus het kan door een verblijf, over het gras en over een pad.
+   */
+  trail = new Uint8Array(W * H);
   h = new Uint8Array(W * (H + 1));
   v = new Uint8Array((W + 1) * H);
   regionOf = new Int16Array(W * H);
@@ -210,11 +217,14 @@ export class Grid {
   }
 
   /** Kun je van tegel (x,y) een stap (dx,dy) zetten zonder door een hek te gaan? */
-  /** `gates`: personeel kan door een poort (hekje 2); dieren en gasten niet. */
+  /**
+   * `gates`: personeel kan door een poort (hekje 2), het poortje van de kinderboerderij (8) en de safaripoort (9);
+   * dieren en gasten niet.
+   */
   canStep(x: number, y: number, dx: number, dy: number, gates = false): boolean {
     if (!this.inBounds(x + dx, y + dy)) return false;
     const edge = this.edgeTo(x, y, dx, dy);
-    return edge === 0 || (gates && (edge === 2 || edge === 8)) || (edge === 5 && this.mouthStep(x, y, dx, dy));
+    return edge === 0 || (gates && (edge === 2 || edge === 8 || edge === 9)) || (edge === 5 && this.mouthStep(x, y, dx, dy));
   }
 
   /** Ligt de tegel aan de rand van het park zonder hek ertussen? */
