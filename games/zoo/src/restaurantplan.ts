@@ -133,6 +133,14 @@ export const tierSeats = (tier: Tier): number => TIER[tier].tables.length * 2;
 /** Zoveel krukken heeft het grootste restaurant (voor de rij bij de deur en de bits van `used`). */
 export const MAX_SEATS = Math.max(...TIERS.map(tierSeats));
 
+/**
+ * Zo veel viezer wordt het restaurant van één maaltijd: een gast die aan tafel at, wat hij ook allemaal nam (eten,
+ * drinken en een toetje tellen samen als één keer). Een groter restaurant heeft meer tafels om vies te maken: per
+ * kruk duurt het overal even lang. `perUse`: zo vies wordt een kraam van één verkoop (DIRT_PER_USE in data.ts); het
+ * eethuisje van niveau 1 wordt per gast net zo vies als een kraam, het sterrenrestaurant drie keer zo langzaam.
+ */
+export const mealDirt = (tier: Tier, perUse: number): number => (perUse * tierSeats(1)) / tierSeats(tier);
+
 /** Hier stap je vanaf het pad het terras op (z). */
 export const tierFront = (tier: Tier): number => TIER[tier].d / 2 - FRONT_IN;
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { RESTAURANT } from './rides';
+import { DIRT_PER_USE } from './data';
 import {
-  MAX_SEATS, STAND, STOOL, STOOL_R, TABLE_R, TIER, TIERS, TOP_TIER, addedTiles, growSpots, menuKinds, menuSlots, nextTier, seatSpot, tierFront, tierOf, tierSeats, tierSpan,
+  MAX_SEATS, STAND, STOOL, STOOL_R, TABLE_R, TIER, TIERS, TOP_TIER, addedTiles, growSpots, mealDirt, menuKinds, menuSlots, nextTier, seatSpot, tierFront, tierOf, tierSeats, tierSpan,
   tierTiles, upgradeState, type Tier,
 } from './restaurantplan';
 
@@ -128,6 +129,30 @@ describe('het restaurant in vijf niveaus', () => {
     expect(upgradeState(1, 0, 0)).toEqual({ next: 2, meals: TIER[2].meals, coins: TIER[2].price });
     expect(upgradeState(1, 100, 100)).toEqual({ next: 2, meals: 0, coins: 0 });
     expect(upgradeState(TOP_TIER, 0, 0)).toEqual({ next: null, meals: 0, coins: 0 });
+  });
+});
+
+describe('hoe snel het restaurant vies wordt', () => {
+  /** Na zoveel maaltijden is een schoon restaurant vies (vanaf 1 is het vies, zie DIRT_MOST in shopcleanplan.ts). */
+  const mealsToDirty = (tier: Tier): number => Math.ceil(1 / mealDirt(tier, DIRT_PER_USE) - 1e-9);
+
+  it('het eethuisje wordt van een maaltijd net zo vies als een kraam van een verkoop', () => {
+    expect(mealDirt(1, DIRT_PER_USE)).toBeCloseTo(DIRT_PER_USE);
+    expect(mealsToDirty(1)).toBe(Math.round(1 / DIRT_PER_USE));
+  });
+
+  it('een groter restaurant wordt langzamer vies: elke kruk gaat even lang mee', () => {
+    for (const tier of TIERS) {
+      // zoveel keer wordt elke kruk gebruikt voor het restaurant vies is: op elk niveau hetzelfde
+      expect(mealsToDirty(tier) / tierSeats(tier)).toBeCloseTo(mealsToDirty(1) / tierSeats(1), 1);
+      if (tier > 1) expect(mealDirt(tier, DIRT_PER_USE)).toBeLessThan(mealDirt((tier - 1) as Tier, DIRT_PER_USE));
+    }
+  });
+
+  it('het sterrenrestaurant zit een paar keer helemaal vol voor het vies is (niet na een paar tafels)', () => {
+    // (per ding op het bord gerekend was het na zeventien gasten al vies: nog niet één keer alle krukken bezet)
+    expect(mealsToDirty(TOP_TIER)).toBeGreaterThanOrEqual(tierSeats(TOP_TIER) * 5);
+    expect(mealsToDirty(TOP_TIER)).toBe(150);
   });
 });
 

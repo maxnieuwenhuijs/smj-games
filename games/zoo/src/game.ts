@@ -14,7 +14,7 @@ import { playClean } from './shopclean';
 import { DIRT_MOST, veryDirty } from './shopcleanplan';
 import { stallPicture } from './stallpic';
 import { RestaurantCrew } from './restaurantcrew';
-import { TIER, TIERS, growPlan, mealProgress, menuKinds, menuSlots, nextTier, tierOf, tierSpan, tierWorth, upgradeState, type GrowPlan, type Tier } from './restaurantplan';
+import { TIER, TIERS, growPlan, mealDirt, mealProgress, menuKinds, menuSlots, nextTier, tierOf, tierSpan, tierWorth, upgradeState, type GrowPlan, type Tier } from './restaurantplan';
 import { MEND, MEND_ICON, MEND_SOUND, WEAR, needsGame, pushable, wearGap, wearStep, wears, type Mend } from './wear';
 import { ambience, animalSound, hasVoice, heard, isMuted, layer, listen, music, playTune, playVoice, preload, reshuffle, sfx } from './audio';
 import {
@@ -1477,8 +1477,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         guest.fun = Math.min(1, guest.fun + 0.07);
         return false;
       }
-      // (een vieze kraam wordt nog viezer: heel vies is twee spelletjes poetsen, zie shopclean.ts)
-      stall.dirt = Math.min(DIRT_MOST, (stall.dirt ?? 0) + DIRT_PER_USE);
+      // (een vieze kraam wordt nog viezer: heel vies is twee spelletjes poetsen, zie shopclean.ts). Een restaurant
+      // wordt vies per maaltijd, niet per ding op het bord: zie meal
+      if (shop.kind !== 'restaurant') stall.dirt = Math.min(DIRT_MOST, (stall.dirt ?? 0) + DIRT_PER_USE);
     }
     (shop as ShopObj).vendor?.sold();
     this.pulse((shop as ShopObj).mesh, 0.04);
@@ -1499,9 +1500,12 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    * om groter te worden, dan zegt de gastvrouw dat één keer per niveau, en zweeft er een pijltje boven het restaurant.
    */
   meal(shop: ShopSpot, _guest: Guest, paid: boolean): void {
-    const tier = tierOf(shop.tier), [cx, cy] = blockCenter(shop);
+    const tier = tierOf(shop.tier), [cx, cy] = blockCenter(shop), stall = shop as ShopObj;
     shop.served = (shop.served ?? 0) + 1;
     if (paid && TIER[tier].tip) this.earn(TIER[tier].tip, cx + 0.5, cy - 0.3);
+    // van een maaltijd wordt het restaurant vies: één keer per gast (niet per ding op zijn bord), en een groot
+    // restaurant met meer tafels langzamer (zie mealDirt): anders is het sterrenrestaurant na een paar tafels al vies
+    if (paid && this.has('upkeep')) stall.dirt = Math.min(DIRT_MOST, (stall.dirt ?? 0) + mealDirt(tier, DIRT_PER_USE));
     const next = nextTier(tier), key = `restaurant.ready.${next}`;
     if (!next || this.told.has(key)) return;
     const st = upgradeState(tier, shop.served, this.coins);
