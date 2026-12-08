@@ -635,7 +635,7 @@ Alles hieronder staat in `games/zoo/src`; de vaste getallen in `data.ts`. De vol
 - **Schuilhut** (10) en **paraplu's** (6), beide vanaf level 11: voor als het regent.
 - **Slingers:** palen met vlaggetjes of lichtjes (knop Park). Tussen palen van dezelfde soort hangt vanzelf een slinger, ook schuin en tot acht tegels ver: de kortste stukken eerst, van paal naar paal, zonder rondjes (`strings.ts`). Een lichtsnoer heeft felle gekleurde lampjes en geeft 's nachts licht langs het hele snoer.
 - **Paden:** kiezels (level 11), brug (14), planken (18), bloemenpad (25). Gasten lopen over allemaal (`isPath`). Een rivier maak je door water te verven en er een brug overheen te leggen.
-- **Vieze kramen** (vanaf level 18): na 50 keer verkopen is een kraam vies en koopt een derde van de gasten er niets. Vegen met de veger (1 munt) of een schoonmaker laten komen.
+- **Vieze kramen** (vanaf level 18): na 50 keer verkopen is een kraam vies en koopt een derde van de gasten er niets. Vegen met de veger (1 munt) of een schoonmaker laten komen. (Een restaurant telt sinds 8 december per maaltijd in plaats van per verkocht ding: zie 'Het restaurant wordt minder snel vies' verderop.)
 
 ### Dieren
 - **Niet meer door het hek:** een lang dier wordt op het scherm zo ver naar binnen geschoven dat het hele lijf in het verblijf blijft.
@@ -1043,7 +1043,7 @@ Een eigen kraam met een reuzensuikerspin op het dak. Gasten krijgen er apart zin
 Een nieuw pad (`seatunnel`, achteraan in `TERRAINS`) dat alleen in een bak van glas kan liggen. Hij ligt verzonken: 0,8 tegel onder de grond, met een dak van glas. Het water van de bak staat erboven en de vissen zwemmen er gewoon overheen.
 
 - **Bouwen:** leg de tunnel met Grond dwars door een bak van glas. Waar hij tegen het glas van de bak aan komt en daarbuiten een pad ligt, wordt die padtegel vanzelf een trap naar beneden. Buiten een bak kan hij niet; dan zegt de bouwer waar hij hoort.
-- **Lopen:** gasten, werkers en de speler in de loopstand dalen de trap af en lopen onder het water door (`View.sink` geeft de diepte, `setSink` in people.ts). Boven de tunnel is het water helderder, en de tunnel is van binnen verlicht.
+- **Lopen:** gasten, werkers en de speler in de loopstand dalen de trap af en lopen onder het water door (`View.sink` geeft de diepte, `setSink` in people.ts). Boven de tunnel is het water helderder, en de tunnel is van binnen verlicht. (Voor de speler in de loopstand werkte dit tot 8 december niet: zie 'De glazen tunnel in de loopstand' verderop.)
 - **Dieren:** voor een dier is de tunnel gewoon water. Door de ingang kan geen dier (`Grid.mouthBetween`), dus er ontsnapt niets, en de bak blijft één verblijf (`recompute` telt de ingang als dicht).
 - **Het beeld:** in de grond zit een gat (`GROUND_HOLE`); het grote vlak onder het park wordt als eerste getekend, zodat je de tunnel erdoorheen ziet.
 - **Nog niet:** een bocht of kruising in de tunnel krijgt wel wanden, maar het dak is per tegel een vlakke ruit. Het wolkje boven een gast in de tunnel hangt te hoog.
@@ -1052,8 +1052,9 @@ Een nieuw pad (`seatunnel`, achteraan in `TERRAINS`) dat alleen in een bak van g
 
 - **Het station** (2 bij 2) moet tegen een gewoon verblijf aan staan, met een pad ervoor. Anders past het niet en zegt de bouwer waarom.
 - **De jeep** staat in het verblijf, vlak naast het station, met een ranger aan het stuur en drie plekken voor gasten. Na de eerste gast wacht hij nog vijf tellen op meer gasten. Dan rijdt hij een rondje: naar de verste hoek, naar een tweede hoek en terug, om voerbakken, slaapplekken, speelgoed, bomen en water heen, in ronde bochten. De wielen draaien, de bak hobbelt en de ranger stuurt. Dieren waar hij langskomt, kijken op.
-- **De safaripoort** (bij Hek, hekje 9) is een dubbele houten poort tussen twee verblijven, met een bord met zebrastrepen. Alleen de jeep kan erdoor. Komt hij eraan, dan zwaaien de twee deuren open, van de jeep af, en gaan de oranje zwaailichten op de palen om de beurt knipperen terwijl hun lichtbundels ronddraaien. Is hij voorbij, dan gaat de poort weer dicht. Zo rijdt hij bijvoorbeeld van de zebra's door naar de leeuwen: alle verblijven die zo aan elkaar zitten doen mee in het rondje. Voor de dieren is het een dicht hek.
+- **De safaripoort** (bij Hek, hekje 9) is een dubbele houten poort tussen twee verblijven, met een bord met zebrastrepen. Alleen de jeep kan erdoor (en sinds 8 december ook het personeel). Komt hij eraan, dan zwaaien de twee deuren open, van de jeep af, en gaan de oranje zwaailichten op de palen om de beurt knipperen terwijl hun lichtbundels ronddraaien. Is hij voorbij, dan gaat de poort weer dicht. Zo rijdt hij bijvoorbeeld van de zebra's door naar de leeuwen: alle verblijven die zo aan elkaar zitten doen mee in het rondje. Voor de dieren is het een dicht hek.
 - **Niet door een bak van glas.** Het rondje wordt elke tel nagekeken; verandert het verblijf, dan stappen de gasten uit en begint hij opnieuw.
+- **Een eigen spoor** (sinds 8 december): met het safarispoor teken je zelf waar de jeep rijdt, door meer verblijven en dwars over het pad. Zie 'Het safarispoor' verderop.
 - **Nog niet:** in de loopstand kun je zelf nog niet meerijden. Ontsnapte dieren en de jeep letten niet op elkaar.
 
 ### Vuurwerk
@@ -2661,6 +2662,79 @@ Gevonden en opgelost tijdens het nakijken: de lampjes in de lichtsnoeren waren v
 - Bij uitbreiden: het oude gebouw met zijn `crew.mesh` weghalen en bij het nieuwe gebouw een nieuwe `RestaurantCrew(tier)` maken (zoals `addShop` het al doet).
 - Deze sectie overnemen in `docs/BOUWPLAN.md`.
 - Eén keer in een zichtbaar venster kijken naar de beweging (roeren, de ober, het rolluik, het weglopen) en naar niveau 2 tot 5 met echte gasten aan tafel.
+
+## Het safarispoor, de glazen tunnel in de loopstand en een restaurant dat minder snel vies wordt (8 december 2026)
+
+Drie wensen van Max tijdens het spelen.
+
+### Het safarispoor
+
+Max: "maak voor de safari auto een speciaal pad net als de rails. dat je door een pad kan tekenen door de hokken en over de weg. soort klei pad dingetje stippelijn achtig wat je amper ziet na he tplaatsen en dan kan je die auto doo rmeedere hokken laten gaan".
+
+- **De knop:** bij Attracties heet de knop van de safaritrein nu **Safari**. Kies je hem, dan staan er twee keuzes boven, net als bij Trein: **Safaritrein** (het station met de jeep, 90 munten) en **Safarispoor** (gratis). Zet je je eerste station neer, dan legt de bouwer het uit (`say.trail.how`) en heb je het spoor meteen in je hand.
+- **Vegen:** je veegt het spoor over de grond zoals rails: door de verblijven, over het gras ertussen, dwars over het pad en over de rails van het treintje. Het is geen grond maar een laag eroverheen (`Grid.trail`): de grond eronder blijft wat hij was. Dieren merken er niets van, en gasten lopen op het pad gewoon over het spoor heen. Het kan niet in het water, in een bak van glas, in de glazen tunnel of waar iets staat; daar is de tegel onder je vinger rood.
+- **Poorten komen vanzelf:** waar het spoor door een hek gaat, wordt dat stuk hek een safaripoort (`trailGates` in `trail.ts`). Dat gebeurt bij hout, de poort van het personeel, steen, net, een kijkvenster, het witte hekje en het stroomhek. Glas, het poortje van de kinderboerderij en de stroomkast blijven staan: daar houdt het spoor op. Een breed geveegd spoor door hetzelfde hek krijgt één poort. Het spel onthoudt welk hek er stond (`Game.trailWas`): gaat het spoor weg, dan staat dat hek er weer. Een safaripoort die je zelf hebt gezet, blijft altijd staan.
+- **De jeep** rijdt het hele spoor af (`trailTour`): een rondje rijdt hij rond, een lijn heen en terug, een zijtak neemt hij mee en op een kruising rijdt hij rechtdoor. Ligt het spoor tot aan het station, dan staat hij daar klaar; anders rijdt hij eerst door het verblijf naar het dichtstbijzijnde stuk. Het spoor moet minstens vier tegels lang zijn (`SAFARI.trail`); een los eindje slaat hij over. Een lang spoor rijdt hij sneller af, zodat een rit ongeveer zeventig tellen duurt (`SAFARI.ride`, hooguit `SAFARI.fast` tegels per tel), en de gasten op het perron wachten dan langer (`jeepLap`). Ligt er geen spoor, dan rijdt hij zijn oude rondje. Het station moet nog steeds tegen een verblijf aan staan.
+- **Oversteken:** de jeep houdt de tegels vlak voor zich bezet (`SAFARI.claim`; dezelfde lijst als bij de overwegen, `GuestManager.shut`). Gasten en personeel wachten tot hij voorbij is; wie er al loopt, loopt door. Kruist het spoor de rails, dan wacht de jeep zelf op het treintje (`SAFARI.yield`).
+- **Het beeld:** twee gestippelde bandensporen van klei, plat op de grond (`View.paintTrail`; dezelfde stukken als bij de rails: recht, bocht, splitsing, kruising, en een eindje met een dwarsstreepje waar de jeep omkeert). Na het leggen zie je het bijna niet: bruin en grotendeels doorzichtig. Het licht oranje op zolang je ermee bezig bent (het station of het spoor in je hand, het hek of de gum), en tweeënhalve tel als je er iets op wilt zetten (`View.stepTrail`).
+- **Niets op het spoor:** een voerbak, slaapplek, speelgoed, een boom of rots, een gebouw, een versiering of een tussenpaal van de kabelbaan kan er niet op, en water of de glazen tunnel kan er niet overheen. Een klein plantje of steentje in een hoek van de tegel mag wel.
+- **Weghalen:** een tik met de gum haalt één tegel spoor weg. Zet je de gum op het spoor en veeg je, dan gaat alleen spoor weg; de hekken waar je langs komt blijven staan (`trailUnder`, `trailErasing`). De gum op een safaripoort die het spoor zelf maakte, haalt het spoor aan beide kanten weg en zet het oude hek terug (`eraseTrailGate`). Zo maak je nooit per ongeluk een gat in een verblijf.
+- **Personeel** loopt nu ook door een safaripoort (`Grid.canStep` met `gates`, en `penProblem`). Een verblijf dat alleen door zo'n poort te bereiken is, wordt dus gewoon verzorgd. Voor dieren en gasten is de poort dicht.
+- **Bewaren:** twee velden erbij in het opslagbestand, alleen als er spoor ligt: `trail` (de tegels) en `trailWas` (per poort het hek dat er stond). Het versienummer is niet veranderd.
+- **Bestanden:** `trail.ts` (nieuw, alleen rekenwerk: `trailLinks`, `trailGates`, `trailTour`) met `trail.test.ts` (16 tests). Verder `grid.ts` (`trail`, `canStep`), `game.ts` (`TRAIL_PICK`, `trailMap`, `trailFits`, `layTrail`, `trailChanged`, `trailUnder`, `eraseTrailGate`, `safariPen`, `jeepRoute`, `jeepLap`), `people.ts` (de jeep: `top`, `lap`, `recheck`, `tileAt`, tegels bezet houden en wachten op de trein), `view.ts` (`paintTrail`, `stepTrail`), `data.ts` (`SAFARI.trail`, `ride`, `fast`, `claim` en `yield`), `lines.ts`, `nl.json` en `en.json` (`say.trail.how`, `shop.trail`, `shop.group.safari`), `icons.ts` (`trail`) en `tools/playtest/kijk.mjs` (een leeg testpark kent de uitleg al).
+
+**Nagekeken in het spel** (zonder venster, een park op level 48):
+
+- Met echte muisklikken: Attracties, dan Safari: de rij met Safaritrein (90) en Safarispoor staat erboven. Het eerste station neergezet: de bouwer legt het uit en het spoor staat in de hand. Daarna 26 tegels geveegd door drie verblijven en over het pad: er kwamen drie poorten (in twee stukken stenen muur en een net).
+- De jeep reed het hele spoor af: de poorten zwaaien open, de tegels voor hem zijn bezet voor wie loopt, en het rondje komt af. Met het gereedschap in de hand is het spoor fel oranje, daarna een vage stippellijn.
+- De gum: een veeg over het spoor haalde alleen spoor weg (van 26 naar 21 tegels; alle 71 stukken hek bleven staan), een veeg dwars door een hek liet het hek staan, en een tik op een poort van het spoor haalde het spoor aan beide kanten weg en zette de muur terug.
+- Opslaan en laden: het spoor en de onthouden hekken komen terug.
+- Een los eindje van twee tegels bij het station: de jeep rijdt zijn oude rondje. Met een lang spoor verderop erbij: hij slaat het eindje over en rijdt het lange spoor.
+- Het spoor dwars over de rails (2400 tellen vooruitgespeeld, zonder beeld): elf rondjes; de jeep wacht voor het treintje (hooguit 13 tellen achter elkaar) en komt er nooit tegenaan.
+- Geen fouten in de console.
+
+**Niet nagekeken of nog te doen:** de zin `say.trail.how` is nog niet ingesproken (de tekst staat er). In de loopstand kun je nog steeds niet meerijden. Ontsnapte dieren en de loper in de loopstand letten niet op de jeep. De proefspeler (`speel.mjs`) legt geen spoor. Alles is gezien in stilstaande beelden en getallen, niet als vloeiende beweging, en niet met een echte vinger op een tablet.
+
+### De glazen tunnel in de loopstand
+
+Max: "zorg dat de glastunnel in pov ook werkt".
+
+In het stuk over de glazen tunnel stond dat de speler in de loopstand de trap af kon. Dat klopte niet: voor de loper was elke tegel van de tunnel een dicht blok, en het glas bij de ingang een wand. Je liep er dus tegenaan.
+
+- **Erin en eruit:** `Grid.tubeWall` zegt per rand wat de loper tegenkomt: een wand (de zijkanten en een dood eind), een doorgang (de tunnel loopt door) of de ingang. `Game.walkGround` gebruikt dat; de tegels van de tunnel zijn geen blok meer, en wat er boven de tunnel in het water staat of hangt, staat op het dak en telt beneden niet mee. Je komt er alleen in en uit door de ingang: niet door het glas ernaast en niet vanuit het water.
+- **De trap:** je ogen gaan vloeiend mee omlaag en omhoog (`eyeSink` in `View.placeEye`, `WALK.stairs`), niet met een schok per trede. Beneden staan ze 0,8 tegel lager: onder het water.
+- **Omhoog kijken:** in de tunnel mag je bijna recht omhoog kijken, naar de dieren die boven je zwemmen (`pitchLimit`: 1,2 in plaats van 0,55). Loop je de trap weer op, dan zakt je blik rustig terug.
+- **Aantikken:** het mikpunt rekent met je lagere ogen (`pickLook` met `WALK.eye - low`), dus je tikt een dier van onderaf aan en kunt ermee spelen. Gasten in de tunnel staan voor het mikpunt ook lager. De dieren boven je duwen je niet opzij (`walkBodies`).
+- **Beginnen:** de loopstand begint nooit in de tunnel of op de trap (`walkStart`).
+- **De wand:** de visjes op de wand waren twee platte kegeltjes. Van dichtbij zijn het nu echte visjes: een lijfje, een staart en een oogje (`wallFish`).
+- **Tests:** zes nieuwe in `walk.test.ts` (30 in totaal): de ingang is open, de zijkanten en het eind zijn wanden, een hek dwars over de tunnel, van het pad door de tunnel lopen tot het eind, niet door de wand (ook niet schuin), niet naar binnen door het glas naast de ingang of vanuit het water, en hoe ver je omhoog mag kijken.
+
+**Nagekeken in het spel** (zonder venster, met de toets W en echte muisklikken): van het pad de trap af (de camera zakt van 0,58 naar -0,21), door de tunnel en aan de andere kant de trap op. De wanden houden je tegen. Gasten lopen op dezelfde hoogte door de tunnel. Een bocht, een tweede ingang en een doodlopend stuk werken. Omhoog kijken naar een haai die over het glas zwemt; de haai van onderaf aangetikt: het spelen begint. Escape: de camera vliegt gewoon terug omhoog. Het beeld van boven is niet veranderd. Geen fouten in de console.
+
+**Nog niet:** loop je vanaf het pad dwars over de traptegel (niet de tunnel in), dan zakt de camera even een stukje. Dat heb ik zo gelaten: de zijkanten van de trap dichtmaken kan een smal pad afsluiten. Het wolkje boven een gast in de tunnel hangt nog steeds te hoog.
+
+### Het restaurant wordt minder snel vies
+
+Max: "en het level 5 restaurant wordt wel erg snel vies keer op keer".
+
+- **De oorzaak:** een kraam wordt een stapje viezer per verkoop (`DIRT_PER_USE`, 0,02: na 50 keer is hij vies). In het restaurant telde elk ding op het bord als een verkoop: eten, drinken en een toetje waren drie stapjes per gast. Het sterrenrestaurant was daardoor na zeventien gasten al vies, terwijl er 24 tegelijk zitten.
+- **Nu:** een restaurant wordt vies per maaltijd: één stapje per gast die betaald heeft, wat hij ook nam (`Game.meal`; `Game.buy` slaat het restaurant over). En een groter restaurant heeft meer tafels om vies te maken: het stapje wordt kleiner met het aantal krukken (`mealDirt` in `restaurantplan.ts`), zodat het per kruk overal even lang duurt.
+
+| Niveau | Krukken | Vies na zoveel maaltijden |
+|---|---|---|
+| 1 | 8 | 50 |
+| 2 | 12 | 75 |
+| 3 | 16 | 100 |
+| 4 | 20 | 125 |
+| 5 | 24 | 150 |
+
+- Heel vies (twee spelletjes poetsen) is het anderhalf keer zo laat. Wat er verder bij vies hoort, is niet veranderd: een derde van de gasten koopt er dan niets, de veger of een schoonmaker maakt het schoon, en bij het groeien gaat het vuil mee.
+- **Tests:** drie nieuwe in `restaurantplan.test.ts` (13 in totaal): het eethuisje wordt per gast net zo vies als een kraam, per kruk duurt het op elk niveau even lang, en het sterrenrestaurant is pas na 150 maaltijden vies.
+- **Gemeten in het spel** (zonder beeld vooruitgespeeld, een sterrenrestaurant in een park met ongeveer zestig gasten): met de oude regel was het na acht minuten vies. Met de nieuwe stond het na een half uur op een vijfde. In dat testpark betaalde lang niet iedereen (de dieren werden niet verzorgd, dus de gasten hadden weinig plezier); in een park dat goed loopt gaat het sneller, maar het blijft een veelvoud van wat het was.
+
+### Testen
+
+In de root: `npm run typecheck`, `npm test` (56 bestanden, 815 tests) en `npm run build`. Alle drie groen.
 
 ## Bekende zwakke punten van de modellen
 
