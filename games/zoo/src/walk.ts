@@ -40,6 +40,11 @@ export const WALK = {
   dead: 0.12,
   /** Zo veel donkerder is de nacht van dichtbij (op de grond zie je de lampen beter dan van boven). */
   night: 0.85,
+  /** De trap naar de glazen tunnel: zo snel gaan je ogen mee omlaag en omhoog (hoger is strakker; per tel). */
+  stairs: 11,
+  /** In de glazen tunnel (dieper dan `tubeDeep` tegels onder de grond) mag je verder omhoog kijken: de dieren zwemmen boven je. */
+  tubeUp: 1.2,
+  tubeDeep: 0.5,
 };
 
 /** Een blok dat in de weg staat, in rastercoördinaten: van (x0, y0) tot (x1, y1). */
@@ -197,8 +202,11 @@ export function bobHeight(phase: number, moving: number): number {
   return WALK.eye + Math.abs(Math.sin(phase)) * WALK.bob * clamp(moving, 0, 1);
 }
 
-/** Kijk je niet te ver omhoog of omlaag? */
-export const clampPitch = (pitch: number): number => clamp(pitch, -WALK.pitchDown, WALK.pitchUp);
+/** Kijk je niet te ver omhoog of omlaag? `up`: zo ver mag je hier omhoog kijken (in de glazen tunnel verder, zie pitchLimit). */
+export const clampPitch = (pitch: number, up = WALK.pitchUp): number => clamp(pitch, -WALK.pitchDown, up);
+
+/** Zo ver mag je omhoog kijken als je `sink` tegels onder de grond staat: in de glazen tunnel bijna recht omhoog, naar de dieren boven je. */
+export const pitchLimit = (sink: number): number => (sink > WALK.tubeDeep ? WALK.tubeUp : WALK.pitchUp);
 
 /** Vanzelf ergens naartoe lopen (zie approachStep): zo hard en zo snel draaien, vergeleken met gewoon lopen. */
 export const APPROACH = {
@@ -245,4 +253,4 @@ export function approachStep(
  * Hoe ver je omlaag (min) of omhoog kijkt als je naar een ding op hoogte `h` kijkt dat `d` tegels verderop staat:
  * een klein beetje erboven gemikt, zodat het ding net onder het midden van het beeld staat en je handen erbij passen.
  */
-export const lookPitch = (h: number, d: number, eye = WALK.eye): number => clampPitch(Math.atan2(h - eye, Math.max(0.3, d)) + 0.06);
+export const lookPitch = (h: number, d: number, eye = WALK.eye, up = WALK.pitchUp): number => clampPitch(Math.atan2(h - eye, Math.max(0.3, d)) + 0.06, up);

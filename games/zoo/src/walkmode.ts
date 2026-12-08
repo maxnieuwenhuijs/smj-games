@@ -4,7 +4,7 @@
 import { t } from '@smj/shared';
 import { sfx } from './audio';
 import type { View } from './view';
-import { APPROACH, WALK, ahead, approachStep, bobHeight, clampPitch, lookPitch, pickLook, stepAside, rightOf, stepWalker, stickInput, type Body, type LookTarget, type WalkGround } from './walk';
+import { APPROACH, WALK, ahead, approachStep, bobHeight, clampPitch, lookPitch, pickLook, pitchLimit, stepAside, rightOf, stepWalker, stickInput, type Body, type LookTarget, type WalkGround } from './walk';
 import { WalkAim } from './walkaim';
 import type { WalkAct } from './walkact';
 
@@ -188,8 +188,18 @@ export class WalkMode {
   /** Rondkijken van buitenaf (een spelletje vangt het slepen zelf op): zoveel pixels opzij en omhoog. */
   look(dx: number, dy: number): void {
     this.yaw -= dx * WALK.drag;
-    this.pitch = clampPitch(this.pitch - dy * WALK.drag);
+    this.pitch = clampPitch(this.pitch - dy * WALK.drag, this.pitchUp);
     this.ownLook();
+  }
+
+  /** Zo diep sta je nu onder het gewone pad: op de trap naar de glazen tunnel, of in de tunnel zelf. */
+  private get low(): number {
+    return this.host.view.sink(this.gx, this.gy);
+  }
+
+  /** Zo ver mag je hier omhoog kijken: in de glazen tunnel verder dan buiten (de dieren zwemmen boven je). */
+  private get pitchUp(): number {
+    return pitchLimit(this.low);
   }
 
   /** Je kijkt zelf ergens anders heen: dan gaat je hoofd niet meer vanzelf terug naar hoe je keek. */
@@ -294,6 +304,9 @@ export class WalkMode {
     }
     if (this.seat && this.ride(dt)) return;
     if (v.walkDown) this.walk(dt);
+    // de tunnel uit: keek je daar ver omhoog, dan zakt je blik rustig terug naar hoe ver dat buiten kan
+    const up = this.pitchUp;
+    if (this.pitch > up) this.pitch = Math.max(up, this.pitch - dt * 1.6);
     // na het werk: je hoofd gaat rustig terug naar hoe je keek
     if (this.pitchBack && this.pitchWas !== null && !this.auto) {
       this.pitch += (this.pitchWas - this.pitch) * Math.min(1, dt * 4);
@@ -352,7 +365,7 @@ export class WalkMode {
     this.yaw = s.yaw;
     this.vx = this.vy = this.spin = 0;
     // kijk naar het ding: het gereedschap komt er van onderen bij in beeld
-    this.pitch += (lookPitch(a.h, Math.hypot(a.gx - s.x, a.gy - s.y)) - this.pitch) * Math.min(1, dt * 7);
+    this.pitch += (lookPitch(a.h, Math.hypot(a.gx - s.x, a.gy - s.y), WALK.eye - this.low, this.pitchUp) - this.pitch) * Math.min(1, dt * 7);
     this.stepped(s.moved, dt);
     a.stuck = !s.there && s.moved < WALK.speed * dt * 0.15 ? a.stuck + dt : 0;
     // er zijn (of niet verder kunnen) en ernaar kijken: dan begint het werk
@@ -418,7 +431,8 @@ export class WalkMode {
       return;
     }
     this.targets = this.host.targets();
-    const i = pickLook(this.gx, this.gy, WALK.eye, this.yaw, this.pitch, this.targets);
+    // (in de glazen tunnel staan je ogen lager: dan kijk je van onderen naar de dieren boven je)
+    const i = pickLook(this.gx, this.gy, WALK.eye - this.low, this.yaw, this.pitch, this.targets);
     const seen = i < 0 ? null : this.targets[i];
     this.seen = seen;
     this.dot.classList.toggle('on', !!seen);
@@ -512,7 +526,7 @@ export class WalkMode {
       const d = this.drag;
       if (!this.on || !d || d.id !== e.pointerId) return;
       this.yaw -= (e.clientX - d.x) * WALK.drag;
-      this.pitch = clampPitch(this.pitch - (e.clientY - d.y) * WALK.drag);
+      this.pitch = clampPitch(this.pitch - (e.clientY - d.y) * WALK.drag, this.pitchUp);
       d.x = e.clientX;
       d.y = e.clientY;
       if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > TAP_SLOP) {

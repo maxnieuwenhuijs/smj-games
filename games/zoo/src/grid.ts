@@ -195,6 +195,20 @@ export class Grid {
     return this.inBounds(x, y) && this.inBounds(x + dx, y + dy) && this.mouthStep(x, y, dx, dy);
   }
 
+  /**
+   * De wand van de glazen tunnel op deze rand, voor wie er zelf doorheen loopt (de loopstand). De tunnel ligt
+   * verzonken: je komt er alleen in en uit door de ingang. True: hier zit een wand. False: hier loopt de tunnel door,
+   * of het is de ingang. Null: deze rand heeft niets met een tunnel te maken.
+   */
+  tubeWall(e: Edge): boolean | null {
+    if (this.tube < 0) return null;
+    const [x, y, dx, dy] = e.o === 'h' ? [e.x, e.y, 0, -1] : [e.x, e.y, -1, 0];
+    const a = this.inBounds(x, y) && this.terrain[tileIndex(x, y)] === this.tube;
+    const b = this.inBounds(x + dx, y + dy) && this.terrain[tileIndex(x + dx, y + dy)] === this.tube;
+    if (!a && !b) return null;
+    return a && b ? !this.canStep(x, y, dx, dy) : !this.mouth(e);
+  }
+
   /** Kun je van tegel (x,y) een stap (dx,dy) zetten zonder door een hek te gaan? */
   /** `gates`: personeel kan door een poort (hekje 2); dieren en gasten niet. */
   canStep(x: number, y: number, dx: number, dy: number, gates = false): boolean {

@@ -6040,12 +6040,21 @@ const TUBE_ROOF_FRAME_GEO = mergeGeometries([
   paint(boxAt(0.05, 0.035, 0.9, -0.475, -0.03, 0), 0xf7fbff), paint(boxAt(0.05, 0.035, 0.9, 0.475, -0.03, 0), 0xf7fbff),
 ])!;
 const TUBE_ROOF_GEO = boxAt(0.92, 0.015, 0.92, 0, -0.03, 0);
+/**
+ * Een visje als sier op de wand van de tunnel (de kant +z): een plat lijfje met een staartvin en een oogje, `len` lang,
+ * met zijn neus naar links of rechts (`dir` = -1 of 1). In de loopstand loop je er vlak langs: dan is het echt een visje.
+ */
+const wallFish = (x: number, y: number, len: number, dir: number, color: number): THREE.BufferGeometry[] => [
+  paint(new THREE.SphereGeometry(0.5, 8, 5).scale(len * 0.72, len * 0.4, 0.014).translate(x + dir * len * 0.1, y, 0.455), color),
+  paint(new THREE.ConeGeometry(len * 0.24, len * 0.34, 3).rotateZ((-dir * Math.PI) / 2).scale(1, 1, 0.05).translate(x - dir * len * 0.36, y, 0.455), color),
+  paint(new THREE.SphereGeometry(len * 0.045, 5, 4).translate(x + dir * len * 0.3, y + len * 0.06, 0.449), 0x2b2f36),
+];
 /** Een wand aan de kant +z: blauw als het water erachter, met een lichte band bovenlangs en een plint. */
 const TUBE_WALL_GEO = mergeGeometries([
   paint(boxAt(1, TUBE_DEEP - 0.04, 0.04, 0, -TUBE_DEEP / 2 - 0.02, 0.48), 0xc9ecfa),
   paint(boxAt(1, 0.06, 0.05, 0, -0.07, 0.475), 0xf2fbff), paint(boxAt(1, 0.08, 0.06, 0, -TUBE_DEEP + 0.04, 0.47), 0x7fc0e0),
   // een paar visjes en een plantje op de wand, als sier
-  paint(new THREE.ConeGeometry(0.035, 0.11, 4).rotateZ(Math.PI / 2).scale(1, 1, 0.3).translate(-0.22, -0.34, 0.455), 0xf08a24), paint(new THREE.ConeGeometry(0.03, 0.09, 4).rotateZ(-Math.PI / 2).scale(1, 1, 0.3).translate(0.2, -0.5, 0.455), 0xffd23f),
+  ...wallFish(-0.22, -0.34, 0.13, 1, 0xf08a24), ...wallFish(0.2, -0.5, 0.1, -1, 0xffd23f),
   paint(boxAt(0.02, 0.2, 0.012, 0.36, -TUBE_DEEP + 0.16, 0.455), 0x3d8b5a), paint(boxAt(0.02, 0.14, 0.012, 0.4, -TUBE_DEEP + 0.13, 0.455), 0x3d8b5a),
 ])!;
 const STAIR_STEPS = 6;
@@ -6596,7 +6605,9 @@ export class View {
   private walkK = 0;
   private walkWant = 0;
   /** Waar je ogen zijn in de loopstand: op het raster, de hoogte, en de kant waar je naar kijkt. */
-  private eyeAt = { gx: 0, gy: 0, h: WALK.eye, yaw: 0, pitch: 0 };
+  private eyeAt = { gx: 0, gy: 0, h: WALK.eye, yaw: 0, pitch: 0, sink: 0 };
+  /** Zo diep staan je ogen nu onder het gewone pad (de trap naar de glazen tunnel): dat gaat vloeiend, niet met een schok per trede. */
+  private eyeSink = 0;
   private eyeLook = new THREE.Vector3();
   private eyeFrom = new THREE.Vector3();
 
@@ -7459,8 +7470,8 @@ export class View {
 
   /** Waar de loper is en waar hij naar kijkt (rastercoördinaten, hoogte in tegels, richting in radialen). */
   setEye(gx: number, gy: number, h: number, yaw: number, pitch: number): void {
-    // (in de glazen tunnel loop je lager: dan kijk je onder water door het glas omhoog)
-    Object.assign(this.eyeAt, { gx, gy, h: h - this.sink(gx, gy), yaw, pitch });
+    // (in de glazen tunnel loop je lager: dan kijk je onder water door het glas omhoog; zie placeEye)
+    Object.assign(this.eyeAt, { gx, gy, h, yaw, pitch, sink: this.sink(gx, gy) });
   }
 
   /** Het midden van het beeld van boven, op het raster. */
@@ -7490,6 +7501,8 @@ export class View {
     }
     const fog = this.scene.fog as THREE.Fog;
     fog.color.copy(this.scene.background as THREE.Color);
+    // de trap af en weer op: je ogen gaan er vloeiend achteraan (van boven af begin je meteen op de goede hoogte)
+    this.eyeSink = was > 0 ? this.eyeSink + (this.eyeAt.sink - this.eyeSink) * Math.min(1, dt * WALK.stairs) : this.eyeAt.sink;
     if (this.walkK <= 0) {
       if (was > 0) {
         fog.near = 900;
@@ -7504,7 +7517,7 @@ export class View {
     const back = this.zoom / (2 * Math.tan(THREE.MathUtils.degToRad(WALK.fov) / 2));
     this.eyeFrom.set(Math.sin(phi) * far, 30, Math.cos(phi) * far).normalize().multiplyScalar(back).add(this.target);
     // beneden: op de ogen van de loper
-    const { gx, gy, yaw } = this.eyeAt, pitch = this.eyeAt.pitch + this.eyeNod, h = this.eyeAt.h + this.eyeDip;
+    const { gx, gy, yaw } = this.eyeAt, pitch = this.eyeAt.pitch + this.eyeNod, h = this.eyeAt.h + this.eyeDip - this.eyeSink;
     const ex = toWorldX(gx) + Math.sin(yaw) * this.eyeLean, ez = toWorldZ(gy) + Math.cos(yaw) * this.eyeLean, cp = Math.cos(pitch);
     const cam = this.eyeCam;
     cam.position.lerpVectors(this.eyeFrom, this.tmp.set(ex, h, ez), e);

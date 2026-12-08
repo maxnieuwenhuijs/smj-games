@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Grid, type Edge } from './grid';
-import { APPROACH, WALK, angleDiff, ahead, approachStep, bobHeight, clampPitch, lookPitch, pickLook, stepAside, rightOf, standsFree, stepWalker, stickInput, type Box, type WalkGround } from './walk';
+import { TERRAINS } from './data';
+import { Grid, tileIndex, type Edge } from './grid';
+import { APPROACH, WALK, angleDiff, ahead, approachStep, bobHeight, clampPitch, lookPitch, pickLook, pitchLimit, stepAside, rightOf, standsFree, stepWalker, stickInput, type Box, type WalkGround } from './walk';
 
 /** Een stukje park om in te lopen: hekken uit het raster, en blokken op de tegels die je opgeeft. */
 function ground(grid: Grid, solid: [number, number][] = []): WalkGround {
@@ -235,5 +236,99 @@ describe('om een dier heen lopen', () => {
   it('precies in het midden van een dier kom je er toch uit', () => {
     const [dx, dy] = stepAside(5, 5, [[5, 5, 0.3]], 0.2);
     expect(Math.hypot(dx, dy)).toBeCloseTo(0.5);
+  });
+});
+
+describe('de glazen tunnel in de loopstand', () => {
+  const PATH = TERRAINS.indexOf('path'), WATER = TERRAINS.indexOf('water'), TUBE = TERRAINS.indexOf('seatunnel');
+  /**
+   * Een bak van glas van (30, 30) tot en met (35, 34), vol water, met een tunnel over de rij y = 32 van west naar
+   * oost. Links ligt een pad tot aan het glas (daar is de ingang met de trap); rechts ligt gras (daar is geen ingang).
+   */
+  function tank(): Grid {
+    const g = new Grid();
+    g.walk = t => t === PATH || t === TUBE;
+    g.tube = TUBE;
+    for (let x = 30; x <= 35; x++) for (const y of [30, 35]) g.setEdge({ o: 'h', x, y }, 5);
+    for (let y = 30; y <= 34; y++) for (const x of [30, 36]) g.setEdge({ o: 'v', x, y }, 5);
+    for (let y = 30; y <= 34; y++) for (let x = 30; x <= 35; x++) g.setTerrain(x, y, y === 32 ? TUBE : WATER);
+    for (let x = 26; x <= 29; x++) g.setTerrain(x, 32, PATH);
+    return g;
+  }
+  /** Zoals het spel het doet (Game.walkGround): water is een blok, de tunnel heeft zijn eigen wanden, en door glas kun je niet. */
+  function tankGround(g: Grid): WalkGround {
+    return {
+      boxes: (x, y): Box[] => (!g.inBounds(x, y) || g.terrain[tileIndex(x, y)] === WATER ? [[x, y, x + 1, y + 1]] : []),
+      wall: (o, x, y) => g.tubeWall({ o, x, y }) ?? g.getEdge({ o, x, y }) !== 0,
+    };
+  }
+
+  it('de ingang is open, de zijkanten en het dichte eind zijn een wand', () => {
+    const g = tank();
+    // de ingang: het glas tussen het pad (29, 32) en de tunnel (30, 32)
+    expect(g.tubeWall({ o: 'v', x: 30, y: 32 })).toBe(false);
+    // tussen twee stukken tunnel loop je door
+    expect(g.tubeWall({ o: 'v', x: 31, y: 32 })).toBe(false);
+    // boven en onder de tunnel ligt water: een wand (er staat geen hek, maar de tunnel ligt verzonken)
+    expect(g.tubeWall({ o: 'h', x: 32, y: 32 })).toBe(true);
+    expect(g.tubeWall({ o: 'h', x: 32, y: 33 })).toBe(true);
+    // het oostelijke eind: glas met gras erachter, geen ingang
+    expect(g.tubeWall({ o: 'v', x: 36, y: 32 })).toBe(true);
+    // een rand die niets met de tunnel te maken heeft
+    expect(g.tubeWall({ o: 'v', x: 30, y: 30 })).toBeNull();
+    expect(g.tubeWall({ o: 'h', x: 27, y: 32 })).toBeNull();
+    // zonder tunnel in het spel
+    expect(new Grid().tubeWall({ o: 'v', x: 30, y: 32 })).toBeNull();
+  });
+
+  it('een hek dwars door de tunnel (twee bakken zonder doorgang) houdt je tegen, glas met tunnel aan weerskanten niet', () => {
+    const g = tank();
+    g.setEdge({ o: 'v', x: 33, y: 32 }, 5);
+    expect(g.tubeWall({ o: 'v', x: 33, y: 32 })).toBe(false);
+    g.setEdge({ o: 'v', x: 33, y: 32 }, 3);
+    expect(g.tubeWall({ o: 'v', x: 33, y: 32 })).toBe(true);
+  });
+
+  it('je loopt van het pad de tunnel in en erdoorheen, tot het dichte eind', () => {
+    const g = tank();
+    const [x, y] = walk(tankGround(g), 27.5, 32.5, WALK.speed, 0, 12);
+    expect(y).toBeCloseTo(32.5);
+    expect(x).toBeGreaterThan(35.5);
+    expect(x).toBeLessThanOrEqual(36 - WALK.radius + 1e-6);
+  });
+
+  it('in de tunnel houden de wanden je binnen, ook schuin', () => {
+    const g = tank(), ground = tankGround(g);
+    const [, north] = walk(ground, 32.5, 32.5, 0, -WALK.speed, 3);
+    expect(north).toBeGreaterThanOrEqual(32 + WALK.radius - 1e-6);
+    const [, south] = walk(ground, 32.5, 32.5, 0, WALK.speed, 3);
+    expect(south).toBeLessThanOrEqual(33 - WALK.radius + 1e-6);
+    // schuin tegen de wand glijd je er langs, de tunnel door
+    const [x, y] = walk(ground, 31.5, 32.5, WALK.speed * 0.7, -WALK.speed * 0.7, 3);
+    expect(y).toBeGreaterThanOrEqual(32 + WALK.radius - 1e-6);
+    expect(x).toBeGreaterThan(33);
+  });
+
+  it('door het glas naast de ingang kom je er niet in, en uit het water ook niet', () => {
+    const g = tank(), ground = tankGround(g);
+    // een tegel hoger tegen het glas van de bak aan lopen
+    const [x] = walk(ground, 28.5, 31.5, WALK.speed, 0, 4);
+    expect(x).toBeLessThanOrEqual(30 - WALK.radius + 1e-6);
+    expect(standsFree(32.5, 31.5, ground)).toBe(false);
+    expect(standsFree(32.5, 32.5, ground)).toBe(true);
+  });
+
+  it('in de tunnel mag je verder omhoog kijken dan buiten', () => {
+    expect(pitchLimit(0)).toBe(WALK.pitchUp);
+    // op de bovenste treden van de trap nog niet
+    expect(pitchLimit(0.3)).toBe(WALK.pitchUp);
+    expect(pitchLimit(0.8)).toBe(WALK.tubeUp);
+    expect(WALK.tubeUp).toBeGreaterThan(WALK.pitchUp);
+    expect(WALK.tubeUp).toBeLessThan(Math.PI / 2);
+    expect(clampPitch(2)).toBe(WALK.pitchUp);
+    expect(clampPitch(2, pitchLimit(0.8))).toBe(WALK.tubeUp);
+    expect(clampPitch(-2, pitchLimit(0.8))).toBe(-WALK.pitchDown);
+    // naar een dier boven je kijk je van onderen: vanaf een lager oog verder omhoog
+    expect(lookPitch(0.3, 1, WALK.eye - 0.8, WALK.tubeUp)).toBeGreaterThan(lookPitch(0.3, 1));
   });
 });

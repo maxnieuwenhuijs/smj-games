@@ -8731,8 +8731,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       return !ground.boxes(x, y).length;
     };
     const paths: number[] = [];
-    // (niet op een overweg: daar rijdt het treintje)
-    for (let i = 0; i < this.grid.terrain.length; i++) if (isPath(this.grid.terrain[i]) && !isRail(this.grid.terrain[i]) && this.grid.inBounds(...tileXY(i)) && free(i)) paths.push(i);
+    // (niet op een overweg: daar rijdt het treintje; en niet in de glazen tunnel of op de trap ernaartoe: je begint boven de grond)
+    const sunk = (i: number): boolean => this.view.sink(tileXY(i)[0] + 0.5, tileXY(i)[1] + 0.5) > 0;
+    for (let i = 0; i < this.grid.terrain.length; i++) if (isPath(this.grid.terrain[i]) && !isRail(this.grid.terrain[i]) && this.grid.inBounds(...tileXY(i)) && free(i) && !sunk(i)) paths.push(i);
     const [cx, cy] = this.view.center();
     const mid = nearestTile(paths, cx, cy, 6, tileXY);
     if (mid !== null) return [tileXY(mid)[0] + 0.5, tileXY(mid)[1] + 0.5, this.view.viewYaw];
@@ -8741,7 +8742,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (door !== null) return [tileXY(door)[0] + 0.5, tileXY(door)[1] + 0.5, Math.PI];
     // nergens pad: dan de vrije tegel die het dichtst bij het midden van het beeld ligt
     const open: number[] = [];
-    for (let i = 0; i < this.grid.terrain.length; i++) if (this.grid.inBounds(...tileXY(i)) && free(i)) open.push(i);
+    for (let i = 0; i < this.grid.terrain.length; i++) if (this.grid.inBounds(...tileXY(i)) && free(i) && !sunk(i)) open.push(i);
     const any = nearestTile(open, cx, cy, Infinity, tileXY) ?? ENTRANCE;
     return [tileXY(any)[0] + 0.5, tileXY(any)[1] + 0.5, this.view.viewYaw];
   }
@@ -8772,6 +8773,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    */
   private walkBodies(): Body[] {
     const [wx, wy] = this.walk.at, out: Body[] = [];
+    // (in de glazen tunnel loop je onder de dieren door: die zwemmen boven je)
+    if (this.view.sink(wx, wy) > 0.3) return out;
     for (const a of this.animals) {
       if (a.playing || Math.abs(a.px - wx) > 2 || Math.abs(a.py - wy) > 2) continue;
       out.push([a.px, a.py, Math.max(0.16, Math.min(0.6, a.info.length * MODEL_SCALE * 0.32))]);
@@ -8783,17 +8786,21 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    * Waar de loper niet doorheen kan: buiten het park, in het water, door een gebouw of kraam, een versiering of een
    * boom of rots van de natuur, een voerbak of slaapplek, en niet door een hek, bankje, paal of bord op de rand van een
    * tegel. Een verblijf in kan wel: door de poort (of het hekje van de kinderboerderij), en dan loop je tussen de dieren.
+   * De glazen tunnel in kan ook: de trap af, onder het glas van de bak door, en dan tussen de wanden van de tunnel
+   * (zie Grid.tubeWall) onder het water door.
    */
   private walkGround(): WalkGround {
     const g = this.grid, blocks = new Map<number, Box[]>();
     const add = (x: number, y: number, b: Box): void => {
       const i = tileIndex(x, y), list = blocks.get(i);
+      // (wat er boven de glazen tunnel staat of hangt, staat op het dak: daar loop je onderdoor)
+      if (g.tube >= 0 && g.terrain[i] === g.tube) return;
       if (list) list.push(b);
       else blocks.set(i, [b]);
     };
     const { x0, y0, x1, y1 } = g.land;
     for (let y = y0; y < y1; y++)
-      for (let x = x0; x < x1; x++) if (g.terrain[tileIndex(x, y)] === WATER || (g.tube >= 0 && g.terrain[tileIndex(x, y)] === g.tube)) add(x, y, [x, y, x + 1, y + 1]);
+      for (let x = x0; x < x1; x++) if (g.terrain[tileIndex(x, y)] === WATER) add(x, y, [x, y, x + 1, y + 1]);
     // in een verblijf: om de voerbakken en slaapplekken heen (een voeremmer hangt aan het glas)
     for (const tr of this.troughs) if (!tr.hang) add(tr.x, tr.y, [tr.x + 0.18, tr.y + 0.18, tr.x + 0.82, tr.y + 0.82]);
     for (const b of this.beds) add(b.x, b.y, [b.x + 0.15, b.y + 0.15, b.x + 0.85, b.y + 0.85]);
@@ -8832,8 +8839,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     const none: Box[] = [];
     return {
       boxes: (x, y) => (g.inBounds(x, y) ? blocks.get(tileIndex(x, y)) ?? none : [[x, y, x + 1, y + 1]]),
-      // een poort (en het hekje van de kinderboerderij) kun je door: zo kom je een verblijf in
+      // een poort (en het hekje van de kinderboerderij) kun je door: zo kom je een verblijf in. De glazen tunnel
+      // heeft zijn eigen wanden: daar kom je alleen in en uit door de ingang
       wall: (o, x, y) => {
+        const tube = g.tubeWall({ o, x, y });
+        if (tube !== null) return tube;
         const kind = g.getEdge({ o, x, y });
         return (kind !== 0 && kind !== 2 && kind !== 8) || walls.has(`${o}${x},${y}`);
       },
@@ -8863,8 +8873,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     }
     for (const g of this.guests.guests) {
       if (g.gone || g.riding || !g.mesh.visible || !near(g.gx, g.gy)) continue;
+      // (in de glazen tunnel en op de trap ernaartoe staat een gast lager)
+      const low = this.view.sink(g.gx, g.gy);
       out.push({
-        gx: g.gx, gy: g.gy, h: g.height * 0.7, r: 0.2, top: g.height + 0.25, id: g,
+        gx: g.gx, gy: g.gy, h: g.height * 0.7 - low, r: 0.2, top: g.height + 0.25 - low, id: g,
         tag: () => tagHtml(this.guestName(g), icon('guest', 'tiny'), ''),
         poke: () => this.walkGuest(g),
       });
