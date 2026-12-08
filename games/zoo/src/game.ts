@@ -958,6 +958,13 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.told.add('rails');
       this.lines.push(say.trainOld());
     }
+    // een ouder spel met een station van de safaritrein: de bouwer zegt één keer dat je nu zelf een spoor voor de jeep
+    // kunt vegen, en er staat een sterretje op de knop Safari tot je het spoor gekozen hebt
+    if (data && !this.told.has('trail') && this.shops.some(s => s.kind === 'safari')) {
+      this.told.add('trail');
+      this.lines.push(say.trailNew());
+      this.fresh.add(TRAIL_PICK);
+    }
     this.season = this.seasonNow();
     this.view.setSeason(this.season);
     // (een sneeuwpop uit een ouder, kleiner raster schuift mee met het park, net als de rest: zie load)
@@ -2167,7 +2174,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (rides.length || plays.length)
       defs.push({
         ...opt('rides', 'carousel', t('tool.rides')),
-        fresh: [...rides, ...plays].some(k => this.fresh.has(k)),
+        // (het safarispoor is geen gebouw, maar het staat hier wel: bij de knop Safari)
+        fresh: [...rides, ...plays].some(k => this.fresh.has(k)) || this.fresh.has(TRAIL_PICK),
         rows: [
           // de knop Trein gekozen: daarboven de treinhalte en de rails
           ...(train ? [{
@@ -2202,7 +2210,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
             key: 'rideGroup', active: this.option.rideGroup,
             options: [
               { ...opt('play', 'slide', t('decor.group.play')), fresh: plays.some(k => this.fresh.has(k)) },
-              { ...opt('rides', 'ferris', t('shop.group.rides')), fresh: rides.some(k => this.fresh.has(k)) },
+              { ...opt('rides', 'ferris', t('shop.group.rides')), fresh: rides.some(k => this.fresh.has(k)) || this.fresh.has(TRAIL_PICK) },
             ],
           }] : []),
         ],
