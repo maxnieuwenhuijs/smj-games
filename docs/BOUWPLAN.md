@@ -1984,7 +1984,7 @@ Vier punten van Max, elk met zijn eigen woorden erbij.
 
 - **Het plaatje** maakt `vetbody.ts` met het model van het dier zelf, in de stand waarin het in het park staat: van opzij, een tikje van voren en van boven, op een eigen klein doek met een doorzichtige achtergrond (512 bij 512, met het licht en de kleuren van het park). Elk model wordt één keer getekend en onthouden. In het spel is het het model van dit dier (een jong krijgt zijn eigen model), op `minispel.html` het mannetje.
 - **De plek van het hart** komt uit het model, niet uit het plaatje (`heartSpot` in vetplan.ts, met de romp: het bot `body`, en de schouder: het draaipunt van de voorpoot). Op vier poten zit het voor in de borst, bij de voorpoten en wat onder het midden. Een vogel, een zeedier of een dier dat rechtop staat (pinguïn, kangoeroe, uil) heeft het op de borst, een stukje voor het midden. Het zit op de kant die je ziet, en ligt de plek niet helemaal op het dier, dan schuift hij naar de dichtstbijzijnde plek die dat wel doet (`onBody`).
-- **De andere spelletjes** houden het kopplaatje (tanden poetsen, oogdruppels, koorts in de bek en de rest). Bij het wisselen komt het andere plaatje zacht tevoorschijn (`dress` en `repaint` in vetgame.ts). Het hele dier wordt pas gemaakt als het hart zoeken aan de beurt is (`VetOptions.body`). Lukt het niet (geen model, of geen WebGL), dan blijft het kopplaatje staan, zoals eerst.
+- **De andere spelletjes** houden het kopplaatje (tanden poetsen, oogdruppels, koorts in de bek en de rest). Sinds 9 december gaat ook de röntgenfoto op het hele dier (zie "De röntgenfoto" verderop). Bij het wisselen komt het andere plaatje zacht tevoorschijn (`dress` en `repaint` in vetgame.ts). Het hele dier wordt pas gemaakt als het hart zoeken aan de beurt is (`VetOptions.body`). Lukt het niet (geen model, of geen WebGL), dan blijft het kopplaatje staan, zoals eerst.
 
 **Een ontsnapt dier aan zijn nekvel.** Max: "dier ontsnapt als je hem hebt geklikt laten zweven aan je cursor als bij z'n nekvel gepakt". Pak je een ontsnapt dier op (of verzet je een dier vanuit zijn menu), dan hangt het dier zelf aan zijn nekvel, in plaats van dat er een doorzichtig dier op de tegel staat.
 
@@ -2736,6 +2736,33 @@ Max: "en het level 5 restaurant wordt wel erg snel vies keer op keer".
 ### Testen
 
 In de root: `npm run typecheck`, `npm test` (56 bestanden, 815 tests) en `npm run build`. Alle drie groen.
+
+## De röntgenfoto: door het lijf heen kijken tot je het gebroken bot ziet (9 december 2026)
+
+Max: "en doe het zoek otje over het hele lijf en dan moet je wel doorzichtig het lijf zien tot je het bot ziet dat gebroken is oid". De röntgenfoto bij de dokter was een donker vierkantje met steeds hetzelfde plaatje van een botje, op het kopplaatje. Nu zoek je over het hele dier, en door het scherm kijk je dwars door het lijf heen.
+
+- **Op het hele dier.** De röntgenfoto is nu een spelletje op het lijf, net als het hart zoeken (`BODY_GAMES` in vetplan.ts). Het plaatje van het hele dier komt uit `vetbody.ts`; een jong krijgt zijn eigen model. Na de foto komt bij het volgende spelletje het kopplaatje weer terug.
+- **Het scherm is een venster.** Het scherm volgt je vinger of de muis (met een muis hoef je niet te drukken). Onder het scherm ligt de röntgenfoto over het hele vak, maar je ziet alleen het stukje onder het scherm (`clip-path` op `.vg-xray`): een donkere foto, het lijf doorzichtig en lichtblauw, de botten wit en de botten aan de verre kant valer. In het midden van het scherm staat een kruisje om te mikken.
+- **Het geraamte past in elk lijf** (`vetbones.ts`, nieuw). Elk model heeft dezelfde tien botten (zie rig.ts). Uit de draaipunten van die botten en de hoekpunten die eraan hangen rekent `skeleton` een geraamte uit:
+  - een schedel met een oogkas en een neusgat, die van de hersenpan naar de snuit of de snavel loopt;
+  - een ruggengraat van wervels, van de schedel door de nek en over de rug tot in de punt van de staart (naar de punt worden de wervels kleiner);
+  - vijf ribben aan elke kant, die naar de buik hangen: bij een dier op vier poten of een vis naar beneden, bij een pinguïn die rechtop staat naar voren;
+  - een schouderblad of bekken als een poot een eind van de ruggengraat vastzit;
+  - in elke poot, vleugel of vin twee of drie lange botten met een knobbel aan elk eind; de gewrichten zitten waar de poot knikt (`joints`), en een rechte poot krijgt een knie in het midden.
+  
+  Het geraamte wordt één keer per model berekend, samen met het plaatje van het hele dier. Een romp die alleen hoekpunten aan de uiteinden heeft (een blok, zoals bij het paard en de koe) krijgt de maat van de hele romp, zodat ook die ribben heeft.
+- **Het gebroken bot** (`pickBreak`) is een lang bot aan de kant die je ziet, en lang genoeg om de breuk goed te zien. Het ligt in twee stukken met een rafelrand, het ene stuk een beetje scheef, met een rode barst ertussen en een rode gloed eromheen die klopt (`boneSvg`).
+- **Zoeken en vinden.** Komt het gebroken bot in het scherm, dan klinkt er één zacht piepje. Staat het midden van het scherm erop, dan krijgt de rand van het scherm een rode gloed. Houd je het scherm daar even stil (0,7 tel), dan klikt de camera. Dan licht de foto even over het hele dier op, zodat je het hele geraamte ziet, en daarna komt er een pleister op de plek van de breuk. Wie lang zoekt (8 tellen), ziet de plek zachtjes blauw oplichten. Het scherm steekt hooguit een klein stukje buiten het vak, en de breuk ligt altijd waar het midden van het scherm kan komen.
+- **Zonder het hele dier** (geen model, geen WebGL, of een model zonder botten) speelt het op het kopplaatje, zoals eerst. Dan liggen er drie losse botjes in de kop, waarvan er één gebroken is (`looseBones`).
+- **De getallen** staan in `VET.xray` (vetplan.ts: hoe groot het scherm is, hoe dichtbij, hoe lang stilhouden en wanneer het oplicht) en in `BONES` (vetbones.ts: hoe dik de wervels en botten zijn, hoeveel ribben, wanneer een knik een gewricht is).
+- **Geen nieuwe zinnen of geluiden.** De uitleg is dezelfde als eerst ("Maak een foto. Zoek het gebroken botje."), en die is al ingesproken.
+- **Tests:** `vetbones.test.ts` (16, nieuw). Ze controleren het geraamte van een leeuw en een pinguïn met de maten van de echte modellen (schedel, wervels, ribben aan twee kanten, botten in elke poot, de verre kant valer), de ribben naar de buik, een blokvormige romp, een dier zonder achterpoten, de gewrichten, de middenlijn, de wervels, de losse botjes, welk bot er breekt en de tekening.
+- **Nagekeken in de browser:** het geraamte van alle 69 soorten naast elkaar bekeken (het past overal in het lijf; de pterodactylus en de rog zien er met hun grote vleugels en vinnen wat rommeliger uit). Op `minispel.html` uitgespeeld bij de zebra, de pinguïn en de olifant (ook op een telefoonscherm van 390 breed), en zonder het hele dier bij de leeuw (de losse botjes in de kop). In het spel uitgespeeld bij een ziek jong zebraatje: het eigen hele lijf, en daarna weer het kopplaatje voor het drankje.
+- **Niet nagekeken:** op een echte telefoon of tablet (alleen met nagebootste muis), en hoe snel het berekenen van het geraamte gaat op een trage telefoon. Het gebeurt één keer per model, samen met het plaatje dat er al was.
+
+### Testen
+
+In de root: `npm run typecheck`, `npm test` (57 bestanden, 831 tests) en `npm run build`. Alle drie groen.
 
 ## Bekende zwakke punten van de modellen
 

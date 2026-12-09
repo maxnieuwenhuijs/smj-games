@@ -183,15 +183,34 @@
 .vg-ice.gone { opacity: 0; }
 .vg-cold .vg-fill { background: #6fc3ee; }
 
-/* de röntgenfoto: een donker scherm dat je vinger volgt; daarin de botjes, duidelijker naarmate je dichterbij komt */
-.vg-screen {
-  position: absolute; width: 38%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 14px; z-index: 3; pointer-events: none;
-  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 9px), #1d2c3d; box-shadow: 0 0 0 5px #3a2a1a, 0 6px 0 5px rgba(0, 0, 0, 0.2);
-  display: grid; place-items: center; transition: opacity 0.4s;
+/* de röntgenfoto: een scherm dat je vinger volgt, en daardoor kijk je dwars door het dier heen. Onder het scherm ligt
+   de foto over het hele vak (.vg-xray), maar je ziet er alleen het stukje onder het scherm van (clip-path, vanuit
+   vetgame.ts): het lijf doorzichtig en lichtblauw, de botten wit, de verre kant valer, en de breuk rood en kloppend */
+.vg-xray {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none; clip-path: inset(50% 50% 50% 50%);
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 9px), radial-gradient(circle at 50% 45%, #1f3a52, #0e1c2a 75%);
+  transition: opacity 0.4s;
 }
-.vg-bones { display: flex; font-size: calc(var(--vg) * 0.3); opacity: 0.12; }
-.vg-bones .ic rect:first-child { fill: transparent; stroke: none; }
+.vg-xray.all { transition: clip-path 0.35s ease-out, opacity 0.4s; animation: vg-flash 1.1s ease-out; }
+.vg-xray.gone { opacity: 0; }
+@keyframes vg-flash { 0% { filter: brightness(2.2); } 30% { filter: brightness(1.25); } 100% { filter: none; } }
+.vg-ghost { position: absolute; inset: 0; display: block; font-size: var(--vg); filter: brightness(0) invert(1); opacity: 0.2; }
+.vg-ghost .ic { display: block; width: 100%; height: 100%; }
+.vg-bonesvg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 3px rgba(190, 230, 255, 0.55)); }
+.vg-bonesvg .vg-far { opacity: 0.45; }
+.vg-bonesvg .vg-plate { opacity: 0.75; }
+.vg-bonesvg .vg-ouch { opacity: 0.45; transform-box: fill-box; transform-origin: center; animation: vg-throb 0.9s ease-in-out infinite; }
+/* het scherm zelf: alleen de rand (het venster is doorzichtig), met een kruisje in het midden om te mikken */
+.vg-screen {
+  position: absolute; width: 40%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 14px; z-index: 3; pointer-events: none;
+  box-shadow: 0 0 0 5px #3a2a1a, 0 6px 0 5px rgba(0, 0, 0, 0.2); transition: opacity 0.4s, box-shadow 0.2s;
+}
+.vg-screen::before, .vg-screen::after { content: ''; position: absolute; left: 50%; top: 50%; background: rgba(159, 208, 238, 0.55); border-radius: 2px; transform: translate(-50%, -50%); }
+.vg-screen::before { width: 18%; height: 3px; }
+.vg-screen::after { width: 3px; height: 18%; }
+.vg-screen.aim { box-shadow: 0 0 0 5px #3a2a1a, 0 0 0 10px rgba(255, 90, 77, 0.55); }
 .vg-screen.snap { animation: vg-snap 0.35s ease-out; }
+.vg-screen.snap::before, .vg-screen.snap::after { opacity: 0; }
 .vg-screen.gone { opacity: 0; }
 @keyframes vg-snap { 0% { box-shadow: 0 0 0 5px #3a2a1a, 0 0 0 40px rgba(255, 255, 255, 0.9); } 100% { box-shadow: 0 0 0 5px #3a2a1a, 0 0 0 5px rgba(255, 255, 255, 0); } }
 .vg-glowblue { background: radial-gradient(circle, rgba(111, 195, 238, 0.6), rgba(111, 195, 238, 0) 70%); }
@@ -300,7 +319,7 @@
 
 /* ---------- liever weinig beweging ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .vg-patient.sick, .vg-patient.hop, .vg-patient.held .vg-inmouth, .vg-glow.on, .vg-bottle, .vg-mark i, .vg-bump, .vg-ice.cool, .vg-cookie.full, .vg-wantgummy { animation: none; }
+  .vg-patient.sick, .vg-patient.hop, .vg-patient.held .vg-inmouth, .vg-glow.on, .vg-bottle, .vg-mark i, .vg-bump, .vg-ice.cool, .vg-cookie.full, .vg-wantgummy, .vg-bonesvg .vg-ouch, .vg-xray.all { animation: none; }
   .vg-glow.on { opacity: 0.6; }
   .vg-patient.well { animation-duration: 0.9s; }
   .vg-sore i { animation-duration: 2.4s; }

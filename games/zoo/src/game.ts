@@ -11005,7 +11005,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       // en het pilletje gaat in zijn eigen eten
       skip: skipFor(a.species),
       food: icon(SPECIES[a.species].food),
-      // het hart zoeken gaat op het hele dier, niet op het kopplaatje (zie vetbody.ts)
+      // het hart zoeken en de röntgenfoto gaan op het hele dier, niet op het kopplaatje (zie vetbody.ts en vetbones.ts)
       body: () => vetBody(`${a.species}_${a.variant}`),
       say: text => void playVoice(voiceId('keeper', text)),
       voice: () => animalSound(a.species, a.young, 0.8),

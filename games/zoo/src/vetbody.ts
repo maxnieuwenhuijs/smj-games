@@ -3,11 +3,15 @@
 // van voren en van boven, net als in het park. Waar het hart zit, rekenen we ook uit het model uit (de romp en de
 // schouders, zie heartSpot in vetplan.ts), niet uit het plaatje. Zie `body` in vetgame.ts.
 //
+// Voor de röntgenfoto komt er ook een geraamte bij dat in dit lijf past: de botten van het model en de hoekpunten die
+// eraan hangen gaan naar vetbones.ts, en die maakt er de schedel, de wervels, de ribben en de botten in de poten van.
+//
 // Het tekenen gebeurt op een eigen klein doek, los van het park, met een doorzichtige achtergrond. Elk model wordt één
 // keer getekend en daarna onthouden.
 import * as THREE from 'three';
 import { loadModel, spawnModel } from './models';
 import type { RigInfo } from './rig';
+import { PART_NAMES, skeleton, type BodyParts, type PartName, type V3 } from './vetbones';
 import { heartSpot, type VetBody } from './vetplan';
 
 /** Zo groot wordt het plaatje (pixels in het vierkant): scherp genoeg voor het vak bij de dokter, ook met dubbele pixels. */
@@ -76,7 +80,7 @@ function mainBone(joints: THREE.BufferAttribute | THREE.InterleavedBufferAttribu
   return joints.getComponent(i, best);
 }
 
-/** Tekent het model en zoekt de plek van het hart op het plaatje. */
+/** Tekent het model, zoekt de plek van het hart op het plaatje en maakt het geraamte voor de röntgenfoto. */
 function paint(key: string): VetBody | null {
   const P = setup();
   if (!P) return null;
@@ -92,6 +96,8 @@ function paint(key: string): VetBody | null {
   const v = new THREE.Vector3();
   let u0 = Infinity, u1 = -Infinity, w0 = Infinity, w1 = -Infinity;
   const torso = { x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity };
+  // voor het geraamte: van elk bot de hoekpunten die er het meest aan hangen
+  const clouds = new Map<string, number[]>();
   root.traverse(o => {
     const mesh = o as THREE.SkinnedMesh;
     if (!mesh.isMesh) return;
@@ -106,7 +112,12 @@ function paint(key: string): VetBody | null {
       u1 = Math.max(u1, a);
       w0 = Math.min(w0, b);
       w1 = Math.max(w1, b);
-      if (!joints || !weights || names[mainBone(joints, weights, i)] !== 'body') continue;
+      if (!joints || !weights) continue;
+      const name = names[mainBone(joints, weights, i)];
+      let cloud = clouds.get(name);
+      if (!cloud) clouds.set(name, (cloud = []));
+      cloud.push(v.x, v.y, v.z);
+      if (name !== 'body') continue;
       torso.x1 = Math.max(torso.x1, v.x);
       torso.y0 = Math.min(torso.y0, v.y);
       torso.y1 = Math.max(torso.y1, v.y);
@@ -136,7 +147,17 @@ function paint(key: string): VetBody | null {
     v.set(Math.max(0, torso.x1) * FLANK, hy, hz);
     spot = { x: (v.dot(right) - (cu - half)) / (2 * half), y: (cw + half - v.dot(up)) / (2 * half) };
   } else spot = { x: 0.5, y: 0.55 };
-  return { src: renderer.domElement.toDataURL('image/png'), heart: onBody(spot, solid) };
+  // het geraamte: de draaipunten van de botten en hun hoekpunten, op het plaatje gezet zoals de camera het dier ziet
+  const parts: BodyParts = {};
+  for (const name of PART_NAMES) {
+    const bone = root.getObjectByName(name), cloud = clouds.get(name);
+    if (bone && cloud) parts[name as PartName] = { pivot: bone.getWorldPosition(new THREE.Vector3()).toArray(), cloud };
+  }
+  const at = (p: V3): { x: number; y: number } => {
+    v.set(p[0], p[1], p[2]);
+    return { x: (v.dot(right) - (cu - half)) / (2 * half), y: (cw + half - v.dot(up)) / (2 * half) };
+  };
+  return { src: renderer.domElement.toDataURL('image/png'), heart: onBody(spot, solid), bones: skeleton(parts, { at, scale: 1 / (2 * half) }) };
 }
 
 /**

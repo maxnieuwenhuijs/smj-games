@@ -1,5 +1,6 @@
 // De dokter (vetgame.ts), zonder scherm: welke spelletjes een bezoek krijgt, en de getallen en rekenregels van elk
 // spelletje. Alles hier is zonder beeld en krijgt zijn toeval van buiten (`rnd`), zodat het te testen is.
+import type { XrayBone } from './vetbones';
 
 /**
  * De spelletjes van de dokter: koorts meten, pleisters plakken, het hart zoeken, een doorn eruit, een drankje, een
@@ -79,8 +80,9 @@ export const VET = {
   drops: { drops: 3, reach: 0.3 },
   // het ijszakje: net als de prik (op de plek houden tot het balkje vol is)
   ice: { reach: 0.18, seconds: 1.5, tap: 0.2 },
-  // de röntgenfoto: het botje is te zien als het scherm binnen `reach` is; daar zo lang blijven; na `help` tellen licht het op
-  xray: { reach: 0.15, seconds: 0.6, help: 6 },
+  // de röntgenfoto: het scherm is `screen` breed (deel van het plaatje); het gebroken bot is gevonden als het midden van
+  // het scherm binnen `reach` is; daar zo lang blijven; na `help` tellen zoeken licht de plek zachtjes op
+  xray: { screen: 0.4, reach: 0.12, seconds: 0.7, help: 8 },
   // het pilletje: zo dichtbij het koekje valt het erin
   pill: { reach: 0.2 },
   // de vacht: zoveel klitten; alleen naar beneden kammen telt
@@ -301,19 +303,22 @@ export function topOf(solid: (x: number, y: number) => boolean): number {
 
 // ------------------------------------------------------------ het hele dier (6 december 2026)
 /**
- * Het hele dier bij de dokter (zie vetbody.ts): het plaatje (een adres, bijvoorbeeld een data-URL) en waar het hart
- * zit, als deel van het plaatje (0 tot 1, van links en van boven).
+ * Het hele dier bij de dokter (zie vetbody.ts): het plaatje (een adres, bijvoorbeeld een data-URL), waar het hart zit,
+ * als deel van het plaatje (0 tot 1, van links en van boven), en het geraamte dat in dit lijf past, voor de
+ * röntgenfoto (zie vetbones.ts; leeg als het model geen botten heeft).
  */
 export interface VetBody {
   src: string;
   heart: { x: number; y: number };
+  bones: XrayBone[];
 }
 
 /**
  * De spelletjes op het lijf: die doet de dokter op het hele dier in plaats van op het kopplaatje (dat is alleen de
- * kop). Het hart zoeken: anders zat het hart op de kop.
+ * kop). Het hart zoeken: anders zat het hart op de kop. En de röntgenfoto: je schuift het scherm over het hele lijf en
+ * kijkt er dwars doorheen, tot je het gebroken bot ziet.
  */
-export const BODY_GAMES: VetGame[] = ['stetho'];
+export const BODY_GAMES: VetGame[] = ['stetho', 'xray'];
 
 /**
  * Waar het hart zit in het model van een dier (model-eenheden: y omhoog, z naar voren). `body`: de romp zelf, van

@@ -13,6 +13,7 @@ import { icon, type IconId } from './icons';
 import { burst, openCard, track, type PlayCard, type Point } from './playcard';
 import { VET, VET_GAMES, breath, castStrips, heartBeat, measured, near, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, topOf, warmUp, wipe, type VetGame } from './vetplan';
 import { BODY_GAMES, type VetBody } from './vetplan';
+import { boneSvg, looseBones, pickBreak, type XrayBone } from './vetbones';
 import { GUMMY_COLORS, makeVitamins, pickVitaminKind, vitaminFits, vitaminSay, type GummyColor, type VitaminKind, type VitaminPlan } from './vetplan';
 
 export interface VetOptions {
@@ -33,9 +34,9 @@ export interface VetOptions {
   /** Eén keer aangeroepen als de kaart dichtgaat: is het dier beter, of is de kaart weggeklikt? */
   onDone: (cured: boolean) => void;
   /**
-   * Het hele dier (zie vetbody.ts): een plaatje van het hele lijf, met de plek van het hart. Voor de spelletjes op het
-   * lijf (BODY_GAMES: het hart zoeken); pas gevraagd als zo'n spelletje aan de beurt is. Zonder, of als het niet lukt,
-   * blijft het kopplaatje.
+   * Het hele dier (zie vetbody.ts): een plaatje van het hele lijf, met de plek van het hart en het geraamte. Voor de
+   * spelletjes op het lijf (BODY_GAMES: het hart zoeken en de röntgenfoto); pas gevraagd als zo'n spelletje aan de beurt
+   * is. Zonder, of als het niet lukt, blijft het kopplaatje.
    */
   body?: () => Promise<VetBody | null>;
 }
@@ -69,10 +70,11 @@ interface Visit {
   coat: [string, string];
   /** Wat het spelletje van nu moet stoppen als het klaar is. */
   stop: (() => void)[];
-  /** Welk plaatje er nu staat: de kop (het kopplaatje) of het hele dier (zie dress), het hele dier zodra het er is, en waar daarop het hart zit. */
+  /** Welk plaatje er nu staat: de kop (het kopplaatje) of het hele dier (zie dress), het hele dier zodra het er is, en waar daarop het hart en de botten zitten. */
   look?: 'head' | 'body';
   body?: Promise<VetBody | null>;
   heart?: Point | null;
+  bones?: XrayBone[] | null;
   /** De vitamientjes van dit bezoek (als die erbij zijn): al bij het begin gekozen, want de uitleg hangt ervan af. */
   vitamins?: VitaminPlan;
 }
@@ -160,7 +162,7 @@ function howKey(v: Visit, game: VetGame): string {
 }
 
 /**
- * Het hart zoeken (en elk ander spelletje uit BODY_GAMES) doet de dokter op het hele dier, de rest op het kopplaatje.
+ * Het hart zoeken en de röntgenfoto (de spelletjes uit BODY_GAMES) doet de dokter op het hele dier, de rest op het kopplaatje.
  * Staat er nog het andere plaatje, dan wisselt het eerst (het hele dier wordt pas nu gevraagd, zie VetOptions.body),
  * en dan pas begint het spelletje. Lukt het hele dier niet, dan blijft de kop staan.
  */
@@ -169,12 +171,14 @@ function dress(v: Visit, game: VetGame, go: () => void): void {
   if (want === (v.look ?? 'head')) return go();
   if (want === 'head') {
     v.heart = null;
+    v.bones = null;
     return repaint(v, 'head', v.opts.picture, go);
   }
   void (v.body ??= v.opts.body!().catch(() => null)).then(body => {
     if (!v.card.open || v.games[v.at] !== game) return;
     if (!body) return go();
     v.heart = body.heart;
+    v.bones = body.bones;
     repaint(v, 'body', `<img class="ic" src="${body.src}" alt="" draggable="false">`, go);
   });
 }
@@ -779,42 +783,62 @@ function iceGame(v: Visit, done: () => void): void {
 
 // ------------------------------------------------------------ een röntgenfoto
 /**
- * Schuif het fotoscherm over het dier: daarin zie je de botjes. Ergens zit een gebroken botje; hoe dichter je erbij
- * komt, hoe duidelijker het te zien is. Blijf er even op, dan klikt de camera en is de foto gemaakt. Wie lang zoekt,
- * ziet de plek zachtjes oplichten.
+ * Schuif het fotoscherm over het hele dier (met een muis hoef je niet eens te drukken). Door het scherm kijk je dwars
+ * door het lijf heen: het dier is doorzichtig en je ziet zijn geraamte, de schedel, de wervels, de ribben en de botten
+ * in de poten (uit het model, zie vetbones.ts). Eén bot is gebroken: dat ligt in twee stukken, met een rode barst die
+ * klopt. Houd het scherm daar even stil, dan klikt de camera: de foto licht even helemaal op, over het hele dier, en
+ * om het gebroken bot komt een pleister. Wie lang zoekt, ziet de plek zachtjes oplichten.
+ * Is het hele dier er niet (geen model, geen WebGL), dan liggen er een paar losse botjes in het kopplaatje.
  */
 function xrayGame(v: Visit, done: () => void): void {
-  const [bone] = pickSpots(v.solid, 1, 0);
+  const bones = v.bones?.length ? v.bones : looseBones(pickSpots(v.solid, 3, 0.28));
+  const brk = pickBreak(bones) ?? { bone: -1, at: pickSpots(v.solid, 1, 0)[0] };
+  // het scherm steekt hooguit een klein stukje buiten het vak: zo ver kan zijn midden komen, en daar ligt de breuk dus ook
+  const half = VET.xray.screen / 2, edge = half * 0.6;
+  const inBox = (p: Point): Point => ({ x: Math.max(edge, Math.min(1 - edge, p.x)), y: Math.max(edge, Math.min(1 - edge, p.y)) });
+  const goal = inBox(brk.at);
+  const ghost = v.patient.querySelector<HTMLElement>('.vg-pic')?.innerHTML ?? '';
   v.layer.innerHTML =
-    `<i class="vg-glow vg-glowblue" style="${spot(bone)}"></i><span class="vg-found" style="${spot(bone)}">${icon('plaster')}</span>` +
-    `<span class="vg-screen"><span class="vg-bones">${icon('xray')}</span></span><div class="vg-pad"></div>`;
+    `<i class="vg-glow vg-glowblue" style="${spot(goal)}"></i>` +
+    `<div class="vg-xray"><span class="vg-ghost">${ghost}</span><svg class="vg-bonesvg" viewBox="0 0 1000 1000" aria-hidden="true">${boneSvg(bones, brk.bone >= 0 ? brk : null)}</svg></div>` +
+    `<span class="vg-screen"></span><span class="vg-found" style="${spot(goal)}">${icon('plaster')}</span><div class="vg-pad"></div>`;
   v.tray.innerHTML = `<span class="vg-photo">${icon('xray')}</span>`;
-  const screen = v.layer.querySelector<HTMLElement>('.vg-screen')!, bones = v.layer.querySelector<HTMLElement>('.vg-bones')!;
-  let at: Point = farFrom(bone), held = 0, searched = 0, found = false;
+  const screen = v.layer.querySelector<HTMLElement>('.vg-screen')!, xray = v.layer.querySelector<HTMLElement>('.vg-xray')!;
+  // het scherm is een venster op de röntgenfoto: alleen wat eronder ligt is te zien (een rechthoek met ronde hoeken)
+  let at: Point = farFrom(goal), held = 0, searched = 0, found = false, seen = false;
   const place = (p: Point): void => {
     if (found) return;
-    at = within(p);
+    at = inBox(p);
     screen.style.left = pct(at.x);
     screen.style.top = pct(at.y);
+    xray.style.clipPath = `inset(${pct(at.y - half)} ${pct(1 - at.x - half)} ${pct(1 - at.y - half)} ${pct(at.x - half)} round 14px)`;
   };
   place(at);
   track(v.layer.querySelector<HTMLElement>('.vg-pad')!, { down: place, move: place });
   v.stop.push(v.card.frame(dt => {
     if (found) return;
-    const d = dist(at, bone);
-    // van ver zie je alleen een vaag botje; dichtbij het gebroken botje met de rode barst
-    bones.style.opacity = Math.max(0.12, Math.min(1, 1 - (d - VET.xray.reach) / 0.35)).toFixed(2);
+    const d = dist(at, goal);
+    // het gebroken bot komt in beeld: een zacht piepje, één keer
+    const inView = Math.abs(at.x - goal.x) < half * 0.85 && Math.abs(at.y - goal.y) < half * 0.85;
+    if (inView && !seen) sfx('tap', { volume: 0.4, rate: 1.8 });
+    seen = inView;
     held = near(d, VET.xray.reach) ? held + dt : Math.max(0, held - dt * 0.5);
+    screen.classList.toggle('aim', near(d, VET.xray.reach));
     searched += dt;
     if (searched > VET.xray.help) v.layer.querySelector('.vg-glow')?.classList.add('on');
     if (held < VET.xray.seconds) return;
     found = true;
-    screen.classList.add('snap');
+    // klik: de foto is gemaakt, en even zie je het hele geraamte over het hele dier
+    screen.classList.add('snap', 'gone');
+    xray.classList.add('all');
+    xray.style.clipPath = 'inset(0% 0% 0% 0% round 14px)';
+    v.layer.querySelector('.vg-glow')?.classList.remove('on');
     v.tray.querySelector('.vg-photo')?.classList.add('done');
     sfx('camera', { volume: 0.8 });
-    v.card.later(350, () => {
-      screen.classList.add('gone');
+    v.card.later(1300, () => {
+      xray.classList.add('gone');
       v.layer.querySelector('.vg-found')?.classList.add('on');
+      sfx('place', { volume: 0.7 });
       done();
     });
   }));

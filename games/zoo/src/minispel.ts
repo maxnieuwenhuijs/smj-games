@@ -108,7 +108,7 @@ function vet(games?: VetGame[], vitamins?: VitaminKind): void {
   const sp = ($('patient') as HTMLSelectElement).value || PARK[Math.floor(Math.random() * PARK.length)];
   const what = (games?.join('+') ?? 'bezoek') + (vitamins ? ` ${vitamins}` : '');
   playVet({ picture: speciesIcon(sp), games, skip: skipFor(sp), food: icon(SPECIES[sp as SpeciesId].food), vitamins, voice: () => animalSound(sp, false), onDone: cured => note(`dokter ${what} (${sp}): ${cured ? 'beter' : 'weggeklikt'}  (open: ${cardOpen()})`),
-    // het hele dier voor het hart zoeken, net als in het spel (zie vetbody.ts)
+    // het hele dier voor het hart zoeken en de röntgenfoto, net als in het spel (zie vetbody.ts)
     body: () => vetBody(`${sp}_male`) });
 }
 const vetButtons: [string, VetGame[] | undefined, VitaminKind | undefined][] = [
