@@ -1,4 +1,6 @@
 // Een kraam poetsen: een tik met de veger op een vieze kraam opent een spelletje, en bij een heel vieze kraam twee.
+// Een vieze wc heeft zijn eigen zes spelletjes (zie WC_GAMES): borstelen, de spiegel, wc-rollen, ontstoppen,
+// stinkwolkjes en het zeeppompje.
 // Er zijn er tien, elk met iets anders voor je vinger (zie CLEAN_GAMES in shopcleanplan.ts):
 //   de toonbank afnemen (heen en weer vegen), de ruit zemen (de trekker van boven naar beneden), propjes in de
 //   prullenbak gooien (wegschieten), vliegen wegjagen (tikken op wat rondvliegt), modderpootjes dweilen (het spoor
@@ -16,7 +18,7 @@ import { cleanIcon, gamePic } from './cleanicons';
 import { icon } from './icons';
 import { burst, openCard, track, type PlayCard, type Point } from './playcard';
 import {
-  CLEAN, SCENE, arc, dirtLeft, gumLeft, hoverSpot, lookOf, middle, nudge, onPan, pawTrail, pickClean, polish, pulled, remember, rubOff, spread, sprayed, squeegee, sweep, turnSize,
+  CLEAN, SCENE, arc, dirtLeft, gamesFor, gumLeft, hoverSpot, lookOf, middle, nudge, onPan, pawTrail, pickClean, plungeLeft, polish, poured, pulled, remember, rubOff, spread, sprayed, squeegee, sweep, turnSize,
   type Box, type CleanGame, type CrumbKind, type Spot, type StallLook,
 } from './shopcleanplan';
 
@@ -275,21 +277,45 @@ function foam(x: number, y: number, w: number, h: number): string {
  * trekker gehad heeft, is schoon. Een los tikje op een baan trekt hem een stuk verder. Alle banen schoon: klaar.
  */
 function windowGame(p: Play): void {
+  const goods = p.goods.length ? p.goods : [p.turn.opts.picture];
+  laneGame(p, {
+    back: `<rect width="${W}" height="${H}" fill="${p.look.cloth}"/>` + awning(p.look, 0, 22) +
+      `<rect x="0" y="174" width="${W}" height="14" fill="${WOOD_TOP}"/><path d="M0 175 H${W}" stroke="${WOOD_EDGE}" stroke-width="3"/>` + front(p.look, 186, H),
+    frame: '#f7f4ec', edge: '#cfc7b6', glass: '#dff3fb',
+    behind: (lanes, lw) => `<path d="M46 140 H274" stroke="#bfe0ee" stroke-width="4"/>` + lanes.map((l, i) => embed(goods[i % goods.length], l.x + lw / 2, 104, 56)).join(''),
+  });
+}
+
+/** Wat het spelletje met de trekker (de ruit van de kraam, de spiegel in de wc) tekent: alles behalve het glas zelf. */
+interface LaneLook {
+  /** Wat eromheen staat (onder de lijst). */
+  back: string;
+  /** De lijst om het glas: de kleur, en de kleur van zijn rand. */
+  frame: string;
+  edge: string;
+  /** Het glas, en wat erachter (of in de spiegel) te zien is als het schoon is. */
+  glass: string;
+  behind: (lanes: { x: number }[], lw: number) => string;
+}
+
+/**
+ * Glas onder het zeepschuim, in banen naast elkaar. Trek de trekker van boven naar beneden over elke baan (waar je
+ * begint maakt niet uit, alleen naar beneden telt): wat de trekker gehad heeft, is schoon. Een los tikje op een baan
+ * trekt hem een stuk verder. Alle banen schoon: klaar.
+ */
+function laneGame(p: Play, look: LaneLook): void {
   const n = CLEAN.window.lanes, gx0 = 46, gx1 = 274, gy0 = 40, gy1 = 166, bar = 6, gh = gy1 - gy0;
   const lw = (gx1 - gx0 - bar * (n - 1)) / n;
   const lanes = Array.from({ length: n }, (_, i) => ({ x: gx0 + i * (lw + bar), done: 0 }));
-  const goods = p.goods.length ? p.goods : [p.turn.opts.picture];
   const drops = (x: number): string => [0.25, 0.5, 0.75].map((k, j) => `<circle cx="${f1(x + lw * k)}" cy="${gy1 - 4}" r="${3 + (j % 2)}" fill="#8fd0ee" style="animation-delay:${j * 0.15}s"/>`).join('');
   draw(
     p,
-    `<rect width="${W}" height="${H}" fill="${p.look.cloth}"/>` + awning(p.look, 0, 22) +
-      `<rect x="0" y="174" width="${W}" height="14" fill="${WOOD_TOP}"/><path d="M0 175 H${W}" stroke="${WOOD_EDGE}" stroke-width="3"/>` + front(p.look, 186, H) +
-      `<rect x="36" y="30" width="248" height="148" rx="10" fill="#f7f4ec" stroke="#cfc7b6" stroke-width="3"/>` +
-      `<rect x="${gx0}" y="${gy0}" width="${gx1 - gx0}" height="${gh}" fill="#dff3fb"/><path d="M${gx0} 140 H${gx1}" stroke="#bfe0ee" stroke-width="4"/>` +
-      lanes.map((l, i) => embed(goods[i % goods.length], l.x + lw / 2, 104, 56)).join('') +
+    look.back +
+      `<rect x="36" y="30" width="248" height="148" rx="10" fill="${look.frame}" stroke="${look.edge}" stroke-width="3"/>` +
+      `<rect x="${gx0}" y="${gy0}" width="${gx1 - gx0}" height="${gh}" fill="${look.glass}"/>` + look.behind(lanes, lw) +
       lanes.map((l, i) => `<path d="M${f1(l.x + 10)} ${gy0 + 30} L${f1(l.x + 30)} ${gy0 + 10} M${f1(l.x + 12)} ${gy0 + 50} L${f1(l.x + 46)} ${gy0 + 16}" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7" class="sc-glint" data-i="${i}"/>`).join('') +
       lanes.map((l, i) => `<clipPath id="sc-lane${i}"><rect class="sc-laneclip" data-i="${i}" x="${f1(l.x)}" y="${gy0}" width="${f1(lw)}" height="${gh}"/></clipPath><g clip-path="url(#sc-lane${i})">${foam(l.x, gy0, lw, gh)}</g>`).join('') +
-      lanes.slice(1).map(l => `<rect x="${f1(l.x - bar)}" y="${gy0}" width="${bar}" height="${gh}" fill="#f7f4ec"/>`).join('') +
+      lanes.slice(1).map(l => `<rect x="${f1(l.x - bar)}" y="${gy0}" width="${bar}" height="${gh}" fill="${look.frame}"/>`).join('') +
       lanes.map((l, i) => `<g class="sc-drips" data-i="${i}">${drops(l.x)}</g>`).join('') +
       // de trekker: de rubberen lat ligt op de vinger, de steel steekt schuin omhoog
       `<g class="sc-squeegee"><path d="M0 -4 L18 -46" stroke="#4a90e2" stroke-width="7" stroke-linecap="round"/><rect x="${f1(-lw / 2 + 6)}" y="-11" width="${f1(lw - 12)}" height="9" rx="3" fill="#ffd23f" stroke="#e5b520" stroke-width="2"/>` +
@@ -1065,8 +1091,430 @@ function crumbsGame(p: Play): void {
   hint();
 }
 
+// ------------------------------------------------------------ de wc
+const TILE = '#eef6f8', TILE_LINE = '#d3e4ea', FLOOR_A = '#e3ebef', FLOOR_B = '#cfdce2', PORC_EDGE = '#c9d6dc', WC_WATER = '#bfe6f5';
+
+/** De muur van de wc, van boven tot hoogte y: witte tegels, met onderaan een blauwe rand in de kleur van de deuren. */
+function wcWall(p: Play, y: number): string {
+  let s = `<rect width="${W}" height="${y}" fill="${TILE}"/>`;
+  for (let r = 26; r < y; r += 26) s += `<path d="M0 ${r} H${W}" stroke="${TILE_LINE}" stroke-width="2"/>`;
+  for (let x = 26; x < W; x += 26) s += `<path d="M${x} 0 V${y}" stroke="${TILE_LINE}" stroke-width="2"/>`;
+  return s + `<rect x="0" y="${y - 10}" width="${W}" height="10" fill="${p.look.roofA}"/>`;
+}
+
+/** De vloer van de wc vanaf hoogte y: grijze en witte blokjes. */
+function wcFloor(y: number): string {
+  let s = `<rect x="0" y="${y}" width="${W}" height="${H - y}" fill="${FLOOR_A}"/>`;
+  for (let r = 0, row = y; row < H; row += 22, r++) for (let x = r % 2 ? 0 : 22; x < W; x += 44) s += `<rect x="${x}" y="${row}" width="22" height="${Math.min(22, H - row)}" fill="${FLOOR_B}"/>`;
+  return s + `<path d="M0 ${y} H${W}" stroke="${PORC_EDGE}" stroke-width="3"/>`;
+}
+
+/**
+ * De wc van voren, schuin van boven: de stortbak tegen de muur, de voet, de bril omhoog en de pot met de rand. De pot
+ * heeft zijn midden op (160, cy). `inside`: wat er in de pot komt (het water, vlekken), binnen de rand geknipt.
+ */
+function wcPot(cy: number, inside: string): string {
+  return `<rect x="108" y="${cy - 128}" width="104" height="56" rx="12" fill="#fff" stroke="${PORC_EDGE}" stroke-width="3"/>` +
+    `<ellipse cx="160" cy="${cy - 116}" rx="14" ry="5" fill="#dfe8ec" stroke="${PORC_EDGE}" stroke-width="2"/>` +
+    `<path d="M120 ${cy + 22} Q124 ${cy + 62} 134 ${cy + 76} H186 Q196 ${cy + 62} 200 ${cy + 22}Z" fill="#fff" stroke="${PORC_EDGE}" stroke-width="3"/>` +
+    `<path d="M92 ${cy - 10} Q92 ${cy - 80} 160 ${cy - 80} Q228 ${cy - 80} 228 ${cy - 10}Z" fill="#fff" stroke="${PORC_EDGE}" stroke-width="3"/>` +
+    `<path d="M106 ${cy - 14} Q106 ${cy - 66} 160 ${cy - 66} Q214 ${cy - 66} 214 ${cy - 14}" fill="none" stroke="#e4ecef" stroke-width="6"/>` +
+    `<ellipse cx="160" cy="${cy}" rx="96" ry="44" fill="#fff" stroke="${PORC_EDGE}" stroke-width="3"/>` +
+    `<clipPath id="sc-pot"><ellipse cx="160" cy="${cy + 2}" rx="74" ry="31"/></clipPath>` +
+    `<ellipse cx="160" cy="${cy + 2}" rx="74" ry="31" fill="#e9f1f4" stroke="#d3dfe4" stroke-width="2"/>` +
+    `<g clip-path="url(#sc-pot)">${inside}</g>` +
+    `<path d="M88 ${cy - 12} Q110 ${cy - 34} 150 ${cy - 38}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".9"/>`;
+}
+
+/**
+ * De wc-pot borstelen. In de pot zitten bruine en gele vegen. Schrob er met de wc-borstel heen en weer overheen: elke
+ * veeg maakt een vlek lichter. Drie losse tikjes op een vlek maken hem ook schoon. Alles schoon: hij wordt doorgetrokken.
+ */
+function bowlGame(p: Play): void {
+  const cy = 138;
+  const spots = spread(CLEAN.bowl.spots, { x0: 112, y0: 124, x1: 208, y1: 158 }, 42).map((s, i) => ({ ...s, dirt: 1, c: p.look.mess[i % 2], r: rnd(360) }));
+  draw(
+    p,
+    wcWall(p, 150) + wcFloor(150) +
+      wcPot(cy, `<ellipse cx="160" cy="${cy + 10}" rx="46" ry="17" fill="${WC_WATER}"/>` +
+        spots.map((s, i) => `<g class="sc-spot" data-i="${i}" transform="translate(${f1(s.x)} ${f1(s.y)}) scale(.72 .46) rotate(${s.r})">${splat(s.c)}</g>`).join('') +
+        `<g class="sc-swirl" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M138 ${cy + 8} q22 -12 44 0"/><path d="M146 ${cy + 15} q14 -8 28 0"/></g>`),
+  );
+  const brush = tool(p, cleanIcon('toiletbrush'), 'sc-tbrush');
+  let last: Spot | null = null, over = false;
+  const hint = (s: Spot): void => p.card.hint(p.scene, 'rub', toPoint(s.x - 24, s.y), toPoint(s.x + 24, s.y));
+  const scrub = (at: Spot, len: number): void => {
+    for (const [i, s] of spots.entries()) {
+      if (s.dirt <= 0 || dist(at, s) > CLEAN.bowl.reach) continue;
+      s.dirt = rubOff(s.dirt, len, CLEAN.bowl.rub);
+      const el = q(p, `.sc-spot[data-i="${i}"]`);
+      el.style.setProperty('--dirt', s.dirt.toFixed(2));
+      if (s.dirt > 0) continue;
+      el.classList.add('clean');
+      burst(p.scene, toPoint(s.x, s.y), ['sparkle'], 4);
+      sfx('place', { volume: 0.5, rate: 1.3 });
+      const left = spots.filter(o => o.dirt > 0);
+      if (left.length) {
+        hint(left[0]);
+        continue;
+      }
+      over = true;
+      p.later(250, () => {
+        brush.off();
+        // doortrekken: het water draait rond en glinstert
+        sfx('flush', { volume: 0.7 });
+        p.scene.classList.add('flushed');
+        p.later(500, () => p.done([toPoint(160, cy), toPoint(110, cy - 20), toPoint(210, cy - 20)]));
+      });
+    }
+  };
+  track(p.scene, {
+    down: at => {
+      if (over) return;
+      last = spotOf(at);
+      brush.to(at);
+      scrub(last, CLEAN.bowl.rub * CLEAN.bowl.tap);
+    },
+    move: (at, pressed) => {
+      if (!pressed || !last || over) return;
+      const s = spotOf(at);
+      brush.to(at);
+      scrub(s, dist(s, last));
+      last = s;
+      sfx('clean.brush', { volume: 0.45, every: 0.28 });
+    },
+    up: () => {
+      last = null;
+    },
+  });
+  hint(spots[0]);
+}
+
+/**
+ * De spiegel boven de wastafel zit onder de vegen en het schuim. Trek hem baan voor baan schoon met de trekker, net als
+ * de ruit van een kraam; in de schone spiegel zie je de wc.
+ */
+function mirrorGame(p: Play): void {
+  laneGame(p, {
+    back: wcWall(p, H) +
+      // de wastafel onder de spiegel, met de kraan
+      `<rect x="152" y="178" width="16" height="12" rx="3" fill="#b9c4cc"/><path d="M160 184 V176 H176" fill="none" stroke="#9aa7b0" stroke-width="6" stroke-linecap="round"/>` +
+      `<path d="M66 190 H254 Q250 214 216 220 H104 Q70 214 66 190Z" fill="#fff" stroke="${PORC_EDGE}" stroke-width="3"/><ellipse cx="160" cy="194" rx="60" ry="6" fill="#e3edf1"/>`,
+    frame: '#d5dde2', edge: '#9aa7b0', glass: '#e4f4fb',
+    behind: (lanes, lw) => `<rect x="46" y="128" width="228" height="10" fill="${p.look.roofA}" opacity=".35"/>` +
+      `<path d="M60 70 L90 46 M64 96 L112 52" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".8"/>` +
+      embed(p.turn.opts.picture, lanes[1].x + lw / 2, 104, 64),
+  });
+}
+
+/** Een volle wc-rol op de houder, rond (0, 0): de rol, met het flapje dat naar beneden hangt. */
+const ROLL =
+  `<rect x="-26" y="-20" width="52" height="40" rx="13" fill="#fff" stroke="#b9c4cc" stroke-width="2.4"/><ellipse cx="-17" cy="0" rx="5" ry="12" fill="#c8a06a"/>` +
+  `<path d="M-14 16 H22 V46 L17 42 L12 46 L7 42 L2 46 L-3 42 L-8 46 L-14 42Z" fill="#fff" stroke="#b9c4cc" stroke-width="2.4" stroke-linejoin="round"/>` +
+  '<g fill="#dfe6ea"><circle cx="-4" cy="26" r="2"/><circle cx="6" cy="31" r="2"/><circle cx="14" cy="24" r="2"/></g>';
+/** Een lege koker op de houder, rond (0, 0). */
+const TUBE = '<rect x="-14" y="-10" width="28" height="20" rx="6" fill="#d4ad74" stroke="#a8743f" stroke-width="2.2"/><ellipse cx="-9" cy="0" rx="3" ry="7" fill="#a8743f"/>';
+
+/**
+ * Aan de muur hangen houders met alleen nog een lege koker. Onderaan staat een mand met nieuwe rollen. Pak een rol uit
+ * de mand en sleep hem naar een houder: waar je hem ook loslaat, hij vliegt naar de dichtstbijzijnde lege houder, en de
+ * lege koker valt eraf. Een tik op de mand of op een lege houder stuurt er ook een rol heen. Alles vol: klaar.
+ */
+function rollGame(p: Play): void {
+  const basket = { x: 160, y: 188 }, flight = CLEAN.roll.flight;
+  const holders = Array.from({ length: CLEAN.roll.holders }, (_, i) => ({ x: 70 + i * 90, y: 78, done: false, busy: false }));
+  draw(
+    p,
+    wcWall(p, 168) + wcFloor(168) +
+      holders.map((h, i) =>
+        `<g transform="translate(${h.x} ${h.y})"><rect x="-6" y="-26" width="12" height="22" rx="3" fill="#9aa7b0"/><rect x="-38" y="-5" width="76" height="10" rx="5" fill="#c4ced5" stroke="#8a97a0" stroke-width="2"/>` +
+        `<g class="sc-tube" data-i="${i}">${TUBE}</g><g class="sc-hung" data-i="${i}">${ROLL}</g></g>`).join('') +
+      // de mand met nieuwe rollen
+      `<g transform="translate(${basket.x} ${basket.y})"><g transform="translate(-30 -30) scale(.7)">${ROLL}</g><g transform="translate(30 -28) scale(.7)">${ROLL}</g><g transform="translate(0 -36) scale(.7)">${ROLL}</g>` +
+      '<path d="M-56 -14 H56 L48 30 H-48Z" fill="#d9a35a" stroke="#a8743f" stroke-width="3" stroke-linejoin="round"/>' +
+      '<path d="M-52 0 H52 M-50 14 H50 M-30 -14 L-26 30 M0 -14 V30 M30 -14 L26 30" stroke="#b8833f" stroke-width="2.4"/></g>' +
+      holders.map((_, i) => `<g class="sc-flyroll" data-i="${i}">${ROLL}</g>`).join('') + `<g class="sc-carry">${ROLL}</g>`,
+  );
+  const carry = q(p, '.sc-carry');
+  const flights: { i: number; from: Spot; k: number }[] = [];
+  let held = false, from: Spot | null = null, moved = false, over = false;
+  const open = (): typeof holders => holders.filter(h => !h.done && !h.busy);
+  const hint = (): void => {
+    const h = open()[0];
+    if (h) p.card.hint(p.scene, 'drag', toPoint(basket.x, basket.y - 20), toPoint(h.x, h.y));
+  };
+  const put = (el: SVGElement, s: Spot): void => el.setAttribute('transform', `translate(${f1(s.x)} ${f1(s.y)})`);
+  /** Een rol vliegt van `start` naar de lege houder die het dichtst bij `near` is. */
+  const send = (start: Spot, near: Spot): void => {
+    const h = open().sort((a, b) => dist(a, near) - dist(b, near))[0];
+    if (!h) return;
+    h.busy = true;
+    const i = holders.indexOf(h);
+    flights.push({ i, from: start, k: 0 });
+    put(q(p, `.sc-flyroll[data-i="${i}"]`), start);
+    q(p, `.sc-flyroll[data-i="${i}"]`).classList.add('on');
+    sfx('clean.bag', { volume: 0.4, rate: 1.3 });
+  };
+  p.frame(dt => {
+    for (const f of [...flights]) {
+      f.k = Math.min(1, f.k + dt / flight);
+      const h = holders[f.i], el = q(p, `.sc-flyroll[data-i="${f.i}"]`);
+      put(el, arc(f.from, h, f.k, 50));
+      if (f.k < 1) continue;
+      flights.splice(flights.indexOf(f), 1);
+      el.classList.remove('on');
+      h.done = true;
+      h.busy = false;
+      q(p, `.sc-tube[data-i="${f.i}"]`).classList.add('drop');
+      q(p, `.sc-hung[data-i="${f.i}"]`).classList.add('on');
+      burst(p.scene, toPoint(h.x, h.y), ['sparkle'], 4);
+      sfx('place', { volume: 0.6, rate: 1.2 });
+      if (holders.some(o => !o.done)) {
+        hint();
+        continue;
+      }
+      over = true;
+      p.later(500, () => p.done(holders.map(o => toPoint(o.x, o.y))));
+    }
+  });
+  track(p.scene, {
+    down: at => {
+      if (over || !open().length) return;
+      from = spotOf(at);
+      moved = false;
+      // een tik op een lege houder: daar gaat een rol heen
+      const h = open().find(o => dist(o, from!) < 46);
+      if (h) {
+        send({ x: basket.x, y: basket.y - 20 }, h);
+        from = null;
+        return;
+      }
+      if (dist(from, basket) > CLEAN.roll.grab) return void sfx('tap', { volume: 0.3, every: 0.15 });
+      held = true;
+      put(carry, from);
+      carry.classList.add('on');
+      sfx('clean.bag', { volume: 0.35, rate: 1.5 });
+    },
+    move: (at, pressed) => {
+      if (!pressed || !held || !from) return;
+      const s = spotOf(at);
+      if (dist(s, from) > 8) moved = true;
+      put(carry, s);
+    },
+    up: at => {
+      if (!held) return;
+      held = false;
+      carry.classList.remove('on');
+      const s = at ? spotOf(at) : from!;
+      // losgelaten (of alleen getikt op de mand): de rol vliegt naar de lege houder die het dichtstbij is
+      send(s, moved ? s : { x: basket.x, y: 0 });
+      from = null;
+    },
+  });
+  hint();
+}
+
+/**
+ * De wc is verstopt: het water staat tot bijna aan de rand en is troebel. Tik op de ontstopper: hij pompt, het borrelt,
+ * en het water wordt steeds helderder en zakt een stukje. Na de laatste keer pompen gaat het met een flinke blub weg,
+ * en is het water weer blauw en schoon.
+ */
+function plungerGame(p: Play): void {
+  const cy = 142;
+  draw(
+    p,
+    wcWall(p, 150) + wcFloor(150) +
+      wcPot(cy, `<ellipse cx="160" cy="${cy + 10}" rx="46" ry="17" fill="${WC_WATER}"/>` +
+        `<g class="sc-murk"><ellipse cx="160" cy="${cy + 2}" rx="76" ry="32" fill="#b3a46e"/><g fill="#9c8d58"><circle cx="128" cy="${cy + 6}" r="5"/><circle cx="196" cy="${cy}" r="4"/><circle cx="176" cy="${cy + 16}" r="3"/></g></g>` +
+        `<g class="sc-swirl" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M138 ${cy + 8} q22 -12 44 0"/><path d="M146 ${cy + 15} q14 -8 28 0"/></g>`) +
+      // de ontstopper: de rode kop staat in de pot, de steel steekt omhoog
+      `<g class="sc-plunger"><rect x="154" y="${cy - 104}" width="12" height="104" rx="5" fill="#c58a4b" stroke="#a8743f" stroke-width="2"/>` +
+      `<path d="M134 ${cy + 6} Q134 ${cy - 18} 160 ${cy - 18} Q186 ${cy - 18} 186 ${cy + 6}Z" fill="#e0584f" stroke="#b83a32" stroke-width="2.4"/><path d="M142 ${cy - 4} Q146 ${cy - 12} 154 ${cy - 13}" fill="none" stroke="#f08a80" stroke-width="3" stroke-linecap="round"/></g>`,
+  );
+  const plunger = q(p, '.sc-plunger'), murk = q(p, '.sc-murk');
+  let pumps = 0, over = false;
+  track(p.scene, {
+    down: () => {
+      if (over) return;
+      pumps++;
+      plunger.classList.remove('pump');
+      void plunger.getBoundingClientRect();
+      plunger.classList.add('pump');
+      sfx('clean.plunge', { volume: 0.7, rate: 0.9 + pumps * 0.05 });
+      for (let k = 0; k < 3; k++) flash(p, 'sc-bubble', toPoint(130 + rnd(60), cy - 4 - rnd(14)), '', 800);
+      const left = plungeLeft(pumps);
+      murk.style.opacity = (0.25 + left * 0.75).toFixed(2);
+      murk.setAttribute('transform', `translate(0 ${f1((1 - left) * 6)})`);
+      if (left > 0) return;
+      over = true;
+      p.card.hint();
+      plunger.classList.add('away');
+      p.later(350, () => {
+        sfx('flush', { volume: 0.8 });
+        murk.classList.add('gone');
+        p.scene.classList.add('flushed');
+        p.later(600, () => p.done([toPoint(160, cy), toPoint(110, cy - 30), toPoint(210, cy - 30)]));
+      });
+    },
+  });
+  p.card.hint(p.scene, 'tap', toPoint(160, cy - 70));
+}
+
+/** Een stinkwolkje rond (0, 0): een groen wolkje met kringeltjes, dichtgeknepen oogjes en een vies bibberend mondje. */
+const CLOUD =
+  '<path d="M-26 6 Q-34 -8 -18 -12 Q-14 -26 2 -21 Q14 -30 23 -16 Q37 -14 30 2 Q35 16 16 14 Q4 23 -9 14 Q-28 20 -26 6Z" fill="#a9c95c" stroke="#7fa33a" stroke-width="2.4" stroke-linejoin="round"/>' +
+  '<path d="M-15 -6 l6 3.5 l-6 3.5 M15 -6 l-6 3.5 l6 3.5" fill="none" stroke="#4f6a1e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '<path d="M-9 10 q2.25 -3 4.5 0 t4.5 0 t4.5 0 t4.5 0" fill="none" stroke="#4f6a1e" stroke-width="2.2" stroke-linecap="round"/>' +
+  '<path d="M-20 -24 q-4 -6 0 -10 q4 -4 0 -9 M22 -26 q4 -6 0 -10" fill="none" stroke="#7fa33a" stroke-width="2.4" stroke-linecap="round"/>';
+
+/**
+ * Er hangen stinkwolkjes in de wc. Veeg er met je vinger doorheen (of tik erop): de luchtverfrisser sproeit, het
+ * wolkje waait weg en er komen bloemetjes voor in de plaats. Allemaal weg: klaar.
+ */
+function stinkGame(p: Play): void {
+  const anchors = spread(CLEAN.stink.clouds, { x0: 50, y0: 40, x1: 270, y1: 120 }, 80);
+  const clouds = anchors.map(a => ({ ax: a.x, ay: a.y, x: a.x, y: a.y, ph: Math.random() * 6, gone: false, out: false, vx: 0, vy: 0 }));
+  draw(
+    p,
+    wcWall(p, 168) + wcFloor(168) +
+      // de wc achterin, met de bril dicht
+      `<rect x="122" y="96" width="76" height="40" rx="10" fill="#fff" stroke="${PORC_EDGE}" stroke-width="3"/><path d="M130 176 Q132 200 140 212 H180 Q188 200 190 176Z" fill="#fff" stroke="${PORC_EDGE}" stroke-width="3"/>` +
+      `<ellipse cx="160" cy="166" rx="64" ry="22" fill="#fff" stroke="${PORC_EDGE}" stroke-width="3"/><ellipse cx="160" cy="162" rx="58" ry="18" fill="${p.look.roofB}" stroke="${PORC_EDGE}" stroke-width="2"/>` +
+      clouds.map((_, i) => `<g class="sc-cloud" data-i="${i}"><g class="sc-cloudbody">${CLOUD}</g></g>`).join(''),
+  );
+  const spray = tool(p, cleanIcon('freshener'), 'sc-spray');
+  let time = 0, over = false, last: Spot | null = null;
+  const put = (i: number, x: number, y: number, s = 1): void => q(p, `.sc-cloud[data-i="${i}"]`).setAttribute('transform', `translate(${f1(x)} ${f1(y)}) scale(${s.toFixed(2)})`);
+  const hint = (): void => {
+    const c = clouds.find(o => !o.gone);
+    if (c) p.card.hint(p.scene, 'rub', toPoint(c.ax - 30, c.ay), toPoint(c.ax + 30, c.ay));
+  };
+  p.frame(dt => {
+    time += dt;
+    clouds.forEach((c, i) => {
+      if (c.out) return;
+      if (c.gone) {
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        put(i, c.x, c.y, 1.15);
+        if (c.x < -60 || c.x > W + 60 || c.y < -60 || c.y > H + 60) c.out = true;
+        return;
+      }
+      // een wolkje dobbert langzaam rond zijn plekje
+      c.x = c.ax + Math.sin(time * 0.9 + c.ph) * 12;
+      c.y = c.ay + Math.cos(time * 0.7 + c.ph) * 7;
+      put(i, c.x, c.y, 1 + Math.sin(time * 2 + c.ph) * 0.05);
+    });
+  });
+  /** Waait de vinger op `s` (van `from` af) een wolkje weg? */
+  const blow = (s: Spot, from: Spot | null): void => {
+    for (const [i, c] of clouds.entries()) {
+      if (c.gone || dist(s, c) > CLEAN.stink.reach) continue;
+      c.gone = true;
+      // weg in de richting van de veeg, en altijd een stukje omhoog
+      const dx = from ? s.x - from.x : c.x - 160, dy = (from ? s.y - from.y : 0) - 30, len = Math.hypot(dx, dy) || 1;
+      c.vx = (dx / len) * 360;
+      c.vy = (dy / len) * 360;
+      q(p, `.sc-cloud[data-i="${i}"]`).classList.add('blown');
+      flash(p, 'sc-puff', toPoint(c.x, c.y), '', 700);
+      burst(p.scene, toPoint(c.x, c.y), ['sparkle', 'heart'], 4);
+      sfx('clean.spritz', { volume: 0.6 });
+      if (clouds.some(o => !o.gone)) {
+        hint();
+        continue;
+      }
+      over = true;
+      p.later(500, () => {
+        spray.off();
+        p.done(anchors.map(a => toPoint(a.x, a.y)));
+      });
+    }
+  };
+  track(p.scene, {
+    down: at => {
+      if (over) return;
+      last = spotOf(at);
+      spray.to(at);
+      flash(p, 'sc-puff small', at, '', 500);
+      blow(last, null);
+    },
+    move: (at, pressed) => {
+      if (!pressed || !last || over) return;
+      const s = spotOf(at);
+      spray.to(at);
+      blow(s, last);
+      last = s;
+    },
+    up: () => {
+      last = null;
+    },
+  });
+  hint();
+}
+
+/**
+ * Het zeeppompje bij de wastafel is bijna leeg. Houd je vinger op de grote fles: hij kantelt en giet roze zeep in het
+ * pompje, dat steeds voller wordt (losse tikjes gieten ook een scheutje). Vol: er komen zeepbellen uit.
+ */
+function soapGame(p: Play): void {
+  const box = { x0: 168, y0: 66, x1: 224, y1: 150 }, bh = box.y1 - box.y0 - 8;
+  draw(
+    p,
+    wcWall(p, H) +
+      `<path d="M40 190 H200 Q196 212 166 218 H74 Q44 212 40 190Z" fill="#fff" stroke="${PORC_EDGE}" stroke-width="3"/><ellipse cx="120" cy="194" rx="52" ry="5" fill="#e3edf1"/>` +
+      `<path d="M120 188 V178 H134" fill="none" stroke="#9aa7b0" stroke-width="6" stroke-linecap="round"/>` +
+      // het pompje aan de muur: een doorzichtig bakje, met de zeep erin en een tuitje eronder
+      `<rect x="${box.x0 - 6}" y="${box.y0 - 10}" width="${box.x1 - box.x0 + 12}" height="10" rx="4" fill="#9aa7b0"/>` +
+      `<clipPath id="sc-soapbox"><rect x="${box.x0 + 4}" y="${box.y0 + 4}" width="${box.x1 - box.x0 - 8}" height="${bh}" rx="6"/></clipPath>` +
+      `<rect x="${box.x0}" y="${box.y0}" width="${box.x1 - box.x0}" height="${box.y1 - box.y0}" rx="10" fill="#eef9fc" stroke="#9fb8c9" stroke-width="3"/>` +
+      `<g clip-path="url(#sc-soapbox)"><rect class="sc-soaplevel" x="${box.x0}" y="${box.y1}" width="${box.x1 - box.x0}" height="${bh}" fill="#f48fb1"/></g>` +
+      `<path d="M${box.x0 + 10} ${box.y0 + 10} V${box.y1 - 14}" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/>` +
+      `<path d="M196 150 V162 H184" fill="none" stroke="#9aa7b0" stroke-width="6" stroke-linecap="round"/>` +
+      // de grote fles zeep, die kantelt als je erop drukt
+      `<path class="sc-stream" d="M163 52 Q188 46 196 78" fill="none" stroke="#f48fb1" stroke-width="7" stroke-linecap="round"/>` +
+      `<g class="sc-tilt"><rect x="112" y="16" width="36" height="58" rx="10" fill="#f48fb1" stroke="#d9668f" stroke-width="3"/>` +
+      `<rect x="122" y="2" width="16" height="16" rx="3" fill="#fff" stroke="#d9668f" stroke-width="2.4"/><path d="M120 34 H140 M120 44 H140" stroke="#fbd0e0" stroke-width="3" stroke-linecap="round"/>` +
+      `<circle cx="130" cy="58" r="7" fill="#fff" opacity=".8"/></g>`,
+  );
+  const level = q(p, '.sc-soaplevel');
+  let fill = 0.08, pouring = false, over = false;
+  const show = (): void => {
+    level.setAttribute('y', f1(box.y1 - 4 - fill * bh));
+    if (fill < 1 || over) return;
+    over = true;
+    pouring = false;
+    p.scene.classList.remove('pouring');
+    p.card.hint();
+    for (let k = 0; k < 6; k++) p.later(k * 110, () => flash(p, 'sc-bubble big', toPoint(box.x0 + rnd(60), box.y0 - rnd(20)), '', 1200));
+    sfx('place', { volume: 0.6, rate: 1.4 });
+    p.later(700, () => p.done([toPoint(196, 100), toPoint(130, 50), toPoint(120, 190)]));
+  };
+  show();
+  p.frame(dt => {
+    if (!pouring || over) return;
+    fill = poured(fill, dt);
+    sfx('pour', { volume: 0.5, every: 0.9 });
+    show();
+  });
+  track(p.scene, {
+    down: () => {
+      if (over) return;
+      pouring = true;
+      p.scene.classList.add('pouring');
+      fill = poured(fill, CLEAN.soap.tap * CLEAN.soap.seconds);
+      show();
+    },
+    up: () => {
+      pouring = false;
+      p.scene.classList.remove('pouring');
+    },
+  });
+  p.card.hint(p.scene, 'hold', toPoint(130, 44));
+}
+
 const GAMES: Record<CleanGame, (p: Play) => void> = {
   counter: counterGame, window: windowGame, toss: tossGame, flies: fliesGame, mop: mopGame, bag: bagGame, hose: hoseGame, gum: gumGame, sign: signGame, crumbs: crumbsGame,
+  bowl: bowlGame, mirror: mirrorGame, roll: rollGame, plunger: plungerGame, stink: stinkGame, soap: soapGame,
 };
 
 // ------------------------------------------------------------ de beurt
@@ -1135,9 +1583,9 @@ function finale(turn: Turn): void {
 // ------------------------------------------------------------ voor het spel
 /** Opent het poetsen van een kraam over het spel heen. Staat er al een kaart open, dan gaat die eerst dicht. */
 export function playClean(opts: CleanOptions): void {
-  const games = opts.games?.length ? opts.games : pickClean(turnSize(!!opts.very), recent);
+  const games = opts.games?.length ? opts.games : pickClean(turnSize(!!opts.very), recent, Math.random, gamesFor(opts.kind));
   if (!opts.games?.length) recent = remember(recent, games);
-  const card = openCard({ kind: 'clean', label: t('clean.title'), picture: stallHtml(opts.picture), say: opts.say, onClose: opts.onDone });
+  const card = openCard({ kind: 'clean', label: t(opts.kind === 'toilet' ? 'clean.title.wc' : 'clean.title'), picture: stallHtml(opts.picture), say: opts.say, onClose: opts.onDone });
   const turn: Turn = {
     card, opts, games, at: 0, look: lookOf(opts.kind), goods: opts.goods?.length ? opts.goods : [opts.picture], stop: [],
     stall: document.querySelector<HTMLElement>('#playcard .sc-stall'), src: null,

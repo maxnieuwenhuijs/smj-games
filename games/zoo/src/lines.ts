@@ -7,7 +7,7 @@ import { STAFF, TEACHERS, type FigureId, type Mood, type TeacherId } from './fig
 import { STAR_FACTORS, type StarFactor } from './stars';
 import { SAY_COLORS, VET, VET_GAMES, vitaminSay } from './vetplan';
 import { MENDS, type Mend } from './wear';
-import { CLEAN_GAMES } from './shopcleanplan';
+import { CLEAN_GAMES, WC_GAMES } from './shopcleanplan';
 import { TOP_TIER } from './restaurantplan';
 
 export type Vars = Record<string, string | number>;
@@ -375,6 +375,8 @@ export const say = {
   /** In de loopstand: de kabelbaan is dicht en staat helemaal stil, of het treintje slaapt. Morgen weer! */
   walkShut: (what: 'cable' | 'train'): Line => ({ who: 'host', mood: 'happy', key: `say.walk.shut.${what}` }),
   dirty: (): Line => ({ who: 'host', mood: 'worried', key: 'say.dirty' }),
+  /** Alleen de wc is vies (geen kraam): een eigen zin. */
+  dirtyWc: (): Line => ({ who: 'host', mood: 'worried', key: 'say.dirty.wc' }),
   pettingNew: (): Line => ({ who: 'builder', mood: 'happy', key: 'say.petting.new' }),
   pettingOpen: (): Line => ({ who: 'host', mood: 'happy', key: 'say.petting.open' }),
   pettingSmall: (): Line => ({ who: 'builder', mood: 'worried', key: 'say.petting.small' }),
@@ -436,7 +438,7 @@ export const VITAMIN_SAYS = SAY_COLORS.flatMap(color => [
 export const FIX_SAYS = ['fix.wood.how', 'fix.stone.how', 'fix.stone.how2', 'fix.net.how', 'fix.net.how2', 'fix.glass.how', 'fix.glass.how2', 'fix.done'];
 
 /** De uitleg bij het poetsen van een kraam (shopclean.ts), en 'weer brandschoon' aan het eind: de gastvrouw leest hem voor. */
-export const CLEAN_SAYS = [...CLEAN_GAMES.map(game => `clean.${game}.how`), 'clean.done'];
+export const CLEAN_SAYS = [...[...CLEAN_GAMES, ...WC_GAMES].map(game => `clean.${game}.how`), 'clean.done'];
 
 /** De uitleg bij het spelen met een dier in de loopstand (animalplay.ts): de verzorger leest hem voor. */
 export const PLAY_SAYS = [
@@ -566,7 +568,7 @@ export function allLines(tr: Tr): { who: FigureId; text: string }[] {
   add(say.keysNew());
   add(say.favsNew());
   for (const line of [say.climateNew(), say.wildNew(), say.rare(), say.pals(), say.rain(), say.rainbow(), say.celebHappy(), say.lost(), say.found(), say.trainOne(), say.trainGo(), say.trainOld(), say.trainCrossing(), say.ridesBigger(),
-    say.dirty(), say.pettingNew(), say.pettingOpen(), say.pettingSmall(), say.pettingGate(), say.murky(), say.dusty(), say.filterTip(), say.bucketGlass(), say.bucketNew(), say.showWhere(), say.showFirst(),
+    say.dirty(), say.dirtyWc(), say.pettingNew(), say.pettingOpen(), say.pettingSmall(), say.pettingGate(), say.murky(), say.dusty(), say.filterTip(), say.bucketGlass(), say.bucketNew(), say.showWhere(), say.showFirst(),
     say.cableOne(), say.cableWhere(), say.cableNeedPole(), say.cablePath(), say.cablePole(), say.tunnelWhere(), say.tunnelNew(), say.safariWhere(), say.trailHow(), say.trailNew(), say.fireworkWorld(), say.fireworkFinale(), say.cableFirst(), say.partyToday(), say.partyGong(), say.partyStart(), say.partyEnd(), say.treatNew(), say.treatFull(), say.treatSick(), say.hoseNew(), say.hoseMud(), say.leavesNew(), say.leavesJump(), say.snowNew(), say.snowman(), say.lampsNew(), say.lampsWave()]) add(line);
   for (const key of ['balloon', 'icecream', 'coin', 'thanks'] as const) add(say.kid(key));
   // het restaurant: het kan groter, wat er op elk niveau nieuw is, nog niet genoeg maaltijden, en geen plek

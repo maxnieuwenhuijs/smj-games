@@ -130,6 +130,57 @@
 .sc-crumb { transition: none; }
 .sc-crumb.slide { transition: transform 0.28s ease-out; }
 
+/* ---------- de wc ---------- */
+/* de wc-borstel: de borstel (linksonder in het plaatje) ligt onder de vinger */
+.sc-tbrush { font-size: calc(var(--sc) * 0.24); transform: translate(-30%, -74%); }
+.sc-tbrush.on { animation: sc-scrub 0.3s ease-in-out infinite alternate; }
+@keyframes sc-scrub { from { margin-left: -3px; } to { margin-left: 3px; } }
+/* doortrekken: het water draait rond en glinstert */
+.sc-swirl { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.sc-scene.flushed .sc-swirl { animation: sc-swirl 1s ease-out; }
+@keyframes sc-swirl { 0% { opacity: 0; transform: rotate(0deg) scale(1.2); } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(-200deg) scale(0.4); } }
+/* wc-rollen: de nieuwe rol verschijnt op de houder, de lege koker valt eraf */
+.sc-hung { opacity: 0; transform-box: fill-box; transform-origin: 50% 0%; }
+.sc-hung.on { opacity: 1; animation: sc-hang 0.45s ease-out; }
+@keyframes sc-hang { 0% { transform: scale(0.6, 0.4); } 60% { transform: scale(1.06, 1.08); } 100% { transform: scale(1); } }
+.sc-tube { transform-box: fill-box; transform-origin: center; }
+.sc-tube.drop { animation: sc-tubedrop 0.7s ease-in forwards; }
+@keyframes sc-tubedrop { to { transform: translate(16px, 130px) rotate(220deg); opacity: 0; } }
+.sc-carry, .sc-flyroll { opacity: 0; pointer-events: none; }
+.sc-carry.on, .sc-flyroll.on { opacity: 1; filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.18)); }
+/* de ontstopper pompt: even naar beneden en weer omhoog; na de laatste keer gaat hij omhoog uit beeld */
+.sc-plunger { transition: transform 0.5s ease-in, opacity 0.5s; }
+.sc-plunger.pump { animation: sc-pump 0.3s ease-out; }
+@keyframes sc-pump { 40% { transform: translateY(12px) scale(1.04, 0.94); } }
+.sc-plunger.away { transform: translateY(-160px); opacity: 0; }
+.sc-murk { transition: opacity 0.3s, transform 0.3s; }
+.sc-murk.gone { opacity: 0 !important; transition: opacity 0.8s; }
+/* luchtbelletjes en zeepbellen die opstijgen */
+.sc-bubble {
+  position: absolute; width: calc(var(--sc) * 0.03); height: calc(var(--sc) * 0.03); transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 35% 35%, #fff 0 25%, rgba(255, 255, 255, 0.25) 55%); box-shadow: inset 0 0 0 1.5px rgba(120, 160, 180, 0.6); animation: sc-rise 0.8s ease-out forwards;
+}
+.sc-bubble.big { width: calc(var(--sc) * 0.05); height: calc(var(--sc) * 0.05); box-shadow: inset 0 0 0 1.5px rgba(240, 106, 166, 0.55); animation-duration: 1.2s; }
+@keyframes sc-rise { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -260%); } }
+/* stinkwolkjes: ze kringelen; weggewaaid worden ze snel doorzichtig */
+.sc-cloudbody { transform-box: fill-box; transform-origin: center; animation: sc-wobble2 1.4s ease-in-out infinite alternate; }
+@keyframes sc-wobble2 { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.sc-cloud.blown { opacity: 0; transition: opacity 0.6s ease-in; }
+/* de luchtverfrisser: het busje staat met zijn spuitkopje bij de vinger */
+.sc-spray { font-size: calc(var(--sc) * 0.18); transform: translate(-30%, -40%); }
+.sc-puff {
+  position: absolute; width: calc(var(--sc) * 0.16); height: calc(var(--sc) * 0.16); transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(rgba(255, 214, 232, 0.95), rgba(255, 214, 232, 0) 70%); animation: sc-puff 0.7s ease-out forwards;
+}
+.sc-puff.small { width: calc(var(--sc) * 0.08); height: calc(var(--sc) * 0.08); }
+@keyframes sc-puff { 0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; } }
+/* de zeepfles kantelt als je erop drukt, en dan loopt er een straaltje zeep in het pompje */
+.sc-tilt { transform-box: view-box; transform-origin: 130px 40px; transform: rotate(10deg); transition: transform 0.25s ease-out; }
+.sc-scene.pouring .sc-tilt { transform: rotate(108deg); }
+.sc-stream { opacity: 0; stroke-dasharray: 10 6; transition: opacity 0.15s; }
+.sc-scene.pouring .sc-stream { opacity: 1; transition-delay: 0.18s; animation: sc-flow 0.35s linear infinite; }
+.sc-soaplevel { transition: y 0.15s; }
+
 /* ---------- alles schoon: de kraam groot in beeld ---------- */
 .sc-final { position: relative; width: var(--sc); height: calc(var(--sc) * 0.6875); margin: 4px 0 6px; display: grid; place-items: center; }
 .sc-rays {
@@ -152,6 +203,6 @@
 
 /* ---------- liever weinig beweging ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .sc-fly, .sc-wings, .sc-stink path, .sc-rays, .sc-big, .sc-scene.spraying .sc-flow { animation: none; }
+  .sc-fly, .sc-wings, .sc-stink path, .sc-rays, .sc-big, .sc-scene.spraying .sc-flow, .sc-cloudbody, .sc-tbrush.on, .sc-scene.pouring .sc-stream { animation: none; }
   .sc-stink path { opacity: 0.8; }
 }

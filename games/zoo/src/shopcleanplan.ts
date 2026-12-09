@@ -15,8 +15,22 @@
  *   sign: het bord poetsen (rondjes draaien),
  *   crumbs: kruimels op het blik vegen (alles voor de veger uit duwen).
  */
-export type CleanGame = 'counter' | 'window' | 'toss' | 'flies' | 'mop' | 'bag' | 'hose' | 'gum' | 'sign' | 'crumbs';
-export const CLEAN_GAMES: CleanGame[] = ['counter', 'window', 'toss', 'flies', 'mop', 'bag', 'hose', 'gum', 'sign', 'crumbs'];
+export type StallGame = 'counter' | 'window' | 'toss' | 'flies' | 'mop' | 'bag' | 'hose' | 'gum' | 'sign' | 'crumbs';
+export const CLEAN_GAMES: StallGame[] = ['counter', 'window', 'toss', 'flies', 'mop', 'bag', 'hose', 'gum', 'sign', 'crumbs'];
+/**
+ * De zes spelletjes voor een vieze wc, ook elk met iets anders voor je vinger:
+ *   bowl: de wc-pot borstelen (heen en weer schrobben met de wc-borstel),
+ *   mirror: de spiegel zemen (de trekker van boven naar beneden, net als de ruit),
+ *   roll: nieuwe wc-rollen ophangen (een rol uit de mand naar een lege houder slepen),
+ *   plunger: de wc ontstoppen (pomp, pomp, pomp met de ontstopper),
+ *   stink: de stinkwolkjes wegwapperen (er met je vinger doorheen vegen),
+ *   soap: het zeeppompje bijvullen (vasthouden: de fles giet).
+ */
+export type WcGame = 'bowl' | 'mirror' | 'roll' | 'plunger' | 'stink' | 'soap';
+export const WC_GAMES: WcGame[] = ['bowl', 'mirror', 'roll', 'plunger', 'stink', 'soap'];
+export type CleanGame = StallGame | WcGame;
+/** De spelletjes voor deze soort: een wc heeft zijn eigen, alle andere (kramen en het restaurant) die van een kraam. */
+export const gamesFor = (kind: string): readonly CleanGame[] => (kind === 'toilet' ? WC_GAMES : CLEAN_GAMES);
 
 /** Een plek in de tekening (320 breed, 220 hoog). */
 export interface Spot {
@@ -104,6 +118,8 @@ export const STALL_LOOK: Record<string, StallLook> = {
   facepaint: { cloth: '#d9f3ef', roofA: '#2bb5a8', roofB: '#f7f4ec', counter: '#2bb5a8', mess: ['#a06ad9', '#f06aa6'], crumbs: ['confetti', 'sprinkle'] },
   souvenir: { cloth: '#ffe08a', roofA: '#7a5cc9', roofB: '#b99be8', counter: '#7a5cc9', mess: ['#8a6a3a', '#f5a623'], crumbs: ['confetti', 'crumb'] },
   restaurant: { cloth: '#fff7e0', roofA: '#e0584f', roofB: '#fff7e0', counter: '#c58a4b', mess: ['#d8362e', '#f2c230'], crumbs: ['fry', 'crumb'] },
+  // de wc: witte tegels, blauwe deuren en dak (zoals het model), bruine en gele vegen
+  toilet: { cloth: '#eef6f8', roofA: '#4a90e2', roofB: '#9fd8f5', counter: '#4a90e2', mess: ['#8a6a3a', '#c9a84a'], crumbs: ['crumb', 'confetti'] },
 };
 export const lookOf = (kind: string): StallLook => STALL_LOOK[kind] ?? STALL_LOOK.foodstall;
 
@@ -135,6 +151,17 @@ export const CLEAN = {
   gum: { blobs: 3, taps: 3, reach: 46 },
   sign: { turns: 2.5, line: 0.3, tap: 0.12 },
   crumbs: { crumbs: 12, reach: 32, magnet: 30, tap: 52, hop: 46 },
+  // de wc:
+  //   bowl: zoveel vegen in de pot; zo dichtbij raakt de borstel er een; zo ver moet hij erover; een tikje: zoveel.
+  //   roll: zoveel lege houders; zo dichtbij de mand pak je een rol; zo lang (tellen) vliegt een rol naar zijn houder.
+  //   plunger: zo vaak pompen tot de wc weer doorloopt.
+  //   stink: zoveel wolkjes; zo dichtbij waait je vinger er een weg.
+  //   soap: zo lang (tellen) gieten tot het pompje vol is; een los tikje giet zoveel.
+  bowl: { spots: 4, reach: 34, rub: 110, tap: 0.34 },
+  roll: { holders: 3, grab: 60, flight: 0.5 },
+  plunger: { pumps: 6 },
+  stink: { clouds: 4, reach: 46 },
+  soap: { seconds: 2.4, tap: 0.12 },
 };
 
 /** Vegen, dweilen of poetsen: hoe vies een plekje nog is (1 tot 0) na een veeg van `len` lang eroverheen. */
@@ -187,6 +214,15 @@ export function pulled(now: number, base: number, rise: number): number {
 
 /** Het dak afspuiten: hoe vies een vlek nog is (1 tot 0) na `dt` tellen water erop. */
 export const sprayed = (dirt: number, dt: number): number => gone(clamp01(dirt - dt / CLEAN.hose.seconds));
+
+/** De wc ontstoppen: hoe verstopt hij nog is (1 tot 0) na zoveel keer pompen. Bij 0 loopt hij weer door. */
+export const plungeLeft = (pumps: number): number => clamp01(1 - pumps / CLEAN.plunger.pumps);
+
+/** Het zeeppompje: hoe vol het is (0 tot 1) na `dt` tellen gieten. Bijna vol is vol. */
+export function poured(level: number, dt: number): number {
+  const v = clamp01(level + dt / CLEAN.soap.seconds);
+  return v > 0.97 ? 1 : v;
+}
 
 /** Kauwgom: hoe groot het stukje nog is (1 tot 0) na zoveel tikken met de krabber. Bij 0 springt het eraf. */
 export const gumLeft = (taps: number): number => clamp01(1 - taps / CLEAN.gum.taps);

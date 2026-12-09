@@ -413,6 +413,10 @@
   "clean.bag-1-5961ca.mp3",
   "clean.bag-2-5961ca.mp3"
  ],
+ "clean.brush": [
+  "clean.brush-1-ae1728.mp3",
+  "clean.brush-2-ae1728.mp3"
+ ],
  "clean.buzz": [
   "clean.buzz-1-18f311.mp3",
   "clean.buzz-2-18f311.mp3"
@@ -421,6 +425,10 @@
   "clean.mop-1-891cb3.mp3",
   "clean.mop-2-891cb3.mp3"
  ],
+ "clean.plunge": [
+  "clean.plunge-1-4fcd70.mp3",
+  "clean.plunge-2-4fcd70.mp3"
+ ],
  "clean.scrape": [
   "clean.scrape-1-5374e6.mp3",
   "clean.scrape-2-5374e6.mp3"
@@ -428,6 +436,10 @@
  "clean.spray": [
   "clean.spray-1-5c4768.mp3",
   "clean.spray-2-5c4768.mp3"
+ ],
+ "clean.spritz": [
+  "clean.spritz-1-b89964.mp3",
+  "clean.spritz-2-b89964.mp3"
  ],
  "clean.squeegee": [
   "clean.squeegee-1-809b7b.mp3",

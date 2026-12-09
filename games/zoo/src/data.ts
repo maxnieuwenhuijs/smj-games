@@ -861,6 +861,8 @@ export const SHOP_PRICE: Record<ShopKind, number> = {
 };
 /** Een kraam wordt vies van het verkopen (vanaf FEATURE.upkeep): na vijftig keer is hij vies en koopt een derde van de gasten er niets meer. */
 export const DIRT_PER_USE = 0.02;
+/** De wc wordt sneller vies: na vijfentwintig bezoeken is hij vies (vanaf FEATURE.upkeep). Poetsen is dan een wc-spelletje (zie shopclean.ts). */
+export const WC_DIRT_PER_USE = 0.04;
 /** Personeel: een karretje kost eenmalig zoveel munten; daarmee werkt een werker sneller. */
 export const CART_PRICE = 6;
 /** De kleuren die je voor het pak van je personeel kunt kiezen (de eerste is het gewone groen). */

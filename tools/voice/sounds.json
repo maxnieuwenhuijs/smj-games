@@ -95,6 +95,24 @@
       "prompt": "A small plastic scraper pushing a bit of sticky chewing gum off a wooden board: one short scratchy scrape with a tiny sticky pop. Cute, cartoon, clean recording with no background noise."
     },
     {
+      "id": "clean.brush",
+      "seconds": 0.5,
+      "variants": 2,
+      "prompt": "A plastic toilet brush scrubbing quickly inside a porcelain bowl with a little water: one short bristly scrub with a soft splash. Cute, cartoon, clean recording with no background noise."
+    },
+    {
+      "id": "clean.plunge",
+      "seconds": 0.6,
+      "variants": 2,
+      "prompt": "A rubber toilet plunger pushed down once in water: a funny wet squelch followed by a bubbly blub. Cute, cartoon, for a children's game, clean recording with no background noise."
+    },
+    {
+      "id": "clean.spritz",
+      "seconds": 0.5,
+      "variants": 2,
+      "prompt": "A small air freshener spray can giving one short fresh spritz with a tiny sparkly twinkle. Cute, cartoon, clean recording with no background noise."
+    },
+    {
       "id": "clean.bag",
       "seconds": 0.6,
       "variants": 2,

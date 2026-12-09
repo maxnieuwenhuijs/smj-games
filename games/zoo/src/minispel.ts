@@ -22,7 +22,7 @@ import { VET_GAMES, VITAMIN_KINDS, skipFor, type VetGame, type VitaminKind } fro
 import { MENDS, type Mend } from './wear';
 import { PRODUCTS, STALLS, type ShopKind } from './data';
 import { playClean } from './shopclean';
-import { CLEAN_GAMES, type CleanGame } from './shopcleanplan';
+import { CLEAN_GAMES, WC_GAMES, type CleanGame } from './shopcleanplan';
 import { stallPicture } from './stallpic';
 
 const lang = new URLSearchParams(location.search).get('taal') === 'en' ? 'en' : 'nl';
@@ -147,8 +147,11 @@ for (const mend of MENDS)
   }
 
 // een kraam poetsen: een beurt (één spelletje, of twee bij een heel vieze kraam), of één spelletje apart
-const CLEAN_LABELS: Record<CleanGame, string> = { counter: 'Toonbank', window: 'Ruit', toss: 'Propjes', flies: 'Vliegen', mop: 'Dweilen', bag: 'Vuilniszak', hose: 'Spuiten', gum: 'Kauwgom', sign: 'Bord', crumbs: 'Kruimels' };
-const KRAMEN: ShopKind[] = [...STALLS, 'restaurant'];
+const CLEAN_LABELS: Record<CleanGame, string> = {
+  counter: 'Toonbank', window: 'Ruit', toss: 'Propjes', flies: 'Vliegen', mop: 'Dweilen', bag: 'Vuilniszak', hose: 'Spuiten', gum: 'Kauwgom', sign: 'Bord', crumbs: 'Kruimels',
+  bowl: 'Wc-pot', mirror: 'Spiegel', roll: 'Wc-rollen', plunger: 'Ontstoppen', stink: 'Stinkwolkjes', soap: 'Zeeppompje',
+};
+const KRAMEN: ShopKind[] = [...STALLS, 'restaurant', 'toilet'];
 /** Wat een kraam verkoopt, als plaatjes (net als in het spel: knuffels zijn dierenkopjes, schminken zijn gezichtjes). */
 function goodsFor(kind: ShopKind): string[] {
   if (kind === 'souvenir') return ['pig', 'lion', 'panda'].map(sp => speciesIcon(sp));
@@ -157,13 +160,16 @@ function goodsFor(kind: ShopKind): string[] {
   return ids.slice(0, 3).map(id => icon(id as IconId));
 }
 function clean(games?: CleanGame[], very = false): void {
-  const kind = (($('kraam') as HTMLSelectElement).value || KRAMEN[Math.floor(Math.random() * KRAMEN.length)]) as ShopKind;
+  // een wc-spelletje hoort bij de wc; een kraamspelletje bij een kraam (nooit de wc)
+  const wc = !!games?.length && WC_GAMES.includes(games[0] as never), chosen = ($('kraam') as HTMLSelectElement).value;
+  const stalls = KRAMEN.filter(k => k !== 'toilet');
+  const kind = (wc ? 'toilet' : games?.length && chosen === 'toilet' ? stalls[0] : chosen || KRAMEN[Math.floor(Math.random() * KRAMEN.length)]) as ShopKind;
   playClean({
     kind, picture: icon(kind as IconId), look: () => stallPicture(kind), goods: goodsFor(kind), games, very,
     onDone: done => note(`kraam ${games?.join('+') ?? (very ? 'heel vies' : 'beurt')} (${kind}): ${done ? 'schoon' : 'weggeklikt'}  (open: ${cardOpen()})`),
   });
 }
-for (const [label, games, very] of [['Beurt', undefined, false], ['Heel vies', undefined, true], ...CLEAN_GAMES.map(g => [CLEAN_LABELS[g], [g], false])] as [string, CleanGame[] | undefined, boolean][]) {
+for (const [label, games, very] of [['Beurt', undefined, false], ['Heel vies', undefined, true], ...[...CLEAN_GAMES, ...WC_GAMES].map(g => [CLEAN_LABELS[g], [g], false])] as [string, CleanGame[] | undefined, boolean][]) {
   const b = document.createElement('button');
   b.textContent = label;
   b.dataset.clean = games?.[0] ?? (very ? 'very' : 'turn');

@@ -184,6 +184,8 @@ export interface GuestWorld {
   viewScore(tile: number): { score: number; x: number; y: number; species: string[] } | null;
   /** Een gast staat bij de kraam. Geeft terug of hij iets koopt. `exact`: het is precies waar hij om vroeg. */
   buy(shop: ShopSpot, guest: Guest, product: string | undefined, exact: boolean): boolean;
+  /** Een gast is net klaar op de wc: de wc wordt er wat viezer van. Geeft terug of hij al vies was. */
+  wcUsed?(shop: ShopSpot): boolean;
   /**
    * Een gast heeft in het restaurant aan tafel iets gekregen: het restaurant telt een maaltijd (zie `served` en
    * restaurantplan.ts). `paid`: hij heeft ervoor betaald; op het hoogste niveau geeft hij dan ook fooi.
@@ -4800,7 +4802,8 @@ export class Guest implements Leader {
       if (kind === 'toilet') {
         // het doortrekken was al te horen toen de gast nog binnen zat (zie toiletStep)
         this.bladder = 0;
-        this.fun = Math.min(1, this.fun + 0.08);
+        // een vieze wc: opgelucht, maar er niet blij van
+        this.fun = Math.min(1, this.fun + (w.wcUsed?.(this.shop) ? 0.02 : 0.08));
         // opgelucht: een zucht, en dan de handen droog schudden
         this.fire('relief', 0.8);
       } else if ((exact || got) && w.buy(this.shop, this, got, exact)) {

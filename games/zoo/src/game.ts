@@ -23,7 +23,7 @@ import {
   type BedKind, type FenceNeed, type FoodId, type Goal, type Level, type ShopKind, type SpeciesId, type Terrain, type Variant,
   type WishId, type WorldId, TOYS, CARE_TOYS, type ToyKind, HOUR_SECONDS, hourAt, WAGE, wageFor, menuStart, TOY_LIKES, DECOR, DECORS, type DecorKind, PLAY, FENCE_COLORS, FLAG_COLORS, BUNTING_COLORS, colorIndex, TROUGH, TROUGHS, type TroughKind, ALSO, AQUATIC, BONUS, bonusSpecies, TANK_WATER, LAND_PRICE, DAY_SECONDS, NIGHT_SECONDS, DUSK_SECONDS, GUESTS_HOME, STAFF_HOME, STAFF_BACK, VENDORS_BACK, LIGHT, SPACE, spaceNeed, guestsAt, SERVES,
   isPath, PATH_KINDS, PATH_FROM, TOY_FROM, TOY_PRICE, CLIMATE, palsOf, PETTABLE, PETTING_MIN, NATURES, pickRare, RARE_CHANCE, MUD_LOVERS, crowdLoad, CROWD_EASE,
-  EDGE_DECOR, POLE_DECOR, LOW_POLES, SMALL_DECOR, PARK_GROUPS, ATTRACTIONS, parkShopGroup, PROP, PROPS, wildProps, PARK_PROPS, WILD_KINDS, wildRange, wildWant, wildFav, type PropKind, type WildKind, DIRT_PER_USE, CART_PRICE, SUIT_COLORS, seasonOn, homeWorld, PALS, RAIN_EVERY, RAIN_SECONDS, RAINBOW_SECONDS, STALLS, type Nature, type Rare, type Season, type Sky, } from './data';
+  EDGE_DECOR, POLE_DECOR, LOW_POLES, SMALL_DECOR, PARK_GROUPS, ATTRACTIONS, parkShopGroup, PROP, PROPS, wildProps, PARK_PROPS, WILD_KINDS, wildRange, wildWant, wildFav, type PropKind, type WildKind, DIRT_PER_USE, WC_DIRT_PER_USE, CART_PRICE, SUIT_COLORS, seasonOn, homeWorld, PALS, RAIN_EVERY, RAIN_SECONDS, RAINBOW_SECONDS, STALLS, type Nature, type Rare, type Season, type Sky, } from './data';
 import { CLIMB_SECONDS, PUSH, SWING, TETHER, TOY_PIVOT, UNDER, likesToy, rockAt, sinceHit, sway, swingAt, tetherAt } from './data';
 import { WAYFIND, canStray, wayfound, type WaySign } from './data';
 import { scares } from './data';
@@ -1504,6 +1504,19 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   parkSpecies(): string[] {
     return [...new Set(this.animals.filter(a => !a.escaped && this.grid.enclosureAt(...tileXY(a.tile))).map(a => a.species))];
+  }
+
+  /**
+   * Een gast is klaar op de wc. Vanaf FEATURE.upkeep wordt de wc daar wat viezer van (WC_DIRT_PER_USE), tot DIRT_MOST:
+   * net als een kraam, en ook net zo te poetsen (met de veger een wc-spelletje, of door de schoonmaker). Geeft terug of
+   * hij al vies was: dan staat er een vies wolkje boven en is de gast er minder blij mee.
+   */
+  wcUsed(shop: ShopSpot): boolean {
+    if (!this.has('upkeep')) return false;
+    const wc = shop as ShopObj, dirty = (wc.dirt ?? 0) >= 1;
+    wc.dirt = Math.min(DIRT_MOST, (wc.dirt ?? 0) + WC_DIRT_PER_USE);
+    if (dirty) this.floatAt(icon('dirty'), ...blockCenter(shop), 1.4);
+    return dirty;
   }
 
   /** Een gast koopt alleen iets als hij het naar zijn zin heeft. Elke koop is één munt. */
@@ -11438,7 +11451,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     } else if (this.isNight() && this.guests.guests.filter(q => q.wish?.kind === 'dark').length >= 2) this.alert(say.host('dark'), 240);
     else if ((lack.astray ?? 0) >= 2) this.alert(lacks('astray', say.host('astray')), 240);
     else if ((lack.umbrella ?? 0) + (lack.shelter ?? 0) >= 2) this.alert(say.host('rain'), 300);
-    else if (this.shops.some(sh => (sh.dirt ?? 0) >= 1)) this.alert(say.dirty(), 300);
+    else if (this.shops.some(sh => (sh.dirt ?? 0) >= 1)) this.alert(this.shops.some(sh => sh.kind !== 'toilet' && (sh.dirt ?? 0) >= 1) ? say.dirty() : say.dirtyWc(), 300);
     else if (this.shops.some(sh => sh.off)) {
       const [gx, gy] = shopCenter(this.shops.find(sh => sh.off)!);
       this.alert(this.lineAbout(say.host('nopath'), { gx, gy }), 300);

@@ -4,7 +4,7 @@ import en from './en.json';
 import { CLEAN_SAYS, allLines, fill, type Tr } from './lines';
 import nl from './nl.json';
 import {
-  CLEAN, CLEAN_GAMES, DIRT_MOST, RECENT, SCENE, STALL_LOOK, VERY_DIRTY, arc, dirtLeft, gumLeft, hoverSpot, lookOf, middle, nudge, onPan, outside, pawTrail, pickClean, polish, pulled,
+  CLEAN, CLEAN_GAMES, DIRT_MOST, RECENT, SCENE, STALL_LOOK, VERY_DIRTY, WC_GAMES, arc, dirtLeft, gamesFor, gumLeft, hoverSpot, lookOf, middle, nudge, onPan, outside, pawTrail, pickClean, plungeLeft, polish, poured, pulled,
   remember, rubOff, segDist, spread, sprayed, squeegee, sweep, turnSize, turned, veryDirty, type Box, type CleanGame, type Spot,
 } from './shopcleanplan';
 
@@ -85,13 +85,14 @@ describe('een beurt kraampoetsen', () => {
       for (const c of [look.cloth, look.roofA, look.roofB, look.counter, ...look.mess]) expect(c).toMatch(/^#[0-9a-f]{6}$/);
       expect(look.crumbs.length).toBeGreaterThan(0);
     }
-    // een andere soort krijgt gewoon de kleuren van de eetkraam
-    expect(lookOf('toilet')).toBe(STALL_LOOK.foodstall);
+    // de wc heeft eigen kleuren; een andere soort krijgt gewoon de kleuren van de eetkraam
+    expect(lookOf('toilet')).not.toBe(STALL_LOOK.foodstall);
+    expect(lookOf('bench')).toBe(STALL_LOOK.foodstall);
   });
 
   it('elke uitleg staat er in het Nederlands en het Engels, en wordt ingesproken', () => {
-    expect(CLEAN_SAYS.length).toBe(CLEAN_GAMES.length + 1);
-    for (const key of [...CLEAN_SAYS, 'clean.title']) {
+    expect(CLEAN_SAYS.length).toBe(CLEAN_GAMES.length + WC_GAMES.length + 1);
+    for (const key of [...CLEAN_SAYS, 'clean.title', 'clean.title.wc', 'say.dirty.wc']) {
       expect((nl as Record<string, string>)[key], key).toBeTruthy();
       expect((en as Record<string, string>)[key], key).toBeTruthy();
       // geen gedachtestreepje in de teksten
@@ -312,5 +313,57 @@ describe('de spelletjes van het kraampoetsen', () => {
     }
     // te veel voor een klein vak: ze komen dichter bij elkaar, maar het zijn er wel zoveel
     expect(spread(12, { x0: 0, y0: 0, x1: 20, y1: 20 }, 50, seeded(1)).length).toBe(12);
+  });
+});
+
+describe('een vieze wc poetsen', () => {
+  it('de wc heeft zes eigen spelletjes, een kraam nooit een wc-spelletje', () => {
+    expect(WC_GAMES.length).toBe(6);
+    expect(new Set(WC_GAMES).size).toBe(6);
+    expect(gamesFor('toilet')).toEqual(WC_GAMES);
+    for (const kind of [...STALLS, 'restaurant']) expect(gamesFor(kind)).toEqual(CLEAN_GAMES);
+    for (const g of WC_GAMES) expect(CLEAN_GAMES).not.toContain(g as never);
+  });
+
+  it('een beurt op de wc kiest alleen wc-spelletjes, ook na een beurt bij een kraam', () => {
+    const rnd = seeded(7);
+    let recent: CleanGame[] = remember([], ['counter', 'window']);
+    const seen = new Set<CleanGame>();
+    for (let k = 0; k < 6; k++) {
+      const turn = pickClean(1, recent, rnd, gamesFor('toilet'));
+      expect(WC_GAMES).toContain(turn[0]);
+      seen.add(turn[0]);
+      recent = remember(recent, turn);
+    }
+    // zes beurten achter elkaar: elk wc-spelletje een keer
+    expect(seen.size).toBe(6);
+  });
+
+  it('na zes keer pompen loopt de wc weer door', () => {
+    expect(plungeLeft(0)).toBe(1);
+    for (let k = 1; k < CLEAN.plunger.pumps; k++) expect(plungeLeft(k)).toBeGreaterThan(0);
+    expect(plungeLeft(CLEAN.plunger.pumps)).toBe(0);
+    expect(plungeLeft(99)).toBe(0);
+  });
+
+  it('het zeeppompje wordt vol door vast te houden, en met losse tikjes ook', () => {
+    let level = 0.08, t = 0;
+    while (level < 1 && t < 10) {
+      level = poured(level, 1 / 30);
+      t += 1 / 30;
+    }
+    expect(level).toBe(1);
+    expect(t).toBeLessThan(CLEAN.soap.seconds + 0.1);
+    let taps = 0;
+    for (level = 0.08; level < 1 && taps < 50; taps++) level = poured(level, CLEAN.soap.tap * CLEAN.soap.seconds);
+    expect(level).toBe(1);
+    expect(taps).toBeLessThan(12);
+  });
+
+  it('vegen in de pot maakt een vlek schoon, en drie tikjes ook', () => {
+    let dirt = 1;
+    for (let k = 0; k < 3; k++) dirt = rubOff(dirt, CLEAN.bowl.rub * CLEAN.bowl.tap, CLEAN.bowl.rub);
+    expect(dirt).toBe(0);
+    expect(rubOff(1, CLEAN.bowl.rub, CLEAN.bowl.rub)).toBe(0);
   });
 });

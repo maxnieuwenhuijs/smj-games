@@ -2694,7 +2694,7 @@ Max: "maak voor de safari auto een speciaal pad net als de rails. dat je door ee
 - Het spoor dwars over de rails (2400 tellen vooruitgespeeld, zonder beeld): elf rondjes; de jeep wacht voor het treintje (hooguit 13 tellen achter elkaar) en komt er nooit tegenaan.
 - Geen fouten in de console.
 
-**Niet nagekeken of nog te doen:** de zinnen `say.trail.how` en `say.trail.new` zijn nog niet ingesproken (de tekst staat er). In de loopstand kun je nog steeds niet meerijden. Ontsnapte dieren en de loper in de loopstand letten niet op de jeep. De proefspeler (`speel.mjs`) legt geen spoor. Alles is gezien in stilstaande beelden en getallen, niet als vloeiende beweging, en niet met een echte vinger op een tablet.
+**Niet nagekeken of nog te doen:** (de zinnen `say.trail.how` en `say.trail.new` zijn op 9 december ingesproken.) In de loopstand kun je nog steeds niet meerijden. Ontsnapte dieren en de loper in de loopstand letten niet op de jeep. De proefspeler (`speel.mjs`) legt geen spoor. Alles is gezien in stilstaande beelden en getallen, niet als vloeiende beweging, en niet met een echte vinger op een tablet.
 
 ### De glazen tunnel in de loopstand
 
@@ -2763,6 +2763,29 @@ Max: "en doe het zoek otje over het hele lijf en dan moet je wel doorzichtig het
 ### Testen
 
 In de root: `npm run typecheck`, `npm test` (57 bestanden, 831 tests) en `npm run build`. Alle drie groen.
+
+## Een vieze wc poetsen: zes wc-spelletjes (9 december 2026)
+
+Max: "doe ook wc schoonmaak mini games".
+
+**De wc wordt vies.** Tot nu toe werd alleen een kraam (en het restaurant) vies. Nu wordt ook de wc vies van gebruik, vanaf hetzelfde level als de kramen (`FEATURE.upkeep`): elke gast die klaar is, maakt hem `WC_DIRT_PER_USE` (0,04) viezer, dus na vijfentwintig bezoeken is hij vies, en hij loopt door tot `DIRT_MOST` (2, heel vies). Dat gebeurt in `Game.wcUsed` (aangeroepen vanuit `people.ts` als een gast klaar is op de wc, `GuestWorld.wcUsed`). Een gast op een vieze wc is opgelucht maar er minder blij mee (0,02 plezier in plaats van 0,08), en er komt een vies wolkje boven de wc. Gasten gaan wel gewoon: wie nodig moet, loopt niet weg. Alles wat al voor een vieze kraam werkte, werkt ook voor de wc: het viezigheidsbeeld in het park, het handje dat naar de veger wijst, de schoonmaker die hem zonder spelletje poetst. Is alleen de wc vies, dan zegt de gastvrouw "Bah, de wc is vies! Poets hem met de veger." (`say.dirtyWc`) in plaats van de zin over een kraam.
+
+**Zes wc-spelletjes** (`WC_GAMES` in `shopcleanplan.ts`, de spelletjes in `shopclean.ts`). Een tik met de veger op een vieze wc opent dezelfde kaart als bij een kraam ("Wc poetsen"), maar met wc-spelletjes; een heel vieze wc geeft er twee. Een kraam krijgt nooit een wc-spelletje en andersom (`gamesFor`).
+
+- **Wc-pot** (`bowl`): de wc van voren met de bril omhoog; in de pot zitten bruine en gele vegen. Schrob er met de wc-borstel heen en weer overheen (drie tikjes op een vlek mag ook). Alles schoon: hij wordt doorgetrokken, het water draait rond.
+- **Spiegel** (`mirror`): de spiegel boven de wastafel zit onder het schuim. Trek hem baan voor baan schoon met de trekker, net als de ruit van een kraam; in de schone spiegel zie je de wc. De ruit en de spiegel delen nu hetzelfde spelletje (`laneGame`).
+- **Wc-rollen** (`roll`): drie houders met alleen een lege koker. Sleep een rol uit de mand naar een houder: waar je hem ook loslaat, hij vliegt naar de dichtstbijzijnde lege houder en de lege koker valt eraf. Een tik op de mand of op een lege houder stuurt er ook een rol heen.
+- **Ontstoppen** (`plunger`): de wc staat vol troebel water. Tik op de ontstopper: hij pompt, het borrelt, en het water wordt elke keer helderder. Na zes keer pompen (`CLEAN.plunger.pumps`) gaat het met een blub weg en is het water weer blauw.
+- **Stinkwolkjes** (`stink`): vier groene stinkwolkjes met dichtgeknepen oogjes dobberen door de wc. Veeg er met je vinger doorheen (of tik erop): de luchtverfrisser sproeit en het wolkje waait weg in de richting van je veeg.
+- **Zeeppompje** (`soap`): houd je vinger op de grote fles: hij kantelt en giet roze zeep in het pompje aan de muur, tot het vol is en er zeepbellen uitkomen (`poured`; losse tikjes gieten een scheutje).
+
+Net als bij de kramen kan fout gaan niet, doet een handje het voor en leest de gastvrouw de uitleg voor. Bovenaan de kaart staat de echte wc uit het park (`stallPicture`), eerst bruinig met vliegjes, aan het eind glimmend. De tekeningen hebben de kleuren van het wc-gebouw: witte tegels, blauwe deuren (`STALL_LOOK.toilet`).
+
+**Bestanden:** `shopcleanplan.ts` (`WcGame`, `WC_GAMES`, `gamesFor`, `STALL_LOOK.toilet`, `CLEAN.bowl/roll/plunger/stink/soap`, `plungeLeft`, `poured`) met tests in `shopcleanplan.test.ts`; `shopclean.ts` (`laneGame`, `bowlGame`, `mirrorGame`, `rollGame`, `plungerGame`, `stinkGame`, `soapGame`, de muur, vloer en wc-pot als tekening) en `shopclean.css`; `cleanicons.ts` (wc-borstel, spiegel, wc-rol, ontstopper, luchtverfrisser, zeeppompje); `data.ts` (`WC_DIRT_PER_USE`); `game.ts` (`wcUsed`, de melding); `people.ts` (`wcUsed` na het wc-bezoek); `lines.ts` (`CLEAN_SAYS` met de wc-uitleg, `say.dirtyWc`); `nl.json` en `en.json`; drie nieuwe geluiden in `tools/voice/sounds.json` (`clean.brush`, `clean.plunge`, `clean.spritz`, gemaakt); de uitleg is ingesproken. Op `minispel.html` staan zes knoppen erbij en de wc in de lijst met kramen.
+
+**Nagekeken:** op `minispel.html` elk van de zes spelletjes uitgespeeld tot 'Weer brandschoon!', met nep-vingers (schrobben, slepen, tikken, vegen, vasthouden), en elk op een plaatje bekeken. In het spel een wc in het park gezet: na 25 bezoeken vies, het 26e bezoek telt als vies. Heel vies (1,6) en met de veger aangetikt: een kaart met twee wc-spelletjes en de echte wc bovenaan; na beide is de wc schoon. `tsc`, alle tests en de build zijn groen.
+
+**Niet nagekeken:** met een echte vinger op een tablet; de schoonmaker die een wc poetst (dezelfde weg als bij een kraam, niet apart bekeken); hoe het viezigheidsbeeld op het wc-gebouw staat.
 
 ## Bekende zwakke punten van de modellen
 
