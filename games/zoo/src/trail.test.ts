@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FULL_LAND, Grid, edgeKey, tileIndex, type Edge } from './grid';
-import { TRAIL_HERE, sideEdge, trailGates, trailLinks, trailTour } from './trail';
+import { TOYS } from './data';
+import { JEEP_BLOCK_TOYS, TRAIL_HERE, jeepOverDecor, jeepOverToy, sideEdge, trailGates, trailLinks, trailTour } from './trail';
 
 /**
  * Een stukje park uit een tekening: S = safarispoor, een punt = niets. De linkerbovenhoek van de tekening ligt op
@@ -164,5 +165,20 @@ describe('het safarispoor: het rondje van de jeep', () => {
 
   it('geen spoor op het begin: geen rondje', () => {
     expect(tour(['.SS'], 0, 0)).toEqual([]);
+  });
+});
+
+describe('het safarispoor: waar de jeep overheen rijdt', () => {
+  it('over klein speelgoed wel, over groot speelgoed niet', () => {
+    for (const kind of ['ball', 'tyre', 'log', 'bone', 'stoneball', 'rocks', 'rocker', 'eggs'] as const) expect(jeepOverToy(kind)).toBe(true);
+    for (const kind of ['hill', 'drink', 'fall', 'frame', 'tyreswing'] as const) expect(jeepOverToy(kind)).toBe(false);
+    // de lijst met groot speelgoed bestaat echt, en het meeste speelgoed is klein spul
+    for (const kind of JEEP_BLOCK_TOYS) expect(TOYS).toContain(kind);
+    expect(TOYS.filter(jeepOverToy).length).toBeGreaterThan(JEEP_BLOCK_TOYS.length);
+  });
+
+  it('over een kei of een paddenstoel wel, over een boom, vijver of molen niet', () => {
+    for (const kind of ['boulder', 'mushrooms', 'pumpkins', 'statue'] as const) expect(jeepOverDecor(kind)).toBe(true);
+    for (const kind of ['tree', 'pine', 'palm', 'pond', 'well', 'windmill', 'picnic'] as const) expect(jeepOverDecor(kind)).toBe(false);
   });
 });

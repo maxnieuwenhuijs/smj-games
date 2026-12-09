@@ -3,8 +3,25 @@
 // (Grid.trail): de grond eronder blijft wat hij was, dus de dieren merken er niets van. Waar het spoor door een hek
 // gaat, komt vanzelf een safaripoort. Hier staat alleen het rekenwerk: waar het spoor aan elkaar vastzit, waar de
 // poorten komen en welk rondje de jeep rijdt. Het beeld staat in view.ts, het tekenen en de jeep in game.ts.
+import { SMALL_DECOR, type DecorKind, type ToyKind } from './data';
 import { H, W, edgeKey, tileIndex, tileXY, type Edge, type Grid } from './grid';
 import { SIDE_DX, SIDE_DY } from './rails';
+
+/**
+ * Speelgoed dat te groot is om overheen te rijden: een heuvel, een drinkvijver, een waterval, een klimrek, een
+ * tunnel, een bandenschommel, een slingerbal en een klimpaal. Al het kleine spul (een bal, een band, een stam, een
+ * bot, een keienbal, een wipplank, het ijsblok) ligt de jeep niet in de weg: daar rijdt hij gewoon overheen.
+ */
+export const JEEP_BLOCK_TOYS: readonly ToyKind[] = ['hill', 'drink', 'fall', 'frame', 'tunnel', 'tyreswing', 'tetherball', 'pole'];
+
+/** Rijdt de jeep over dit speelgoed heen? Alleen over het kleine spul. */
+export const jeepOverToy = (kind: ToyKind): boolean => !JEEP_BLOCK_TOYS.includes(kind);
+
+/**
+ * Rijdt de jeep over deze versiering heen? Over de kleine versieringen in een kwart van de tegel wel (een
+ * paddenstoel, een kei, een kabouter). Een boom, een vijver, een put, een picknicktafel of een molen staat in de weg.
+ */
+export const jeepOverDecor = (kind: DecorKind): boolean => SMALL_DECOR.includes(kind);
 
 /** In het masker van een tegel: hier ligt spoor, ook als het nergens aan vastzit. De kanten zijn bits, net als bij de rails. */
 export const TRAIL_HERE = 16;
