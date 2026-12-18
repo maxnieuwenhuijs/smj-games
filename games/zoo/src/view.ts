@@ -6017,14 +6017,32 @@ const pokeSpin = (since: number): number => {
   return 9 * (s - (s * s) / (2 * POKE_SECONDS));
 };
 const PATH_FLOWERS = [0xe0584f, 0xffd23f, 0xf06aa6, 0xf7f4ec, 0xb06ad9, 0xf08a24];
-// Een brug over één tegel, langs x: planken met aan weerszijden een lage leuning.
-const BRIDGE_GEO = mergeGeometries([
-  ...[-0.4, -0.2, 0, 0.2, 0.4].map((x, i) => paint(boxAt(0.19, 0.03, 0.86, x, 0.016, 0), i % 2 ? 0xb98a55 : 0xc79a63)),
-  ...[-0.42, 0.42].flatMap(z => [
-    paint(boxAt(1, 0.045, 0.05, 0, 0.27, z), 0x8a5a2e),
-    paint(boxAt(1, 0.035, 0.04, 0, 0.14, z), 0x8a5a2e),
-    ...[-0.45, 0, 0.45].map(x => paint(boxAt(0.07, 0.3, 0.07, x, 0.15, z), 0x7a4f2c)),
-  ]),
+/**
+ * Een brug over één tegel, langs x: planken over de hele tegel, zodat bruggen naast elkaar, in een bocht of op een
+ * kruising één vloer worden. De leuning staat los, per kant waar water is (zie View.buildPathExtras): een stuk langs de
+ * kant +z, een puntje aan het eind als de leuning daar doorloopt naar de volgende tegel, en een hoekpaal in een
+ * binnenbocht. Zo loopt de leuning om een kruising, een bocht of een brede brug heen in plaats van eroverheen.
+ */
+const BRIDGE_DECK_GEO = mergeGeometries([
+  ...[-0.4, -0.2, 0, 0.2, 0.4].map((x, i) => paint(boxAt(0.19, 0.03, 1, x, 0.016, 0), i % 2 ? 0xb98a55 : 0xc79a63)),
+])!;
+/** Zo ver uit het midden staat de leuning. */
+const RAIL_AT = 0.43;
+const RAIL_WOOD = 0x8a5a2e, POST_WOOD = 0x7a4f2c;
+const railBars = (x0: number, x1: number, z: number): THREE.BufferGeometry[] => [
+  paint(boxAt(x1 - x0, 0.045, 0.05, (x0 + x1) / 2, 0.27, z), RAIL_WOOD),
+  paint(boxAt(x1 - x0, 0.035, 0.04, (x0 + x1) / 2, 0.14, z), RAIL_WOOD),
+];
+const railPost = (x: number, z: number): THREE.BufferGeometry => paint(boxAt(0.07, 0.3, 0.07, x, 0.15, z), POST_WOOD);
+const BRIDGE_RAIL_GEO = mergeGeometries([...railBars(-RAIL_AT, RAIL_AT, RAIL_AT), ...[-RAIL_AT, 0, RAIL_AT].map(x => railPost(x, RAIL_AT))])!;
+/** Het puntje dat de leuning aan de kant +x (TIP_EAST) of -x (TIP_WEST) doortrekt tot de rand van de tegel. */
+const BRIDGE_TIP_EAST_GEO = mergeGeometries(railBars(RAIL_AT, 0.5, RAIL_AT))!;
+const BRIDGE_TIP_WEST_GEO = mergeGeometries(railBars(-0.5, -RAIL_AT, RAIL_AT))!;
+/** De hoekpaal in de binnenbocht bij de hoek +x +z, met twee puntjes leuning naar de randen. */
+const BRIDGE_CORNER_GEO = mergeGeometries([
+  railPost(RAIL_AT, RAIL_AT), ...railBars(RAIL_AT, 0.5, RAIL_AT),
+  paint(boxAt(0.05, 0.045, 0.5 - RAIL_AT, RAIL_AT, 0.27, (RAIL_AT + 0.5) / 2), RAIL_WOOD),
+  paint(boxAt(0.04, 0.035, 0.5 - RAIL_AT, RAIL_AT, 0.14, (RAIL_AT + 0.5) / 2), RAIL_WOOD),
 ])!;
 /**
  * De glazen tunnel ligt verzonken: `TUBE_DEEP` onder de grond, zodat het water van de bak erboven staat en de vissen
@@ -6078,6 +6096,8 @@ const TANK_OVER_MAT = new THREE.MeshStandardMaterial({ color: 0xbfe6f7, roughnes
 const TUBE_TURN = [Math.PI, Math.PI / 2, 0, -Math.PI / 2];
 const TUBE_DIRS: [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const FLOWER_EDGE_GEO = boxAt(1, 0.03, 0.11, 0, 0.015, 0);
+/** Het hoekje groene rand in een binnenbocht van een bloemenpad. */
+const FLOWER_CORNER_GEO = boxAt(0.11, 0.03, 0.11, 0, 0.015, 0);
 /** Zo ver staat elke helft van een dubbel hek (tussen twee verblijven met een ander soort hek) uit het midden. */
 const DOUBLE_FENCE = 0.085;
 /** Vuurwerk: hooguit zoveel vonken tegelijk, en zoveel getallen per vonk (zie View.fireData). */
@@ -8138,11 +8158,12 @@ export class View {
   /**
    * Gaat de kijklijn door dit punt van het scherm door een blok van `w` bij `h` tegels op tegel (x, y) en `top`
    * hoog? Zo kun je op een hoog toestel tikken, ook op het stuk dat ver boven zijn tegels uitsteekt (het rad van het
-   * reuzenrad). Geeft hoe ver het blok van de camera af ligt (het kleinste getal ligt vooraan), of -1 bij mis.
+   * reuzenrad). `bottom`: zo hoog begint het blok (de voeremmer hangt hoog aan het glas). Geeft hoe ver het blok van
+   * de camera af ligt (het kleinste getal ligt vooraan), of -1 bij mis.
    */
-  boxUnder(clientX: number, clientY: number, x: number, y: number, w: number, h: number, top: number): number {
+  boxUnder(clientX: number, clientY: number, x: number, y: number, w: number, h: number, top: number, bottom = 0): number {
     this.raycaster.setFromCamera(this.pickAt.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1), this.eye);
-    this.pickBox.min.set(toWorldX(x), 0, toWorldZ(y));
+    this.pickBox.min.set(toWorldX(x), bottom, toWorldZ(y));
     this.pickBox.max.set(toWorldX(x + w), top, toWorldZ(y + h));
     const hit = this.raycaster.ray.intersectBox(this.pickBox, this.tmp);
     return hit ? this.raycaster.ray.origin.distanceTo(hit) : -1;
@@ -8189,9 +8210,8 @@ export class View {
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++) {
         const kind = TERRAINS[grid.terrain[x + y * W]];
-        // onthoud de tegel en zijn richting: langs y als daar het pad verder loopt, anders langs x
-        if (kind === 'bridge') bridges.push((x + y * W) * 2 + (this.pathAlongY(grid, x, y) ? 1 : 0));
-        else if (kind === 'flowerpath') flowers.push((x + y * W) * 2 + (this.pathAlongY(grid, x, y) ? 1 : 0));
+        if (kind === 'bridge') bridges.push(this.pathLook(grid, x, y, true));
+        else if (kind === 'flowerpath') flowers.push(this.pathLook(grid, x, y, false));
       }
     this.buildTubes();
     const key = `${bridges.join(',')};${flowers.join(',')}`;
@@ -8281,6 +8301,27 @@ export class View {
     return (path(x, y - 1) || path(x, y + 1)) && !(path(x - 1, y) || path(x + 1, y));
   }
 
+  /**
+   * Hoe een brug of bloemenpad op tegel (x, y) eruitziet, als één getal (zie pathLookOf): de tegel, of de planken
+   * langs y liggen, de kanten met een rand (een leuning waar water is, of een bloemenrand waar geen pad is) en de
+   * binnenhoeken: hoeken waar het pad aan beide kanten doorloopt maar de tegel schuin ertegenover geen pad is (bij een
+   * brug: water). Daar komt een hoekje rand, zodat de rand netjes om een kruising of bocht heen loopt.
+   */
+  private pathLook(grid: Grid, x: number, y: number, bridge: boolean): number {
+    const at = (nx: number, ny: number): number => (nx >= 0 && nx < W && ny >= 0 && ny < H ? grid.terrain[nx + ny * W] : -1);
+    const open = (t: number): boolean => t >= 0 && isPath(t);
+    const edge = (t: number): boolean => (bridge ? t >= 0 && TERRAINS[t] === 'water' : !open(t));
+    let sides = 0, corners = 0;
+    for (let s = 0; s < 4; s++) {
+      if (edge(at(x + TUBE_DIRS[s][0], y + TUBE_DIRS[s][1]))) sides |= 1 << s;
+      // hoek s ligt tussen kant s en de kant erna (0 = noordoost, 1 = zuidoost, 2 = zuidwest, 3 = noordwest)
+      const n = (s + 1) % 4, a = at(x + TUBE_DIRS[s][0], y + TUBE_DIRS[s][1]), b = at(x + TUBE_DIRS[n][0], y + TUBE_DIRS[n][1]);
+      const diag = at(x + TUBE_DIRS[s][0] + TUBE_DIRS[n][0], y + TUBE_DIRS[s][1] + TUBE_DIRS[n][1]);
+      if (open(a) && open(b) && edge(diag) && !open(diag)) corners |= 1 << s;
+    }
+    return (x + y * W) * 512 + (corners << 5) + (sides << 1) + (this.pathAlongY(grid, x, y) ? 1 : 0);
+  }
+
   /** De planken op de bruggen en de bloemenranden langs de bloemenpaden, voor alle tegels samen. */
   private buildPathExtras(bridges: number[], flowers: number[]): void {
     for (const mesh of this.pathExtras) {
@@ -8289,43 +8330,77 @@ export class View {
     }
     this.pathExtras = [];
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), at = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
-    const pose = (code: number): number => {
-      const [x, y] = tileXY(code >> 1);
+    const off = new THREE.Vector3(), spot = new THREE.Vector3();
+    /** Zet `at` op het midden van de tegel; geeft de tegel terug. */
+    const centre = (code: number): [number, number] => {
+      const [x, y] = tileXY(Math.floor(code / 512));
       at.set(toWorldX(x + 0.5), 0, toWorldZ(y + 0.5));
-      q.setFromAxisAngle(UP, code & 1 ? Math.PI / 2 : 0);
-      return x * 7 + y * 13;
+      return [x, y];
+    };
+    const sidesOf = (code: number): number[] => [0, 1, 2, 3].filter(s => code & (2 << s));
+    const cornersOf = (code: number): number[] => [0, 1, 2, 3].filter(k => code & (32 << k));
+    /** Vult een mesh met een stuk per plek: [tegelcode, draaiing, verschuiving x, verschuiving z]. */
+    const place = (geo: THREE.BufferGeometry, mat: THREE.Material, spots: [number, number, number, number][]): THREE.InstancedMesh | null => {
+      if (!spots.length) return null;
+      const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
+      spots.forEach(([code, turn, dx, dz], i) => {
+        centre(code);
+        mesh.setMatrixAt(i, m.compose(spot.copy(at).add(off.set(dx, 0, dz)), q.setFromAxisAngle(UP, turn), one));
+      });
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.pathExtras.push(mesh);
+      return mesh;
     };
     if (bridges.length) {
-      const deck = new THREE.InstancedMesh(BRIDGE_GEO, PAINT_MAT, bridges.length);
-      bridges.forEach((code, i) => {
-        pose(code);
-        deck.setMatrixAt(i, m.compose(at, q, one));
-      });
-      deck.castShadow = true;
-      deck.receiveShadow = true;
-      this.pathExtras.push(deck);
+      place(BRIDGE_DECK_GEO, PAINT_MAT, bridges.map(code => [code, code & 1 ? Math.PI / 2 : 0, 0, 0]));
+      const rails: [number, number, number, number][] = [], east: [number, number, number, number][] = [], west: [number, number, number, number][] = [];
+      for (const code of bridges)
+        for (const s of sidesOf(code)) {
+          rails.push([code, TUBE_TURN[s], 0, 0]);
+          // het stuk is gemaakt voor de kant +z: daar wijst zijn eind +x naar de kant ervoor (s - 1) en -x naar de kant
+          // erna (s + 1). Heeft die kant zelf geen leuning, dan loopt de leuning door tot de rand van de tegel.
+          if (!(code & (2 << ((s + 3) % 4)))) east.push([code, TUBE_TURN[s], 0, 0]);
+          if (!(code & (2 << ((s + 1) % 4)))) west.push([code, TUBE_TURN[s], 0, 0]);
+        }
+      place(BRIDGE_RAIL_GEO, PAINT_MAT, rails);
+      place(BRIDGE_TIP_EAST_GEO, PAINT_MAT, east);
+      place(BRIDGE_TIP_WEST_GEO, PAINT_MAT, west);
+      place(BRIDGE_CORNER_GEO, PAINT_MAT, bridges.flatMap(code => cornersOf(code).map(k => [code, TUBE_TURN[(k + 1) % 4], 0, 0] as [number, number, number, number])));
     }
     if (flowers.length) {
-      // per tegel twee groene randen met elk drie bloemetjes
-      const edges = new THREE.InstancedMesh(FLOWER_EDGE_GEO, FLOWER_EDGE_MAT, flowers.length * 2);
-      const heads = new THREE.InstancedMesh(FLOWER_HEAD_GEO, WHITE_MAT, flowers.length * 6);
-      const off = new THREE.Vector3(), spot = new THREE.Vector3();
-      flowers.forEach((code, i) => {
-        const seed = pose(code);
-        for (let side = 0; side < 2; side++) {
-          off.set(0, 0, side ? 0.445 : -0.445).applyQuaternion(q);
-          edges.setMatrixAt(i * 2 + side, m.compose(spot.copy(at).add(off), q, one));
+      // een groene rand langs elke kant waar geen pad aansluit, met drie bloemetjes; in een binnenbocht een hoekje met één
+      const edges: [number, number, number, number][] = [], corners: [number, number, number, number][] = [];
+      const blooms: { code: number; x: number; z: number }[] = [];
+      for (const code of flowers) {
+        for (const s of sidesOf(code)) {
+          const [dx, dz] = TUBE_DIRS[s];
+          edges.push([code, TUBE_TURN[s], dx * 0.445, dz * 0.445]);
           for (let k = 0; k < 3; k++) {
-            const n = i * 6 + side * 3 + k, r = hash(seed, n);
-            off.set(-0.32 + k * 0.32 + (r - 0.5) * 0.14, 0, (side ? 0.445 : -0.445) + (hash(n, seed) - 0.5) * 0.04).applyQuaternion(q);
-            heads.setMatrixAt(n, m.compose(spot.copy(at).add(off), q, one));
-            heads.setColorAt(n, c.setHex(PATH_FLOWERS[Math.floor(r * 97) % PATH_FLOWERS.length]));
+            const along = -0.32 + k * 0.32;
+            // langs de rand: loodrecht op de richting naar buiten
+            blooms.push({ code, x: dx * 0.445 + -dz * along, z: dz * 0.445 + dx * along });
           }
         }
+        for (const k of cornersOf(code)) {
+          const n = (k + 1) % 4, x = (TUBE_DIRS[k][0] + TUBE_DIRS[n][0]) * 0.445, z = (TUBE_DIRS[k][1] + TUBE_DIRS[n][1]) * 0.445;
+          corners.push([code, 0, x, z]);
+          blooms.push({ code, x, z });
+        }
+      }
+      place(FLOWER_EDGE_GEO, FLOWER_EDGE_MAT, edges)!.castShadow = false;
+      const bits = place(FLOWER_CORNER_GEO, FLOWER_EDGE_MAT, corners);
+      if (bits) bits.castShadow = false;
+      const heads = new THREE.InstancedMesh(FLOWER_HEAD_GEO, WHITE_MAT, blooms.length);
+      blooms.forEach(({ code, x, z }, n) => {
+        const [tx, ty] = centre(code), seed = tx * 7 + ty * 13, r = hash(seed, n);
+        // een beetje heen en weer, zodat het geen rijtje soldaatjes is
+        off.set(x + (r - 0.5) * 0.1, 0, z + (hash(n, seed) - 0.5) * 0.04);
+        heads.setMatrixAt(n, m.compose(spot.copy(at).add(off), q.identity(), one));
+        heads.setColorAt(n, c.setHex(PATH_FLOWERS[Math.floor(r * 97) % PATH_FLOWERS.length]));
       });
-      edges.receiveShadow = true;
       heads.castShadow = true;
-      this.pathExtras.push(edges, heads);
+      this.pathExtras.push(heads);
     }
     for (const mesh of this.pathExtras) {
       mesh.frustumCulled = false;

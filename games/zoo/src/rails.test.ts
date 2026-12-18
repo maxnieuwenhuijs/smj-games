@@ -66,6 +66,26 @@ describe('spoor: welke tegels aan elkaar vastzitten', () => {
     expect(links[at(2, 0)]).toBe(RAIL_HERE | 2);
   });
 
+  it('twee sporen naast elkaar blijven twee sporen, ook in een bocht; een spoor dat ze kruist zit wel vast', () => {
+    // twee rails boven elkaar die samen een bocht naar beneden maken: buiten en binnen
+    const links = railLinks(park(['RRRRR.', 'RRRRR.', '...RR.', '...RR.']));
+    // buitenbaan: van west naar oost, bovenaan; de binnenbaan zit er niet aan vast
+    expect(links[at(1, 0)]).toBe(RAIL_HERE | 2 | 8);
+    expect(links[at(1, 1)]).toBe(RAIL_HERE | 2 | 8);
+    // de bochten: buiten van west naar zuid, binnen ook (een tegel lager en verder naar links)
+    expect(links[at(4, 0)]).toBe(RAIL_HERE | 4 | 8);
+    expect(links[at(3, 1)]).toBe(RAIL_HERE | 4 | 8);
+    expect(links[at(4, 2)]).toBe(RAIL_HERE | 1 | 4);
+    expect(links[at(3, 2)]).toBe(RAIL_HERE | 1 | 4);
+    // aan het begin lopen ze in een rondje in elkaar over
+    expect(links[at(0, 0)]).toBe(RAIL_HERE | 2 | 4);
+    // een spoor van noord naar zuid dwars over twee rails: dat blijft een kruising
+    const cross = railLinks(park(['.R.', 'RRR', 'RRR', '.R.']));
+    expect(cross[at(1, 1)]).toBe(RAIL_HERE | 1 | 2 | 4 | 8);
+    expect(cross[at(1, 2)]).toBe(RAIL_HERE | 1 | 2 | 4 | 8);
+    expect(cross[at(0, 1)]).toBe(RAIL_HERE | 2 | 4);
+  });
+
   it('per tegel de goede stukken: recht, bocht, wissel, kruising en stootblok', () => {
     expect(railPieces(0)).toEqual([{ kind: 'stub', turn: 0 }]);
     expect(railPieces(1 | 4)).toEqual([{ kind: 'straight', turn: 0 }]);

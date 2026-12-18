@@ -26,9 +26,15 @@ const MARGIN = 0.15;
 /**
  * Per tegel aan welke kanten het spoor doorloopt: een bit per kant, en RAIL_HERE als er spoor ligt. Spoor en overweg
  * tellen allebei; een hek op de rand tussen twee tegels breekt de verbinding.
+ *
+ * Twee sporen die naast elkaar lopen (ook in een bocht), zitten niet zijwaarts aan elkaar vast: anders wordt het één
+ * kluwen van wissels. Twee buren zitten dus niet aan elkaar vast als het spoor bij allebei dwars op die verbinding
+ * aan beide kanten doorloopt (bij twee rails van west naar oost, boven elkaar: noord-zuid niet), behalve als er
+ * een spoor recht door allebei heen loopt (dat kruist de twee rails). Bij een gewone kruising, een wissel of een
+ * bocht loopt een van de twee nooit aan beide kanten dwars door, dus daar blijft alles vast.
  */
 export function railLinks(grid: RailGround): Uint8Array {
-  const links = new Uint8Array(W * H);
+  const near = new Uint8Array(W * H);
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const i = tileIndex(x, y);
@@ -39,8 +45,26 @@ export function railLinks(grid: RailGround): Uint8Array {
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         if (isRail(grid.terrain[tileIndex(nx, ny)]) && grid.canStep(x, y, SIDE_DX[s], SIDE_DY[s])) mask |= 1 << s;
       }
-      links[i] = mask;
+      near[i] = mask;
     }
+  const links = near.slice();
+  for (let i = 0; i < W * H; i++) {
+    if (!near[i]) continue;
+    const x = i % W, y = (i - x) / W;
+    // alleen naar oost (1) en zuid (2) kijken: zo komt elk paar buren één keer langs
+    for (const s of [1, 2]) {
+      if (!(near[i] & (1 << s))) continue;
+      const j = tileIndex(x + SIDE_DX[s], y + SIDE_DY[s]);
+      // dwars op oost-west is noord-zuid (1 | 4), dwars op noord-zuid is oost-west (2 | 8)
+      const across = s === 1 ? 1 | 4 : 2 | 8;
+      if ((near[i] & across) !== across || (near[j] & across) !== across) continue;
+      // loopt er een spoor recht door allebei heen (een spoor dat de twee rails kruist), dan blijven ze wel vast
+      const behind = 1 << ((s + 2) % 4), ahead = 1 << s;
+      if (near[i] & behind && near[j] & ahead) continue;
+      links[i] &= ~(1 << s);
+      links[j] &= ~(1 << ((s + 2) % 4));
+    }
+  }
   return links;
 }
 

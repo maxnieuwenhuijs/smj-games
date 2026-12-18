@@ -925,6 +925,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private trailWas = new Map<string, number>();
   private trailFlash = 0;
   private trailErasing = -1;
+  /** De gum is op een pad of het spoor begonnen: een veeg haalt dan alleen pad en spoor weg (geen hek, geen bak). */
+  private groundErasing = false;
   private crossings: number[] = [];
   private crossShut = new Set<number>();
   private bellIn = 0;
@@ -3263,6 +3265,26 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     return best;
   }
 
+  /**
+   * De voeremmer van een aquarium waar dit punt van het scherm op valt. Hij hangt hoog aan het glas, dus de grond onder
+   * je vinger is een andere tegel: zo tik je gewoon op de emmer zelf. Staan er twee achter elkaar, dan telt de voorste.
+   */
+  private bucketUnder(cx: number, cy: number): TroughObj | undefined {
+    let best: TroughObj | undefined, least = Infinity;
+    for (const tr of this.troughs) {
+      if (!tr.hang) continue;
+      // de emmer met zijn haken en gootje, tegen de kant van het glas: een strook van 0,4 breed en 0,6 diep
+      const rot = tr.rot ?? 0, across = rot === 0 || rot === 2;
+      const x = tr.x + (across ? 0.3 : rot === 1 ? 0 : 0.4), y = tr.y + (across ? (rot === 0 ? 0 : 0.4) : 0.3);
+      const far = this.view.boxUnder(cx, cy, x, y, across ? 0.4 : 0.6, across ? 0.6 : 0.4, 0.85, 0.4);
+      if (far >= 0 && far < least) {
+        best = tr;
+        least = far;
+      }
+    }
+    return best;
+  }
+
   /** Het bankje, de bloembak of de afvalbak op deze rand. */
   private edgeItemAt(e: Edge): ShopObj | undefined {
     return this.shops.find(s => s.edge === e.o && s.x === e.x && s.y === e.y);
@@ -5469,7 +5491,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   // ------------------------------------------------------------ het spoor en de treintjes
   /**
    * Wat er op tegel (x, y) komt te liggen als je er deze grond op legt: [het nummer in TERRAINS, het soort pad onder
-   * een overweg (anders -1)]. Rails op een pad, of een pad op rails, wordt een overweg. Null: dat kan hier niet. Rails
+   * een overweg (anders -1)]. Rails op een pad, of een pad op rails, wordt een overweg. Null: dat kan hier niet, ook
+   * niet gras of ander land over een pad of over het spoor (dat haal je weg met de gum). Rails
    * mogen niet in een verblijf, in het water, op een brug of waar iets staat (ook niet langs een bankje op de rand).
    */
   private groundFor(x: number, y: number, terrain: Terrain): [number, number] | null {
@@ -5488,7 +5511,10 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       if (this.grid.enclosureAt(x, y) || this.taken(x, y) || now === WATER || TERRAINS[now] === 'bridge' || this.edgeInWay(x, y, isPath(now))) return null;
       return isPath(now) ? [CROSSING, now] : [RAILS, -1];
     }
-    if (isRail(now) && PATH_KINDS.includes(terrain) && terrain !== 'bridge') return now === RAILS && this.edgeInWay(x, y, true) ? null : [CROSSING, kind];
+    if (isRail(now)) return PATH_KINDS.includes(terrain) && terrain !== 'bridge' ? (now === RAILS && this.edgeInWay(x, y, true) ? null : [CROSSING, kind]) : null;
+    // spoor en pad liggen óp de grond: ander land (gras, zand ...) of water kleurt er niet overheen. Die haal je weg met
+    // de gum (zie eraseGround); een ander soort pad mag er wel overheen
+    if (isPath(now) && !PATH_KINDS.includes(terrain)) return null;
     return [kind, -1];
   }
 
@@ -6832,6 +6858,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         return this.hud.setCursor(CUR[this.option.fence]);
       }
       case 'trough':
+        // boven een voeremmer in een aquarium: een tik opent zijn menu (zie bucketUnder)
+        if (this.bucketUnder(cx, cy)) return this.hud.setCursor(CUR.feed);
         if (free && this.tankTiles.has(tileIndex(x, y))) {
           // in het water van een aquarium: het voorbeeld is de voeremmer, aan het glas waar hij komt te hangen
           const rot = this.bucketRot(x, y, this.quarter);
@@ -6946,8 +6974,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         else {
           const p = this.propUnder(g.gx, g.gy);
           if (p) this.view.ghostProp(p.kind, ...this.propCenter(p), p.rot, false);
-          // anders het spoor op deze tegel (van het treintje of van de jeep)
-          else if (inside && (isRail(this.grid.terrain[tileIndex(x, y)]) || this.grid.trail[tileIndex(x, y)])) this.view.ghostTile(x, y, 0xe0584f);
+          // anders het spoor (van het treintje of van de jeep) of het pad op deze tegel
+          else if (inside && (isRail(this.grid.terrain[tileIndex(x, y)]) || isPath(this.grid.terrain[tileIndex(x, y)]) || this.grid.trail[tileIndex(x, y)])) this.view.ghostTile(x, y, 0xe0584f);
         }
         return this.hud.setCursor(CUR.erase);
       }
@@ -6963,6 +6991,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         if (this.gateTapped(cx, cy)) {
           this.hoverAt = { at: () => [Math.floor(W / 2) - 1, H - 1], w: 3, h: 2 };
           return this.hud.setCursor(CUR.menu);
+        }
+        const bucket = this.bucketUnder(cx, cy);
+        if (bucket) {
+          this.hoverAt = { at: () => [bucket.x, bucket.y], w: 1, h: 1 };
+          return this.hud.setCursor(CUR.feed);
         }
         const pet = this.pickAnimal(cx, cy);
         if (pet) {
@@ -7096,6 +7129,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         }
         return;
       }
+      // een veeg die op een pad of het spoor begon, haalt alleen pad en spoor weg (zie groundErasing)
+      if (!first && this.groundErasing) {
+        if (this.drag?.moved && this.grid.inBounds(x, y) && !this.taken(x, y) && this.eraseGround(x, y)) sfx('erase', { every: 0.08 });
+        return;
+      }
       // een tik op een tussenpaal van de kabelbaan: alleen die paal gaat weg (als de kabel dan nog klopt)
       const pylon = first ? this.pylonUnder(cx, cy) : undefined;
       if (pylon) return this.erasePylon(pylon);
@@ -7138,11 +7176,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
           sfx('erase');
           this.grid.trail[tileIndex(x, y)] = 0;
           this.trailChanged();
-        } else if (isRail(this.grid.terrain[tileIndex(x, y)])) {
-          // en anders het spoor: er blijft gras liggen, of op een overweg het pad dat eronder lag
-          sfx('erase');
-          this.layGround(x, y, this.grid.terrain[tileIndex(x, y)] === CROSSING ? this.crossLook.get(tileIndex(x, y)) ?? PATH : TERRAINS.indexOf('grass'));
-        }
+        } else if (this.eraseGround(x, y)) sfx('erase');
         return;
       }
       if (decor) return this.removeDecor(decor);
@@ -7383,6 +7417,9 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       else if (worn && g) this.pointTo('hammer', g.gx, g.gy);
       return;
     }
+    // de voeremmer hangt hoog aan het glas van een aquarium: een tik op de emmer zelf opent zijn menu
+    const bucket = this.tool === 'hand' || this.tool === 'trough' ? this.bucketUnder(cx, cy) : undefined;
+    if (bucket) return this.troughMenu(bucket);
     if (!this.pickAnimal(cx, cy, 0.35)) {
       if (litter && this.tool === 'hand') return this.pointTo('picker', litter.gx, litter.gy);
       if (mess) return this.pointTo('broom', mess.gx, mess.gy);
@@ -7510,6 +7547,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       if (!pan && !this.lostStart(e.clientX, e.clientY)) this.wayStart(e.clientX, e.clientY);
       this.stroke.clear();
       this.trailErasing = paint && this.tool === 'erase' ? this.trailUnder(e.clientX, e.clientY) : -1;
+      this.groundErasing = paint && this.tool === 'erase' && this.trailErasing < 0 && this.groundUnder(e.clientX, e.clientY);
       const start = paint && this.tool === 'fence' ? this.aim(e.clientX, e.clientY) : null;
       this.line = start ? { gx0: start.gx, gy0: start.gy, e0: nearestEdge(start.gx, start.gy), axis: null, fixed: 0, from: 0 } : null;
       // grond kleurt meteen; hek en weghalen wachten tot duidelijk is of het een tik of een veeg wordt
@@ -10158,6 +10196,27 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
    * De tegel safarispoor onder de gum op dit punt van het scherm, of -1: er ligt geen spoor, er staat iets op, of je
    * zit vlak bij een hek (dan gaat het om het hek).
    */
+  /** Ligt hier, onder de gum, een pad of spoor waar verder niets op staat (en geen hek vlakbij)? Dan wordt een veeg een veeg over pad en spoor. */
+  private groundUnder(cx: number, cy: number): boolean {
+    const g = this.aim(cx, cy);
+    if (!g) return false;
+    const x = Math.floor(g.gx), y = Math.floor(g.gy);
+    if (!this.grid.inBounds(x, y) || this.taken(x, y) || this.propUnder(g.gx, g.gy)) return false;
+    const t = this.grid.terrain[tileIndex(x, y)], e = nearestEdge(g.gx, g.gy, 0.3);
+    return (isPath(t) || isRail(t)) && !(e && this.grid.getEdge(e) !== 0);
+  }
+
+  /**
+   * De gum op pad of spoor. Spoor gaat weg en er blijft gras liggen, of op een overweg het pad dat eronder lag; een
+   * pad gaat weg en er komt weer gras (of water, onder een brug of de glazen tunnel). Geeft terug of er iets weg is.
+   */
+  private eraseGround(x: number, y: number): boolean {
+    const i = tileIndex(x, y), now = this.grid.terrain[i];
+    if (isRail(now)) return this.layGround(x, y, now === CROSSING ? this.crossLook.get(i) ?? PATH : TERRAINS.indexOf('grass'));
+    if (!isPath(now)) return false;
+    return this.layGround(x, y, now === TERRAINS.indexOf('bridge') || now === TUBE ? WATER : TERRAINS.indexOf('grass'));
+  }
+
   private trailUnder(cx: number, cy: number): number {
     const g = this.aim(cx, cy);
     if (!g) return -1;
