@@ -26,6 +26,8 @@ export interface Line {
    * functie, zodat het klopt als het dier of de gast intussen verder gelopen is; null als het er niet meer is.
    */
   at?: () => [number, number] | null;
+  /** Wat er gebeurt als je op de melding tikt (na het beeld erheen), bijvoorbeeld een spelletje dat opengaat. */
+  go?: () => void;
 }
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);

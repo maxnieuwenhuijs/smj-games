@@ -1517,6 +1517,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (!this.has('upkeep')) return false;
     const wc = shop as ShopObj, dirty = (wc.dirt ?? 0) >= 1;
     wc.dirt = Math.min(DIRT_MOST, (wc.dirt ?? 0) + WC_DIRT_PER_USE);
+    this.gotDirty(wc, dirty ? 1 : 0);
     if (dirty) this.floatAt(icon('dirty'), ...blockCenter(shop), 1.4);
     return dirty;
   }
@@ -1536,7 +1537,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       }
       // (een vieze kraam wordt nog viezer: heel vies is twee spelletjes poetsen, zie shopclean.ts). Een restaurant
       // wordt vies per maaltijd, niet per ding op het bord: zie meal
-      if (shop.kind !== 'restaurant') stall.dirt = Math.min(DIRT_MOST, (stall.dirt ?? 0) + DIRT_PER_USE);
+      if (shop.kind !== 'restaurant') {
+        const was = stall.dirt ?? 0;
+        stall.dirt = Math.min(DIRT_MOST, was + DIRT_PER_USE);
+        this.gotDirty(stall, was);
+      }
     }
     (shop as ShopObj).vendor?.sold();
     this.pulse((shop as ShopObj).mesh, 0.04);
@@ -1562,7 +1567,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     if (paid && TIER[tier].tip) this.earn(TIER[tier].tip, cx + 0.5, cy - 0.3);
     // van een maaltijd wordt het restaurant vies: één keer per gast (niet per ding op zijn bord), en een groot
     // restaurant met meer tafels langzamer (zie mealDirt): anders is het sterrenrestaurant na een paar tafels al vies
-    if (paid && this.has('upkeep')) stall.dirt = Math.min(DIRT_MOST, (stall.dirt ?? 0) + mealDirt(tier, DIRT_PER_USE));
+    if (paid && this.has('upkeep')) {
+      const was = stall.dirt ?? 0;
+      stall.dirt = Math.min(DIRT_MOST, was + mealDirt(tier, DIRT_PER_USE));
+      this.gotDirty(stall, was);
+    }
     const next = nextTier(tier), key = `restaurant.ready.${next}`;
     if (!next || this.told.has(key)) return;
     const st = upgradeState(tier, shop.served, this.coins);
@@ -2418,7 +2427,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     this.quietUntil = this.clock + 9;
     this.lines.spoke(this.clock, sizeOf(text), text);
     const id = voiceId(line.who, text);
-    const at = line.at, tap = at && at() ? () => this.showSpot(at) : null;
+    const tap = this.lineTap(line);
     // af en toe noemt het figuur de speler eerst bij zijn naam: "Senna, de gasten hebben honger."
     const call = this.player && !line.key.startsWith('name.') && !line.vars?.name ? voiceId(line.who, callText(t, this.player)) : '';
     if (call && this.clock - this.namedAt > 40 && Math.random() < 0.35 && hasVoice(call) && hasVoice(id)) {
@@ -2437,6 +2446,39 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
         return [who.gx, who.gy];
       },
     };
+  }
+
+  /** Wat een tik op een melding doet: het beeld gaat naar waar hij over ging, en wat erbij hoort gaat open (`go`). */
+  private lineTap(line: Line): (() => void) | null {
+    const at = line.at, spot = at && at() ? () => this.showSpot(at) : null, go = line.go;
+    if (!go) return spot;
+    return () => {
+      spot?.();
+      go();
+    };
+  }
+
+  /**
+   * De melding dat een kraam, restaurant of wc vies is. Tik je erop, dan gaat het beeld erheen en begint het
+   * poetsspelletje meteen (als hij dan nog vies is).
+   */
+  private dirtyLine(shop: ShopObj): Line {
+    return {
+      ...(shop.kind === 'toilet' ? say.dirtyWc() : say.dirty()),
+      at: () => (this.shops.includes(shop) ? blockCenter(shop) : null),
+      go: () => {
+        if (this.shops.includes(shop) && (shop.dirt ?? 0) >= 1) this.cleanGame(shop);
+      },
+    };
+  }
+
+  /**
+   * Een kraam, restaurant of wc is net vies geworden: de gastvrouw meldt het, en een tik op de melding opent het
+   * poetsspelletje. Is er een schoonmaker, dan niet: die poetst hem zelf.
+   */
+  private gotDirty(shop: ShopObj, was: number): void {
+    if (was >= 1 || (shop.dirt ?? 0) < 1 || this.workers.some(w => w.role === 'clean' && !w.away)) return;
+    this.mention(this.dirtyLine(shop), 90);
   }
 
   /** Het beeld gaat naar waar de melding over ging, en die plek licht een paar tellen op. */
@@ -2471,8 +2513,8 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
 
   /** Een bericht dat niet gezegd is omdat het te druk was: het staat wel in het meldingenvenster, zonder geluid. */
   private noteQuietly(line: Line): void {
-    const text = textOf(t, line), id = voiceId(line.who, text), at = line.at;
-    this.hud.note(line.who, line.mood, text, at && at() ? () => this.showSpot(at) : null, () => playVoice(id));
+    const text = textOf(t, line), id = voiceId(line.who, text);
+    this.hud.note(line.who, line.mood, text, this.lineTap(line), () => playVoice(id));
   }
 
   private introduceLevel(): void {
@@ -11510,7 +11552,11 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
     } else if (this.isNight() && this.guests.guests.filter(q => q.wish?.kind === 'dark').length >= 2) this.alert(say.host('dark'), 240);
     else if ((lack.astray ?? 0) >= 2) this.alert(lacks('astray', say.host('astray')), 240);
     else if ((lack.umbrella ?? 0) + (lack.shelter ?? 0) >= 2) this.alert(say.host('rain'), 300);
-    else if (this.shops.some(sh => (sh.dirt ?? 0) >= 1)) this.alert(this.shops.some(sh => sh.kind !== 'toilet' && (sh.dirt ?? 0) >= 1) ? say.dirty() : say.dirtyWc(), 300);
+    else if (this.shops.some(sh => (sh.dirt ?? 0) >= 1)) {
+      // (een kraam eerst, dan pas de wc; een tik op de melding opent het poetsspelletje)
+      const dirty = this.shops.filter(sh => (sh.dirt ?? 0) >= 1);
+      this.alert(this.dirtyLine(dirty.find(sh => sh.kind !== 'toilet') ?? dirty[0]), 300);
+    }
     else if (this.shops.some(sh => sh.off)) {
       const [gx, gy] = shopCenter(this.shops.find(sh => sh.off)!);
       this.alert(this.lineAbout(say.host('nopath'), { gx, gy }), 300);
