@@ -175,9 +175,9 @@ const NEGLECT_GONE = 360;
  * seconden, een wens moet al ALERT_AFTER seconden openstaan (iets wat kan wachten, zoals een slaapplek,
  * twee keer zo lang) en dezelfde melding komt pas na REPEAT_AFTER seconden terug.
  */
-const ALERT_GAP = 60;
+const ALERT_GAP = 80;
 const ALERT_AFTER = 30;
-const REPEAT_AFTER = 180;
+const REPEAT_AFTER = 240;
 const PEN_CLOSED_SECONDS = 45;
 /**
  * Zo lang moeten een jongen en een meisje samen blij zijn voor er een jong komt, en zo lang blijft het daarna rustig:
@@ -825,7 +825,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
   private real: Record<string, RealAnimal> = {};
   private told = new Set<string>();
   /** Bijzondere gasten: over zoveel tellen komt er weer een klas, een feestje, een beroemde gast of een verdwaald kind. */
-  private eventIn = 90;
+  private eventIn = 120;
   /** Dit park komt uit een opgeslagen spel: wat er al was, wordt bij het openen niet opnieuw aangekondigd. */
   private resumed = false;
   private lastEvent = '';
@@ -10811,7 +10811,7 @@ export class Game implements AnimalWorld, GuestWorld, WorkerWorld {
       this.eventIn = CALM.eventRetry;
       return;
     }
-    this.eventIn = 150 + Math.random() * 130;
+    this.eventIn = 210 + Math.random() * 150;
     const busyPens = this.pens.filter(p => this.animalsIn(p.region.id).length).length;
     // de verzorger telt de dieren alleen als het donker wordt
     const kinds = EVENT_KINDS.filter(k =>

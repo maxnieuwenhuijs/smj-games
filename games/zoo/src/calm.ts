@@ -18,7 +18,7 @@ export const CALM = {
   /** De drukte zakt met één bericht per zoveel tellen. */
   fade: 30,
   /** De adempauze na een bericht, voor het volgende uit de rij mag: [vast, erbij per bericht drukte, hoogstens]. */
-  pause: { soon: [1.5, 0, 1.5], must: [3, 2, 10], news: [6, 6, 30], extra: [10, 10, 45] } as Record<Weight, [number, number, number]>,
+  pause: { soon: [1.5, 0, 1.5], must: [4, 3, 14], news: [9, 8, 40], extra: [14, 12, 60] } as Record<Weight, [number, number, number]>,
   /** Zoveel tellen mag een bericht in de rij wachten; daarna gaat het stil naar het meldingenvenster. */
   keep: { soon: Infinity, must: Infinity, news: 90, extra: 45 } as Record<Weight, number>,
   /** Staat er meer dan dit in de rij, dan gaan de praatjes en daarna de nieuwtjes stil naar het venster. */
@@ -26,9 +26,9 @@ export const CALM = {
   /** Bij deze drukte of meer meldt niemand iets uit zichzelf ("de gasten hebben honger"), tenzij het dringend is. */
   alertBelow: 2,
   /** Per bericht drukte zit er zoveel tellen meer tussen twee meldingen uit zichzelf. */
-  alertStretch: 20,
+  alertStretch: 26,
   /** Een nieuwe gebeurtenis (een kaartje met een vraag) wacht zolang de drukte hier niet onder zit. */
-  eventBelow: 1.5,
+  eventBelow: 1.2,
   /** Zoveel tellen later kijkt het spel opnieuw of de gebeurtenis nu wel kan. */
   eventRetry: 10,
   /** Precies dezelfde zin klinkt niet nog een keer binnen zoveel tellen: [vast, erbij per bericht drukte, hoogstens]. */

@@ -96,7 +96,7 @@ describe('rust in de berichten', () => {
     calm.push('nieuwtje', 'news');
     calm.push('uitleg');
     expect(calm.next(3.5, false).say).toBeNull();
-    expect(calm.next(3 + pauseFor('must', calm.busy(20)) + 1, false).say).toBe('uitleg');
+    expect(calm.next(3 + pauseFor('must', calm.busy(3)) + 1, false).say).toBe('uitleg');
   });
 
   it('een nieuwtje dat te lang wacht gaat stil naar het venster, uitleg nooit', () => {
