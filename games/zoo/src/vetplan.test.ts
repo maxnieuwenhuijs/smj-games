@@ -4,7 +4,7 @@ import { ICON_IDS } from './icons';
 import { VET_SAYS, VITAMIN_SAYS, allLines, fill, type Tr } from './lines';
 import nl from './nl.json';
 import { SPECIES } from './data';
-import { CLAWED, FURRY, LEG_GAMES, NO_LEGS, NO_TEETH, VET, VET_GAMES, VISIT, breath, skipFor, castStrips, heartBeat, measured, near, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, topOf, vitaminCount, warmUp, wipe, type VetGame } from './vetplan';
+import { CLAWED, FURRY, LEG_GAMES, NO_LEGS, NO_TEETH, VET, VET_GAMES, VISIT, breath, skipFor, castStrips, heartBeat, measured, near, pulled, boundsOf, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, topOf, vitaminCount, warmUp, wipe, type VetGame } from './vetplan';
 import { GUMMY_COLORS, LOOK_ALIKE, SAY_COLORS, VITAMIN_KINDS, makeVitamins, pickVitaminKind, vitaminColors, vitaminFits, vitaminSay, type GummyColor, type VitaminKind, type VitaminPlan } from './vetplan';
 
 /** Een vast rijtje toevalsgetallen, zodat een test elke keer hetzelfde doet. */
@@ -257,6 +257,24 @@ describe('de nieuwe spelletjes van de dokter (december 2026)', () => {
     expect(topOf(round)).toBeGreaterThan(0.28);
     expect(topOf(round)).toBeLessThan(0.34);
     expect(topOf(() => false)).toBe(0.2);
+  });
+
+  it('meten in de lengte: alleen naar rechts telt, en het lint is af aan het eind', () => {
+    expect(pulled(0.2, 0.6, 0.2)).toBe(0);
+    expect(pulled(0.2, 0.6, 0.5)).toBeCloseTo(0.5, 6);
+    expect(pulled(0.2, 0.6, 0.8)).toBe(1);
+    expect(pulled(0.2, 0.6, 0.95)).toBe(1);
+    expect(pulled(0.2, 0.6, 0.1)).toBe(0);
+  });
+
+  it('waar het hele dier op het plaatje zit: boven, onder, links en rechts', () => {
+    // een lang, laag dier: van 0,1 tot 0,9 breed en van 0,4 tot 0,8 hoog
+    const b = boundsOf((x, y) => x > 0.1 && x < 0.9 && y > 0.4 && y < 0.8);
+    expect(b.left).toBeCloseTo(0.12, 2);
+    expect(b.right).toBeCloseTo(0.88, 2);
+    expect(b.top).toBeCloseTo(0.42, 2);
+    expect(b.bottom).toBeCloseTo(0.78, 2);
+    expect(boundsOf(() => false)).toEqual({ top: 0.2, bottom: 0.85, left: 0.2, right: 0.8 });
   });
 
   it('dichtbij genoeg is binnen het bereik', () => {

@@ -11,7 +11,7 @@ import { t } from '@smj/shared';
 import { drum, sfx } from './audio';
 import { icon, type IconId } from './icons';
 import { burst, openCard, track, type PlayCard, type Point } from './playcard';
-import { VET, VET_GAMES, breath, castStrips, heartBeat, measured, near, onSpot, pickSpots, pickVisit, shotIn, sickAfter, thornOut, topOf, warmUp, wipe, type VetGame } from './vetplan';
+import { VET, VET_GAMES, boundsOf, breath, castStrips, heartBeat, measured, near, onSpot, pickSpots, pickVisit, pulled, shotIn, sickAfter, thornOut, warmUp, wipe, type VetGame } from './vetplan';
 import { BODY_GAMES, type VetBody } from './vetplan';
 import { boneSvg, looseBones, pickBreak, type XrayBone } from './vetbones';
 import { GUMMY_COLORS, makeVitamins, pickVitaminKind, vitaminFits, vitaminSay, type GummyColor, type VitaminKind, type VitaminPlan } from './vetplan';
@@ -1116,42 +1116,65 @@ function fleasGame(v: Visit, done: () => void): void {
 
 // ------------------------------------------------------------ meten
 /**
- * Naast het dier staat een meetlint. Trek het omhoog, tot de ster boven het hoofd van het dier (waar je begint maakt
- * niet uit; alleen omhoog telt). Losse tikjes trekken het ook steeds een stukje verder.
+ * Meten op het hele dier, in twee stappen. Eerst hoe hoog: links staat een meetlint, trek het omhoog tot de ster
+ * boven het dier (waar je begint maakt niet uit; alleen omhoog telt). Dan hoe lang: onder het dier ligt een meetlint,
+ * trek het naar rechts tot de ster voorbij zijn neus of staart. Losse tikjes trekken het meetlint ook steeds een stukje
+ * verder. De twee linten blijven staan, zodat je ziet hoe groot het hele dier is.
  */
 function measureGame(v: Visit, done: () => void): void {
-  const top = Math.max(0.08, topOf(v.solid) - 0.03), from = 0.95;
+  const box = boundsOf(v.solid);
+  // het lint in de lengte ligt net onder de pootjes, van de ene kant van het dier tot de andere; het lint in de hoogte
+  // staat daar ook op, zodat de twee samen een hoek maken
+  const x0 = Math.max(0.05, box.left - 0.02), x1 = Math.min(0.95, box.right + 0.02), y = Math.min(0.9, box.bottom + 0.02);
+  const top = Math.max(0.08, box.top - 0.03), from = y;
   v.layer.innerHTML =
     `<i class="vg-line" style="top:${pct(top)}"></i><span class="vg-tool vg-topstar" style="left:12%;top:${pct(top)}">${icon('star')}</span>` +
-    `<span class="vg-tape" style="--from:${pct(from)}"><i class="vg-tapehandle"></i></span><div class="vg-pad"></div>`;
+    `<span class="vg-tape" style="--from:${pct(from)}"><i class="vg-tapehandle"></i></span>` +
+    `<span class="vg-tool vg-topstar vg-endstar" style="left:${pct(x1)};top:${pct(y - 0.1)}" hidden>${icon('star')}</span>` +
+    `<span class="vg-tape vg-long" style="--x:${pct(x0)};--y:${pct(y)}" hidden><i class="vg-tapehandle"></i></span><div class="vg-pad"></div>`;
   v.tray.innerHTML = `<span class="vg-tool vg-rulericon">${icon('ruler')}</span>`;
-  const tape = v.layer.querySelector<HTMLElement>('.vg-tape')!;
-  let level = 0, startY = 0, base = 0, over = false;
+  const [tall, long] = [...v.layer.querySelectorAll<HTMLElement>('.vg-tape')];
+  let step: 'tall' | 'long' | 'over' = 'tall', level = 0, start = 0, base = 0;
   const show = (): void => {
-    tape.style.height = pct(level * (from - top));
-    if (level < 1 || over) return;
-    over = true;
-    v.layer.querySelector('.vg-topstar')?.classList.add('on');
-    tape.classList.add('done');
+    if (step === 'tall') tall.style.height = pct(level * (from - top));
+    else if (step === 'long') long.style.width = pct(level * (x1 - x0));
+    if (level < 1 || step === 'over') return;
+    if (step === 'tall') {
+      // de hoogte is af: nu de lengte
+      v.layer.querySelector('.vg-topstar')?.classList.add('on');
+      tall.classList.add('done');
+      sfx('chime', { volume: 0.5 });
+      step = 'long';
+      level = 0;
+      for (const el of v.layer.querySelectorAll<HTMLElement>('.vg-endstar, .vg-long')) el.hidden = false;
+      v.card.title(t('vet.measure.long'));
+      v.card.hint(v.layer, 'drag', { x: x0 + 0.04, y }, { x: x1, y });
+      show();
+      return;
+    }
+    step = 'over';
+    v.layer.querySelector('.vg-endstar')?.classList.add('on');
+    long.classList.add('done');
     done();
   };
   show();
   track(v.layer.querySelector<HTMLElement>('.vg-pad')!, {
     down: p => {
-      if (over) return;
-      startY = p.y;
+      if (step === 'over') return;
+      start = step === 'tall' ? p.y : p.x;
       base = level;
     },
     move: (p, pressed) => {
-      if (!pressed || over) return;
-      const next = Math.max(level, Math.min(1, base + measured(startY, startY - (from - top), p.y)));
+      if (!pressed || step === 'over') return;
+      const more = step === 'tall' ? measured(start, start - (from - top), p.y) : pulled(start, x1 - x0, p.x);
+      const next = Math.max(level, Math.min(1, base + more));
       if (next > level + 0.02) sfx('tap', { volume: 0.25, rate: 0.8 + next, every: 0.08 });
       level = next;
       show();
     },
     up: p => {
-      // een los tikje: het meetlint komt een stuk omhoog
-      if (!over && Math.abs(p.y - startY) < 0.03) {
+      // een los tikje: het meetlint komt een stuk verder
+      if (step !== 'over' && Math.abs((step === 'tall' ? p.y : p.x) - start) < 0.03) {
         level = Math.min(1, level + 1 / VET.measure.taps);
         sfx('tap', { volume: 0.5, rate: 0.8 + level });
         show();

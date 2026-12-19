@@ -294,7 +294,7 @@
 .vg-jar i { display: flex; opacity: 0.15; filter: grayscale(1); transition: opacity 0.2s; }
 .vg-jar i.in { opacity: 1; filter: none; animation: pc-pop 0.25s ease-out; }
 
-/* meten: een meetlint links naast het dier, dat je omhoog trekt tot de ster boven het hoofd */
+/* meten: eerst een meetlint links naast het dier, dat je omhoog trekt tot de ster boven het hoofd ... */
 .vg-line { position: absolute; left: 6%; right: 6%; height: 0; border-top: 3px dashed rgba(58, 42, 26, 0.35); pointer-events: none; }
 .vg-topstar { font-size: calc(var(--vg) * 0.16); filter: grayscale(1); opacity: 0.5; transition: filter 0.2s, opacity 0.2s; }
 .vg-topstar.on { filter: none; opacity: 1; animation: pc-pop 0.3s ease-out; }
@@ -304,6 +304,13 @@
 }
 .vg-tapehandle { position: absolute; left: 50%; top: 0; width: 170%; height: 16px; transform: translate(-50%, -60%); border-radius: 8px; background: #e0584f; box-shadow: inset 0 0 0 2px #3a2a1a; }
 .vg-tape.done { box-shadow: inset 0 0 0 2px #3a2a1a, 0 0 0 4px rgba(108, 192, 74, 0.6); }
+/* ... en daarna een meetlint onder het dier, dat je naar rechts trekt tot de ster voorbij neus of staart */
+.vg-tape.vg-long {
+  left: var(--x); top: var(--y); bottom: auto; width: 0; height: 7%; border-radius: 0 4px 4px 0; transform: translateY(-50%);
+  background: repeating-linear-gradient(90deg, #ffd23f 0 9px, #3a2a1a 9px 11px), #ffd23f; transition: width 0.08s linear; z-index: 4;
+}
+.vg-long .vg-tapehandle { left: 100%; top: 50%; width: 16px; height: 170%; transform: translate(-40%, -50%); }
+.vg-layer [hidden] { display: none; }
 
 /* ---------- laag scherm (telefoon op zijn kant) ---------- */
 @media (max-height: 480px) {

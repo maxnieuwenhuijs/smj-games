@@ -301,6 +301,31 @@ export function topOf(solid: (x: number, y: number) => boolean): number {
   return 0.2;
 }
 
+/**
+ * Meten in de lengte: hoe ver het meetlint is (0 tot 1) als de vinger op `at` is; het begint op `start` en moet
+ * `length` ver (naar rechts). Alleen naar rechts telt.
+ */
+export const pulled = (start: number, length: number, at: number): number => Math.max(0, Math.min(1, (at - start) / Math.max(0.05, length)));
+
+/**
+ * Waar het dier op het plaatje zit: de bovenkant, de onderkant en de linker- en rechterkant (van 0 tot 1). Voor het
+ * meten op het hele dier: hoe hoog en hoe lang (van neus tot staart). Is er niets te vinden, dan een vak in het midden.
+ */
+export function boundsOf(solid: (x: number, y: number) => boolean): { top: number; bottom: number; left: number; right: number } {
+  let top = 1, bottom = 0, left = 1, right = 0;
+  // (in vijftigsten, zodat de stapjes niet scheef optellen)
+  for (let j = 1; j < 50; j++)
+    for (let i = 1; i < 50; i++) {
+      const x = i / 50, y = j / 50;
+      if (!solid(x, y)) continue;
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+    }
+  return top > bottom ? { top: 0.2, bottom: 0.85, left: 0.2, right: 0.8 } : { top, bottom, left, right };
+}
+
 // ------------------------------------------------------------ het hele dier (6 december 2026)
 /**
  * Het hele dier bij de dokter (zie vetbody.ts): het plaatje (een adres, bijvoorbeeld een data-URL), waar het hart zit,
@@ -315,10 +340,10 @@ export interface VetBody {
 
 /**
  * De spelletjes op het lijf: die doet de dokter op het hele dier in plaats van op het kopplaatje (dat is alleen de
- * kop). Het hart zoeken: anders zat het hart op de kop. En de röntgenfoto: je schuift het scherm over het hele lijf en
- * kijkt er dwars doorheen, tot je het gebroken bot ziet.
+ * kop). Het hart zoeken: anders zat het hart op de kop. De röntgenfoto: je schuift het scherm over het hele lijf en
+ * kijkt er dwars doorheen, tot je het gebroken bot ziet. En meten: hoe hoog en hoe lang is het hele dier?
  */
-export const BODY_GAMES: VetGame[] = ['stetho', 'xray'];
+export const BODY_GAMES: VetGame[] = ['stetho', 'xray', 'measure'];
 
 /**
  * Waar het hart zit in het model van een dier (model-eenheden: y omhoog, z naar voren). `body`: de romp zelf, van
