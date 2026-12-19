@@ -4,6 +4,8 @@ Browserspellen voor kinderen vanaf 4 jaar.
 
 Spelen: https://maxnieuwenhuijs.github.io/smj-games/
 
+Elke push naar `main` zet het spel op GitHub Pages, en ook op https://zoo.smj.games als het geheim `ZOO_SSH_KEY` (een SSH-sleutel voor de server) in de instellingen van de repo staat. Met de hand kan het ook: `tools/server/zet-op-server.ps1`.
+
 - `games/zoo`: het dierentuinspel (Three.js, TypeScript, Vite).
 - `packages/shared`: gedeelde code voor teksten en opslaan.
 - `tools/animals`: het Blender-script dat de diermodellen maakt, en het script dat ze klein maakt.

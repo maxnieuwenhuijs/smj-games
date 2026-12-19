@@ -35,6 +35,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      # hetzelfde spel ook voor de eigen server (zoo.smj.games): zie de taak `server` hieronder
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zoo-dist
+          path: games/zoo/dist
+          retention-days: 3
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -44,3 +50,36 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Hetzelfde spel ook op de eigen server, zodat https://zoo.smj.games de nieuwste versie heeft (net als
+  # tools/server/zet-op-server.ps1). Daarvoor staat in de geheimen van de repo ZOO_SSH_KEY: een privésleutel die als
+  # root op de server mag. Zonder dat geheim wordt deze taak overgeslagen; GitHub Pages gaat dan gewoon door.
+  # Het spel komt eerst in een nieuwe map naast de oude en wordt dan in één keer omgewisseld.
+  server:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      ZOO_SSH_KEY: ${{ secrets.ZOO_SSH_KEY }}
+      SERVER: root@164.92.144.35
+      MAP: /var/www/smj-zoo
+    steps:
+      - uses: actions/download-artifact@v4
+        if: env.ZOO_SSH_KEY != ''
+        with:
+          name: zoo-dist
+          path: dist
+      - name: Op de eigen server zetten
+        if: env.ZOO_SSH_KEY != ''
+        run: |
+          test -f dist/index.html
+          mkdir -p ~/.ssh
+          printf '%s\n' "$ZOO_SSH_KEY" > ~/.ssh/zoo
+          chmod 600 ~/.ssh/zoo
+          ssh-keyscan -H "${SERVER#*@}" >> ~/.ssh/known_hosts 2>/dev/null
+          tar -czf smj-zoo-dist.tgz -C dist .
+          scp -i ~/.ssh/zoo -o BatchMode=yes smj-zoo-dist.tgz "$SERVER:/tmp/smj-zoo-dist.tgz"
+          ssh -i ~/.ssh/zoo -o BatchMode=yes "$SERVER" "set -e; rm -rf $MAP.new $MAP.old; mkdir -p $MAP.new; tar -xzf /tmp/smj-zoo-dist.tgz -C $MAP.new; rm /tmp/smj-zoo-dist.tgz; chown -R www-data:www-data $MAP.new; if [ -d $MAP ]; then mv $MAP $MAP.old; fi; mv $MAP.new $MAP; rm -rf $MAP.old; grep -o 'index-[A-Za-z0-9_-]*\.js' $MAP/index.html | head -1"
+          rm ~/.ssh/zoo
+      - name: Geen sleutel voor de eigen server
+        if: env.ZOO_SSH_KEY == ''
+        run: echo "::notice::ZOO_SSH_KEY staat niet in de geheimen van de repo, dus zoo.smj.games is niet bijgewerkt."
